@@ -305,12 +305,30 @@ function writeAreaFile(serverMap) {
 	delete serverMap.entityAreas;
 }
 
-// The caption an older entityarea.json gave the same area (same id, place and size), if any.
-function oldCaption(list, a) {
-	var o = (list || []).filter(function (o) {
+// The same area (same id, place and size) in an older entityarea.json, if any.
+function oldArea(list, a) {
+	return (list || []).filter(function (o) {
 		return o.id === a.id && o.x === a.x && o.y === a.y && o.w === a.w && o.h === a.h;
 	})[0];
+}
+
+// The caption an older entityarea.json gave the same area, if any.
+function oldCaption(list, a) {
+	var o = oldArea(list, a);
 	return o && o.caption;
+}
+
+// Fields the map tools (e.g. map1gen/levels1.py's dead-end bosses) or a person write into entityarea.json
+// that the Tiled map doesn't hold. Kept from the older file for the same area when the Tiled map doesn't set
+// them, so converting the map again doesn't drop them (e.g. a boss area's "spawnDelay").
+var KEEP_FIELDS = ["spawnDelay"];
+function withKeptFields(list, a) {
+	var o = oldArea(list, a);
+	if (!o) return a;
+	KEEP_FIELDS.forEach(function (k) {
+		if (a[k] === undefined && o[k] !== undefined) a[k] = o[k];
+	});
+	return a;
 }
 
 // The area with "caption" right after its id.
@@ -353,9 +371,11 @@ function saveAreaFile(name, mobAreas, entityAreas) {
 	// hand-written captions survive converting the map again; otherwise a default one is given
 	// (tools/maps/generator/common/mapdata.py gives the map tools' areas finer ones).
 	mobAreas = mobAreas.map(function (a) {
+		a = withKeptFields(old && old.mobAreas, a);
 		return withCaption(a, oldCaption(old && old.mobAreas, a) || (a.boss > 1 ? "mob_boss" : "mob_mainarea"));
 	});
 	entityAreas = entityAreas.map(function (a) {
+		a = withKeptFields(old && old.entityAreas, a);
 		return withCaption(a, oldCaption(old && old.entityAreas, a) ||
 			(a.type === 10 ? ({ 2: "node_ore", 99: "chest" }[a.kind] || "node_kind" + a.kind) : "entity_area"));
 	});

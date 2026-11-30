@@ -1,27 +1,29 @@
 """Smooth the terrain edges of an existing Tiled map: re-pick the variant of every straight edge tile so the edge
-lines up where tiles meet (common/octo.smooth_joints -- the same pass the generators run before writing a map),
-and fill the ground layer under see-through grass edges where the sand below would show through
-(common/octo.fill_under_edges, also run by the generators). The file's own formatting is kept (only the layers'
-numbers change).
+lines up where tiles meet, on every terrain layer (grass, desert sand, dryground2, mud paths, dead grass, canyon,
+... -- common/octo.smooth_terrain, the same pass the generators run before writing a map), and fill the ground
+layer under see-through grass edges where the sand below would show through (common/octo.fill_under_edges, also
+run by the generators). The file's own formatting is kept (only the layers' numbers change).
 
-    python smooth_edges.py map1                 # tools/maps/data/map1.json
+    python smooth_edges.py map3                 # tools/maps/data/map3.json, every terrain layer
     python smooth_edges.py map3 --only-bad      # only runs with a visibly uneven joint (fewer changes)
     python smooth_edges.py map2 --dry-run       # just report
+    python smooth_edges.py map1 --layer grass   # one layer only (--family to force its edge set)
 
-Then split/convert the map as usual (python split.py map1 --section 256 --convert, or node run.js for a map that
-isn't split) so the game's copies get the change.
+Then split/convert the map as usual (python split.py map1 --section 256 --convert, or node run.js ../data/map3.json
+in tools/maps/converter for a map that isn't split) so the game's copies get the change.
 """
 import os, re, sys, json, argparse
 import numpy as np
+from scipy import ndimage
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'common'))
-from octo import FAM, smooth_joints, tile_alpha, fill_under_edges
+from octo import FAM, smooth_joints, smooth_terrain, tile_alpha, fill_under_edges, SMOOTH_SKIP
 from paths import data
 
 ap = argparse.ArgumentParser(description='Smooth terrain edges in a Tiled map')
-ap.add_argument('map', help='map name in tools/maps/data (e.g. map1) or a path to a Tiled .json map')
-ap.add_argument('--layer', default='grass', help='tile layer (default grass)')
-ap.add_argument('--family', default='grass', help='edge tile family in common/octo.py FAM (default grass)')
+ap.add_argument('map', help='map name in tools/maps/data (e.g. map3) or a path to a Tiled .json map')
+ap.add_argument('--layer', action='append', help='only this tile layer (repeatable; default: every terrain layer)')
+ap.add_argument('--family', help='with one --layer: use this edge family in common/octo.py FAM (default: any found)')
 ap.add_argument('--only-bad', action='store_true', help='only change runs with a joint more than 3 pixels off')
 ap.add_argument('--no-fill', action='store_true', help='do not fill the ground layer under see-through grass edges')
 ap.add_argument('--dry-run', action='store_true', help='report only, do not write')
@@ -30,15 +32,19 @@ src = args.map if args.map.endswith('.json') else data(args.map + '.json')
 
 text = open(src, 'rb').read().decode('utf-8')
 d = json.loads(text); W, H = d['width'], d['height']
-lay = [l for l in d['layers'] if l['name'] == args.layer and l['type'] == 'tilelayer']
-if not lay: sys.exit(f'{src} has no tile layer "{args.layer}"')
-grid = np.array(lay[0]['data'], np.int64).reshape(H, W)
-before = grid.copy()
+tl = {l['name']: l for l in d['layers'] if l['type'] == 'tilelayer'}
+for nm in args.layer or []:
+    if nm not in tl: sys.exit(f'{src} has no tile layer "{nm}"')
+grab = lambda nm: np.array(tl[nm]['data'], np.int64).reshape(H, W)
+names = args.layer or [nm for nm in tl if nm not in SMOOTH_SKIP]
+grids = {nm: grab(nm) for nm in names}
+befores = {nm: g.copy() for nm, g in grids.items()}
 alpha = tile_alpha(data('tilesheet.png'))
-F = FAM[args.family]
+fams = {args.family: FAM[args.family]} if args.family else FAM
+sides = np.array(sorted({int(v) for F in fams.values() for k in ('T', 'B', 'L', 'R') for v in F[k]}))
 
 def bad_joints(g):
-    edge = np.isin(g, [v for k in ('T', 'B', 'L', 'R') for v in F[k]]); n = 0
+    edge = np.isin(g, sides); n = 0
     for y, x in zip(*np.nonzero(edge[:-1] | edge[1:])):
         a, b = g[y, x], g[y + 1, x]
         if a and b and (alpha(a)[-1] ^ alpha(b)[0]).sum() > 3: n += 1
@@ -47,15 +53,18 @@ def bad_joints(g):
         if a and b and (alpha(a)[:, -1] ^ alpha(b)[:, 0]).sum() > 3: n += 1
     return n
 
-b0 = bad_joints(grid)
-n = smooth_joints(grid, F, alpha, only_bad=args.only_bad)
-print(f'{src}: uneven joints {b0} -> {bad_joints(grid)}, {n} tiles re-picked')
-layers = {args.layer: (before, grid)}
-names = {l['name'] for l in d['layers'] if l['type'] == 'tilelayer'}
-if not args.no_fill and {'ground', 'sand'} <= names:
-    grab = lambda nm: np.array([l for l in d['layers'] if l['name'] == nm][0]['data'], np.int64).reshape(H, W)
+terrain = [nm for nm, g in grids.items() if np.isin(g, sides).any()]
+b0 = {nm: bad_joints(grids[nm]) for nm in terrain}
+# canyon's glow rim round lava is matched by colour in the generators (match_joints): leave those runs alone
+avoid = {'canyon': ndimage.binary_dilation(grab('lava') != 0, np.ones((3, 3), bool))} if 'lava' in tl else None
+changed = smooth_terrain({nm: grids[nm] for nm in terrain}, alpha, avoid=avoid, fams=fams, only_bad=args.only_bad, skip=())
+print(f'{src}:')
+for nm in terrain:
+    print(f'  {nm}: uneven joints {b0[nm]} -> {bad_joints(grids[nm])}, {changed.get(nm, 0)} tiles re-picked')
+layers = {nm: (befores[nm], grids[nm]) for nm in terrain}
+if not args.no_fill and 'grass' in grids and {'ground', 'sand'} <= set(tl):
     ground = grab('ground'); g0 = ground.copy()
-    k = fill_under_edges(grid, ground, grab('sand'), tile_alpha(data('tilesheet.png'), threshold=254), covers=[grab(nm) for nm in ('water', 'lakes') if nm in names])
+    k = fill_under_edges(grids['grass'], ground, grab('sand'), tile_alpha(data('tilesheet.png'), threshold=254), covers=[grab(nm) for nm in ('water', 'lakes') if nm in tl])
     print(f'  ground filled under see-through grass edges: {k}')
     if k: layers['ground'] = (g0, ground)
 if args.dry_run or all((a == b).all() for a, b in layers.values()): sys.exit()

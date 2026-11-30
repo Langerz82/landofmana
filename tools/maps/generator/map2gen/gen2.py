@@ -18,7 +18,7 @@ import json, pickle, time, argparse, heapq
 import numpy as np
 from collections import defaultdict, Counter
 from scipy import ndimage
-from octo import tile as otile, clean, octshape, FAM, block, rectify, shore, match_joints, smooth_joints, tile_alpha, fill_under_edges
+from octo import tile as otile, clean, octshape, FAM, block, rectify, shore, match_joints, smooth_joints, smooth_terrain, tile_alpha, fill_under_edges
 from PIL import Image
 from noise import fbm
 from paths import data, cache
@@ -1386,11 +1386,15 @@ for _nm, _a in FULL.items():
 if 'blocking' in FULL:
     log('blocking removed from empty tiles:', int(((FULL['blocking'] != 0) & ~_anyt).sum()))
     FULL['blocking'][~_anyt] = 0
-# grass edges: re-pick each straight run's variants so the edge lines up where tiles meet -- otherwise a run
-# next to a 45-degree step often gets a variant a few pixels off, leaving a notch (octo.smooth_joints)
+# terrain edges (grass, desert sand, dryground2, mud paths, dead grass, canyon, ...): re-pick each straight run's
+# variants so the edge lines up where tiles meet -- otherwise a side piece left at the autotiler's x % 4 / y % 4
+# pick meets the corner, diagonal or next side a few pixels off, leaving a notch (octo.smooth_terrain). Canyon's
+# glow rim round the lava pools was already matched by colour (match_joints), so those runs are left alone.
+_alpha = tile_alpha(data('tilesheet.png'))
+_avoid = {'canyon': ndimage.binary_dilation(FULL['lava'] != 0, np.ones((3, 3), bool))} if 'lava' in FULL else None
+for _nm, _n in smooth_terrain(FULL, _alpha, avoid=_avoid).items():
+    log(f'{_nm} edge tiles re-picked so edges join smoothly:', _n)
 if 'grass' in FULL:
-    _alpha = tile_alpha(data('tilesheet.png'))
-    log('grass edge tiles re-picked so edges join smoothly:', smooth_joints(FULL['grass'], FAM['grass'], _alpha))
     # ground under grass edges, where the sand below would otherwise show between the path and the grass
     if 'ground' in FULL and 'sand' in FULL:
         log('ground filled under see-through grass edges:', fill_under_edges(

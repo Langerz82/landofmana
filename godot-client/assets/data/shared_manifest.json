@@ -1,11 +1,11 @@
 {
- "hash": "d7ada8214783b315ea5fdcb36a77a30c24da435f",
+ "hash": "6de35891840fa7ade49922f33fc5e86917f79137",
  "files": {
   "data/appearance.json": "a9237ad1d4cbfa682cc74ba3da64149ed383bc46",
   "data/craft.json": "ec0566c1983ad8a993343ea0d51fb906a7b635e2",
   "data/itemloot.json": "ec4e9d6a3e339296a1bfaf5cbcf840428d03e6a3",
   "data/items2.json": "c1a66783f638b40f43b3ee28ddcb995750565637",
-  "data/lang.json": "89ed41d5e545a4920e49e09434667275f834d463",
+  "data/lang.json": "271652286874da84cd90c4c01823b30892fd0892",
   "data/missing_sprites.json": "045d1663d9be1b997ee339d32fcbfa4b7093dd65",
   "data/mobs.json": "4d34a9eb1aa7057bd989655ec0cfd51c93ddb996",
   "data/mobs_speech.json": "822a482bb921d9013c18f2b3681cfa237708a968",
@@ -18,17 +18,17 @@
   "data/sprites.json": "9c6dca032fc3ab5854ecc1ea66262f9e5cb4292a",
   "data/staticsheet.json": "cf6287890318501a89ccb1c1f4adfb9933e87503",
   "maps/map0/map0.json": "f32b91e68a2cb71f02a759cc8383e23edf97d693",
-  "maps/map1/map1_0_0.json": "67943f9abcc50ae006b3273bd7f3c00a767e92fb",
-  "maps/map1/map1_1_0.json": "60d4367d854026b57554647683b1e41c0ae666b9",
-  "maps/map1/map1_2_0.json": "65e014ce1f20853611a6cd03c28a71e0a6638c6b",
-  "maps/map1/map1_3_0.json": "c0f524ed6cecf319dfb8eccd434b951f623bb543",
-  "maps/map1/map1_int.json": "9e4daeaaf641272ae1d0a967dc65d74c175ab29f",
-  "maps/map2/map2_0_0.json": "a1f803e5b974ce8de5b72c8010c7005f8b7fa494",
-  "maps/map2/map2_1_0.json": "3fa34eab56cbfe7582428ee2267b981f1540254b",
-  "maps/map2/map2_2_0.json": "c1a09722d6c1e8e9073e2084d42908213b209f7a",
-  "maps/map2/map2_3_0.json": "71e089b7457482f42ed113d2edddce19b0ab67f4",
-  "maps/map2/map2_int.json": "22676c10f49772402c75066f8ed7ad75ee3ed9e2",
-  "maps/map3/map3.json": "e36806c65b0df402385cb27ceeef1c007f056d22",
-  "maps/maplist.json": "a19cd0582df33897b8381c12bd78e20df52dc954"
+  "maps/map1/map1_0_0.json": "1da3f80075f455ba6334766704b8fe9cee4f907d",
+  "maps/map1/map1_1_0.json": "2708a32f95712468cb9eeb16ee7f60dcb9a00e47",
+  "maps/map1/map1_2_0.json": "fc0cc84ad41a974533943fbdf25335ba56442a2f",
+  "maps/map1/map1_3_0.json": "366f51fd83ece5c25993560cd7d38e782e605a1e",
+  "maps/map1/map1_int.json": "485856abf424e630fe8ae1f166abbd7ff2a48fe3",
+  "maps/map2/map2_0_0.json": "46ddf103de814f9ed86107ec00337b7b10bd5dc4",
+  "maps/map2/map2_1_0.json": "103da65c42e56e4fc6c15406bfb4b28a828e299b",
+  "maps/map2/map2_2_0.json": "ce71041b7262a6bc6e5d44b42704a76fc9adc934",
+  "maps/map2/map2_3_0.json": "92c3be1224edb429d0d047eb0379835feb85d6d9",
+  "maps/map2/map2_int.json": "f112db481c04a89e01e75e9fb29b9bb1cbb06f06",
+  "maps/map3/map3.json": "73f19cea679725dfe36fcff760848506f752455b",
+  "maps/maplist.json": "7e771b43e61bef336e30c5194c7cbfc65974e444"
  }
 }

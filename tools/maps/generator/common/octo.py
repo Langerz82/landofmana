@@ -17,6 +17,7 @@ FAM = {
     'dead': block(483),
     'mud': block(489, fill=[[552, 553], [572, 573]]),
     'lsand': block(495),
+    'dsand': block(808),
     'dry2': block(1652),
     'canyon': block(1295),
     # lake set: corners double as diagonals; water fill lives on its own layer
@@ -173,12 +174,12 @@ def tile_alpha(sheet_path, threshold=0):
         return cache[g]
     return alpha
 
-def smooth_joints(out, F, alpha, groups=('T', 'B', 'L', 'R'), only_bad=False, bad=3):
+def smooth_joints(out, F, alpha, groups=('T', 'B', 'L', 'R'), only_bad=False, bad=3, avoid=None):
     """Re-pick the variant of every straight edge tile (F's T/B/L/R pieces) so the terrain's edge lines up where
     tiles meet: dynamic programming along each run, scoring at each joint the pixels where the two tiles' shapes
     differ (alpha XOR), the tiles before and after the run included (corners, diagonals, other edges). Only the
     variant changes, never the kind of piece, so the outline stays the same. With only_bad, only runs with a joint
-    worse than `bad` pixels are changed. Works in place on `out`; returns the number of tiles changed.
+    worse than `bad` pixels are changed. Runs with a cell in `avoid` (a bool mask) are left alone. Works in place on `out`; returns the number of tiles changed.
     Without it, an edge running next to a 45-degree step (a diagonal piece) often gets a variant whose edge sits a
     few pixels off, leaving a visible notch."""
     def seam(a, b, vertical):
@@ -191,6 +192,7 @@ def smooth_joints(out, F, alpha, groups=('T', 'B', 'L', 'R'), only_bad=False, ba
         vertical = g in ('L', 'R')
         o = out if vertical else out.T                         # a view: runs along axis 0
         S = lambda a, b, _v=vertical: seam(a, b, _v)
+        av = None if avoid is None else (avoid if vertical else avoid.T)
         member = np.isin(o, var); K = len(var)
         for x in range(o.shape[1]):
             col = member[:, x]; y = 0
@@ -199,6 +201,7 @@ def smooth_joints(out, F, alpha, groups=('T', 'B', 'L', 'R'), only_bad=False, ba
                 y0 = y
                 while y < o.shape[0] and col[y]: y += 1
                 y1 = y - 1
+                if av is not None and av[y0:y1 + 1, x].any(): continue
                 up = int(o[y0 - 1, x]) if y0 > 0 else 0
                 dn = int(o[y1 + 1, x]) if y1 + 1 < o.shape[0] else 0
                 old = [int(o[i, x]) for i in range(y0, y1 + 1)]
@@ -215,6 +218,29 @@ def smooth_joints(out, F, alpha, groups=('T', 'B', 'L', 'R'), only_bad=False, ba
                 for i, k in enumerate(reversed(seq)):
                     if o[y0 + i, x] != var[k]: o[y0 + i, x] = var[k]; changed += 1
     return changed
+
+
+SMOOTH_SKIP = ("don't remove this layer", 'blocking', 'collision', 'portals', 'plateau')
+
+def smooth_terrain(layers, alpha, avoid=None, fams=None, only_bad=False, skip=SMOOTH_SKIP):
+    """smooth_joints on every terrain layer, for every edge family whose side pieces (T/B/L/R) the layer holds --
+    not just grass: desert sand, dryground2, mud paths, dead grass, canyon, ... all have 4 variants per side, and
+    a run left at the autotiler's x % 4 / y % 4 pick meets corners, diagonals and the next run a few pixels off.
+    layers: {name: 2-D gid array}, changed in place. avoid: {layer name: bool mask} of cells whose runs are left
+    alone (e.g. canyon's glow rim round lava, already matched by colour with match_joints). Returns
+    {layer name: tiles re-picked} for the layers that changed."""
+    fams = FAM if fams is None else fams
+    sides = {nm: np.array(sorted({int(v) for k in ('T', 'B', 'L', 'R') for v in F[k]}))
+             for nm, F in fams.items() if F and max(len(F[k]) for k in ('T', 'B', 'L', 'R')) > 1}
+    done = {}
+    for name, a in layers.items():
+        if name in skip or a is None or not a.any(): continue
+        av = (avoid or {}).get(name)
+        for fam, ids in sides.items():
+            if not np.isin(a, ids).any(): continue
+            n = smooth_joints(a, fams[fam], alpha, only_bad=only_bad, avoid=av)
+            if n: done[name] = done.get(name, 0) + n
+    return done
 
 
 GROUND_FILL = [[15, 16], [35, 36]]          # the ground layer's 2x2 tiling (row y % 2, column x % 2)
