@@ -203,10 +203,32 @@ export class SkillEffect {
     // Scheduler.cancel() is a safe no-op for an already-fired/never-set
     // token, so there's no need for the old "clear any existing interval
     // first" guard either.
+    // FIX (timing): every tick used to be a flat 2000ms and the end check
+    // only ran one tick *after* activeTimer reached duration, so every timed
+    // effect ran ~2s (up to 4s) too long: 10s buffs/DoTs lasted 12s, and
+    // Daze (1s per level) / Thunderclap (0.4s per level) lasted 4s at level
+    // 1. Now a tick lands every 2000ms *or* at the exact end of the
+    // duration, whichever comes first; 'interval' effects still fire only
+    // on full 2s ticks (Venom / Bandaid: 5 ticks over 10s), and 'end' fires
+    // exactly at `duration`.
+    //
+    // PERF: only skills with an 'interval' effect (Venom Strike, Bandaid)
+    // need the 2s ticks. Every other timed skill (buffs, debuffs, freezes,
+    // Vampyrism) used to wake every 2s and find nothing to do; those now
+    // schedule a single timer straight to their end.
     startIntervalTicking() {
+        if (this.tickMs === undefined)
+            this.tickMs = this.effectTypes.some((e) => e.phase === 'interval')
+                ? 2000
+                : Infinity;
+        const delay = Math.max(
+            0,
+            Math.min(this.tickMs, this.duration - this.activeTimer)
+        );
+        this.nextTickDelay = delay;
         this.intervalToken = Scheduler.schedule(
             () => this._tickInterval(),
-            2000
+            delay
         );
     }
 
@@ -223,11 +245,16 @@ export class SkillEffect {
     // firing forever on its own; ending (the `if` branch) simply stops
     // rescheduling.
     _tickInterval() {
+        const elapsed = this.nextTickDelay;
+        this.activeTimer += elapsed;
+        if (this.tickMs === 2000 && elapsed >= 2000)
+            this.applyEffects('interval', {});
+        // An interval tick can end the cast (e.g. its last target died ->
+        // endFor() -> _finish()); don't tick or end it a second time.
+        if (!this.handler.skillEffects.includes(this)) return;
         if (this.activeTimer >= this.duration) {
             this.applyEffects('end', {});
         } else {
-            this.applyEffects('interval', {});
-            this.activeTimer += 2000;
             this.startIntervalTicking();
         }
     }

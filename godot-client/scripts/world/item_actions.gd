@@ -373,6 +373,14 @@ func execute_skill(index: int) -> bool:
 			return false
 		"target":
 			if p.has_target() and p.target is Character:
+				# The server drops a CW_SKILL whose target is out of reach, so
+				# a far cast did nothing but still started the cooldown. Arm
+				# it like an "attack" skill: walk into range and it's sent
+				# (and its cooldown started) with the attack.
+				if not p.can_reach_target():
+					p.attack_skill = index
+					world.make_player_interact_next_to()
+					return false
 				client().send([Types.Messages.CW_SKILL, index, p.target.id])
 			else:
 				world.make_player_interact_next_to()

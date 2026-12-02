@@ -20,6 +20,7 @@ import _ from 'underscore';
 import Player from '../player/player.js';
 import Timer from '../../timer.js';
 import { mobState, G_DEBUG } from '../../constants.js';
+import { effectTotal } from '../character/effectstats.js';
 
 /* global _, Player */
 
@@ -157,7 +158,12 @@ class MobAggro {
         entity.attackingMode = true;
         entity.handleMobHate(player, 1);
         entity.setAiState(mobState.AGGRO);
-        entity.freeze = false;
+        // FIX: was an unconditional `freeze = false`. dealDamage() calls
+        // this on every hit (and DoT ticks aggro too), so a mob frozen by
+        // Daze / Thunderclap was released by the very next hit. Keep it
+        // frozen while a skill effect still holds it (effecttype.js
+        // applyFreezeStacking()).
+        entity.freeze = effectTotal(entity, 'freeze') > 0;
     }
 }
 

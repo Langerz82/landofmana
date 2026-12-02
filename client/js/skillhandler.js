@@ -85,6 +85,17 @@ class SkillActive extends Skill {
             return false;
         } else if (this.data.skillType === 'target') {
             if (player.hasTarget() && player.target instanceof Character) {
+                // FIX: the server drops a CW_SKILL whose target is out of
+                // the caster's reach (skillactionhandler.js canReach()), so
+                // casting at a far target did nothing yet still started the
+                // cooldown here. Arm it like an 'attack' skill instead: walk
+                // into range and it's sent (and its cooldown started via
+                // fire()) with the attack in makePlayerAttack().
+                if (!player.canReachTarget()) {
+                    player.attackSkill = this;
+                    game.makePlayerInteractNextTo();
+                    return false;
+                }
                 if (this.execute_callback) this.execute_callback(self);
                 game.client.sendSkill(this.skillId, player.target.id);
             } else {

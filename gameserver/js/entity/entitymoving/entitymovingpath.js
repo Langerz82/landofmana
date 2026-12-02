@@ -32,6 +32,7 @@ import Timer from '../../timer.js';
 import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../constants.js';
 import { Types } from '../../common.js';
 import Utils from '../../utils.js';
+import { effectTotal } from '../character/effectstats.js';
 
 /* global log, game */
 
@@ -196,7 +197,10 @@ export function installEntityMovingPath(proto) {
 
         this._stopPath();
         this.movement.stop();
-        this.freeze = false;
+        // FIX: was `freeze = false`, which also released a Daze /
+        // Thunderclap freeze whenever the entity was stopped. Only clear it
+        // when no skill effect is holding the entity frozen.
+        this.freeze = effectTotal(this, 'freeze') > 0;
 
         // Always force idle when stopping (unless pathing)
         if (typeof this.idle === 'function') {

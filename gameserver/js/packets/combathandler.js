@@ -164,15 +164,6 @@ class CombatHandler {
             return;
         }
 
-        if (skillId >= 0) {
-            this.ph.skillActionHandler.handleSkill([
-                skillId,
-                targetId,
-                tEntity.x,
-                tEntity.y
-            ]);
-        }
-
         sEntity.setOrientation(orientation);
         sEntity.engage(tEntity);
 
@@ -197,6 +188,24 @@ class CombatHandler {
                 return;
             }
             sEntity.isHarvesting = false;
+        }
+
+        // FIX: a skill armed on an attack (skillId >= 0) used to be applied
+        // above, before setOrientation() and the canReach() gate. A player
+        // who had just walked up to the target was still facing their walk
+        // direction server-side at that point, so handleSkill()'s own
+        // canReach() check failed and the skill was silently dropped while
+        // the attack itself still landed. Apply it here, once the attack's
+        // orientation, range and timing checks have passed (and, since
+        // handleAttack() queues attacks while moving, after the move ends) -
+        // still before the attack's own damage, so the skill applies first.
+        if (skillId >= 0) {
+            this.ph.skillActionHandler.handleSkill([
+                skillId,
+                targetId,
+                tEntity.x,
+                tEntity.y
+            ]);
         }
 
         sEntity.isBlocking = false;

@@ -35,7 +35,7 @@
     "skillType":"target",
     "recharge":30,
     "iconOffset": [0,12],
-    "detail": "Daze [l] - Dazes the target for [dpl]% seconds.",
+    "detail": "Daze [l] - Dazes the target for 1 second per level.",
     "targetType": "enemy",
     "durationPL": 1,
     "effects": [["target", "start", "freeze", 1, 0], ["target", "end", "freeze", 0, 0]]

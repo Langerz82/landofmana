@@ -32,16 +32,15 @@ export function installGameInteractionCombat(proto) {
             case 'attack_ok': {
                 // An armed hit-based skill executes with this attack (see
                 // SkillActive.execute()/fire() in skillhandler.js).
-                // The skill packet (CW_SKILL) goes to the server before the
-                // attack packet, so the skill is applied first and the attack
-                // itself carries no skill (-1).
+                // The skill rides on the attack packet: a separate CW_SKILL
+                // sent right after walking in was range-checked before the
+                // server had the player's final position/facing and was
+                // dropped. The server applies it once the attack passes its
+                // own checks, before the attack's damage.
                 const skill = p.attackSkill;
-                if (skill) {
-                    p.attackSkill = null;
-                    this.client.sendSkill(skill.skillId, p.target.id);
-                    if (skill.fire) skill.fire();
-                }
-                this.client.sendAttack(p, p.target, -1);
+                p.attackSkill = null;
+                this.client.sendAttack(p, p.target, skill ? skill.skillId : -1);
+                if (skill && skill.fire) skill.fire();
 
                 this.audioManager.playSound(
                     'hit' + Math.floor(Math.random() * 2 + 1)
