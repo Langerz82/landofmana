@@ -163,7 +163,24 @@ class SkillPage extends TabPage {
         this.skills = [];
         this.selectedSkill = null;
         this.jqSkillDetail = $('#skillDetail');
+        this.buildSlots();
         const self = this;
+    }
+
+    // One `#skill<i>` slot per skill in skills2.json, built here instead of
+    // hard-coded in index.html/debug.html, so adding a skill to the data
+    // file is enough. Skill (above) and gamepad.js look slots up by id.
+    buildSlots() {
+        const jqList = $('#skillList');
+        for (let i = 0; i < SkillData.Data.length; ++i) {
+            if ($('#skill' + i).length) continue;
+            jqList.append(
+                $('<div>', { id: 'skill' + i }).append(
+                    $('<div>', { class: 'skillbody' }),
+                    $('<div>', { class: 'skillcd' })
+                )
+            );
+        }
     }
 
     setSkills(skillExps) {

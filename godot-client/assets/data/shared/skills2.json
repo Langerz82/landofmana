@@ -79,5 +79,77 @@
     "targetType": "self",
     "duration": 10,
     "effects": [["self", "onhit", "lifesteal", 0.2, 0.05], ["self", "end", "lifesteal", 0, 0]]
+},
+{
+    "name":"Venom Strike",
+    "skillType":"target",
+    "recharge": 20,
+    "iconOffset": [13,4],
+    "detail": "Venom Strike [l] - Poisons the target for 20 damage every 2 seconds for 10 seconds, plus 10 per level after 1.",
+    "targetType": "enemy",
+    "duration": 10,
+    "effects": [["target", "interval", "hp", -20, -10], ["target", "end", "hp", 0, 0]]
+},
+{
+    "name":"Frost Nova",
+    "skillType":"target",
+    "recharge": 30,
+    "iconOffset": [4,2],
+    "detail": "Frost Nova [l] - Slows the target and enemies near it by 30%, plus 5% per level after 1, for 6 seconds.",
+    "targetType": "enemy_aoe",
+    "aoe": 2,
+    "duration": 6,
+    "effects": [["target", "start", "slow", 0.3, 0.05], ["target", "end", "slow", 0, 0]]
+},
+{
+    "name":"Weaken",
+    "skillType":"target",
+    "recharge": 30,
+    "iconOffset": [3,11],
+    "detail": "Weaken [l] - Lowers the target's attack by 10%, plus 2% per level after 1, for 10 seconds.",
+    "targetType": "enemy",
+    "duration": 10,
+    "effects": [["target", "start", "attack", -0.1, -0.02], ["target", "end", "attack", 0, 0]]
+},
+{
+    "name":"Sunder Armor",
+    "skillType":"target",
+    "recharge": 30,
+    "iconOffset": [11,12],
+    "detail": "Sunder Armor [l] - Lowers the target's defense by 10%, plus 3% per level after 1, for 10 seconds.",
+    "targetType": "enemy",
+    "duration": 10,
+    "effects": [["target", "start", "defense", -0.1, -0.03], ["target", "end", "defense", 0, 0]]
+},
+{
+    "name":"War Cry",
+    "skillType":"self",
+    "recharge": 45,
+    "iconOffset": [14,5],
+    "detail": "War Cry [l] - Boosts your attack and defense by 3, plus 1 per level after 1, for 15 seconds.",
+    "targetType": "self",
+    "duration": 15,
+    "effects": [["self", "start", "attack", 3, 1], ["self", "start", "defense", 3, 1], ["self", "end", "attack", 0, 0], ["self", "end", "defense", 0, 0]]
+},
+{
+    "name":"Reckless Fury",
+    "skillType":"self",
+    "recharge": 40,
+    "iconOffset": [0,7],
+    "detail": "Reckless Fury [l] - Boosts your attack by 10, plus 4 per level after 1, but lowers your defense by 5, plus 1 per level after 1, for 10 seconds.",
+    "targetType": "self",
+    "duration": 10,
+    "effects": [["self", "start", "attack", 10, 4], ["self", "start", "defense", -5, -1], ["self", "end", "attack", 0, 0], ["self", "end", "defense", 0, 0]]
+},
+{
+    "name":"Thunderclap",
+    "skillType":"target",
+    "recharge": 45,
+    "iconOffset": [13,0],
+    "detail": "Thunderclap [l] - Stuns the target and enemies near it. Lasts longer at higher levels.",
+    "targetType": "enemy_aoe",
+    "aoe": 2,
+    "durationPL": 0.4,
+    "effects": [["target", "start", "freeze", 1, 0], ["target", "end", "freeze", 0, 0]]
 }
 ]
