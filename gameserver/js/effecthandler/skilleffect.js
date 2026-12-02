@@ -129,7 +129,7 @@ export class SkillEffect {
             const affects = effect.isTarget
                 ? this.targets.includes(entity)
                 : this.source === entity;
-            if (affects) effect.apply(this, entity, 'end', 0);
+            if (affects) effect.apply(this, entity, 'end', {});
         }
         entity.activeEffects.splice(entity.activeEffects.indexOf(this), 1);
         this.applied.delete(entity);
@@ -192,7 +192,7 @@ export class SkillEffect {
             (t) => !!t
         );
         for (const e of this.affectedEntities()) this.attach(e);
-        this.applyEffects('start', 0);
+        this.applyEffects('start', {});
     }
 
     // PERF: was registering with a dedicated per-file setInterval (a second,
@@ -224,9 +224,9 @@ export class SkillEffect {
     // rescheduling.
     _tickInterval() {
         if (this.activeTimer >= this.duration) {
-            this.applyEffects('end', 0);
+            this.applyEffects('end', {});
         } else {
-            this.applyEffects('interval', 0);
+            this.applyEffects('interval', {});
             this.activeTimer += 2000;
             this.startIntervalTicking();
         }
@@ -235,20 +235,20 @@ export class SkillEffect {
     // Only acts on entities this cast is active on (attach()ed in apply()
     // and not ended there since), so a target it was ended on by endFor()
     // doesn't get its later interval / end phases.
-    applyEffect(effect, target, phase, damage) {
+    applyEffect(effect, target, phase, object) {
         if (!this.isActiveOn(target)) return;
-        effect.apply(this, target, phase, damage);
+        effect.apply(this, target, phase, object);
     }
 
-    applyEffects(phase, damage) {
+    applyEffects(phase, object) {
         for (const effect of this.effectTypes) {
             if (effect.phase === phase) {
                 if (effect.isTarget) {
                     for (const target of this.targets) {
-                        this.applyEffect(effect, target, phase, damage);
+                        this.applyEffect(effect, target, phase, object);
                     }
                 } else {
-                    this.applyEffect(effect, this.source, phase, damage);
+                    this.applyEffect(effect, this.source, phase, object);
                 }
             }
         }
@@ -292,20 +292,26 @@ export class SkillEffect {
     // original FIX comment here intended), just scoped correctly to `this`
     // effect instead of every effect on every target.
     endEffects() {
-        this.applyEffects('end', 0);
+        this.applyEffects('end', {});
     }
 
-    onInterval(phase, damage) {
-        if (this.duration != 0) return;
+    onInterval(phase, object) {
+        // Timed skills (duration > 0, e.g. Vampyrism) still react to the hit
+        // phases (beforehit/onhit/afterhit) while they're active, but they end
+        // on their timer, so they skip the countTotal per-hit logic below.
+        if (this.duration != 0) {
+            this.applyEffects(phase, object);
+            return;
+        }
 
-        this.applyEffects(phase, damage);
+        this.applyEffects(phase, object);
 
         if (
             phase === 'afterhit' &&
             this.countTotal > 0 &&
             this.count === this.countTotal
         ) {
-            this.applyEffects('end', 0);
+            this.applyEffects('end', {});
             //this.isActive = false;
             this.count = 0;
             return;

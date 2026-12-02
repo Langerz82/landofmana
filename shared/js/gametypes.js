@@ -387,14 +387,21 @@ Types.getWeaponLevel = (exp) => {
     return 50;
 };
 
+// Skills (logging, mining and the skill-dialog abilities) cap at this level.
+// Keep in sync with PlayerData.SKILL_MAX_LEVEL in
+// godot-client/scripts/world/player_data.gd.
+Types.skillMaxLevel = 10;
+
+// Was `i < 10` ... `return 20`, so a skill went 1-9 and then jumped
+// straight to 20 once XP passed skillExp[9]. Now tops out at skillMaxLevel.
 Types.getSkillLevel = (exp, level = 1) => {
     if (typeof exp === 'undefined' || exp == 0) return 1;
-    for (let i = level; i < 10; i++) {
+    for (let i = level; i < Types.skillMaxLevel; i++) {
         if (exp < Types.skillExp[i]) {
             return i;
         }
     }
-    return 20;
+    return Types.skillMaxLevel;
 };
 
 Types.isPlayer = (kind) => kind === 1 || kind === 222;

@@ -201,7 +201,9 @@ class StatPage extends TabPage {
         xp = p.stats.exp.logging || 0;
         lvl = Types.getSkillLevel(xp);
         fnXP = Types.skillExp;
-        ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
+        // At the skill level cap there's no next level to progress toward.
+        if (lvl >= Types.skillMaxLevel) ratio = 1;
+        else ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
         ratioFmt = Utils.Percent(ratio);
         this.jqCharacterLevelLogging.text(
             'Logging Level\t\t' + lvl + '\t' + ratioFmt
@@ -210,7 +212,9 @@ class StatPage extends TabPage {
         xp = p.stats.exp.mining || 0;
         lvl = Types.getSkillLevel(xp);
         fnXP = Types.skillExp;
-        ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
+        // At the skill level cap there's no next level to progress toward.
+        if (lvl >= Types.skillMaxLevel) ratio = 1;
+        else ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
         ratioFmt = Utils.Percent(ratio);
         this.jqCharacterLevelMining.text(
             'Mining Level\t\t' + lvl + '\t' + ratioFmt

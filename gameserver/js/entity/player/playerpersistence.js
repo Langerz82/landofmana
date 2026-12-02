@@ -207,6 +207,10 @@ class PlayerPersistence {
             for (let i = 0; i < SkillData.Skills.length; ++i)
                 db_player.skills[i] = 0;
         }
+        // Existing saves only hold the skills that existed when they were
+        // made -- give any newer skills (e.g. Vampyrism) a starting XP of 0.
+        for (let i = db_player.skills.length; i < SkillData.Skills.length; ++i)
+            db_player.skills[i] = 0;
         entity.skillHandler.setSkills(entity, db_player.skills);
     }
 

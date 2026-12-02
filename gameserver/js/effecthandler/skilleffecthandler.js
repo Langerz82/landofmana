@@ -32,10 +32,11 @@ export class SkillEffectHandler {
       }*/
     }
 
-    interval(phase, damage) {
-        damage = damage || 0;
+    interval(phase, object) {
+        object = object || {};
+        object.damage = object.damage || 0;
         for (const skillEffect of this.entity.activeEffects)
-            skillEffect.onInterval(phase, damage);
+            skillEffect.onInterval(phase, object);
     }
 
     cast(skillId, target, x, y) {

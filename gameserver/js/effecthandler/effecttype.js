@@ -26,19 +26,27 @@ import { effectTotal } from '../entity/character/effectstats.js';
 // @isTarget false Self, true Target.
 // @phase 0 start, 1 end, 2 interval, 3 beforehit, 4 onhit, 5 afterhit.
 // @stat
-// @modValue Fixed value adjustment per Level, if less than 1 its a % of val2.
+// @modValue Value applied at skill level 1.
+// @modValuePL Value added for each level above 1 (optional). Total at level L:
+//   modValue + modValuePL * (L - 1). If omitted it defaults to modValue, which
+//   gives the old "modValue * level" behaviour. If both are between -1 and 1
+//   (exclusive) the total is a % of the stat instead of a flat amount.
 
 export class EffectType {
-    constructor(isTarget, phase, stat, modValue) {
+    constructor(isTarget, phase, stat, modValue, modValuePL) {
         this.entity = null;
         this.isTarget = isTarget;
         this.phase = phase;
         this.stat = stat;
         this.modValue = parseFloat(modValue) || 0;
+        this.modValuePL =
+            modValuePL === undefined || modValuePL === null
+                ? this.modValue
+                : parseFloat(modValuePL) || 0;
         this.active = false;
     }
 
-    apply(skillEffect, target, phase, damage) {
+    apply(skillEffect, target, phase, object) {
         // FIX: was an unconditional `if (target.isDead) return;`, with no
         // exception for `phase === 'end'`. Character.die() (character.js)
         // sets `isDead = true` *before* calling `endEffects()`, which walks
@@ -116,7 +124,14 @@ export class EffectType {
                 // value instead of an always-0 placeholder. Flat per-level damage
                 // effects (modValue >= 1, e.g. the two currently-defined "damage"
                 // skills) are unaffected -- that branch never reads `stat` at all.
-                val1 = val2 = damage;
+                val1 = val2 = (object && object.damage) || 0;
+                break;
+            case 'lifesteal':
+                // % of the hit's damage (object.damage, passed in on the
+                // 'onhit' phase from combathandler.js) is returned to the
+                // target as HP. statmax 0 = no cap from the damage itself.
+                val1 = val2 = (object && object.damage) || 0;
+                statmax = 0;
                 break;
             default:
                 runModDiff = false;
@@ -160,6 +175,9 @@ export class EffectType {
                 break;
             case 'ep':
                 target.modEp(this.diff);
+                break;
+            case 'lifesteal':
+                if (phase !== 'end' && this.diff > 0) target.modHp(this.diff);
                 break;
             // FIX: "attack"/"defense"/"damage" used to do a flat
             // `target.stats.mod.<stat> = this.diff` here -- a straight
@@ -279,8 +297,11 @@ export class EffectType {
     }
 
     getModDiff(skillEffect, stat, statmod, statmax) {
-        let diff = this.modValue * skillEffect.level;
-        if (this.modValue < 1) {
+        const extraLevels = Math.max(0, (Number(skillEffect.level) || 1) - 1);
+        let diff = this.modValue + this.modValuePL * extraLevels;
+        const isPercent =
+            Math.abs(this.modValue) < 1 && Math.abs(this.modValuePL) < 1;
+        if (isPercent) {
             if (statmax > 0) diff = Math.round(diff * statmax);
             else diff = Math.round(diff * stat);
         } else {

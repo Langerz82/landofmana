@@ -4,31 +4,31 @@
     "skillType":"self",
     "recharge": 30,
     "iconOffset": [1,7],
-    "detail": "Beserker [l] - Boosts your attack by 2xlevel for 10 seconds,",
+    "detail": "Beserker [l] - Boosts your attack by 5, plus 2 per level after 1, for 10 seconds.",
     "targetType": "self",
     "duration": 10,
-    "effects": [["self", "start", "attack", 2], ["self", "end", "attack", 0]]
+    "effects": [["self", "start", "attack", 5, 2], ["self", "end", "attack", 0, 0]]
 },
 {
     "name":"Explosive Attack",
     "skillType":"attack",
     "recharge":10,
     "iconOffset": [3,12],
-    "detail": "Explosive Attack [l] - Area of Effect up to 50 damage per level",
+    "detail": "Explosive Attack [l] - Area of Effect attack with +20 damage, plus 10 per level after 1.",
     "targetType": "enemy_aoe",
     "countTotal": 1,
     "aoe": 3,
-    "effects": [["self", "start", "damage", 10], ["self", "end", "damage", 0]]
+    "effects": [["self", "start", "damage", 20, 10], ["self", "end", "damage", 0, 0]]
 },
 {
     "name":"Deadly Attack",
     "skillType":"attack",
     "recharge":10,
     "iconOffset": [4,7],
-    "detail": "Deadly Attack [l] - Does an attack of up to 250 damage per level.",
+    "detail": "Deadly Attack [l] - Does an attack with +100 damage, plus 50 per level after 1.",
     "targetType": "enemy",
     "countTotal": 1,
-    "effects": [["self", "start", "damage", 50], ["self", "end", "damage", 0]]
+    "effects": [["self", "start", "damage", 100, 50], ["self", "end", "damage", 0, 0]]
 },
 {
     "name":"Daze",
@@ -38,36 +38,46 @@
     "detail": "Daze [l] - Dazes the target for [dpl]% seconds.",
     "targetType": "enemy",
     "durationPL": 1,
-    "effects": [["target", "start", "freeze", 1],["target", "end", "freeze", 0]]
+    "effects": [["target", "start", "freeze", 1, 0], ["target", "end", "freeze", 0, 0]]
 },
 {
     "name":"Shield",
     "skillType":"self",
     "recharge": 30,
     "iconOffset": [9,0],
-    "detail": "Shied [l] - Boosts your defense by 2xlevel for 10 seconds.",
+    "detail": "Shield [l] - Boosts your defense by 5, plus 2 per level after 1, for 10 seconds.",
     "targetType": "self",
     "duration": 10,
-    "effects": [["self", "start", "defense", 2], ["self", "end", "defense", 0]]
+    "effects": [["self", "start", "defense", 5, 2], ["self", "end", "defense", 0, 0]]
 },
 {
     "name":"Bandaid",
     "skillType":"self",
     "recharge": 30,
     "iconOffset": [11,4],
-    "detail": "Bandaid [l] - Heals players 10hp per level per interval for 10 seconds.",
+    "detail": "Bandaid [l] - Heals 20hp every interval for 10 seconds, plus 10hp per level after 1.",
     "targetType": "self",
     "duration": 10,
-    "effects": [["self", "interval", "hp", 20], ["self", "end", "hp", 0]]
+    "effects": [["self", "interval", "hp", 20, 10], ["self", "end", "hp", 0, 0]]
 },
 {
     "name":"Healing",
     "skillType":"self",
     "recharge": 30,
     "iconOffset": [6,5],
-    "detail": "Healing [l] - Heals players 7.5% per level.",
+    "detail": "Healing [l] - Heals 10% of max HP, plus 5% per level after 1.",
     "targetType": "self",
     "duration": 1,
-    "effects": [["self", "start", "hp", 0.075], ["self", "end", "hp", 0]]
+    "effects": [["self", "start", "hp", 0.1, 0.05], ["self", "end", "hp", 0, 0]]
+},
+{
+    "name":"Vampyrism",
+    "skillType":"self",
+    "recharge": 60,
+    "iconOffset": [7,8],
+    "detail": "Vampyrism [l] - For 10 seconds, 20% of your attack damage heals you, plus 5% per level after 1.",
+    "targetType": "self",
+    "duration": 10,
+    "effects": [["self", "onhit", "lifesteal", 0.2, 0.05], ["self", "end", "lifesteal", 0, 0]]
 }
 ]

@@ -248,15 +248,20 @@ static func skill_exp_table() -> Array:
 	return out
 
 
+## Skills cap at this level. Keep in sync with Types.skillMaxLevel in
+## shared/js/gametypes.js.
+const SKILL_MAX_LEVEL := 10
+
+
 ## Types.getSkillLevel(exp)
 static func skill_level(xp: int) -> int:
 	if xp == 0:
 		return 1
 	var t := skill_exp_table()
-	for i in range(1, 10):
+	for i in range(1, SKILL_MAX_LEVEL):
 		if xp < t[i]:
 			return i
-	return 20
+	return SKILL_MAX_LEVEL
 
 
 func set_skill_exp(index: int, xp: int) -> void:

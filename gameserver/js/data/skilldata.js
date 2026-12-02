@@ -27,7 +27,13 @@ const getSkillEffects = function (data) {
     const effects = [];
     for (const rec of data) {
         effects.push(
-            new EffectType(rec[0] === 'target', rec[1], rec[2], rec[3])
+            new EffectType(
+                rec[0] === 'target',
+                rec[1],
+                rec[2],
+                rec[3],
+                rec[4]
+            )
         );
     }
     return effects;

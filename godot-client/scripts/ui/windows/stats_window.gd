@@ -99,7 +99,9 @@ func _refresh_contents() -> void:
 	for w in ["logging", "mining"]:
 		var sx := int(xp.get(w, 0))
 		var sl := PlayerData.skill_level(sx)
-		rows_l.append(["%s Level" % w.capitalize(), sl, _ratio(sx, sl, skill_tab)])
+		# At the skill level cap there's no next level to progress toward.
+		var sr := "100%" if sl >= PlayerData.SKILL_MAX_LEVEL else _ratio(sx, sl, skill_tab)
+		rows_l.append(["%s Level" % w.capitalize(), sl, sr])
 	_fill_grid(_levels, rows_l)
 	for c in _stats_box.get_children():
 		_stats_box.remove_child(c)

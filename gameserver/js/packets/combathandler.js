@@ -210,12 +210,15 @@ class CombatHandler {
         };
 
         if (sEntity.effectHandler) {
-            sEntity.effectHandler.interval('beforehit', 0);
+            sEntity.effectHandler.interval('beforehit', {});
         }
         const damageObj = this.calcDamage(sEntity, tEntity, null, 0); // no skill
 
         if (sEntity.effectHandler) {
-            sEntity.effectHandler.interval('onhit', damageObj.damage);
+            const object = {
+                "damage": damageObj.damage
+            };
+            sEntity.effectHandler.interval('onhit', object);
             for (const skillEffect of sEntity.activeEffects) {
                 const data = skillEffect.data;
                 if (
@@ -234,7 +237,7 @@ class CombatHandler {
 
 
         if (sEntity.effectHandler) {
-            sEntity.effectHandler.interval('afterhit', 0);
+            sEntity.effectHandler.interval('afterhit', {});
         }
     }
 
