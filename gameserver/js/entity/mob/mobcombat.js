@@ -18,6 +18,17 @@
 
 import Utils from '../../utils.js';
 
+// BALANCE: overall mob difficulty knobs, applied on top of the formulas
+// below. Raised when the skill roster grew from 8 to 15 (debuffs like
+// Weaken/Sunder Armor, crowd control, Reckless Fury, ...) so fights don't
+// get easier just because players have more tools. 1.0 = the old balance.
+//   MOB_DAMAGE_MULT  - scales a mob's raw hit before the player's defense.
+//   MOB_DEFENSE_MULT - scales how much of a player's hit a mob absorbs.
+// Damage is attacker damage minus defender defense (formulas.js dmg()), so
+// these move the net result by more than their face value.
+export const MOB_DAMAGE_MULT = 1.15;
+export const MOB_DEFENSE_MULT = 1.2;
+
 class MobCombat {
     constructor(entity) {
         this.entity = entity;
@@ -56,15 +67,17 @@ class MobCombat {
         const entity = this.entity;
         const attack = entity.stats.attack + entity.stats.mod.attack;
         const base =
-            10 + entity.level * 6.5 + attack * 2.75 + entity.stats.mod.damage;
+            (10 + entity.level * 6.5 + attack * 2.75 + entity.stats.mod.damage) *
+            MOB_DAMAGE_MULT;
         return Utils.randomRangeInt(~~(base * 0.9), ~~(base * 1.1));
     }
 
-    // Absorbs roughly 35-45% of a same-level player's hit.
+    // Absorbs roughly 35-45% of a same-level player's hit at
+    // MOB_DEFENSE_MULT 1.0 (about 42-54% at 1.2).
     baseDamageDef() {
         const entity = this.entity;
         const defense = entity.stats.defense + entity.stats.mod.defense;
-        return ~~(entity.level + (defense * 5) / 3);
+        return ~~((entity.level + (defense * 5) / 3) * MOB_DEFENSE_MULT);
     }
 
     // Split out of entity/mob.js -- dropGold/getXP are combat-outcome
