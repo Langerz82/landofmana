@@ -11,8 +11,8 @@
     "bison": "^1.1.1",
     "log": "^6.3.1",
     "sanitizer": "^0.1.3",
-    "socket.io": "^4.4.1",
-    "socket.io-client": "^4.7.2",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
     "underscore": "^1.13.7",
     "zod": "^4.4.3"
   },
@@ -24,5 +24,8 @@
     "url": "-"
   },
   "author": "Joshua Langley",
-  "license": "GPL-3.0-only"
+  "license": "GPL-3.0-only",
+  "overrides": {
+    "ws": "^8.23.1"
+  }
 }
