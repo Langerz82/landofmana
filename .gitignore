@@ -28,3 +28,4 @@ userserver/shared
 ./*.bat
 
 godot-client/.godot
+shared.zip
