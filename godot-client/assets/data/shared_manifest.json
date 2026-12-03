@@ -1,11 +1,11 @@
 {
- "hash": "05dc2827aa99a6fde1c64214ec2036e0b1836ec0",
+ "hash": "ddeb10e5b9e963ec97e34f3c59b1b5c4b1122cef",
  "files": {
   "data/appearance.json": "a9237ad1d4cbfa682cc74ba3da64149ed383bc46",
   "data/craft.json": "ec0566c1983ad8a993343ea0d51fb906a7b635e2",
   "data/itemloot.json": "ec4e9d6a3e339296a1bfaf5cbcf840428d03e6a3",
   "data/items2.json": "c1a66783f638b40f43b3ee28ddcb995750565637",
-  "data/lang.json": "271652286874da84cd90c4c01823b30892fd0892",
+  "data/lang.json": "ab4a3b44d41d8e1ba2dd0e20f5c252988d68aed7",
   "data/missing_sprites.json": "045d1663d9be1b997ee339d32fcbfa4b7093dd65",
   "data/mobs.json": "4d34a9eb1aa7057bd989655ec0cfd51c93ddb996",
   "data/mobs_speech.json": "822a482bb921d9013c18f2b3681cfa237708a968",
@@ -13,7 +13,7 @@
   "data/npcs.json": "493fde0584639b86e3533969bdcd18a664e81c00",
   "data/products.json": "18c4e2862171c6bf5cdbae00542b78be7175cfcf",
   "data/quests.json": "61206b927ea5569468c1a0e1ee3a39d36aebc057",
-  "data/skills2.json": "6b94f9b5e964ba2f9360332bd0e036ce85166846",
+  "data/skills2.json": "80f6f2050a02ef06d52e967bc056f7ec0e79b955",
   "data/sprites.json": "9c6dca032fc3ab5854ecc1ea66262f9e5cb4292a",
   "data/staticsheet.json": "cf6287890318501a89ccb1c1f4adfb9933e87503",
   "maps/map0/map0.json": "f32b91e68a2cb71f02a759cc8383e23edf97d693",
