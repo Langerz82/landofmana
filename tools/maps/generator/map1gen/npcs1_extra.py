@@ -548,10 +548,10 @@ def fmt_quest(q):
 def fmt_dialogue(stages):
     out = ['[']
     for si, st in enumerate(stages):
-        out.append('        [')
-        out.append(',\n'.join(f'          [{sp}, {json.dumps(t, ensure_ascii=False)}]' for sp, t in st))
-        out.append('        ]' + (',' if si < len(stages) - 1 else ''))
-    out.append('      ]')
+        out.append('\t\t\t\t[')
+        out.append(',\n'.join(f'\t\t\t\t\t[{sp}, {json.dumps(t, ensure_ascii=False)}]' for sp, t in st))
+        out.append('\t\t\t\t]' + (',' if si < len(stages) - 1 else ''))
+    out.append('\t\t\t]')
     return '\n'.join(out)
 
 
@@ -568,7 +568,7 @@ for key, add in (('QUESTS', {k: fmt_dialogue(add_player_name(new_dialogue[k])).r
     en = [m for m in root if m[0] == 'EN'][0]
     mem, _ = members(lt, lt.index('{', en[1] + 4))
     k_, a_, b_ = [m for m in mem if m[0] == key][0]
-    lt = rewrite(lt, lt.index('{', a_ + len(key) + 2), drop, add, '      ', eol_l)
+    lt = rewrite(lt, lt.index('{', a_ + len(key) + 2), drop, add, '\t\t\t', eol_l)
 json.loads(lt)
 # the map's entity.json: this script's records from last time replaced, in full-map pixels
 ours = [dict(e, x=e['x'] + md.part[nm]['wx'] * 16, y=e['y'] + md.part[nm]['wy'] * 16)

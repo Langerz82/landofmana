@@ -22,6 +22,15 @@
 import SkillData from '../data/skilldata.js';
 import { G_DEBUG } from '../constants.js';
 import Scheduler from '../scheduler.js';
+import Messages from '../message.js';
+
+// Tell everyone who can see `entity` which timed skill effects are on it now
+// (WC_SKILLEFFECTS), so clients can show icons / tints / auras for them.
+const notifyEffects = function (entity) {
+    const entities = entity && entity.map && entity.map.entities;
+    if (!entities || !entities.sendNeighbours) return;
+    entities.sendNeighbours(entity, new Messages.SkillEffects(entity));
+};
 
 /* global SkillData */
 
@@ -114,7 +123,7 @@ export class SkillEffect {
         if (!entity.activeEffects) return;
         for (const other of entity.activeEffects.slice()) {
             if (other !== this && other.skillId === this.skillId)
-                other.endFor(entity);
+                other.endFor(entity, true); // apply() announces the new list
         }
         if (!entity.activeEffects.includes(this))
             entity.activeEffects.push(this);
@@ -122,7 +131,7 @@ export class SkillEffect {
 
     // End this cast on `entity` only (it died / left, or the same skill was
     // recast on it); the cast carries on for its other targets.
-    endFor(entity) {
+    endFor(entity, silent) {
         if (!this.isActiveOn(entity)) return;
         for (const effect of this.effectTypes) {
             if (effect.phase !== 'end') continue;
@@ -134,6 +143,7 @@ export class SkillEffect {
         entity.activeEffects.splice(entity.activeEffects.indexOf(this), 1);
         this.applied.delete(entity);
         this.targets = this.targets.filter((t) => t !== entity);
+        if (!silent && this.duration > 0) notifyEffects(entity);
         if (!this.affectedEntities().some((e) => this.isActiveOn(e)))
             this._finish();
     }
@@ -191,8 +201,22 @@ export class SkillEffect {
         this.targets = this.getTargets(target, targetX, targetY).filter(
             (t) => !!t
         );
+        this.startedAt = Date.now();
         for (const e of this.affectedEntities()) this.attach(e);
         this.applyEffects('start', {});
+
+        // Particle burst on the targets (the caster for self skills), then
+        // the new effect lists of everything this cast now acts on.
+        const hit = this.targetType === 'self' ? [this.source] : this.targets;
+        const entities = this.source.map && this.source.map.entities;
+        if (entities && entities.sendNeighbours)
+            entities.sendNeighbours(
+                this.source,
+                new Messages.SkillCast(this.source, this.skillId, hit)
+            );
+        if (this.duration > 0)
+            for (const e of this.affectedEntities())
+                if (this.isActiveOn(e)) notifyEffects(e);
     }
 
     // PERF: was registering with a dedicated per-file setInterval (a second,
@@ -281,10 +305,15 @@ export class SkillEffect {
         }
 
         if (phase === 'end') {
+            const ended = [];
             for (const e of this.affectedEntities()) {
                 const index = e.activeEffects ? e.activeEffects.indexOf(this) : -1;
-                if (index >= 0) e.activeEffects.splice(index, 1);
+                if (index >= 0) {
+                    e.activeEffects.splice(index, 1);
+                    ended.push(e);
+                }
             }
+            if (this.duration > 0) for (const e of ended) notifyEffects(e);
             this.applied.clear();
             // PERF: _finish() cancels any pending reschedule now that this
             // effect is done -- a harmless no-op if none is pending (e.g. a

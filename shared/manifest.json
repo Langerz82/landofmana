@@ -1,5 +1,5 @@
 {
- "hash": "05dc2827aa99a6fde1c64214ec2036e0b1836ec0",
+ "hash": "6f0f72d386587fdb0d5d208c43c05db8470a4525",
  "files": {
   "data/appearance.json": "a9237ad1d4cbfa682cc74ba3da64149ed383bc46",
   "data/craft.json": "ec0566c1983ad8a993343ea0d51fb906a7b635e2",
@@ -13,7 +13,7 @@
   "data/npcs.json": "493fde0584639b86e3533969bdcd18a664e81c00",
   "data/products.json": "18c4e2862171c6bf5cdbae00542b78be7175cfcf",
   "data/quests.json": "61206b927ea5569468c1a0e1ee3a39d36aebc057",
-  "data/skills2.json": "6b94f9b5e964ba2f9360332bd0e036ce85166846",
+  "data/skills2.json": "80f6f2050a02ef06d52e967bc056f7ec0e79b955",
   "data/sprites.json": "9c6dca032fc3ab5854ecc1ea66262f9e5cb4292a",
   "data/staticsheet.json": "cf6287890318501a89ccb1c1f4adfb9933e87503",
   "maps/map0/map0.json": "f32b91e68a2cb71f02a759cc8383e23edf97d693",

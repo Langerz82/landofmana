@@ -478,7 +478,9 @@ class World {
         }
 
         //attacker, hpMod, epMod, crit, effects
-        entity.onDamage(attacker, hpMod, epMod, crit, effects);
+        // isAttack: a weapon / mob attack (not a DoT tick or trap), so
+        // clients can draw it -- e.g. an arrow for a bow (Messages.Damage).
+        entity.onDamage(attacker, hpMod, epMod, crit, effects, true);
     }
 
     onPlayerConnect(callback) {

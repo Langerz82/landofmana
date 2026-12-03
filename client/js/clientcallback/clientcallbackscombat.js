@@ -39,9 +39,23 @@ export function installClientCallbacksCombat(proto) {
             epMod = Number(data[6]),
             ep = Number(data[7]),
             epMax = Number(data[8]),
-            crit = data[9] === 1;
+            crit = data[9] === 1,
+            // 1 = a weapon attack (not a DoT tick / trap)
+            isAttack = Number(data[10]) === 1;
 
         if (!sEntity || !tEntity) return;
+
+        // Another player's bow attack: draw its arrow (ours was drawn when we
+        // attacked, gameinteractioncombat.js).
+        if (
+            isAttack &&
+            sEntity !== game.player &&
+            sEntity.shootsArrows &&
+            sEntity.shootsArrows() &&
+            game.renderer &&
+            game.renderer.skillFx
+        )
+            game.renderer.skillFx.shootArrow(sEntity, tEntity);
 
         this.client.change_points_callback([
             tEntity.id,
@@ -54,10 +68,20 @@ export function installClientCallbacksCombat(proto) {
             crit
         ]);
 
-        if (hpMod < 0) {
-            if (sEntity !== game.player) {
-                sEntity.hit(orientation);
-            }
+        // Another character attacked: it turns to its target and swings /
+        // draws. data[10] says whether this was an attack; it used to be
+        // guessed from hpMod < 0, so misses showed no swing (a bow user stood
+        // still while its arrow flew) and DoT ticks made the caster swing
+        // every 2 seconds. Older servers don't send data[10]: keep the old
+        // guess for them.
+        const attacked = data.length > 10 ? isAttack : hpMod < 0;
+        if (attacked && sEntity !== game.player && sEntity.hit) {
+            // The server's orientation is the attacker's own facing; if it
+            // doesn't face the target (stale, or an older client), turn it to.
+            if (sEntity.setOrientation) sEntity.setOrientation(orientation);
+            if (sEntity.isFacingEntity && !sEntity.isFacingEntity(tEntity))
+                sEntity.lookAtEntity(tEntity);
+            sEntity.hit(sEntity.orientation);
         }
 
         if (game.player === sEntity) // sanity

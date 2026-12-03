@@ -40,6 +40,7 @@ var spawn_gx := 0
 var spawn_gy := 0
 var ex := -1
 var ey := -1
+var weapon_appearance := -1   # weapon look (appearance.json index; other players)
 var weapon_kind := 0
 var attack_skill := -1        # skill index used by the next attack (SkillActive "attack")
 var pvp_target = null
@@ -81,6 +82,8 @@ func set_pos_spawn(nx: int, ny: int) -> void:
 
 
 func set_sprite_by_index(index: int, appearance: int) -> void:
+	if index == 1:
+		weapon_appearance = appearance
 	var def = GameData.get_sprite(GameData.get_appearance_sprite(appearance))
 	if def != null:
 		set_sprite(def, index)
@@ -104,6 +107,15 @@ func get_ep_max() -> int:
 
 func is_archer() -> bool:
 	return GameData.is_archer_weapon(weapon_kind)
+
+
+## Whether this player's attacks fire arrows (SkillFx.shoot_arrow). Our own
+## player knows its weapon; for others only the weapon's look is sent, and
+## bow looks are "weaponarcher" appearances.
+func shoots_arrows() -> bool:
+	if is_local:
+		return is_archer()
+	return GameData.get_appearance_type(weapon_appearance) == "weaponarcher"
 
 
 func set_range() -> void:

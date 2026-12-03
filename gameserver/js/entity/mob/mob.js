@@ -226,7 +226,7 @@ class Mob extends Character {
       this.on_death_callback = callback;
     },*/
 
-    onDamage(attacker, hpMod, epMod, crit, effects) {
+    onDamage(attacker, hpMod, epMod, crit, effects, isAttack) {
         // EXPLOIT FIX: a dead mob waits for respawn at full HP; damaging it
         // used to kill it again and pay out XP/gold/quest credit again.
         if (this.isDead) return;
@@ -236,7 +236,7 @@ class Mob extends Character {
 
         let hpDiff = this.stats.hp;
 
-        super.onDamage(attacker, hpMod, epMod, crit, effects);
+        super.onDamage(attacker, hpMod, epMod, crit, effects, isAttack);
 
         hpDiff -= this.stats.hp;
         if (hpDiff > 0) {

@@ -32,6 +32,7 @@ import NpcMove from '../entity/npcmove.js';
 import NpcStatic from '../entity/npcstatic.js';
 import Block from '../entity/block.js';
 import LoadData from '../loaddata.js';
+import SkillFx from './skillfx.js';
 
 // FIX (split cleanup): getX() moved to rendererdraw.js - it's only used by drawTile(),
 // which now lives there; keeping a second copy here would be dead code.
@@ -178,6 +179,9 @@ export default class Renderer {
         Container.HUD2.scale.x = 1;
         Container.HUD2.scale.y = 1;
 
+        // Skill particles, effect tints and effect icons (skillfx.js).
+        this.skillFx = new SkillFx(this);
+
         Container.STAGE.interactive = false;
         Container.BACKGROUND.interactive = false;
         Container.ENTITIES.interactive = false;
@@ -281,6 +285,21 @@ export default class Renderer {
 
         Container.BACKGROUND.addChild(this.tiles.BACKGROUND);
         Container.FOREGROUND.addChild(this.tiles.FOREGROUND);
+
+        // FIX: @pixi/tilemap 3.2 never sets a blend mode of its own; it draws
+        // with whatever the previous draw left in the WebGL state. Right after
+        // additive sprites (skill particles, skillfx.js) the high tiles were
+        // drawn additively too and looked washed out / glowing. Flush the
+        // pending sprite batch (it sets its own blend modes as it draws), then
+        // reset to normal blending before each tile layer draws.
+        for (const layer of [this.tiles.BACKGROUND, this.tiles.FOREGROUND]) {
+            const render = layer.render.bind(layer);
+            layer.render = function (r) {
+                if (r.batch) r.batch.flush();
+                if (r.state) r.state.setBlendMode(PIXI.BLEND_MODES.NORMAL);
+                render(r);
+            };
+        }
 
         this.textStyleName = new PIXI.TextStyle({
             fontFamily: 'KomikaHand',
@@ -435,6 +454,7 @@ export default class Renderer {
 
     clearEntities() {
         const self = this;
+        this.skillFx.clear();
         self.camera.forEachInScreen(function (entity, id) {
             if (entity) {
                 if (entity === game.player) return;
@@ -504,6 +524,8 @@ export default class Renderer {
         this.drawBubbles();
 
         this.drawGuideArrows();
+
+        this.skillFx.update();
 
         this.drawCombatInfo();
         this.drawDebugInfo();

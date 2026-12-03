@@ -64,7 +64,23 @@ export function installEntityMovingOrientation(proto) {
      * Changes the character's orientation so that it is facing its target.
      */
     proto.lookAt = function (x, y) {
-        this.setOrientation(this.getOrientationTo([x, y]));
+        let o = this.getOrientationTo([x, y]);
+        // FIX: on a perfect diagonal getOrientation() returns NONE, and
+        // setOrientation(NONE) is a no-op, so the entity kept facing wherever
+        // it was - often away from a ranged (bow) target. Either of the two
+        // directions toward it counts as facing it (isFacing() below): keep
+        // ours if it's one of them, else turn sideways.
+        if (!o && (x !== this.x || y !== this.y)) {
+            const horiz =
+                x > this.x ? Types.Orientations.RIGHT : Types.Orientations.LEFT;
+            const vert =
+                y > this.y ? Types.Orientations.DOWN : Types.Orientations.UP;
+            o =
+                this.orientation === horiz || this.orientation === vert
+                    ? this.orientation
+                    : horiz;
+        }
+        this.setOrientation(o);
 
         if (!(
             typeof this.hasAnimation === 'function' &&

@@ -131,6 +131,10 @@ export function installGameClientCallbacks(proto) {
         this.skilleffects_callback = callback;
     };
 
+    proto.onSkillCast = function (callback) {
+        this.skillcast_callback = callback;
+    };
+
     proto.onStatInfo = function (callback) {
         this.statInfo_callback = callback;
     };

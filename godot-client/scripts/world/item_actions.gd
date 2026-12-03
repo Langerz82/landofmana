@@ -31,6 +31,11 @@ var data: PlayerData
 var mode := Mode.NORMAL
 var item_cooldown_until := 0          # global consumable cooldown (ms ticks)
 var skill_cooldown_until: Dictionary = {}  # skill index -> ms ticks
+# Casts sent but not yet confirmed by the server (WC_SKILL_CAST): skill index
+# -> ms ticks. Only stops repeat presses spamming the server meanwhile; the
+# real cooldown starts on the confirmation (skill_confirmed()).
+var skill_pending_until: Dictionary = {}
+const SKILL_PENDING_MS := 1000
 
 
 func _init(w, d: PlayerData) -> void:
@@ -358,7 +363,7 @@ func execute_skill(index: int) -> bool:
 	var s := GameData.get_skill(index)
 	if s.is_empty() or data.skill_level_of(index) <= 0:
 		return false
-	if skill_cooldown_left(index) > 0:
+	if skill_cooldown_left(index) > 0 or int(skill_pending_until.get(index, 0)) > now():
 		return false
 	var p = world.player
 	match str(s.skillType):
@@ -366,8 +371,8 @@ func execute_skill(index: int) -> bool:
 			# Hit-based skill. Pressing it works like the attack button
 			# (targets / attacks as normal) with the skill armed; it doesn't
 			# execute until the player actually attacks -- it's sent with the
-			# hit and its cooldown starts then (world.make_player_attack ->
-			# skill_fired).
+			# hit (world.make_player_attack -> skill_fired) and its cooldown
+			# starts once the server confirms it (skill_confirmed).
 			p.attack_skill = index
 			world.make_player_interact_next_to()
 			return false
@@ -376,7 +381,7 @@ func execute_skill(index: int) -> bool:
 				# The server drops a CW_SKILL whose target is out of reach, so
 				# a far cast did nothing but still started the cooldown. Arm
 				# it like an "attack" skill: walk into range and it's sent
-				# (and its cooldown started) with the attack.
+				# with the attack.
 				if not p.can_reach_target():
 					p.attack_skill = index
 					world.make_player_interact_next_to()
@@ -389,16 +394,27 @@ func execute_skill(index: int) -> bool:
 			client().send([Types.Messages.CW_SKILL, index, 0])
 		_:
 			return false
-	skill_cooldown_until[index] = now() + maxi(int(s.recharge), 2000)
-	cooldowns_changed.emit()
+	# Sent. The cooldown starts when the server confirms the cast
+	# (skill_confirmed()), so one it rejects (dead / out of reach / not
+	# attackable target, server-side cooldown) starts none.
+	skill_pending_until[index] = now() + SKILL_PENDING_MS
 	return true
 
 
-## SkillActive.fire(): an armed hit-based skill went out with an attack --
-## its cooldown starts now, not when the key was pressed.
+## SkillActive.fire(): an armed hit-based skill went out with an attack. Like
+## a cast sent by execute_skill(), its cooldown waits for the server.
 func skill_fired(index: int) -> void:
+	if GameData.get_skill(index).is_empty():
+		return
+	skill_pending_until[index] = now() + SKILL_PENDING_MS
+
+
+## The server confirmed our cast (WC_SKILL_CAST with us as the source): the
+## skill's cooldown starts now.
+func skill_confirmed(index: int) -> void:
 	var s := GameData.get_skill(index)
 	if s.is_empty():
 		return
+	skill_pending_until.erase(index)
 	skill_cooldown_until[index] = now() + maxi(int(s.recharge), 2000)
 	cooldowns_changed.emit()

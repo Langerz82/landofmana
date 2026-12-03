@@ -17,11 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Character from '../entity/character/character.js';
-import Messages from '../message.js';
 
-// Split out of packethandler.js -- CW_SKILL (actually casting a skill),
-// plus the small shared helper (_getActiveEffectIds) and post-cast
-// notification (handleSkillEffects) that only handleSkill uses.
+// Split out of packethandler.js -- CW_SKILL (actually casting a skill).
 // CW_SHORTCUT used to live here too, but binding a skill/item to a hotbar
 // slot doesn't cast anything -- it's a client-preference write, the same
 // category as CW_CONFIG (screen width/height, etc.), so it moved to sit
@@ -119,36 +116,12 @@ class SkillActionHandler {
         // Make sure the skill is ready.
         if (!skill.isReady()) return;
 
+        // The cast itself tells nearby clients about it (WC_SKILL_CAST) and
+        // about the effects it put on each entity (WC_SKILLEFFECTS) -- see
+        // effecthandler/skilleffect.js apply(). (The old handleSkillEffects()
+        // here read a never-filled `entity.effects`, so it always sent empty
+        // lists, and only to the caster.)
         p.effectHandler.cast(skillId, target, x, y);
-
-        this.handleSkillEffects(p, target);
-    }
-
-    // SIMPLIFY: this used to build the "which effect ids are currently
-    // active" list twice with copy-pasted loops (once for source, once for
-    // target). Factored the loop out; behavior unchanged.
-    _getActiveEffectIds(entity) {
-        const effects = [];
-        for (const [k, v] of Object.entries(entity.effects)) {
-            if (v === 1) effects.push(parseInt(k));
-        }
-        return effects;
-    }
-
-    handleSkillEffects(source, target) {
-        if (!source.effects) return;
-
-        this.ph.sendToPlayer(
-            source,
-            new Messages.SkillEffects(source, this._getActiveEffectIds(source))
-        );
-
-        if (!target) return;
-
-        this.ph.sendToPlayer(
-            source,
-            new Messages.SkillEffects(target, this._getActiveEffectIds(target))
-        );
     }
 }
 

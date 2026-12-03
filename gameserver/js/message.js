@@ -270,18 +270,50 @@ Messages.SkillLoad = class extends Message {
     }
 };
 
+// Active timed skill effects on one entity, sent to everyone who can see it
+// whenever one starts or ends (effecthandler/skilleffect.js) and when the
+// entity comes into view (map/mapentities.js):
+//   [WC_SKILLEFFECTS, entityId, skillId, remainingMs, skillId, remainingMs, ...]
+// An entity with no effects left sends just [WC_SKILLEFFECTS, entityId].
+// Only effects with a duration are listed (one-hit "attack" skills end in
+// the same tick they start, so there's nothing to show for them).
+// (This used to read `entity.effects`, a field that was never filled in, so
+// it always sent an empty list, and only to the caster.)
 Messages.SkillEffects = class extends Message {
-    constructor(player, effects) {
+    constructor(entity) {
         super();
-        this.id = player.id;
-        this.effects = effects;
+        this.id = entity.id;
+        this.effects = [];
+        const now = Date.now();
+        for (const se of entity.activeEffects || []) {
+            if (!(se.duration > 0)) continue;
+            const left = se.startedAt
+                ? Math.max(0, se.duration - (now - se.startedAt))
+                : se.duration;
+            this.effects.push(se.skillId, Math.round(left));
+        }
     }
     serialize() {
-        // NOTE: Array#concat returns a new array rather than mutating in
-        // place, but here the result is returned directly, so this one was
-        // already correct -- unlike the sibling bugs in Messages.SkillXP and
-        // Messages.Damage below where the concat result was discarded.
         return [Types.Messages.WC_SKILLEFFECTS, this.id].concat(this.effects);
+    }
+};
+
+// A skill was just cast: clients play its particle burst on each target
+// (the caster itself for self skills).
+//   [WC_SKILL_CAST, sourceId, skillId, targetId, targetId, ...]
+Messages.SkillCast = class extends Message {
+    constructor(source, skillId, targets) {
+        super();
+        this.sourceId = source.id;
+        this.skillId = skillId;
+        this.targetIds = targets.filter((t) => t).map((t) => t.id);
+    }
+    serialize() {
+        return [
+            Types.Messages.WC_SKILL_CAST,
+            this.sourceId,
+            this.skillId
+        ].concat(this.targetIds);
     }
 };
 
@@ -364,6 +396,7 @@ Messages.Damage = class extends Message {
         this.epMax = target.stats.epMax || 0;
         this.crit = data[4] ? 1 : 0;
         this.effects = data[5];
+        this.isAttack = data[6] ? 1 : 0;
     }
     serialize() {
         const arr = [
@@ -377,7 +410,11 @@ Messages.Damage = class extends Message {
             this.epMod,
             this.ep,
             this.epMax,
-            this.crit
+            this.crit,
+            // 1 = a weapon / mob attack, 0 = a DoT tick, trap, etc. Clients
+            // draw attacks (e.g. an arrow flying from a bow). Clients that
+            // don't know this field ignore it.
+            this.isAttack
         ];
         // FIX: Array#concat returns a new array instead of mutating `arr`, so
         // the previous `arr.concat(this.effects);` (return value discarded)

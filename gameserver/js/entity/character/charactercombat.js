@@ -135,7 +135,7 @@ export function installCharacterCombat(proto) {
         return new Messages.ChangePoints(this, modhp, modep);
     };
 
-    proto.onDamage = function (attacker, hpMod, epMod, crit, effects) {
+    proto.onDamage = function (attacker, hpMod, epMod, crit, effects, isAttack) {
         hpMod = hpMod || 0;
         epMod = epMod || 0;
         crit = crit || 0;
@@ -154,7 +154,8 @@ export function installCharacterCombat(proto) {
             -hpDiff,
             -epDiff,
             crit,
-            effects
+            effects,
+            isAttack
         ]);
         this.map.entities.sendNeighbours(attacker, msg);
     };

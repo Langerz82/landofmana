@@ -145,6 +145,7 @@ export default class GameClient {
         this.handlers[Types.Messages.WC_QUEST] = this.quest_callback;
         this.handlers[Types.Messages.WC_ACHIEVEMENT] =
             this.achievement_callback;
+        this.handlers[Types.Messages.WC_SKILL_CAST] = this.skillcast_callback;
         this.handlers[Types.Messages.WC_SKILLEFFECTS] =
             this.skilleffects_callback;
         this.handlers[Types.Messages.WC_SKILLLOAD] = this.skillLoad_callback;

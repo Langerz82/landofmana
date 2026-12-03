@@ -47,7 +47,25 @@ export function installClientCallbacksSkills(proto) {
         }
     };
 
+    // [entityId, skillId, remainingMs, ...]: the timed skill effects now on
+    // an entity (icons, tint, aura particles, stun) -- renderer/skillfx.js.
     proto.onSkillEffects = function (data) {
-        // stub for now.
+        if (game.renderer && game.renderer.skillFx)
+            game.renderer.skillFx.onEffects(data);
+    };
+
+    // [sourceId, skillId, targetId, ...]: a skill was cast; particle burst on
+    // each target.
+    proto.onSkillCast = function (data) {
+        // Our own cast went through: its cooldown starts now (skillhandler.js
+        // confirm()); a rejected cast never gets here.
+        if (game.player && Number(data[0]) === game.player.id) {
+            const skill =
+                game.player.skillHandler &&
+                game.player.skillHandler.skills[Number(data[1])];
+            if (skill && skill.confirm) skill.confirm();
+        }
+        if (game.renderer && game.renderer.skillFx)
+            game.renderer.skillFx.onCast(data);
     };
 }

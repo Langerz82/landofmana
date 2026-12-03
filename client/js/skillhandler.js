@@ -53,6 +53,11 @@ class Skill {
     }
 }
 
+// How long a cast waits for the server's answer (WC_SKILL_CAST) before the
+// skill can be pressed again. It's only there to stop repeat presses from
+// spamming the server; the real cooldown starts on the confirmation.
+const PENDING_MS = 1000;
+
 class SkillActive extends Skill {
     constructor(skillId) {
         super(skillId); // FIX (conversion): this._super(skillId) -> super(skillId)
@@ -68,7 +73,10 @@ class SkillActive extends Skill {
         const self = this;
         const player = game.player;
 
-        if (Date.now() - this.cooldownTime < this.coolTime) {
+        if (
+            Date.now() - this.cooldownTime < this.coolTime ||
+            Date.now() < (this.pendingUntil || 0)
+        ) {
             return false;
         }
 
@@ -76,10 +84,10 @@ class SkillActive extends Skill {
             // Hit-based skill. Pressing it works like the attack button
             // (targets / attacks as normal) with the skill armed; it doesn't
             // execute until the player actually attacks - it's sent with
-            // the hit and its cooldown starts then (makePlayerAttack() ->
-            // fire() in gameinteractioncombat.js). Returning false keeps the
-            // shortcut / skill-window cooldowns from starting on the press;
-            // fire() starts them.
+            // the hit (makePlayerAttack() -> fire() in gameinteractioncombat.js)
+            // and its cooldowns start once the server confirms it (confirm()).
+            // Returning false keeps the shortcut / skill-window cooldowns
+            // from starting on the press.
             player.attackSkill = this;
             game.makePlayerInteractNextTo();
             return false;
@@ -89,8 +97,8 @@ class SkillActive extends Skill {
                 // the caster's reach (skillactionhandler.js canReach()), so
                 // casting at a far target did nothing yet still started the
                 // cooldown here. Arm it like an 'attack' skill instead: walk
-                // into range and it's sent (and its cooldown started via
-                // fire()) with the attack in makePlayerAttack().
+                // into range and it's sent with the attack in
+                // makePlayerAttack().
                 if (!player.canReachTarget()) {
                     player.attackSkill = this;
                     game.makePlayerInteractNextTo();
@@ -107,18 +115,29 @@ class SkillActive extends Skill {
             game.client.sendSkill(this.skillId, 0);
         }
 
-        this.cooldownTime = Date.now();
-        player.skillHandler.pushActiveSkill(this);
-        return true;
+        // Sent. The cooldown (and the shortcut / skill-window ones) starts
+        // when the server confirms the cast -- confirm(), from WC_SKILL_CAST --
+        // so a cast the server rejects (dead / out of reach / not attackable
+        // target, server-side cooldown) starts none. Returning false keeps the
+        // callers from starting the UI cooldowns now.
+        this.pendingUntil = Date.now() + PENDING_MS;
+        return false;
     }
 }
 
-// A hit-based ("attack") skill armed by execute() went out with an attack:
-// this is where it actually executes - cooldown and UI cooldowns start now,
-// not when the key was pressed.
+// A hit-based ("attack") skill armed by execute() went out with an attack.
+// Like a cast sent by execute(), its cooldown waits for the server's
+// confirmation (confirm()).
 SkillActive.prototype.fire = function () {
-    this.cooldownTime = Date.now();
     if (this.execute_callback) this.execute_callback(this);
+    this.pendingUntil = Date.now() + PENDING_MS;
+};
+
+// The server confirmed our cast (WC_SKILL_CAST with us as the source): the
+// skill's cooldown and the shortcut / skill-window cooldowns start now.
+SkillActive.prototype.confirm = function () {
+    this.pendingUntil = 0;
+    this.cooldownTime = Date.now();
     game.player.skillHandler.pushActiveSkill(this);
 
     const id = this.skillId;

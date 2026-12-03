@@ -98,6 +98,21 @@ export default class Player extends Character {
         return !!(weapon && ItemTypes.isArcherWeapon(weapon.itemKind));
     }
 
+    // Whether this player's attacks fire arrows (renderer/skillfx.js
+    // shootArrow()). Our own player knows its weapon; for others only the
+    // weapon's look is sent, and bow looks are "weaponarcher" appearances.
+    shootsArrows() {
+        if (this === game.player) {
+            try {
+                return this.isArcher();
+            } catch (e) {
+                return false;
+            }
+        }
+        const a = AppearanceData[this.weaponAppearance];
+        return !!a && a.type === 'weaponarcher';
+    }
+
     setRange() {
         this.setAttackRange(1);
         if (this.isArcher()) {
@@ -352,6 +367,7 @@ export default class Player extends Character {
     }
 
     setSpriteByIndex(index, num) {
+        if (index === 1) this.weaponAppearance = num;
         const sprite = game.sprites[AppearanceData[num].sprite];
         this.setSprite(sprite, index);
     }

@@ -104,7 +104,10 @@ export default class Updater {
 
             const anim = entity.currentAnimation;
 
-            if (anim && !entity.isStun) {
+            // FIX: read `entity.isStun`, a property nothing sets -- the real
+            // flag is isStunned (now set by renderer/skillfx.js while a stun
+            // skill effect is on the entity), so stuns never paused animation.
+            if (anim && !entity.isStunned) {
                 if (anim.update(t)) {
                 }
             }

@@ -55,6 +55,7 @@ var overlay = null              # Overlay
 var camera: Camera2D
 var map_renderer: MapRenderer
 var entity_layer: Node2D
+var fx_layer: Node2D            # skill particle bursts (SkillFx), over the entities
 var target_marker: TargetMarker
 var audio = null                # AudioManager
 
@@ -132,6 +133,10 @@ func _ready() -> void:
 	entity_layer.name = "Entities"
 	entity_layer.y_sort_enabled = true
 	add_child(entity_layer)
+	fx_layer = Node2D.new()
+	fx_layer.name = "SkillFx"
+	fx_layer.z_index = 1   # over the entities, under the map's overhead layer
+	add_child(fx_layer)
 	camera = Camera2D.new()
 	camera.name = "Camera"
 	actions = ItemActions.new(self, data)
@@ -760,6 +765,11 @@ func _clear_entities() -> void:
 	entities.clear()
 	npcs.clear()
 	bubbles.clear()
+	if fx_layer:
+		for c in fx_layer.get_children():
+			c.queue_free()
+	if player and player is Character:
+		player.clear_skill_effects()
 	if player:
 		entities[player.id] = player
 
@@ -1074,6 +1084,10 @@ func make_player_attack(e) -> bool:
 			var skill := p.attack_skill
 			p.attack_skill = -1
 			client.send_attack(p, p.target, skill)
+			# Bow: an arrow flies to the target now (others see theirs from the
+			# server's damage message, _on_damage()).
+			if p.shoots_arrows():
+				SkillFx.shoot_arrow(self, p, p.target)
 			if skill >= 0:
 				actions.skill_fired(skill)
 			if audio:
@@ -1593,7 +1607,9 @@ func _register_handlers() -> void:
 	client.on(M.WC_PLAYERINFO, _on_player_info)
 	client.on(M.WC_HARVEST, _on_harvest)
 	client.on(M.WC_BLOCK_MODIFY, _on_block_modify)
-	for ignored in [M.WC_SKILLEFFECTS, M.WC_SET_ANIMATION]:
+	client.on(M.WC_SKILLEFFECTS, _on_skill_effects)
+	client.on(M.WC_SKILL_CAST, _on_skill_cast)
+	for ignored in [M.WC_SET_ANIMATION]:
 		client.on(ignored, func(_d): pass)
 
 
@@ -1911,6 +1927,55 @@ func _on_entity_move_path(pkt: Array) -> void:
 
 # --------------------------------------------------------------- combat
 
+## [entityId, skillId, remainingMs, skillId, remainingMs, ...]: the timed
+## skill effects now on an entity (empty list = none left).
+func _on_skill_effects(d: Array) -> void:
+	if d.is_empty():
+		return
+	var e = entities.get(Types.to_int(d[0]))
+	if e == null or not (e is Character) or not is_instance_valid(e):
+		return
+	var now := Time.get_ticks_msec()
+	var old := {}
+	for se in e.skill_effects:
+		old[se.skill] = se
+	var list: Array = []
+	var i := 1
+	while i + 1 < d.size():
+		var idx := Types.to_int(d[i])
+		var ms := Types.to_int(d[i + 1])
+		i += 2
+		if GameData.get_skill(idx).is_empty():
+			continue
+		var until := now + ms if ms > 0 else 0
+		var total := ms
+		# Same cast still running (another effect on the entity changed):
+		# keep its full length so the icon's countdown doesn't restart.
+		var prev = old.get(idx)
+		if prev != null and until > 0 and absi(int(prev.until) - until) < 500:
+			total = int(prev.total)
+			until = int(prev.until)
+		list.append({"skill": idx, "kind": SkillFx.kind_of(idx), "debuff": SkillFx.is_debuff(idx),
+			"until": until, "total": total})
+	e.set_skill_effects(list)
+
+
+## [sourceId, skillId, targetId, ...]: a skill was cast; play its particle
+## burst on each target (the first is the main one).
+func _on_skill_cast(d: Array) -> void:
+	if d.size() < 2:
+		return
+	var idx := Types.to_int(d[1])
+	# Our own cast went through: its cooldown starts now (a rejected cast
+	# never gets here, so it starts none).
+	if player != null and Types.to_int(d[0]) == player.id:
+		actions.skill_confirmed(idx)
+	for i in range(2, d.size()):
+		var e = entities.get(Types.to_int(d[i]))
+		if e != null and is_instance_valid(e) and is_visible_entity(e, 2):
+			SkillFx.burst(self, e, idx, i == 2)
+
+
 func _on_damage(d: Array) -> void:
 	var s = entities.get(Types.to_int(d[0]))
 	var t = entities.get(Types.to_int(d[1]))
@@ -1918,9 +1983,25 @@ func _on_damage(d: Array) -> void:
 		return
 	var o := Types.to_int(d[2])
 	var hp_mod := Types.to_int(d[3])
+	# d[10] = 1: a weapon attack (not a DoT tick / trap). Another player's
+	# bow attack: draw its arrow (ours was drawn when we attacked).
+	if s != player and s is Player and d.size() > 10 and Types.to_int(d[10]) == 1 \
+			and s.shoots_arrows() and (is_visible_entity(s, 2) or is_visible_entity(t, 2)):
+		SkillFx.shoot_arrow(self, s, t)
 	_on_change_points([t.id, d[4], d[5], hp_mod, d[7], d[8], d[6], Types.to_int(d[9]) if d.size() > 9 else 0])
-	if hp_mod < 0 and s != player and s is Character and is_instance_valid(s):
-		s.hit(o)
+	# Another character attacked: it turns to its target and swings / draws.
+	# d[10] says whether this was an attack; it used to be guessed from
+	# hp_mod < 0, so misses showed no swing (a bow user stood still while its
+	# arrow flew) and DoT ticks made the caster swing every 2 seconds. Older
+	# servers don't send d[10]: keep the old guess for them.
+	var is_attack := Types.to_int(d[10]) == 1 if d.size() > 10 else hp_mod < 0
+	if is_attack and s != player and s is Character and is_instance_valid(s):
+		# The server's orientation is the attacker's own facing; if it doesn't
+		# face the target (stale, or an older client), turn it to.
+		s.set_orientation(o)
+		if not s.is_facing_entity(t):
+			s.look_at_entity(t)
+		s.hit(s.orientation)
 
 
 func _on_change_points(d: Array) -> void:

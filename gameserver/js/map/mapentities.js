@@ -203,6 +203,12 @@ class MapEntities {
             if (entity && !(entity === player)) {
                 player.knownIds.push(entity.id);
                 self.sendToPlayer(player, entity.spawn());
+                // Timed skill effects already on it (icons / tints / auras).
+                if (
+                    entity.activeEffects &&
+                    entity.activeEffects.some((se) => se.duration > 0)
+                )
+                    self.sendToPlayer(player, new Messages.SkillEffects(entity));
                 if (entity.path) {
                     const msg = new Messages.MovePath(entity, entity.path);
                     self.sendToPlayer(player, msg);

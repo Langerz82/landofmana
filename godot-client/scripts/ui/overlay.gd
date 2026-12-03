@@ -91,7 +91,7 @@ var world = null
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # smooth text at sub-pixel positions (the overlay draws no images)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # smooth text at sub-pixel positions (skill effect icons are 3x art drawn smaller, fine filtered)
 
 
 func _to_screen(p: Vector2) -> Vector2:
@@ -120,6 +120,8 @@ func _draw() -> void:
 		_draw_name(e, sp, scale_f)
 		if e != p and e is Character:
 			_draw_health(e, sp, scale_f)
+		if e is Character and not e.skill_effects.is_empty():
+			_draw_effect_icons(e, sp, scale_f)
 	if p.start_harvest_time > 0:
 		var r := clampf((Time.get_ticks_msec() - p.start_harvest_time) / float(maxi(p.harvest_duration, 1000)), 0, 1)
 		_draw_bar(_to_screen(Vector2(p.x, p.y - TS - (TS >> 1))), r, Color(0, 1, 0), scale_f)
@@ -493,6 +495,38 @@ func _draw_health(e, sp: Vector2, s: float) -> void:
 ## Overhead bars slide to a new value over SmoothBar.duration_ms() (ease out),
 ## like the HUD bars. Per entity: {from, to, start}.
 var _bars: Dictionary = {}
+
+
+## Icons of the timed skill effects on a character, in a row above its
+## health bar: red frame = debuff from an enemy, green = buff. The used-up
+## part of each icon is darkened from the top (a countdown), and it blinks
+## in its last second.
+func _draw_effect_icons(e, sp: Vector2, s: float) -> void:
+	var size := TS * 0.6 * s
+	var gap := 2.0 * s
+	var n: int = e.skill_effects.size()
+	var row_w := n * size + (n - 1) * gap
+	var y := sp.y - 2.0 * TS * s - size / 2.0
+	var x := sp.x - row_w / 2.0
+	var now := Time.get_ticks_msec()
+	for se in e.skill_effects:
+		var r := Rect2(x, y, size, size)
+		x += size + gap
+		var left := -1
+		if int(se.until) > 0:
+			left = maxi(0, int(se.until) - now)
+		var a := 1.0
+		if left >= 0 and left < 1000:
+			a = 0.55 + 0.45 * absf(cos(now / 120.0))
+		draw_rect(r, Color(0, 0, 0, 0.6 * a))
+		var tex := ItemTypes.skill_icon(int(se.skill))
+		if tex != null:
+			draw_texture_rect(tex, r, false, Color(1, 1, 1, a))
+		if left >= 0 and int(se.total) > 0:
+			var used := 1.0 - clampf(float(left) / int(se.total), 0, 1)
+			draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * used)), Color(0, 0, 0, 0.55 * a))
+		var frame := Color(1, 0.3, 0.3, a) if se.debuff else Color(0.4, 1, 0.4, a)
+		draw_rect(r, frame, false, maxf(1.0, s * 0.6))
 
 
 func _smooth_ratio(id: int, to: float) -> float:

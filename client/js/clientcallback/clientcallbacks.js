@@ -103,6 +103,7 @@ export default class ClientCallbacks {
         client.onSkillLoad(this.onSkillLoad.bind(this));
         client.onSkillXP(this.onSkillXP.bind(this));
         client.onSkillEffects(this.onSkillEffects.bind(this));
+        client.onSkillCast(this.onSkillCast.bind(this));
         client.onSpeech(this.onSpeech.bind(this));
         client.onMapStatus(this.onMapStatus.bind(this));
         client.onSetSprite(this.onSetSprite.bind(this));

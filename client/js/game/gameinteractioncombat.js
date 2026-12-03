@@ -40,6 +40,10 @@ export function installGameInteractionCombat(proto) {
                 const skill = p.attackSkill;
                 p.attackSkill = null;
                 this.client.sendAttack(p, p.target, skill ? skill.skillId : -1);
+                // Bow: an arrow flies to the target now (others see theirs
+                // from the server's damage message, onDamage()).
+                if (p.shootsArrows && p.shootsArrows() && this.renderer && this.renderer.skillFx)
+                    this.renderer.skillFx.shootArrow(p, p.target);
                 if (skill && skill.fire) skill.fire();
 
                 this.audioManager.playSound(

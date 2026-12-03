@@ -114,6 +114,7 @@ const Messages := {
 	WC_BLOCK_MODIFY = 336,
 	WC_VERSION = 338,
 	WC_CLIENTDATA = 339,     # shared data / map updates pushed by the game server (ClientData)
+	WC_SKILL_CAST = 340,     # [sourceId, skillId, targetId...]: play the skill's particle burst (SkillFx)
 }
 
 enum Orientation { NONE = 0, UP = 1, DOWN = 2, LEFT = 3, RIGHT = 4 }

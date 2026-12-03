@@ -212,7 +212,7 @@ class Player extends Character {
         return this.combat.onKillEntity(entity, damage, dealt);
     }
 
-    onDamage(attacker, hpMod, epMod, crit, effects) {
+    onDamage(attacker, hpMod, epMod, crit, effects, isAttack) {
         // EXPLOIT FIX: damage to an already-dead player re-ran die() (and its
         // gold/item death drops) on every hit. See combathandler.js's
         // canAttackTarget() for the full story.
@@ -226,7 +226,7 @@ class Player extends Character {
         )
             return;
         let hpDiff = this.stats.hp;
-        super.onDamage(attacker, hpMod, epMod, crit, effects);
+        super.onDamage(attacker, hpMod, epMod, crit, effects, isAttack);
         hpDiff = hpDiff - this.stats.hp;
 
         attacker.onHitEntity(this, hpDiff);

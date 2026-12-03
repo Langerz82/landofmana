@@ -163,6 +163,9 @@ func _load_skills() -> void:
 			"duration": int(v.get("duration", 0)) if v.get("duration") else 0,
 			"recharge": int(float(v.get("recharge", 0)) * 1000) if v.get("recharge") else 0,
 			"aoe": int(v.get("aoe", 0)) if v.get("aoe") else 0,
+			# [who ("self"/"target"), phase, stat, base, per level] -- SkillFx
+			# picks the skill's particles / tint / aura from these.
+			"effects": v.get("effects", []) if v.get("effects") is Array else [],
 		})
 
 
@@ -223,6 +226,13 @@ func get_npc(kind: int) -> Dictionary:
 	if kind >= 0 and kind < npc_kinds.size() and npc_kinds[kind] is Dictionary:
 		return npc_kinds[kind]
 	return {}
+
+
+## "armor" / "weapon" / "weaponarcher" / "armorarcher", or "".
+func get_appearance_type(index: int) -> String:
+	if index >= 0 and index < appearances.size():
+		return str(appearances[index].get("type", ""))
+	return ""
 
 
 func get_appearance_sprite(index: int) -> String:

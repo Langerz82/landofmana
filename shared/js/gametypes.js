@@ -201,7 +201,8 @@ const Types = {
         WC_BLOCK_MODIFY: 336,
         WC_VERSION: 338,
         // client data updates pushed by the game server (gameserver/js/clientdata.js)
-        WC_CLIENTDATA: 339
+        WC_CLIENTDATA: 339,
+        WC_SKILL_CAST: 340
     },
 
     Orientations: {

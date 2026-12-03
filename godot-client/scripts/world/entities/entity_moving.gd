@@ -88,7 +88,17 @@ func get_orientation_to(px: int, py: int) -> int:
 
 
 func look_at_xy(px: int, py: int) -> int:
-	set_orientation(get_orientation_to(px, py))
+	var o := get_orientation_to(px, py)
+	# On a perfect diagonal get_orientation_to() gives NONE, which
+	# set_orientation() ignores, so the entity kept facing wherever it was --
+	# often away from a ranged (bow) target. Either of the two directions
+	# toward it counts as facing it (is_facing()): keep ours if it's one of
+	# them, else turn sideways.
+	if o == Types.Orientation.NONE and (px != x or py != y):
+		var horiz := Types.Orientation.RIGHT if px > x else Types.Orientation.LEFT
+		var vert := Types.Orientation.DOWN if py > y else Types.Orientation.UP
+		o = orientation if orientation == horiz or orientation == vert else horiz
+	set_orientation(o)
 	# JS: if (!(hasAnimation fn && !hasAnimation('idle'))) idle(); -> only when already idling
 	if has_animation("idle"):
 		idle(orientation)
