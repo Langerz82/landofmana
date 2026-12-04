@@ -22,6 +22,9 @@ import Messages from '../message.js';
 import Formulas from '../formulas.js';
 import { ATTACK_INTERVAL, mobState, G_DEBUG } from '../constants.js';
 
+// The only map where players can attack each other.
+const PVP_MAP = 'map3';
+
 // Split out of packethandler.js (see that file's dispatch table) as part of
 // breaking up a single ~1300-line class -- this is the melee/skill-damage
 // combat path: CW_ATTACK handling, the queued-attack-while-moving flow, and
@@ -263,6 +266,17 @@ class CombatHandler {
         // player could also keep being hit, re-running the death penalty
         // (gold + item drop) on every hit.
         if (tEntity.isDead) return false;
+        // PvP is only allowed on map3 (any split part of it -- groupName
+        // strips the "/part" suffix). Everywhere else players can't
+        // attack each other.
+        if (
+            tEntity instanceof Player &&
+            sEntity instanceof Player &&
+            (!sEntity.map || sEntity.map.groupName !== PVP_MAP)
+        ) {
+            if (G_DEBUG) console.warn('pvp disabled on this map');
+            return false;
+        }
         // If PvP then both players must be level 20 or higher, and within
         // 10 levels of each other.
         if (
