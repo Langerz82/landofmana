@@ -54,7 +54,6 @@ https://play.google.com/store/apps/details?id=com.landofmana.godot
 * Enchant your weapons and armor to make them more powerful.
 * Bank system to store items should your inventory get full.
 * Change your avatars appearance with gems (2,000 gems free per account, donate for more).
-* PvP combat is enabled at level 20 onwards, when you reach that level expect chaos.
 * Player stat system that occurs at level 10, distribute the points how you want to make your character more unique.
 * Skill system that is still a work in progress.
 
