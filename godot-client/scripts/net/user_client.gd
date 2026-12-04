@@ -37,6 +37,11 @@ var players: Array = []
 ## The logged-in account's saved e-mail ("" if none), from UC_USER_INFO -- shown
 ## in the login screen's account settings window.
 var email := ""
+## True when the logged-in account is a guest one (PLAY AS GUEST), from
+## UC_USER_INFO -- the character list offers "Save account" for it.
+var is_guest := false
+## The account's new username after "Save account" succeeded ("guestupgraded").
+var upgraded_username := ""
 var worlds: Array = []
 
 
@@ -81,6 +86,26 @@ func send_create_user(username: String, password: String, email := "") -> void:
 	send([Types.UserMessages.CU_CREATE_USER, Game.username,
 		CryptoJSCompat.make_login_hash(Game.username, password, Game.hash_challenge),
 		email.strip_edges()])
+
+
+## Play as guest: the made-up guest username ("guest" + 8 lowercase letters /
+## digits) and its random password, which the login screen keeps on this
+## device. Answered with the player list like a login.
+func send_create_guest(username: String, password: String) -> void:
+	Game.username = username.to_lower()
+	send([Types.UserMessages.CU_CREATE_GUEST, Game.username,
+		CryptoJSCompat.make_login_hash(Game.username, password, Game.hash_challenge)])
+
+
+## Save account, once logged in to a guest account: the chosen username, the
+## new password hashed for that username, and the optional e-mail. Answered
+## "guestupgraded" (upgraded_username is then set), or "userexists",
+## "invalidusername", "invalidemail", "upgradefail".
+func send_upgrade_guest(username: String, password: String, new_email := "") -> void:
+	var uname := username.to_lower()
+	send([Types.UserMessages.CU_UPGRADE_GUEST, uname,
+		CryptoJSCompat.make_login_hash(uname, password, Game.hash_challenge),
+		new_email.strip_edges()])
 
 
 ## Change-password window, once logged in: the new password hashed like a
@@ -159,6 +184,7 @@ func _receive_action(data: Array) -> void:
 			_on_error(data)
 		Types.UserMessages.UC_USER_INFO:
 			email = str(data[0]) if data.size() > 0 and data[0] != null else ""
+			is_guest = data.size() > 1 and Types.to_int(data[1]) == 1
 		Types.Messages.BI_SYNCTIME:
 			Game.set_world_time(Types.to_int(data[0]), Types.to_int(data[1]))
 		_:
@@ -228,7 +254,10 @@ func _on_error(data: Array) -> void:
 		intentional_disconnect = true  # the user server closes the connection next
 		info.emit(code)
 		return
+	if code == "guestupgraded":
+		upgraded_username = str(data[1]) if data.size() > 1 else ""
 	match code:
+		"guestlimit", "guestupgraded", "upgradefail", \
 		"full", "noserver", "invalidlogin", "userexists", "playerexists", \
 		"loggedin", "invalidusername", "invalidname", "ban", "passwordChanged", "timeout", \
 		"invalidemail", "passwordfail", "passwordreset", "resetwait", "mailunavailable", \

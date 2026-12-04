@@ -20,11 +20,103 @@
 // Applied onto App.prototype via install*(...) call in app.js; not a standalone class.
 import User, { PlayerSummary } from '../user.js';
 import Utils from '../utils.js';
-/* global log, lang */
+/* global log, lang, localforage */
+
+// PLAY AS GUEST: guest accounts are "guest" + 8 lowercase letters/digits (the
+// userserver checks the same shape, userserver/js/user.js GUEST_NAME_RE) with a
+// random password. Both are kept on this device (localforage guest_name /
+// guest_pw) - they're all that gets the player back into the account until it's
+// saved with SAVE ACCOUNT.
+const GUEST_NAME_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const GUEST_PW_CHARS =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+function randomChars(chars, count) {
+    const values = new Uint32Array(count);
+    window.crypto.getRandomValues(values);
+    let out = '';
+    for (let i = 0; i < count; i++) out += chars[values[i] % chars.length];
+    return out;
+}
+
+export function makeGuestName() {
+    return 'guest' + randomChars(GUEST_NAME_CHARS, 8);
+}
+
+function makeGuestPassword() {
+    return randomChars(GUEST_PW_CHARS, 24);
+}
 
 export function installAppValidation(proto) {
+    /**
+     * PLAY AS GUEST / CONTINUE AS GUEST on the login window. With a guest account
+     * saved on this device (this.guestCreds, read from localforage in app.js), logs in
+     * to it like any account; otherwise makes up a new guest username and password,
+     * saves them on the device first (so they aren't lost if the page closes), and
+     * creates the account (CU_CREATE_GUEST). Either way the server answers with the
+     * player list, as for a normal login.
+     */
+    proto.tryGuestPlay = function () {
+        if (this.starting || !this.userReady) return;
+        if (this.guestPending) return;
+        this.clearValidationErrors();
+
+        let creds = this.guestCreds;
+        this.guestCreating = !creds;
+        if (!creds) {
+            creds = { name: makeGuestName(), pw: makeGuestPassword() };
+            this.setGuestCreds(creds);
+        }
+        this.guestPending = true;
+        this.jqUserGuest.addClass('loading');
+
+        const user = (this.user = new User(this.userclient, creds.name, creds.pw));
+        this.userclient.user = user;
+        if (this.guestCreating) this.userclient.sendCreateGuest(user);
+        else this.userclient.sendLoginUser(user);
+    };
+
+    // A new guest's made-up name was taken ('userexists' - astronomically unlikely):
+    // try again with another one, keeping the same password.
+    proto.retryGuestCreate = function () {
+        this.setGuestCreds({ name: makeGuestName(), pw: this.guestCreds.pw });
+        this.guestPending = false;
+        this.tryGuestPlay();
+    };
+
+    // Saves (creds = {name, pw}) or forgets (creds = null) this device's guest
+    // account, and relabels the guest button to match.
+    proto.setGuestCreds = function (creds) {
+        this.guestCreds = creds;
+        if (creds) {
+            localforage.setItem('guest_name', creds.name);
+            localforage.setItem('guest_pw', creds.pw);
+        } else {
+            localforage.removeItem('guest_name');
+            localforage.removeItem('guest_pw');
+        }
+        this.jqUserGuest.text(
+            lang.data[creds ? 'GUEST_CONTINUE' : 'GUEST_PLAY']
+        );
+    };
+
+    // A server answer to the guest button's request arrived (app.js info_callback):
+    // the button can be pressed again.
+    proto.guestRequestDone = function () {
+        this.guestPending = false;
+        this.jqUserGuest.removeClass('loading');
+    };
+
     proto.tryUserAction = function (action) {
         if (this.starting) return; // Already loading
+
+        // CREATE on the create-account window opened as SAVE ACCOUNT (appui.js
+        // showUpgradeWindow): renames the logged-in guest account and gives it a
+        // password, instead of creating a new account.
+        if (action === 2 && this.upgradingGuest) {
+            this.tryUpgradeGuest();
+            return;
+        }
 
         if (action > 0) {
             // action 2 (create account) reads the create-account window's fields
@@ -72,6 +164,38 @@ export function installAppValidation(proto) {
             if (action === 2) this.userclient.sendCreateUser(this.user);
             if (action === 3) this.userclient.sendRemoveUser(this.user);
         }
+    };
+
+    /**
+     * SAVE ACCOUNT window (the create-account window, see appui.js showUpgradeWindow):
+     * the same checks as creating an account, then CU_UPGRADE_GUEST with the new
+     * password hashed for the new username. Answered with 'guestupgraded' (app.js
+     * info_callback), which updates this.user.
+     */
+    proto.tryUpgradeGuest = function () {
+        if (this.upgradePending || !this.loggedIn || !this.isGuest) return;
+        const username = this.jqRegisterName.val().trim();
+        const userpw = this.jqRegisterPassword.val();
+        const email = this.jqRegisterEmail.val().trim();
+        if (
+            !this.validateRegisterForm(
+                username,
+                userpw,
+                this.jqRegisterPassword2.val(),
+                email
+            )
+        )
+            return;
+        if (/^guest[a-z0-9]{8}$/i.test(username)) {
+            this.addValidationError(
+                this.jqRegisterName,
+                lang.data['GUEST_NAME_RESERVED']
+            );
+            return;
+        }
+        const newUser = new User(this.userclient, username, userpw);
+        this.upgradePending = { username: newUser.username, password: userpw, hash: newUser.hash };
+        this.userclient.sendUpgradeGuest(newUser.username, newUser.hash, email);
     };
 
     // Forgot-password window: sends [username, email] (userclientsend.js

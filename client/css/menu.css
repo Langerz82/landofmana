@@ -94,6 +94,65 @@
     font-size: 18px;
 }
 
+/* Start window, shown first: PLAY GUEST / SIGN IN / CREATE ACCOUNT stacked in the
+   middle (appui.js showStartWindow). Same frame as #user_window. */
+#start_window {
+    display: none;
+    position: absolute;
+    width: 350px;
+    height: 340px;
+    top: 50%;
+    left: 50%;
+    margin-left: -175px;
+    margin-top: -170px;
+    color: white;
+    font-size: 18px;
+    z-index: 5;
+}
+#start_guest,
+#start_signin,
+#start_register {
+    position: absolute;
+    left: 50%;
+    width: 240px;
+    margin-left: -120px;
+    height: 50px;
+    line-height: 40px;
+    cursor: pointer;
+}
+#start_guest {
+    top: 25px;
+}
+#start_signin {
+    top: 95px;
+}
+#start_register {
+    top: 165px;
+}
+#start_guest.loading {
+    opacity: 0.5;
+    cursor: default;
+}
+#start_window .validation-summary {
+    top: 235px;
+}
+
+/* The sign-in window starts hidden behind #start_window (SIGN IN shows it). */
+#user_window {
+    display: none;
+}
+
+/* BACK on the sign-in window (#user_window), back to #start_window. */
+#user_back {
+    position: absolute;
+    bottom: 0;
+    left: 3%;
+    width: 140px;
+    height: 50px;
+    line-height: 40px;
+    cursor: pointer;
+}
+
 .validation-summary {
     position: absolute;
     top: 150px;
@@ -265,6 +324,45 @@
     bottom: 0;
     right: 3%;
     width: 140px;
+    height: 50px;
+    line-height: 40px;
+    cursor: pointer;
+}
+
+/* BACK while creating another character (appui.js showPlayerCreate): shown only
+   when the account already has characters to go back to. BACK sits left and
+   CREATE moves right, like the other windows. */
+#player_cancel {
+    display: none;
+    position: absolute;
+    bottom: 0;
+    left: 3%;
+    width: 140px;
+    height: 50px;
+    line-height: 40px;
+    cursor: pointer;
+}
+#player_window.creating-more #player_cancel {
+    display: block;
+}
+#player_window.creating-more #player_create {
+    left: auto;
+    right: 3%;
+}
+
+/* SAVE ACCOUNT in the character-list window, guest accounts only (appui.js
+   updateGuestUi), under the guest notice; the window is taller to fit it. */
+#player_window.guest {
+    height: 400px;
+    margin-top: -200px;
+}
+#player_save {
+    display: none;
+    position: absolute;
+    top: 210px;
+    left: 50%;
+    width: 240px;
+    margin-left: -120px;
     height: 50px;
     line-height: 40px;
     cursor: pointer;
@@ -452,7 +550,8 @@
     position: absolute;
     left: 0;
     bottom: 0;
-    width: 140px;
+    /* Wide enough for SAVE ACCOUNT (guest accounts, appui.js updateGuestUi). */
+    width: 200px;
     height: 50px;
     line-height: 40px;
     color: white;

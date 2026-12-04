@@ -56,7 +56,28 @@ export default class App {
         // set once. Must run before this.loadWindow(...) below, which uses jqAboutButton/
         // jqUserRemove.
         this.jqUserLoad = $('#user_load');
-        this.jqUserCreate = $('#user_create');
+        // Start window (#start_window), shown first: PLAY GUEST, SIGN IN (the login
+        // window, #user_window, which has BACK to return here) and CREATE ACCOUNT (the
+        // create-account window) - see showStartWindow()/showSignInWindow() in appui.js.
+        this.jqStartWindow = $('#start_window');
+        this.jqStartSignin = $('#start_signin');
+        this.jqStartInfo = $('#startInfo');
+        this.jqUserBack = $('#user_back');
+        this.jqUserCreate = $('#start_register');
+        // PLAY GUEST / CONTINUE GUEST (appvalidation.js tryGuestPlay). guestCreds
+        // is this device's guest account ({name, pw}, from localforage below) or null;
+        // isGuest is whether the logged-in account is a guest one (UC_USER_INFO).
+        this.jqUserGuest = $('#start_guest');
+        this.guestCreds = null;
+        this.guestPending = false;
+        this.guestCreating = false;
+        this.isGuest = false;
+        // SAVE ACCOUNT: the create-account window is open for upgrading the guest
+        // account (appui.js showUpgradeWindow), and the request in flight, if any.
+        this.upgradingGuest = false;
+        this.upgradePending = null;
+        // Logged in to an account on this connection (the player list has arrived).
+        this.loggedIn = false;
         this.jqPlayerCancel = $('#player_cancel');
         // DELETE on the settings window (#settings_window) - opens #remove_window, as the
         // old DELETE button on the character-select screen did.
@@ -142,7 +163,7 @@ export default class App {
         this.userReady = false;
 
         this.classNames = ['user_window', 'player_window'];
-        this.loadWindow(this.classNames[1], this.classNames[0]);
+        this.loadWindow(this.classNames[1], 'start_window');
 
         // Hoisted above the localforage callbacks below (was previously declared further
         // down, just before the first place it was needed) so those callbacks - which are
@@ -165,6 +186,13 @@ export default class App {
         // login actually exists (val is truthy) - the password itself is never persisted
         // (only its hash is, above), so clearing it here is only meaningful/safe once we know
         // a saved username was restored to pair with it.
+        // This device's guest account, if PLAY AS GUEST was used here before.
+        localforage.getItem('guest_name', function (e, name) {
+            if (!name) return;
+            localforage.getItem('guest_pw', function (e2, pw) {
+                if (pw) self.setGuestCreds({ name: name, pw: pw });
+            });
+        });
         localforage.getItem('user_name', function (e, val) {
             log.info('val=' + val);
             if (val) {
@@ -224,6 +252,11 @@ export default class App {
 
         this.jqLoginInfo = $('#loginInfo');
         this.jqRegisterInfo = $('#registerInfo');
+        this.jqRegisterHeading = $('#registerHeading');
+        // Message line on the character-select screen (guest notice, "account saved").
+        this.jqPlayerSummary = $('#player_window .validation-summary');
+        // SAVE ACCOUNT in the character-list window, shown for guest accounts only.
+        this.jqPlayerSave = $('#player_save');
         this.jqForgotInfo = $('#forgotInfo');
         this.jqSettingsInfo = $('#settingsInfo');
         this.jqGameHeading = $('#gameheading');
@@ -348,7 +381,62 @@ export default class App {
 
         // TODO - revise below.
         this.info_callback = function (data) {
+            // Any answer ends the guest button's request (a retry starts a new one) and
+            // the SAVE ACCOUNT request ('guestupgraded' reads it first, below).
+            const guestCreating = self.guestCreating;
+            const guestRequest = self.guestPending;
+            if (guestRequest) self.guestRequestDone();
+            const upgrade = self.upgradePending;
+            self.upgradePending = null;
+
+            // A new guest account's made-up name was taken: quietly try another.
+            if (guestRequest && guestCreating && data[0] === 'userexists' && data[1] > 0) {
+                self.retryGuestCreate();
+                return;
+            }
+            // Logging in to this device's guest account failed - it no longer exists
+            // (or its password no longer matches). Forget it so the button makes a new one.
+            if (guestRequest && !guestCreating && data[0] === 'invalidlogin') {
+                self.setGuestCreds(null);
+                self.addValidationError(null, lang.data['GUEST_NOT_FOUND']);
+                return;
+            }
+
             switch (data[0]) {
+                case 'guestlimit':
+                    // userserver/js/user.js handleCreateGuest: too many new guests from this
+                    // IP address. The made-up name was never used - forget it.
+                    self.setGuestCreds(null);
+                    self.addValidationError(null, lang.data['GUEST_LIMIT']);
+                    break;
+
+                case 'guestupgraded':
+                    // SAVE ACCOUNT succeeded: data[1] is the account's new username. The
+                    // guest login on this device is no longer needed; remember the new
+                    // username for the login window instead.
+                    if (self.user && upgrade) {
+                        self.user.username = upgrade.username;
+                        self.user.password = upgrade.password;
+                        self.user.hash = upgrade.hash;
+                    }
+                    self.isGuest = false;
+                    self.setGuestCreds(null);
+                    localforage.setItem('user_name', String(data[1]));
+                    localforage.removeItem('user_hash');
+                    self.jqUsernameInput.val(String(data[1]));
+                    self.hideRegisterWindow();
+                    self.jqPlayerSummary.text(
+                        lang.data['GUEST_UPGRADED'].format([String(data[1])])
+                    );
+                    break;
+
+                case 'upgradefail':
+                    self.addValidationError(
+                        null,
+                        lang.data['GUEST_UPGRADE_FAILED']
+                    );
+                    break;
+
                 case 'timeout':
                     self.addValidationError(null, lang.data['TIMEOUT_CONNECT']);
                     break;
@@ -706,6 +794,20 @@ export default class App {
             if (self.jqUserCreate.hasClass('loading')) return;
             self.showRegisterWindow();
         });
+        // SAVE ACCOUNT in the character-list window, for a guest account.
+        this.jqPlayerSave.click(function () {
+            self.showUpgradeWindow();
+        });
+        this.jqStartSignin.click(function () {
+            self.showSignInWindow();
+        });
+        this.jqUserBack.click(function () {
+            self.showStartWindow();
+        });
+        this.jqUserGuest.click(function () {
+            if (self.jqUserGuest.hasClass('loading')) return;
+            self.tryGuestPlay();
+        });
         this.jqRegisterSubmit.click(function () {
             if (!self.userReady) return;
             self.tryUserAction(2);
@@ -783,12 +885,12 @@ export default class App {
 
             self.tryPlayerAction(3);
         });
+        // BACK while creating another character: back to the character list.
         this.jqPlayerCancel.click(function () {
-            if (self.jqPlayerLoad.is(':visible'))
-                self.loadWindow('player_window', 'user_window');
-            else {
-                self.showPlayerLoad();
-            }
+            if (self.jqPlayerCreate.hasClass('loading')) return;
+            self.clearValidationErrors();
+            self.jqPlayerNameInput.val('');
+            self.showPlayerLoad();
         });
     }
 }

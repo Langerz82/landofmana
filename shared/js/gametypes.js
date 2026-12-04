@@ -90,14 +90,24 @@ const Types = {
         // [email] ('' clears it) from the clients' settings window, once logged in
         // (userserver/js/user.js handleUpdateEmail).
         CU_UPDATE_EMAIL: 9,
+        // [guestUsername, hash] from the clients' PLAY AS GUEST button, before logging in
+        // (userserver/js/user.js handleCreateGuest). The client makes up the guest
+        // username ("guest" + 8 lowercase letters/digits) and a random password, keeps
+        // both on the device, and logs in with them like any account afterwards.
+        CU_CREATE_GUEST: 10,
+        // [username, hash, email] from the clients' SAVE ACCOUNT window, once logged in
+        // to a guest account (userserver/js/user.js handleUpgradeGuest): renames the guest
+        // account and gives it a real password. Answered with 'guestupgraded'.
+        CU_UPGRADE_GUEST: 11,
 
         UC_WORLD_READY: 101,
         UC_WORLDS: 102,
         UC_VERSION: 103,
         UC_PLAYER_SUM: 104,
         UC_ERROR: 105,
-        // [email] -- the logged-in account's saved e-mail ('' if none), sent with the
-        // player list after login so the settings window can show it.
+        // [email, isGuest] -- the logged-in account's saved e-mail ('' if none) and 1
+        // if it is a guest account (0 otherwise), sent with the player list after login
+        // so the settings window can show it and guests get the SAVE ACCOUNT button.
         UC_USER_INFO: 106,
 
         WU_CONNECT_WORLD: 501,

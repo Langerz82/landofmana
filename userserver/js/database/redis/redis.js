@@ -571,6 +571,9 @@ class DatabaseHandler {
             .hset(uKey, 'bank_gold', data[10])
             .hset(uKey, 'bank', data[11])
             .hset(uKey, 'email', data[12] || '')
+            // 1 for a guest account (PLAY AS GUEST), 0 otherwise -- see
+            // DatabaseLogic.upgradeGuest(), which clears it.
+            .hset(uKey, 'guest', data[13] ? 1 : 0)
             .exec((err, replies) => {
                 if (callback) {
                     callback(username, data);
@@ -713,6 +716,32 @@ class DatabaseHandler {
         client.hset(uKey, 'email', email, (err) => {
             if (callback) {
                 callback(username, !err, err);
+            }
+        });
+    }
+
+    // Guest upgrade (DatabaseLogic.upgradeGuest): moves the whole u:<oldName>
+    // record to u:<newName>. RENAMENX refuses if u:<newName> already exists, so
+    // this can never overwrite another account. callback(ok, err).
+    renameUserRecord(oldName, newName, callback) {
+        client.renamenx('u:' + oldName, 'u:' + newName, (err, renamed) => {
+            if (callback) {
+                callback(!err && renamed === 1, err);
+            }
+        });
+    }
+
+    // Sets several fields of u:<username> at once (fields: { name: value }).
+    // callback(ok, err).
+    setUserFields(username, fields, callback) {
+        const uKey = 'u:' + username;
+        const multi = client.multi();
+        for (const [field, value] of Object.entries(fields)) {
+            multi.hset(uKey, field, value);
+        }
+        multi.exec((err) => {
+            if (callback) {
+                callback(!err, err);
             }
         });
     }

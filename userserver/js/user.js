@@ -90,6 +90,38 @@ function makeTempPassword() {
     return pw;
 }
 
+// PLAY AS GUEST: guest usernames are "guest" + 8 lowercase letters/digits,
+// made up by the client (handleCreateGuest). New guest accounts are limited
+// per IP address (MainConfig.max_guests_per_ip_per_hour, default 5) so a
+// script can't fill the database with them. In memory only, like the other
+// limits in this file.
+const GUEST_NAME_RE = /^guest[a-z0-9]{8}$/;
+const GUEST_WINDOW_MS = 60 * 60 * 1000;
+const guestsByIp = new Map(); // ip -> [creation times]
+
+function guestLimit() {
+    const v =
+        typeof MainConfig !== 'undefined' && MainConfig
+            ? MainConfig.max_guests_per_ip_per_hour
+            : undefined;
+    return typeof v === 'number' ? v : 5;
+}
+
+// True (and the creation counted) if this IP may make another guest account now.
+function allowGuestFrom(ip) {
+    const now = Date.now();
+    const times = (guestsByIp.get(ip) || []).filter(
+        (t) => now - t < GUEST_WINDOW_MS
+    );
+    if (times.length >= guestLimit()) {
+        guestsByIp.set(ip, times);
+        return false;
+    }
+    times.push(now);
+    guestsByIp.set(ip, times);
+    return true;
+}
+
 const LOGIN_FAIL_LIMIT = 10;
 const LOGIN_FAIL_WINDOW_MS = 15 * 60 * 1000;
 const loginFailures = new Map(); // "ip|username" -> { count, first }
@@ -124,6 +156,9 @@ setInterval(() => {
     const now = Date.now();
     for (const [key, rec] of loginFailures) {
         if (now - rec.first > LOGIN_FAIL_WINDOW_MS) loginFailures.delete(key);
+    }
+    for (const [ip, times] of guestsByIp) {
+        if (!times.some((t) => now - t < GUEST_WINDOW_MS)) guestsByIp.delete(ip);
     }
 }, 5 * 60 * 1000).unref();
 
@@ -217,6 +252,11 @@ class User {
         // key's "email" field by DBLogic.createUser().
         this.email = '';
 
+        // True for a guest account (PLAY AS GUEST) -- set by handleCreateGuest()
+        // for a new one, or DBLogic.loadUserData() on login. Sent to the client
+        // in UC_USER_INFO; handleUpgradeGuest() only works while it's set.
+        this.isGuest = false;
+
         // Must start at 0 -- checkUser() does `++this.passwordTries`, and
         // incrementing an undefined value produces NaN forever, which made
         // `NaN > 3` always false and disabled the lockout-after-3-tries check.
@@ -269,6 +309,9 @@ class User {
                 case Types.UserMessages.CU_FORGOT_PASSWORD:
                     self.handleForgotPassword(message);
                     return;
+                case Types.UserMessages.CU_CREATE_GUEST:
+                    self.handleCreateGuest(message);
+                    return;
             }
 
             if (!self.loadedUser) {
@@ -291,6 +334,9 @@ class User {
                     return;
                 case Types.UserMessages.CU_UPDATE_EMAIL:
                     self.handleUpdateEmail(message);
+                    return;
+                case Types.UserMessages.CU_UPGRADE_GUEST:
+                    self.handleUpgradeGuest(message);
                     return;
             }
 
@@ -401,6 +447,120 @@ class User {
             console.info('message=' + e.message);
             console.info('stack=' + e.stack);
         }
+    }
+
+    // PLAY AS GUEST: [guestUsername, hash]. Creates an account like
+    // handleCreateUser() does, flagged as a guest (no e-mail, and no free gems
+    // until it's saved -- see DatabaseLogic.createUserValues). The client made
+    // up the name and a random password and keeps both on the device, so it
+    // logs back in to this account with an ordinary CU_LOGIN_USER next time.
+    // A taken name (astronomically unlikely) is answered with 'userexists' like
+    // a registration, and the client retries with another name.
+    handleCreateGuest(message) {
+        if (this.loadedUser || this.hasLoggedIn) return;
+
+        const name = Utils.sanitize(message[0]).trim().toLowerCase();
+        if (!GUEST_NAME_RE.test(name)) {
+            this.connection.send([Types.UserMessages.UC_ERROR, 'invalidusername']);
+            return;
+        }
+        const sock = this.connection._connection;
+        const ip = sock && sock.remoteAddress ? sock.remoteAddress : '';
+        if (!allowGuestFrom(ip)) {
+            console.info('handleCreateGuest: guest limit reached for ' + ip);
+            this.connection.send([Types.UserMessages.UC_ERROR, 'guestlimit']);
+            return;
+        }
+
+        const decrypt = decryptPassword(
+            Utils.btoa(Utils.sanitize(message[1])),
+            this.hashChallenge
+        );
+        if (decrypt === null) {
+            this.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
+            return;
+        }
+
+        this.name = name;
+        this.email = '';
+        this.isGuest = true;
+        bcrypt.hash(decrypt, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
+            if (err) {
+                console.error('handleCreateGuest - bcrypt.hash failed: ' + err.message);
+                this.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
+                return;
+            }
+            this.hash = bcryptHash;
+            this.salt = '';
+            this.loggedInDate = Date.now();
+            console.info('Guest account: ' + this.name);
+            DBLogic.createUser(this);
+        });
+    }
+
+    // SAVE ACCOUNT, once logged in to a guest account: [username, hash, email].
+    // Renames the account to the chosen username and gives it the new password
+    // (hashed by the client with the new username, like a registration) and
+    // e-mail -- see DatabaseLogic.upgradeGuest. Its characters, gems, bank and
+    // looks all stay. Answers 'guestupgraded' with the new username, or
+    // 'userexists' / 'invalidusername' / 'invalidemail' / 'upgradefail'.
+    handleUpgradeGuest(message) {
+        const send = (...data) =>
+            this.connection.send([Types.UserMessages.UC_ERROR, ...data]);
+        if (!this.isGuest || !this.name) {
+            send('upgradefail');
+            return;
+        }
+        // Same reason as handleRemoveUser: a character of this account that is
+        // in game would keep saving to the old account name.
+        const inGame = worldHandlers.some(
+            (wh) => wh.loggedInUsers && wh.loggedInUsers.has(this.name)
+        );
+        if (inGame) {
+            send('upgradefail');
+            return;
+        }
+
+        const newName = Utils.sanitize(message[0]).substr(0, 16).trim().toLowerCase();
+        const email = typeof message[2] === 'string' ? message[2].trim() : '';
+        if (!Utils.checkInputName(newName) || GUEST_NAME_RE.test(newName)) {
+            send('invalidusername');
+            return;
+        }
+        if (email !== '' && !Utils.checkInputEmail(email)) {
+            send('invalidemail');
+            return;
+        }
+        const decrypt = decryptPassword(
+            Utils.btoa(Utils.sanitize(message[1])),
+            this.hashChallenge
+        );
+        if (decrypt === null) {
+            send('upgradefail');
+            return;
+        }
+
+        bcrypt.hash(decrypt, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
+            if (err) {
+                console.error('handleUpgradeGuest - bcrypt.hash failed: ' + err.message);
+                send('upgradefail');
+                return;
+            }
+            const oldName = this.name;
+            DBLogic.upgradeGuest(this, newName, bcryptHash, email, (code) => {
+                if (code) {
+                    send(code);
+                    return;
+                }
+                if (users.get(oldName) === this) users.delete(oldName);
+                users.set(newName, this);
+                this.name = newName;
+                this.email = email;
+                this.isGuest = false;
+                console.info('Guest account saved: ' + oldName + ' -> ' + newName);
+                send('guestupgraded', newName);
+            });
+        });
     }
 
     // Records a failed "username already taken" registration attempt (called from
@@ -888,7 +1048,11 @@ class User {
         this.loadedUser = true;
         // The account's e-mail for the clients' settings window (set by
         // DBLogic.loadUserData on login, or handleCreateUser for a new account).
-        this.connection.send([Types.UserMessages.UC_USER_INFO, this.email || '']);
+        this.connection.send([
+            Types.UserMessages.UC_USER_INFO,
+            this.email || '',
+            this.isGuest ? 1 : 0
+        ]);
         if (!Array.isArray(db_players)) {
             this.connection.send([Types.UserMessages.UC_PLAYER_SUM, '0']);
             return;

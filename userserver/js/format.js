@@ -396,6 +396,19 @@ class FormatChecker {
         this.formats[Types.UserMessages.CU_UPDATE_EMAIL] = tupleField([
             stringField(0, userEmailLenMax)
         ]);
+        // [guest username, hash] -- the name's "guest" + 8 characters shape is
+        // checked in user.js handleCreateGuest.
+        this.formats[Types.UserMessages.CU_CREATE_GUEST] = tupleField([
+            stringField(usernameLenMin, usernameLenMax),
+            stringField(userHashLenMin, userHashLenMax)
+        ]);
+        // [new username, new password hash, e-mail ('' = none)] -- same fields as
+        // CU_CREATE_USER. Only accepted once logged in (user.js handleUpgradeGuest).
+        this.formats[Types.UserMessages.CU_UPGRADE_GUEST] = tupleField([
+            stringField(usernameLenMin, usernameLenMax),
+            stringField(userHashLenMin, userHashLenMax),
+            stringField(0, userEmailLenMax).optional()
+        ]);
         this.formats[Types.UserMessages.CU_LOGIN_USER] = tupleField([
             stringField(usernameLenMin, usernameLenMax),
             stringField(userHashLenMin, userHashLenMax)

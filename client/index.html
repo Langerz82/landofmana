@@ -120,6 +120,19 @@
 			</article>
 		</div>
 	</div>
+	<!-- Start window: the first thing shown - PLAY GUEST (app.js tryGuestPlay), SIGN IN
+	     (#user_window) and CREATE ACCOUNT (#register_window). See appui.js showStartWindow. -->
+	<div class="frame" id="start_window" tabindex="0">
+		<div class="frame-heading" id="startHeading">WELCOME</div>
+		<div class="frame-content">
+			<article id="startchoices">
+			<div class="frame-new-button" id="start_guest">PLAY GUEST</div>
+			<div class="frame-new-button" id="start_signin">SIGN IN</div>
+			<div class="frame-new-button" id="start_register">CREATE ACCOUNT</div>
+			<div class="validation-summary frame-stroke1" id="startInfo">Loading, Please wait..</div>
+			</article>
+		</div>
+	</div>
 	<div class="frame" id="user_window" tabindex="0">
 		<div class="frame-heading" id="userHeading">ACCOUNT</div>
 		<div class="frame-content">
@@ -134,7 +147,7 @@
 				<input type="hidden" id="user_hash" />
 			</form>
 			<div class="frame-new-button play loading" id="user_load">LOGIN</div>
-			<div class="frame-new-button loading" id="user_create">REGISTER</div>
+			<div class="frame-new-button" id="user_back">BACK</div>
 			<div class="frame-stroke1" id="user_forgot">Forgot password?</div>
 			<div class="validation-summary frame-stroke1" id="loginInfo">Loading, Please wait..</div>
 			</article>
@@ -238,6 +251,10 @@
 			</form>
 			<div class="frame-new-button" id="player_create">CREATE</div>
 			<div class="frame-new-button" id="player_load">LOAD</div>
+			<!-- BACK from "create another character" to the character list (appui.js showPlayerCreate). -->
+			<div class="frame-new-button" id="player_cancel">BACK</div>
+			<!-- SAVE ACCOUNT, guest accounts only (appui.js updateGuestUi / showUpgradeWindow). -->
+			<div class="frame-new-button" id="player_save">SAVE ACCOUNT</div>
 			<div class="validation-summary frame-stroke1"></div>
 			</article>
 		</div>

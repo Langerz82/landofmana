@@ -39,6 +39,7 @@ export function installUserClientCallbacks(proto) {
             this.jqPlayerSelect.append(o);
         }
 
+        app.loggedIn = true;
         app.loadWindow('user_window', 'player_window');
         this.jqPlayerSelect.focus();
 
@@ -131,10 +132,13 @@ export function installUserClientCallbacks(proto) {
         game.onWorldReady(data);
     };
 
-    // UC_USER_INFO [email]: the logged-in account's saved e-mail, sent with the player
-    // list - shown in the settings window (app/appui.js showSettingsWindow).
+    // UC_USER_INFO [email, isGuest]: the logged-in account's saved e-mail, sent with the
+    // player list - shown in the settings window (app/appui.js showSettingsWindow) - and
+    // whether it's a guest account (SAVE ACCOUNT instead of SETTINGS, appui.js
+    // updateGuestUi).
     proto.onUserInfo = function (data) {
         app.userEmail = data[0] ? String(data[0]) : '';
+        app.isGuest = Number(data[1]) === 1;
     };
 
     proto.onError = function (data) {
@@ -163,6 +167,10 @@ export function installUserClientCallbacks(proto) {
             case 'emailfail':
             case 'removed_user_ok':
             case 'removed_user_fail':
+            // PLAY AS GUEST / SAVE ACCOUNT.
+            case 'guestlimit':
+            case 'guestupgraded':
+            case 'upgradefail':
                 app.info_callback(data);
                 return;
             // FIX: removed duplicate unreachable 'timeout' case (referenced undefined `self`); merged its isTimeout logic here using `this`

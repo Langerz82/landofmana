@@ -55,6 +55,10 @@
 // in-memory gems value this method hands back within range.
 const gemsMax = 999999999;
 
+// Free gems a new account starts with. Guest accounts get them when they're
+// saved as a real account instead (upgradeGuest below).
+const NEW_ACCOUNT_GEMS = 2000;
+
 // Gold cap -- matches redis.js's/format.js's playerGoldMax. Duplicated here
 // for the same reason gemsMax above is. Used by loadPlayerInfo() below to
 // keep the in-memory gold_0 value this method hands back within range.
@@ -135,7 +139,10 @@ class DatabaseLogic {
         user.looks[77] = 1;
         user.looks[151] = 1;
 
-        user.gems = 2000;
+        // Guest accounts (PLAY AS GUEST) start without the free gems: they get
+        // them when the account is saved (upgradeGuest below), so clicking
+        // PLAY AS GUEST over and over can't be used to farm gems.
+        user.gems = user.isGuest ? 0 : NEW_ACCOUNT_GEMS;
 
         const curTime = new Date().getTime();
         const data = [
@@ -153,10 +160,75 @@ class DatabaseLogic {
             '[]',
             // Optional e-mail from the create-account window ('' if none) --
             // saved as the u:<username> "email" field (redis.js saveUserInfo).
-            user.email || ''
+            user.email || '',
+            // Guest account flag -- the u:<username> "guest" field.
+            user.isGuest ? 1 : 0
         ];
 
         return data;
+    }
+
+    // SAVE ACCOUNT on a guest account (user.js handleUpgradeGuest): renames the
+    // account from user.name to newName and gives it the new password hash and
+    // e-mail, clears the guest flag, and adds the new-account gems the guest
+    // account didn't get. Everything the account owns (its characters, bank,
+    // gems, looks) lives in the u:<username> hash, so renaming that one key
+    // moves it all.
+    //
+    // newName is reserved in the "usr" set first (atomic SADD, the same
+    // reservation createUser() uses), so two players can't both take it.
+    // done(code): null on success, otherwise an error code for the client.
+    // A taken name is answered by user.handleUsernameTaken() itself (with the
+    // attempts left), and done is not called.
+    upgradeGuest(user, newName, hash, email, done) {
+        const oldName = user.name;
+        this.dbh.ExistsUsername(newName, (name, exists) => {
+            if (exists) {
+                user.handleUsernameTaken();
+                return;
+            }
+            this.dbh.reserveUsername(newName, (name, added, err) => {
+                if (err || !added) {
+                    user.handleUsernameTaken();
+                    return;
+                }
+                this.dbh.renameUserRecord(oldName, newName, (renamed, err2) => {
+                    if (!renamed) {
+                        console.error(
+                            'DatabaseLogic.upgradeGuest - rename ' + oldName +
+                                ' -> ' + newName + ' failed: ' + JSON.stringify(err2)
+                        );
+                        this.dbh.unreserveUsername(newName);
+                        done('upgradefail');
+                        return;
+                    }
+                    this.dbh.unreserveUsername(oldName);
+                    this.dbh.setUserFields(
+                        newName,
+                        {
+                            username: newName,
+                            hash: hash,
+                            salt: '',
+                            email: email || '',
+                            guest: 0
+                        },
+                        (ok, err3) => {
+                            if (!ok) {
+                                console.error(
+                                    'DatabaseLogic.upgradeGuest - saving ' + newName +
+                                        ' failed: ' + JSON.stringify(err3)
+                                );
+                                done('upgradefail');
+                                return;
+                            }
+                            this.dbh.modifyGems(newName, NEW_ACCOUNT_GEMS);
+                            user.gems = Math.min(user.gems + NEW_ACCOUNT_GEMS, gemsMax);
+                            done(null);
+                        }
+                    );
+                });
+            });
+        });
     }
 
     // Forgot-password window (user.js handleForgotPassword): callback(email) with the
@@ -293,6 +365,8 @@ class DatabaseLogic {
     loadUserData(user, data) {
         // Shown in the settings window (User.sendPlayers sends it as UC_USER_INFO).
         user.email = data.email ? String(data.email) : '';
+        // Guest account (PLAY AS GUEST) -- the clients show SAVE ACCOUNT for it.
+        user.isGuest = String(data.guest) === '1';
         if (!data.gems) {
             data.gems = 2000;
         } else {

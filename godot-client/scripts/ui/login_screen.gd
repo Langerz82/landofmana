@@ -56,7 +56,16 @@ const INFO_KEYS := {
 	"full": "SERVERS_FULL",
 	"noserver": "NOSERVER",
 	"passwordChanged": "PASSWORD_CHANGED",
+	"guestlimit": "GUEST_LIMIT",
+	"upgradefail": "GUEST_UPGRADE_FAILED",
 }
+
+## Play as guest: guest accounts are "guest" + 8 lowercase letters / digits
+## (the user server checks the same shape) with a random password, both kept
+## in the settings file's [guest] section -- all that gets the player back into
+## the account until it's saved with "Save account".
+const GUEST_NAME_CHARS := "abcdefghijklmnopqrstuvwxyz0123456789"
+const GUEST_PW_CHARS := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 
 var uc: UserClient
 var _host: LineEdit
@@ -66,10 +75,22 @@ var _pass: LineEdit
 var _remember: CheckBox
 var _login_btn: Button
 var _register_btn: Button
+var _guest_btn: Button
+var _guest_pending := false   # a guest create / login request is waiting for its answer
+var _guest_creating := false  # ... and it's creating a new guest account
+## The create-account window is open as "Save account" for the logged-in guest
+## account (_show_upgrade).
+var _upgrading := false
+var _reg_title: Label
+var _account_btn: Button      # "Account settings" (hidden for a guest account)
+var _save_btn: Button         # "Save account" on the character list (guest accounts)
 var _connect_btn: Button
 var _status: Label
 var _update_btn: Button     # shown when the server runs a newer client version
 var _login_box: VBoxContainer
+## Start box, shown first: Play guest / Sign in (the login box) / Create account
+## (the create-account box). See _show_start().
+var _start_box: VBoxContainer
 ## Create-account window: opened by "Create account" on the login box, in its
 ## place (see _show_register / _try_register).
 var _register_box: VBoxContainer
@@ -136,8 +157,12 @@ func _ready() -> void:
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.custom_minimum_size = Vector2(400, 140)
 	v.add_child(logo)
+	_start_box = VBoxContainer.new()
+	_start_box.add_theme_constant_override("separation", 10)
+	v.add_child(_start_box)
 	_login_box = VBoxContainer.new()
 	_login_box.add_theme_constant_override("separation", 6)
+	_login_box.visible = false
 	v.add_child(_login_box)
 	_register_box = VBoxContainer.new()
 	_register_box.add_theme_constant_override("separation", 6)
@@ -173,6 +198,7 @@ func _ready() -> void:
 			_status.text = "Could not open the update page.")
 	v.add_child(_update_btn)
 	_build_login()
+	_build_start()
 	_build_register()
 	_build_forgot()
 	_build_settings()
@@ -285,11 +311,12 @@ func _build_login() -> void:
 	_login_btn.custom_minimum_size = Vector2(140, 34)
 	_login_btn.pressed.connect(func(): _try_login())
 	buttons.add_child(_login_btn)
-	_register_btn = Button.new()
-	_register_btn.text = "Create account"
-	_register_btn.custom_minimum_size = Vector2(140, 34)
-	_register_btn.pressed.connect(_show_register)
-	buttons.add_child(_register_btn)
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(140, 34)
+	back.pressed.connect(_show_start)
+	buttons.add_child(back)
+	buttons.move_child(back, 0)
 	_login_box.add_child(buttons)
 	var forgot := Button.new()
 	forgot.text = "Forgot password?"
@@ -300,12 +327,37 @@ func _build_login() -> void:
 	_set_login_enabled(false)
 
 
+## The start box: Play guest (or Continue guest, with a guest account saved on
+## this device), Sign in, Create account.
+func _build_start() -> void:
+	var title := Label.new()
+	title.text = "Welcome"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	_start_box.add_child(title)
+	_guest_btn = Button.new()
+	_guest_btn.pressed.connect(_try_guest)
+	_register_btn = Button.new()
+	_register_btn.text = "Create account"
+	_register_btn.pressed.connect(_show_register)
+	var sign_in := Button.new()
+	sign_in.text = "Sign in"
+	sign_in.pressed.connect(_show_sign_in)
+	for b: Button in [_guest_btn, sign_in, _register_btn]:
+		b.custom_minimum_size = Vector2(240, 40)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_start_box.add_child(b)
+	_update_guest_btn()
+	_set_login_enabled(_ready_for_login)
+
+
 func _build_register() -> void:
 	var title := Label.new()
 	title.text = "Create account"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 20)
 	_register_box.add_child(title)
+	_reg_title = title
 	_reg_user = _field(_register_box, "Username")
 	_reg_user.max_length = 16
 	_reg_pass = _field(_register_box, "Password", true)
@@ -464,12 +516,20 @@ func _build_players() -> void:
 	_create_btn.pressed.connect(_create)
 	_player_box.add_child(_create_btn)
 	_player_box.add_child(HSeparator.new())
+	_save_btn = Button.new()
+	_save_btn.text = "Save account"
+	_save_btn.custom_minimum_size = Vector2(200, 34)
+	_save_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_save_btn.visible = false
+	_save_btn.pressed.connect(_show_upgrade)
+	_player_box.add_child(_save_btn)
 	var settings := Button.new()
 	settings.text = "Account settings"
 	settings.flat = true
 	settings.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	settings.pressed.connect(_show_settings)
 	_player_box.add_child(settings)
+	_account_btn = settings
 
 
 # ------------------------------------------------------------- user server
@@ -479,8 +539,15 @@ func connect_user_server() -> void:
 		uc.close()
 		uc.queue_free()
 	_ready_for_login = false
+	# A new connection is not logged in to anything yet.
+	_guest_pending = false
+	if _upgrading:
+		_upgrading = false
+		_reg_title.text = "Create account"
+		_reg_create_btn.text = "Create"
 	_set_login_enabled(false)
-	_login_box.visible = true
+	_start_box.visible = true
+	_login_box.visible = false
 	_register_box.visible = false
 	_forgot_box.visible = false
 	_settings_box.visible = false
@@ -511,7 +578,10 @@ func connect_user_server() -> void:
 
 func _set_login_enabled(on: bool) -> void:
 	_login_btn.disabled = not on
-	_register_btn.disabled = not on
+	if _register_btn:  # null while _build_login runs (the start box is built after it)
+		_register_btn.disabled = not on
+	if _guest_btn:
+		_guest_btn.disabled = not on
 	if _reg_create_btn:  # null while _build_login runs (built after it)
 		_reg_create_btn.disabled = not on
 	if _fp_btn:
@@ -539,12 +609,118 @@ func _try_login() -> void:
 	uc.send_login_user(name_t, pw)
 
 
+# ------------------------------------------------------------- guest play
+
+## Guest-play messages from lang.json, with the English text as a fallback for a
+## device whose cached shared data predates these keys.
+const GUEST_MSG_FALLBACK := {
+	"GUEST_NOTICE": "Playing as a guest. Save account to keep your characters.",
+	"GUEST_UPGRADE_INFO": "Choose a username and password to keep your characters.",
+	"GUEST_UPGRADED": "Account saved! Log in as {0} from now on.",
+	"GUEST_NAME_RESERVED": "Names like guest1234abcd are kept for guest accounts. Please choose another.",
+	"GUEST_NOT_FOUND": "Your guest account could not be found. Press Play guest to start a new one.",
+}
+
+
+func _guest_msg(key: String, args = null) -> String:
+	var msg := GameData.tr_lang(key, args)
+	if msg == key:
+		msg = Types.format(GUEST_MSG_FALLBACK.get(key, key), args) if args != null else GUEST_MSG_FALLBACK.get(key, key)
+	return msg
+
+
+func _guest_creds() -> Dictionary:
+	var n := str(Config.get_setting("guest", "username", ""))
+	var pw := str(Config.get_setting("guest", "password", ""))
+	return {"name": n, "pw": pw} if n != "" and pw != "" else {}
+
+
+## Saves (creds = {name, pw}) or forgets ({}) this device's guest account.
+func _set_guest_creds(creds: Dictionary) -> void:
+	Config.set_setting("guest", "username", creds.get("name", ""))
+	Config.set_setting("guest", "password", creds.get("pw", ""))
+	_update_guest_btn()
+
+
+func _update_guest_btn() -> void:
+	_guest_btn.text = "Play guest" if _guest_creds().is_empty() else "Continue guest"
+
+
+static func _random_chars(chars: String, count: int) -> String:
+	var crypto := Crypto.new()
+	var bytes := crypto.generate_random_bytes(count)
+	var out := ""
+	for i in range(count):
+		out += chars[bytes[i] % chars.length()]
+	return out
+
+
+## Play as guest / Continue as guest: logs in to this device's guest account,
+## or makes up a new one -- saved on the device before it's sent, so it isn't
+## lost if the app closes -- and creates it. Either way the user server
+## answers with the player list, like a login.
+func _try_guest() -> void:
+	if not _ready_for_login or _guest_pending:
+		return
+	var creds := _guest_creds()
+	_guest_creating = creds.is_empty()
+	if _guest_creating:
+		creds = {
+			"name": "guest" + _random_chars(GUEST_NAME_CHARS, 8),
+			"pw": _random_chars(GUEST_PW_CHARS, 24),
+		}
+		_set_guest_creds(creds)
+	_guest_pending = true
+	_set_login_enabled(false)
+	_status.text = "Starting..."
+	if _guest_creating:
+		uc.send_create_guest(creds.name, creds.pw)
+	else:
+		uc.send_login_user(creds.name, creds.pw)
+
+
+## Character list -> "Save account" (guest accounts): the create-account
+## window, relabelled, to choose a username and password for the account.
+func _show_upgrade() -> void:
+	_upgrading = true
+	_reg_title.text = "Save account"
+	_reg_create_btn.text = "Save"
+	_reg_user.text = ""
+	_reg_pass.text = ""
+	_reg_pass2.text = ""
+	_reg_email.text = ""
+	_player_box.visible = false
+	_register_box.visible = true
+	_status.text = _guest_msg("GUEST_UPGRADE_INFO")
+
+
+## Back to the character list from "Save account" (saved or not).
+func _end_upgrade() -> void:
+	_upgrading = false
+	_reg_title.text = "Create account"
+	_reg_create_btn.text = "Create"
+	_reg_pass.text = ""
+	_reg_pass2.text = ""
+	_register_box.visible = false
+	_player_box.visible = true
+	_update_account_btn()
+	_status.text = _guest_msg("GUEST_NOTICE") if uc and uc.is_guest else ""
+
+
+## A guest account gets "Save account" instead of "Account settings".
+func _update_account_btn() -> void:
+	var guest: bool = uc != null and uc.is_guest
+	_account_btn.visible = not guest
+	_save_btn.visible = guest
+
+
 ## Opens the create-account window in place of the login box, carrying over
 ## the username typed there.
 func _show_register() -> void:
 	_reg_user.text = _user.text.strip_edges()
 	_reg_pass.text = ""
 	_reg_pass2.text = ""
+	_start_box.visible = false
 	_login_box.visible = false
 	_register_box.visible = true
 	_status.text = "Choose a username and password. The e-mail is optional."
@@ -552,7 +728,34 @@ func _show_register() -> void:
 
 ## Back to the login box from the create-account or forgot-password window,
 ## keeping the username typed there.
+## The start box -- shown first, and by Back on the login and create-account boxes.
+func _show_start() -> void:
+	_reg_pass.text = ""
+	_reg_pass2.text = ""
+	_login_box.visible = false
+	_register_box.visible = false
+	_forgot_box.visible = false
+	_start_box.visible = true
+	_status.text = ""
+
+
+## Start box -> Sign in: the login box.
+func _show_sign_in() -> void:
+	_start_box.visible = false
+	_login_box.visible = true
+	_status.text = ""
+
+
 func _show_login() -> void:
+	if _upgrading:
+		_end_upgrade()
+		return
+	if _register_box.visible:
+		# Opened from the start box's Create account.
+		if _reg_user.text.strip_edges() != "":
+			_user.text = _reg_user.text.strip_edges()
+		_show_start()
+		return
 	if _register_box.visible and _reg_user.text.strip_edges() != "":
 		_user.text = _reg_user.text.strip_edges()
 	if _forgot_box.visible and _fp_user.text.strip_edges() != "":
@@ -736,6 +939,14 @@ func _try_register() -> void:
 	if email != "" and not _valid_email(email):
 		_status.text = GameData.tr_lang("EMAIL_INVALID")
 		return
+	if _upgrading:
+		if RegEx.create_from_string("^guest[a-z0-9]{8}$").search(name_t.to_lower()) != null:
+			_status.text = _guest_msg("GUEST_NAME_RESERVED")
+			return
+		_set_login_enabled(false)
+		_status.text = "Saving account..."
+		uc.send_upgrade_guest(name_t, pw, email)
+		return
 	Config.set_setting("login", "username", name_t if _remember.button_pressed else "")
 	_set_login_enabled(false)
 	_status.text = "Creating account..."
@@ -757,12 +968,15 @@ func _on_worlds(worlds: Array) -> void:
 
 
 func _on_players(players: Array) -> void:
+	_start_box.visible = false
 	_login_box.visible = false
 	_register_box.visible = false
 	_forgot_box.visible = false
 	_settings_box.visible = false
 	_delete_box.visible = false
 	_player_box.visible = true
+	_upgrading = false
+	_update_account_btn()
 	_player_list.clear()
 	for p in players:
 		_player_list.add_item("%s   Lv %d" % [p.name, p.level])
@@ -773,6 +987,8 @@ func _on_players(players: Array) -> void:
 		_player_list.select(players.size() - 1)
 		_status.text = "Choose a character."
 		_play_btn.grab_focus()
+	if uc.is_guest:
+		_status.text += "\n" + _guest_msg("GUEST_NOTICE")
 
 
 func _world_index() -> int:
@@ -803,10 +1019,39 @@ func _create() -> void:
 
 func _on_info(code: String) -> void:
 	_set_login_enabled(_ready_for_login)
+	if _guest_pending:
+		_guest_pending = false
+		# A new guest's made-up name was taken (astronomically unlikely): try another.
+		if _guest_creating and code == "userexists":
+			_set_guest_creds({})
+			_try_guest()
+			return
+		# This device's guest account no longer exists: forget it.
+		if not _guest_creating and code == "invalidlogin":
+			_set_guest_creds({})
+			_status.text = _guest_msg("GUEST_NOT_FOUND")
+			return
+	if code == "guestlimit":
+		_set_guest_creds({})  # the made-up name was never used
+	if code == "guestupgraded":
+		# "Save account" worked: the account now has the chosen username. The
+		# guest login on this device is no longer needed.
+		Game.username = uc.upgraded_username
+		uc.is_guest = false
+		_set_guest_creds({})
+		_user.text = uc.upgraded_username
+		Config.set_setting("login", "username", uc.upgraded_username)
+		_end_upgrade()
+		_status.text = _guest_msg("GUEST_UPGRADED", [uc.upgraded_username])
+		return
 	_play_btn.disabled = false
 	_create_btn.disabled = false
 	var key: String = INFO_KEYS.get(code, "")
 	var msg := GameData.tr_lang(key) if key != "" else code
+	if code == "guestlimit" and msg == key:
+		msg = "Too many guest accounts from this connection. Please register instead."
+	if code == "upgradefail" and msg == key:
+		msg = "Your account could not be saved. Please try again."
 	if msg == key:
 		msg = code
 	if code == "invalidemail" and _forgot_box.visible:
@@ -855,4 +1100,5 @@ func _on_error(text: String) -> void:
 	_settings_box.visible = false
 	_delete_box.visible = false
 	_player_box.visible = false
+	_start_box.visible = false
 	_status.text = text + "\nCheck the server address and press Connect."

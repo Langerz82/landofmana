@@ -22,7 +22,7 @@ import Detect from '../detect.js';
 import Mob from '../entity/mob.js';
 import MobData from '../data/mobdata.js';
 import PlayerAnim from '../playeranim.js';
-/* global Utils, log, game, app */
+/* global Utils, log, game, app, lang */
 
 export function installAppUI(proto) {
     proto.center = function () {
@@ -34,13 +34,19 @@ export function installAppUI(proto) {
         this.jqPlayerSelect.show();
         this.jqLblPlayerSelect.show();
         this.jqPlayerCreateForm.hide();
+        this.jqPlayerWindow.removeClass('creating-more');
     };
 
+    // The create-character form. With characters already on the account, BACK (the
+    // `creating-more` class, see menu.css) returns to the character list; a new
+    // account with none has no list, so no BACK.
     proto.showPlayerCreate = function () {
         this.jqPlayerLoad.hide();
         this.jqPlayerSelect.hide();
         this.jqLblPlayerSelect.hide();
         this.jqPlayerCreateForm.show();
+        const hasPlayers = !!(this.user && this.user.playerSum.length > 0);
+        this.jqPlayerWindow.toggleClass('creating-more', hasPlayers);
     };
 
     proto.getZoom = function () {
@@ -379,17 +385,22 @@ export function installAppUI(proto) {
         // the constructor.
         $('#' + origin).hide();
         $('#' + destination).show();
-        if (destination !== 'user_window') {
+        if (destination !== 'user_window' && destination !== 'start_window') {
             this.jqAboutButton.hide();
+        } else {
+            this.jqAboutButton.show();
         }
         if (destination === 'player_window') {
             // Logged in - SETTINGS (e-mail, new password, delete account) sits bottom left.
             this.jqSettingsButton.show();
+            this.updateGuestUi();
             // Logged in / account created - the create-account window may still be up
             // (it's opened over a hidden #user_window, see showRegisterWindow below).
             this.jqRegisterWindow.hide();
             this.jqForgotWindow.hide();
             this.jqSettingsWindow.hide();
+            // Logged in from the start window's PLAY GUEST.
+            this.jqStartWindow.hide();
         } else {
             this.jqSettingsButton.hide();
         }
@@ -407,6 +418,7 @@ export function installAppUI(proto) {
         this.jqRegisterPassword2.val('');
         this.jqRegisterInfo.text('');
         this.jqUserWindow.hide();
+        this.jqStartWindow.hide();
         this.jqRegisterWindow.show();
         (this.jqRegisterName.val() ? this.jqRegisterPassword : this.jqRegisterName).focus();
     };
@@ -543,14 +555,83 @@ export function installAppUI(proto) {
     };
 
     /** Back to the login window, keeping the username typed on the create-account window. */
+    /**
+     * The start window (#start_window): PLAY GUEST, SIGN IN and CREATE ACCOUNT. Shown
+     * first, and by BACK on the sign-in and create-account windows.
+     */
+    proto.showStartWindow = function () {
+        this.clearValidationErrors();
+        this.jqUserWindow.hide();
+        this.jqRegisterWindow.hide();
+        this.jqForgotWindow.hide();
+        this.jqStartWindow.show();
+        this.jqAboutButton.show();
+        this.jqStartWindow.focus();
+    };
+
+    /** SIGN IN on the start window: the login window (#user_window). */
+    proto.showSignInWindow = function () {
+        this.clearValidationErrors();
+        this.jqStartWindow.hide();
+        this.jqUserWindow.show();
+        (this.jqUsernameInput.val() ? this.jqUserPasswordInput : this.jqUsernameInput).focus();
+    };
+
+    /**
+     * SAVE ACCOUNT on the character-select screen of a guest account: opens the
+     * create-account window, relabelled, to choose a username and password (and
+     * optional e-mail) for it. CREATE there then sends CU_UPGRADE_GUEST (appvalidation.js
+     * tryUpgradeGuest) instead of creating a new account; BACK returns here.
+     */
+    proto.showUpgradeWindow = function () {
+        this.clearValidationErrors();
+        this.upgradingGuest = true;
+        this.jqRegisterHeading.text(lang.data['GUEST_SAVE_ACCOUNT']);
+        this.jqRegisterSubmit.text('SAVE');
+        this.jqRegisterName.val('');
+        this.jqRegisterPassword.val('');
+        this.jqRegisterPassword2.val('');
+        this.jqRegisterEmail.val('');
+        this.jqRegisterInfo.text(lang.data['GUEST_UPGRADE_INFO']);
+        this.jqPlayerWindow.hide();
+        this.jqSettingsButton.hide();
+        this.jqRegisterWindow.show();
+        this.jqRegisterName.focus();
+    };
+
+    /**
+     * Character-select screen: a guest account gets SAVE ACCOUNT in the window (and no
+     * SETTINGS button) and a line saying it's a guest account.
+     */
+    proto.updateGuestUi = function () {
+        this.jqPlayerSave.toggle(!!this.isGuest);
+        this.jqPlayerWindow.toggleClass('guest', !!this.isGuest); // taller, see menu.css
+        if (this.isGuest) {
+            this.jqSettingsButton.hide();
+            this.jqPlayerSummary.text(lang.data['GUEST_NOTICE']);
+        }
+    };
+
     proto.hideRegisterWindow = function () {
         this.clearValidationErrors();
+        if (this.upgradingGuest) {
+            // Opened as SAVE ACCOUNT from the character list: put the labels back and
+            // return there (saved or not).
+            this.upgradingGuest = false;
+            this.jqRegisterHeading.text('NEW ACCOUNT');
+            this.jqRegisterSubmit.text('CREATE');
+            this.jqRegisterPassword.val('');
+            this.jqRegisterPassword2.val('');
+            this.jqRegisterInfo.text('');
+            this.loadWindow('register_window', 'player_window');
+            this.jqPlayerWindow.focus();
+            return;
+        }
         if (this.jqRegisterName.val()) this.jqUsernameInput.val(this.jqRegisterName.val());
         this.jqRegisterPassword.val('');
         this.jqRegisterPassword2.val('');
-        this.jqRegisterWindow.hide();
-        this.jqUserWindow.show();
-        this.jqUserWindow.focus();
+        // Opened from the start window's CREATE ACCOUNT - back there.
+        this.showStartWindow();
     };
 
     proto.resizeUi = function () {
@@ -569,5 +650,6 @@ export function installAppUI(proto) {
         app.jqUserCreate.removeClass('loading');
         app.jqUserLoad.removeClass('loading');
         app.jqLoginInfo.text('Connected.');
+        app.jqStartInfo.text('');
     };
 }

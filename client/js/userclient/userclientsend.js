@@ -46,6 +46,27 @@ export function installUserClientSend(proto) {
         ]);
     };
 
+    // PLAY AS GUEST (appvalidation.js tryGuestPlay): the made-up guest username and
+    // the hash of its random password, made like a login's.
+    proto.sendCreateGuest = function (user) {
+        this.sendMessage([
+            Types.UserMessages.CU_CREATE_GUEST,
+            user.username,
+            user.hash
+        ]);
+    };
+
+    // SAVE ACCOUNT window, once logged in to a guest account: the chosen username,
+    // the new password's hash (made with that username) and the optional e-mail.
+    proto.sendUpgradeGuest = function (username, hash, email) {
+        this.sendMessage([
+            Types.UserMessages.CU_UPGRADE_GUEST,
+            username,
+            hash,
+            email || ''
+        ]);
+    };
+
     // Settings window SAVE, once logged in: the new password's hash, made like a
     // login's (see appvalidation.js trySaveSettings).
     proto.sendChangePassword = function (newHash) {
