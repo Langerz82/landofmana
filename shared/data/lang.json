@@ -126,8 +126,8 @@
 		"TUTORIAL_GUIDE_POTION_TOUCH": "You got 5 Flasks! Each one restores 500 HP. To drink one, tap the Flask on your shortcut bar.",
 		"TUTORIAL_GUIDE_TARGET": "Press T to target the nearest monster, or Y to target the other way, then press Space to attack.",
 		"TUTORIAL_GUIDE_TARGET_TOUCH": "Tap a monster to target it, then press the attack button on your shortcut bar to attack it.",
-		"TUTORIAL_GUIDE_HEALTH": "Snakes attack anyone who comes close. If your health gets low, press 1 or click the Flask on your shortcut bar to drink it.",
-		"TUTORIAL_GUIDE_HEALTH_TOUCH": "Snakes attack anyone who comes close. If your health gets low, tap the Flask on your shortcut bar to drink it.",
+		"TUTORIAL_GUIDE_HEALTH": "Snakes leave you alone until you attack them, then they bite back. If your health gets low, press 1 or click the Flask on your shortcut bar to drink it.",
+		"TUTORIAL_GUIDE_HEALTH_TOUCH": "Snakes leave you alone until you attack them, then they bite back. If your health gets low, tap the Flask on your shortcut bar to drink it.",
 		"TUTORIAL_GUIDE_SKILL_USE": "Deadly Attack is in the second slot of your shortcut bar. Target a monster, then click it or press 2 to use it. Skills need a few seconds to recharge after each use.",
 		"TUTORIAL_GUIDE_SKILL_USE_TOUCH": "Deadly Attack is in the second slot of your shortcut bar. Target a monster, then tap it to use it. Skills need a few seconds to recharge after each use.",
 		"TUTORIAL_GUIDE_SKILLS": "You have more skills than Deadly Attack. Open MENU >> SKILLS and click a skill to select it and read what it does.",
@@ -6185,7 +6185,7 @@
 			],
 			"1010000023703": [
 				[
-					[0, "Last lesson. Snakes slither around town too, and unlike rats they attack anyone who gets close."],
+					[0, "Last lesson. Snakes slither around town too. They leave you alone until you strike, but then they bite back."],
 					[0, "Press T to target the nearest monster, or Y to target the other way, then press Space to attack."],
 					[0, "If your health gets low, drink one of those Flasks. Defeat 3 Snakes and come back to me."]
 				],
@@ -6219,7 +6219,7 @@
 			],
 			"1010000023703_TOUCH": [
 				[
-					[0, "Last lesson. Snakes slither around town too, and unlike rats they attack anyone who gets close."],
+					[0, "Last lesson. Snakes slither around town too. They leave you alone until you strike, but then they bite back."],
 					[0, "Tap a monster to target it, then press the attack button on your shortcut bar to attack it."],
 					[0, "If your health gets low, drink one of those Flasks. Defeat 3 Snakes and come back to me."]
 				],

@@ -863,7 +863,8 @@
    "h": 1488,
    "include": "1,5",
    "levelWeight": "1",
-   "kindWeight": "4,1"
+   "kindWeight": "4,1",
+   "aggro": 0
   },
   {
    "id": 73,
@@ -948,7 +949,8 @@
    "h": 1488,
    "include": "1,5",
    "levelWeight": "1",
-   "kindWeight": "4,1"
+   "kindWeight": "4,1",
+   "aggro": 0
   },
   {
    "id": 80,

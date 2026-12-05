@@ -574,13 +574,16 @@ class Map {
                     for (const mob of mobarea.entities)
                         mob.spawnDelay = spawnDelay * 1000;
                 }
-                // "aggro": every mob in the area attacks players on sight,
-                // whatever its kind's isAggressive (mobs.json) says -- e.g.
-                // map1's dungeons. Respawns reuse the same entity, so this
-                // lasts too (mobai.js checkAggro reads mob.isAggressive).
-                if (ma.aggro) {
-                    mobarea.aggro = true;
-                    for (const mob of mobarea.entities) mob.isAggressive = true;
+                // "aggro": 1 -- every mob in the area attacks players on
+                // sight, whatever its kind's isAggressive (mobs.json) says --
+                // e.g. map1's dungeons. "aggro": 0 -- none of them do, e.g.
+                // map1's level 1 start village (they still fight back when
+                // attacked). Missing: each mob's kind decides. Respawns reuse
+                // the same entity, so this lasts too (mobai.js checkAggro
+                // reads mob.isAggressive).
+                if (ma.aggro !== undefined && ma.aggro !== null) {
+                    mobarea.aggro = !!Number(ma.aggro);
+                    for (const mob of mobarea.entities) mob.isAggressive = mobarea.aggro;
                 }
             });
         //}, 10000);
