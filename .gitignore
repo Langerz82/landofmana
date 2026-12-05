@@ -8,18 +8,14 @@ client/server.js
 client/test.html
 client/manifest.json
 client/web2exe.json
-gameserver/gameserver.zip
 gameserver/index.zip
 gameserver/index.js
 gameserver/run.js
-./*.zip
-userserver/userserver.zip
 userserver/index.zip
 userserver/index.js
 userserver/run.js
 
 tools/maps/converter/processmap.log
-client.zip
 
 client/shared
 gameserver/shared
@@ -28,5 +24,4 @@ userserver/shared
 ./*.bat
 
 godot-client/.godot
-shared.zip
-zips/
+

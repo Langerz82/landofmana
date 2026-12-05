@@ -1,4 +1,4 @@
-# Builds the release zips for RetroRPG Online 2 into the zips\ folder.
+# Builds the release zips for RetroRPG Online 2 into tools\zips\output.
 #   client.zip  <- client\                  (zip contains client\...)
 #   shared.zip  <- shared\                  (zip contains shared\...)
 #   web.zip     <- godot-client\build\web\  (zip contains web\...)
@@ -12,8 +12,8 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$Root = $PSScriptRoot
-$OutDir = Join-Path $Root 'zips'
+$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # project root (script lives in tools\zips)
+$OutDir = Join-Path $PSScriptRoot 'output'
 
 function New-Zip {
     param(
