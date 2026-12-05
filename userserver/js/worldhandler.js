@@ -39,6 +39,9 @@ import { Types, Utils } from './common.js';
 // ("Flask +500 HP", shared/data/items2.json id 34) on shortcut 1.
 const STARTER_FLASK_KIND = 34;
 const STARTER_FLASK_COUNT = 10;
+// ...and Deadly Attack (shared/data/skills2.json index 2) on shortcut 2, so
+// the guide's skills lesson (Guide Aria, map1) can point straight at it.
+const STARTER_SKILL = 2;
 
 // FIX: added for handleGameServerInfo()'s shared-secret comparison below --
 // plain `===` on a password/secret string short-circuits on the first
@@ -655,8 +658,12 @@ class WorldHandler {
             '77,0,151,50', // sprites
             '0,0', // colors
             // Shortcut 1 (slot 0): the starter flasks (type 1 = item, id =
-            // item kind), see handleCreatePlayerInventory().
-            JSON.stringify({ 0: [0, 1, STARTER_FLASK_KIND] }), // shortcuts
+            // item kind), see handleCreatePlayerInventory(). Shortcut 2
+            // (slot 1): Deadly Attack (type 2 = skill, id = skill index).
+            JSON.stringify({
+                0: [0, 1, STARTER_FLASK_KIND],
+                1: [1, 2, STARTER_SKILL]
+            }), // shortcuts
             '{}' // completeQuests
         ];
 

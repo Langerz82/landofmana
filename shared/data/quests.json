@@ -2443,6 +2443,19 @@
 		"tutorial": {
 			"start": ["TUTORIAL_GUIDE_TARGET", "TUTORIAL_GUIDE_HEALTH"],
 			"ready": ["TUTORIAL_GUIDE_RETURN"],
+			"reward": ["TUTORIAL_GUIDE_GOLD", "TUTORIAL_GUIDE_NEXT"]
+		}
+	},
+	"1010000023704": {
+		"name": "Guide Aria: Skills",
+		"type": 1,
+		"level": 0,
+		"object": {"type": 2, "kind": 1, "count": 5, "level": [1, 10]},
+		"gold": 50,
+		"expMultiplier": 2,
+		"tutorial": {
+			"start": ["TUTORIAL_GUIDE_SKILL_USE", "TUTORIAL_GUIDE_SKILLS", "TUTORIAL_GUIDE_SKILL_ASSIGN"],
+			"ready": ["TUTORIAL_GUIDE_RETURN"],
 			"reward": ["TUTORIAL_GUIDE_DONE_1", "TUTORIAL_GUIDE_DONE_2", "TUTORIAL_GUIDE_DONE_3", "TUTORIAL_GUIDE_DONE_4"]
 		}
 	}

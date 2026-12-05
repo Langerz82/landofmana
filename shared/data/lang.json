@@ -122,10 +122,18 @@
 		"TUTORIAL_GUIDE_NEXT": "Talk to Guide Aria again for your next lesson.",
 		"TUTORIAL_GUIDE_LOOT": "Defeated monsters sometimes drop items. Click or tap an item on the ground to pick it up.",
 		"TUTORIAL_GUIDE_INVENTORY": "Everything you pick up goes into your inventory. Open MENU >> EQUIPMENT to see it.",
-		"TUTORIAL_GUIDE_POTION": "You got 5 Flasks! To drink one, open MENU >> EQUIPMENT and click or tap a Flask twice. Each one restores 500 HP.",
+		"TUTORIAL_GUIDE_POTION": "You got 5 Flasks! Each one restores 500 HP. To drink one, click the Flask on your shortcut bar or press 1.",
+		"TUTORIAL_GUIDE_POTION_TOUCH": "You got 5 Flasks! Each one restores 500 HP. To drink one, tap the Flask on your shortcut bar.",
 		"TUTORIAL_GUIDE_TARGET": "Press T to target the nearest monster, or Y to target the other way, then press Space to attack.",
 		"TUTORIAL_GUIDE_TARGET_TOUCH": "Tap a monster to target it, then press the attack button on your shortcut bar to attack it.",
-		"TUTORIAL_GUIDE_HEALTH": "Snakes attack anyone who comes close. Keep an eye on your health bar and drink a Flask if it gets low.",
+		"TUTORIAL_GUIDE_HEALTH": "Snakes attack anyone who comes close. If your health gets low, press 1 or click the Flask on your shortcut bar to drink it.",
+		"TUTORIAL_GUIDE_HEALTH_TOUCH": "Snakes attack anyone who comes close. If your health gets low, tap the Flask on your shortcut bar to drink it.",
+		"TUTORIAL_GUIDE_SKILL_USE": "Deadly Attack is in the second slot of your shortcut bar. Target a monster, then click it or press 2 to use it. Skills need a few seconds to recharge after each use.",
+		"TUTORIAL_GUIDE_SKILL_USE_TOUCH": "Deadly Attack is in the second slot of your shortcut bar. Target a monster, then tap it to use it. Skills need a few seconds to recharge after each use.",
+		"TUTORIAL_GUIDE_SKILLS": "You have more skills than Deadly Attack. Open MENU >> SKILLS and click a skill to select it and read what it does.",
+		"TUTORIAL_GUIDE_SKILLS_TOUCH": "You have more skills than Deadly Attack. Open MENU >> SKILLS and tap a skill to select it and read what it does.",
+		"TUTORIAL_GUIDE_SKILL_ASSIGN": "To add a skill to your shortcut bar, select it in MENU >> SKILLS, then click an empty shortcut slot (or drag the skill onto it). Press that slot's number key to use it.",
+		"TUTORIAL_GUIDE_SKILL_ASSIGN_TOUCH": "To add a skill to your shortcut bar, select it in MENU >> SKILLS, then tap an empty shortcut slot. Tap that slot to use it.",
 		"TUTORIAL_GUIDE_DONE_1": "Tutorial complete! Townsfolk all over Duskwater have quests for you. Follow the guide arrows to find them.",
 		"TUTORIAL_GUIDE_DONE_2": "Need supplies? MENU >> TOWN warps you to town, where you'll find the shops, the bank and the auction house.",
 		"TUTORIAL_GUIDE_DONE_3": "At level 10 you can equip weapons and armor, and later you'll earn stat points to shape your character.",
@@ -6224,6 +6232,40 @@
 				[
 					[0, "You're ready for anything now, %player_name%."]
 				]
+			],
+			"1010000023704": [
+				[
+					[0, "One more thing before you go: skills."],
+					[0, "Deadly Attack is already in the second slot of your shortcut bar. Target a monster, then click it or press 2 to strike hard."],
+					[0, "You have other skills too. Open MENU >> SKILLS and click one to read what it does."],
+					[0, "With a skill selected, click an empty slot on your shortcut bar to add it. Try your skills out on 5 Rats."]
+				],
+				[
+					[0, "Use your skills to defeat %count% %name%s."]
+				],
+				[
+					[0, "How many %name%s so far? I need you to defeat %count%."]
+				],
+				[
+					[0, "Impressive! Skills grow stronger the more you use them, %player_name%."]
+				]
+			],
+			"1010000023704_TOUCH": [
+				[
+					[0, "One more thing before you go: skills."],
+					[0, "Deadly Attack is already in the second slot of your shortcut bar. Target a monster, then tap it to strike hard."],
+					[0, "You have other skills too. Open MENU >> SKILLS and tap one to read what it does."],
+					[0, "With a skill selected, tap an empty slot on your shortcut bar to add it. Try your skills out on 5 Rats."]
+				],
+				[
+					[0, "Use your skills to defeat %count% %name%s."]
+				],
+				[
+					[0, "How many %name%s so far? I need you to defeat %count%."]
+				],
+				[
+					[0, "Impressive! Skills grow stronger the more you use them, %player_name%."]
+				]
 			]
 		},
 
@@ -6615,7 +6657,8 @@
 			"1010000016002": "Defeat %count% %name%s in the south-eastern wildwood",
 			"1010000023701": "Defeat %count% %name%s for Guide Aria",
 			"1010000023702": "Bring Guide Aria %count% pieces of %name% from the %name2%s",
-			"1010000023703": "Defeat %count% %name%s for Guide Aria"
+			"1010000023703": "Defeat %count% %name%s for Guide Aria",
+			"1010000023704": "Use your skills to defeat %count% %name%s for Guide Aria"
 		}
 	}
 }
