@@ -1,5 +1,9 @@
 TODO:
 
+GODOT-CLIENT - Make UI Scale for mobiles 1.25
+GODOT-CLIENT - Make Chat a little wider, and text size up 1 or 2.
+CLIENTS - Make an area around the starting area that snakes cannot enter.
+
 CLIENT - Not on mobiles, If the player has a target do not show the hovering info on a different entity.
 
 CLIENT - When the user has no username or password saved at the user window, do not clear the username, and password fields.
