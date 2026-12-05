@@ -2350,5 +2350,14 @@
     "boss": 10,
     "aggro": 1,
     "spawnDelay": 1560
+  },
+  {
+    "id": 237,
+    "caption": "quest_npc_guide",
+    "type": "npcmove",
+    "kind": 13,
+    "x": 4296,
+    "y": 14392,
+    "name": "Guide Aria"
   }
 ]

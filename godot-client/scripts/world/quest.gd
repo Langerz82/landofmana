@@ -164,6 +164,19 @@ static func fill_text(txt: String, vars) -> String:
 	return txt
 
 
+## Phones and tablets: lang entries with a "<key>_TOUCH" twin -- e.g. tutorial dialogue that says
+## "tap" and "the attack button" instead of "click" and "press Space" -- use the twin.
+static func is_touch_ui() -> bool:
+	return UiStyle.is_mobile() or UiStyle.is_tablet()
+
+
+## dict[key], or dict[key + "_TOUCH"] on a touch device when there is one.
+static func lang_variant(dict: Dictionary, key: String):
+	if is_touch_ui() and dict.has(key + "_TOUCH"):
+		return dict[key + "_TOUCH"]
+	return dict.get(key)
+
+
 ## Lang value at `path` (Array of keys/indices into GameData.lang), or null.
 static func get_lang_path(path):
 	if not (path is Array) or path.is_empty():
@@ -171,7 +184,7 @@ static func get_lang_path(path):
 	var value = GameData.lang
 	for key in path:
 		if value is Dictionary:
-			value = value.get(str(key))
+			value = lang_variant(value, str(key))
 		elif value is Array:
 			var i := Types.to_int(key)
 			if i < 0 or i >= value.size():

@@ -132,19 +132,18 @@ export function installGameCallbacks(proto) {
         player.attackTime = game.currentTime;
 
         // START TUTORIAL SHOW CODE.
-        if (player.level === 0) {
-            const tutName = '[' + lang.data['TUTORIAL'] + ']';
-            // FIX: `let j = 1` was declared inside the loop body, so each of the 5 closures got its own fresh
-            // j=1 and always showed TUTORIAL_1. The original (pre-conversion) code relied on `var j` being a
-            // single counter shared/incremented across all 5 timeout closures (firing in order) to walk through
-            // TUTORIAL_1..TUTORIAL_5; hoisted here above the loop to restore that shared-counter behavior.
-            let j = 1;
-            for (let i = 1; i <= 5; ++i) {
+        // New players get a few chat tips pointing them at Guide Aria, whose
+        // quests teach the rest (the server sends those tips as WC_NOTIFY
+        // group "TUTORIAL" -- gameserver tutorial.js). Levels start at 1
+        // (Types.getLevel), so the old `level === 0` check never showed
+        // anything.
+        if (player.level <= 2) {
+            const tutKeys = ['TUTORIAL_WELCOME', 'TUTORIAL_1', 'TUTORIAL_TALK'];
+            tutKeys.forEach(function (key, i) {
                 setTimeout(function () {
-                    const tutData = lang.data['TUTORIAL_' + j++];
-                    game.chathandler.addGameNotification(tutName, tutData);
-                }, 12500 * i);
-            }
+                    game.showTutorialTip(key);
+                }, 3000 + 6000 * i);
+            });
         }
     };
 

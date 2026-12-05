@@ -19,6 +19,7 @@
 // Mixin extracted from game.js: HUD/callback plumbing: onGameStart/onPlayerDeath/etc callback registration, resize, updateBars/updateExpBar, showNotification, say, respawnPlayer.
 // Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
 /* global Types, lang, game */
+import { langVariant } from '../quest.js';
 
 export function installGameUI(proto) {
     proto.say = function (message) {
@@ -123,9 +124,28 @@ export function installGameUI(proto) {
         }
     };
 
+    // One tutorial tip (a lang.json key) as a yellow "[TUTORIAL]: ..." chat
+    // line.
+    // Phones and tablets get the "<key>_TOUCH" version when there is one
+    // (quest.js langVariant).
+    proto.showTutorialTip = function (key) {
+        const tip = langVariant(lang.data, key);
+        if (!tip || !this.chathandler) return;
+        this.chathandler.addGameNotification(
+            '[' + lang.data['TUTORIAL'] + ']',
+            tip
+        );
+    };
+
     proto.showNotification = function (data) {
         const group = data.shift();
         const text = data.shift();
+
+        // Tutorial tips from the server (gameserver tutorial.js).
+        if (group === 'TUTORIAL') {
+            this.showTutorialTip(text);
+            return;
+        }
 
         let message = lang.data[text];
         if (message && data.length > 0) message = lang.data[text].format(data);

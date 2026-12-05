@@ -24,7 +24,7 @@
 // lang value for that path and generates the quest fill-in variables
 // (%name%, %count%, %name2%, %count2%) itself from the quest's mob/item/npc
 // kinds (getQuestVars() below).
-/* global lang, Types */
+/* global lang, Types, game */
 import NpcData from './data/npcdata.js';
 import MobData from './data/mobdata.js';
 import ItemLoot from './data/itemlootdata.js';
@@ -111,6 +111,23 @@ function fillText(text, vars) {
     return txt;
 }
 
+// Phones and tablets (game.isDesktop false): lang entries with a
+// "<key>_TOUCH" twin -- e.g. tutorial dialogue that says "tap" and "the
+// attack button" instead of "click" and "press Space" -- use the twin.
+export function isTouchUI() {
+    return typeof game !== 'undefined' && !!game && game.isDesktop === false;
+}
+
+// container[key], or container[key + '_TOUCH'] on a touch device when there
+// is one.
+export function langVariant(container, key) {
+    if (isTouchUI()) {
+        const touch = container[key + '_TOUCH'];
+        if (touch !== undefined) return touch;
+    }
+    return container[key];
+}
+
 // Lang value at `path` (array of keys/indices into lang.data), or undefined.
 function getLangPath(path) {
     if (!Array.isArray(path) || path.length === 0) return undefined;
@@ -118,7 +135,7 @@ function getLangPath(path) {
     for (const key of path) {
         if (value === undefined || value === null || typeof value !== 'object')
             return undefined;
-        value = value[key];
+        value = Array.isArray(value) ? value[key] : langVariant(value, key);
     }
     return value;
 }

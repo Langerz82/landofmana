@@ -21,6 +21,7 @@ import { Types } from '../../common.js';
 import Utils from '../../utils.js';
 import { G_DEBUG } from '../../constants.js';
 import { Data as QuestData } from '../../data/questdata.js';
+import Tutorial from '../../tutorial.js';
 
 class PlayerQuests {
     constructor(player) {
@@ -131,6 +132,12 @@ class PlayerQuests {
         const countItems = p.items.inventory.hasItemCount(kind);
         quest.count = countItems;
         this.progressQuest(quest);
+        // Tutorial tips (tutorial.js): all the items are in -- once per
+        // quest, not again on every later pickup.
+        if (quest.count >= quest.object2.count && !quest.tutorialReady) {
+            quest.tutorialReady = true;
+            Tutorial.questStep(p, quest, 'ready');
+        }
     }
 
     // NOTE: questAboutFind() (would have handled Types.QuestType.HIDEANDSEEK
@@ -250,6 +257,11 @@ class PlayerQuests {
         this.completeQuests[quest.id] = { npcid: quest.npcQuestId };
         this.removeQuest(quest);
         this.sendNpcQuestState();
+        // Tutorial tips (tutorial.js): objective done, go back to the NPC.
+        // Item quests complete when they're handed in at the NPC, so their
+        // "ready" tips went out when the last item was picked up instead.
+        if (quest.type !== Types.QuestType.GETITEMKIND)
+            Tutorial.questStep(this.player, quest, 'ready');
     }
 
     removeQuest(quest) {
@@ -266,6 +278,7 @@ class PlayerQuests {
         this.quests.push(quest);
         quest.status = Types.QuestStatus.STARTED;
         this.sendQuest(quest);
+        Tutorial.questStep(this.player, quest, 'start');
     }
 
     hasNpcCompleteQuest(npcQuestId) {

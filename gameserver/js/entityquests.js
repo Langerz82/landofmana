@@ -27,6 +27,7 @@ import ItemRoom from './items/itemroom.js';
 import QuestData from './data/questdata.js';
 import { G_DEBUG, G_DIALOGUE_DELAY } from './constants.js';
 import QuestText from './questtext.js';
+import Tutorial from './tutorial.js';
 import QuestId, {
     QUEST_DYNAMIC,
     MAX_DYNAMIC_QUESTS_PER_NPC
@@ -238,6 +239,7 @@ class EntityQuests {
             if (!(quest.gold > 0) && rewards.length === 0) {
                 pquest.reward = 1;
                 player.quests.sendNpcQuestState();
+                Tutorial.questStep(player, quest, 'reward');
                 return false;
             }
             const count = player.items.inventory.hasRoomCount();
@@ -302,6 +304,7 @@ class EntityQuests {
             }
             pquest.reward = 1;
             player.quests.sendNpcQuestState();
+            Tutorial.questStep(player, quest, 'reward');
             return true;
         }
         return false;

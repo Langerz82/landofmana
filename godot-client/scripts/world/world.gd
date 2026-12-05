@@ -1726,12 +1726,14 @@ func _on_player_load() -> void:
 	# "start_map"), where the server places every player on login.
 	teleport_maps(player.map_index)
 	player.idle(player.orientation)
-	if player.level <= 1 and hud:
-		for i in range(1, 6):
-			var key := "TUTORIAL_%d" % i
-			Game.after(12500 * i, func():
-				if hud and is_instance_valid(hud):
-					hud.add_game_notification("[" + GameData.tr_lang("TUTORIAL") + "]", GameData.tr_lang(key)))
+	# New players get a few chat tips pointing them at Guide Aria, whose quests teach the rest (the
+	# server sends those tips as WC_NOTIFY group "TUTORIAL" -- gameserver tutorial.js).
+	if player.level <= 2 and hud:
+		var tut_keys := ["TUTORIAL_WELCOME", "TUTORIAL_1", "TUTORIAL_TALK"]
+		for i in range(tut_keys.size()):
+			var key: String = tut_keys[i]
+			Game.after(3000 + 6000 * i, func():
+				_show_tutorial_tip(key))
 
 
 # ------------------------------------------------------------ spawning
@@ -2141,6 +2143,15 @@ func _on_chat(d: Array) -> void:
 		audio.play_sound("chat")
 
 
+## One tutorial tip (a lang.json key) as a yellow "[TUTORIAL]: ..." chat line. Phones and tablets get
+## the "<key>_TOUCH" version when there is one (Quest.lang_variant).
+func _show_tutorial_tip(key: String) -> void:
+	if hud and is_instance_valid(hud):
+		if Quest.is_touch_ui() and GameData.lang.has(key + "_TOUCH"):
+			key += "_TOUCH"
+		hud.add_game_notification("[" + GameData.tr_lang("TUTORIAL") + "]", GameData.tr_lang(key))
+
+
 func _on_notify(pkt: Array) -> void:
 	# The server telling us whether admin mode is on (gameserver player.js sendAdminMode()): not a
 	# chat message.
@@ -2165,6 +2176,10 @@ func _on_notify(pkt: Array) -> void:
 	var d := pkt.duplicate()
 	var group := str(d.pop_front())
 	var text := str(d.pop_front())
+	# Tutorial tips from the server (gameserver tutorial.js): a lang key.
+	if group == "TUTORIAL":
+		_show_tutorial_tip(text)
+		return
 	var msg := GameData.tr_lang(text)
 	if not d.is_empty():
 		msg = Types.format(msg, d)
