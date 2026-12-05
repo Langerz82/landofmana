@@ -82,6 +82,11 @@ class MobAI {
             // ADMIN: admins never draw aggro.
             if (player.isAdmin) continue;
 
+            // New players: a level 1 player is only attacked on sight by
+            // mobs of level 3 or more (stronger mobs still fight back if
+            // the player attacks them).
+            if (player.level === 1 && mob.level <= 2) continue;
+
             if (level >= player.level) {
                 //console.info("aggroPlayer.")
                 mob.aggroPlayer(player);
