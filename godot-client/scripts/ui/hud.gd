@@ -96,7 +96,7 @@ var _player_menu: PopupMenu
 var _menu_player = null
 var _chat_box: VBoxContainer
 const CHAT_HEIGHT_FRAC := 0.3  # default chat log height: 30% of the screen height
-const CHAT_WIDTH := 420
+const CHAT_WIDTH := 450
 const CHAT_MARGIN := 10       # gap from the bottom-left screen corner
 const BAR_MARGIN := 12.0      # gap between the menu / shortcut bars and the screen edge, and between the two bars
 ## Menu bar buttons: base size (HUD units) and an extra scale on top of the UI
@@ -324,7 +324,7 @@ func _build_chat(root: Control) -> void:
 	_chat_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chat_log.add_theme_constant_override("outline_size", 3)
 	_chat_log.add_theme_color_override("font_outline_color", Color.BLACK)
-	_chat_log.add_theme_font_size_override("normal_font_size", 13)
+	_chat_log.add_theme_font_size_override("normal_font_size", 14)
 	# Black background at 50% opacity behind the chat log.
 	var chat_bg := StyleBoxFlat.new()
 	chat_bg.bg_color = Color(0, 0, 0, 0.25)
