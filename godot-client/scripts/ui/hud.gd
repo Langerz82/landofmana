@@ -1404,8 +1404,8 @@ func _is_landscape() -> bool:
 
 
 ## Screen resized. On phones / tablets a switch between portrait and landscape
-## also sets the UI scale again from the screen size (UiStyle.default_ui_scale():
-## shorter side / UI_SCALE_REF_SIDE, rounded down to 0.05).
+## also resets the UI scale to the default (UiStyle.default_ui_scale():
+## UiStyle.MOBILE_UI_SCALE on phones / tablets).
 func _on_viewport_size_changed() -> void:
 	apply_ui_scale()
 	if not UiStyle.is_mobile():

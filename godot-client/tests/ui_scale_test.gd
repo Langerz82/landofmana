@@ -71,7 +71,7 @@ func run() -> void:
 	var saved = Config.get_setting("ui", "uiscale", 1.0)
 	var vp := get_viewport().get_visible_rect().size
 	check("default scale is the shorter screen side / UI_SCALE_REF_SIDE, rounded down to 0.05",
-		is_equal_approx(UiStyle.default_ui_scale(), clampf(floorf(minf(vp.x, vp.y) / UiStyle.UI_SCALE_REF_SIDE / 0.05 + 0.0001) * 0.05, UiStyle.UI_SCALE_MIN, UiStyle.UI_SCALE_MAX)))
+		is_equal_approx(UiStyle.default_ui_scale(), UiStyle.MOBILE_UI_SCALE if UiStyle.is_mobile() else clampf(floorf(minf(vp.x, vp.y) / UiStyle.UI_SCALE_REF_SIDE / 0.05 + 0.0001) * 0.05, UiStyle.UI_SCALE_MIN, UiStyle.UI_SCALE_MAX)))
 	# Change it through the settings window like a player.
 	var sw = hud.window("uisettings")
 	sw.open()

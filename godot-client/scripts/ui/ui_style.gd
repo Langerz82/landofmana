@@ -40,6 +40,7 @@ const FONT_SCALE_MAX := 2.0
 ## takes about the same share of any screen (default_ui_scale()).
 const UI_SCALE_REF_SIDE := 600.0
 const DEFAULT_UI_SCALE := 1.0   # only until the screen size is known
+const MOBILE_UI_SCALE := 1.25    # UI scale on phones / tablets until the player picks one
 const TABLET_MIN_DP := 600.0      # shortest screen side (in dp / CSS px) from which a mobile device counts as a tablet
 static var ui_scale := DEFAULT_UI_SCALE   # Settings -> UI scale: size of the whole HUD (panels, windows, icons)
 const UI_SCALE_MIN := 0.5
@@ -80,8 +81,10 @@ static func default_font_scale() -> float:
 ## orientation changes (hud.gd): the smaller of the screen width and height
 ## divided by UI_SCALE_REF_SIDE, rounded down to a multiple of 0.05, within
 ## UI_SCALE_MIN..MAX. At 650: 1024 x 768 -> 1.15, 1920 x 1080 or a
-## 1080 x 2400 phone -> 1.65.
+## 1080 x 2400 phone -> 1.65. On phones / tablets it is always MOBILE_UI_SCALE.
 static func default_ui_scale() -> float:
+	if is_mobile():
+		return MOBILE_UI_SCALE
 	var vp := screen_size()
 	var side := minf(vp.x, vp.y)
 	if side <= 0.0:
