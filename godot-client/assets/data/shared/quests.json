@@ -2405,5 +2405,58 @@
 		"type": 1,
 		"level": 0,
 		"object": {"type": 2, "kind": 6, "count": 8, "level": [6, 7]}
+	},
+	"1010000023701": {
+		"name": "Guide Aria: First Steps",
+		"type": 1,
+		"level": 0,
+		"object": {"type": 2, "kind": 1, "count": 3, "level": [1, 10]},
+		"gold": 25,
+		"expMultiplier": 2,
+		"tutorial": {
+			"start": ["TUTORIAL_GUIDE_ATTACK", "TUTORIAL_GUIDE_QUESTLOG"],
+			"ready": ["TUTORIAL_GUIDE_RETURN"],
+			"reward": ["TUTORIAL_GUIDE_GOLD", "TUTORIAL_GUIDE_NEXT"]
+		}
+	},
+	"1010000023702": {
+		"name": "Guide Aria: Loot",
+		"type": 2,
+		"level": 0,
+		"object": {"type": 2, "kind": 1, "level": [1, 10]},
+		"object2": {"type": 4, "kind": 41, "count": 3, "chance": 25},
+		"gold": 25,
+		"reward": [{"itemKind": 34, "itemNumber": 5}],
+		"tutorial": {
+			"start": ["TUTORIAL_GUIDE_LOOT", "TUTORIAL_GUIDE_INVENTORY"],
+			"ready": ["TUTORIAL_GUIDE_RETURN"],
+			"reward": ["TUTORIAL_GUIDE_POTION", "TUTORIAL_GUIDE_NEXT"]
+		}
+	},
+	"1010000023703": {
+		"name": "Guide Aria: Snakes",
+		"type": 1,
+		"level": 0,
+		"object": {"type": 2, "kind": 5, "count": 3, "level": [1, 10]},
+		"gold": 50,
+		"expMultiplier": 2,
+		"tutorial": {
+			"start": ["TUTORIAL_GUIDE_TARGET", "TUTORIAL_GUIDE_HEALTH"],
+			"ready": ["TUTORIAL_GUIDE_RETURN"],
+			"reward": ["TUTORIAL_GUIDE_GOLD", "TUTORIAL_GUIDE_NEXT"]
+		}
+	},
+	"1010000023704": {
+		"name": "Guide Aria: Skills",
+		"type": 1,
+		"level": 0,
+		"object": {"type": 2, "kind": 1, "count": 5, "level": [1, 10]},
+		"gold": 50,
+		"expMultiplier": 2,
+		"tutorial": {
+			"start": ["TUTORIAL_GUIDE_SKILL_USE", "TUTORIAL_GUIDE_SKILLS", "TUTORIAL_GUIDE_SKILL_ASSIGN"],
+			"ready": ["TUTORIAL_GUIDE_RETURN"],
+			"reward": ["TUTORIAL_GUIDE_DONE_1", "TUTORIAL_GUIDE_DONE_2", "TUTORIAL_GUIDE_DONE_3", "TUTORIAL_GUIDE_DONE_4"]
+		}
 	}
 }

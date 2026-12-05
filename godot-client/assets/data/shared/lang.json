@@ -110,6 +110,35 @@
 		"TUTORIAL_4": "You can use Keys 1-4 for Skill Shortcuts, and Keys 5-8 for consumables like Potions.",
 		"TUTORIAL_5": "If you need to buy items you can select Menu >> Town to instantly warp to Town.",
 		"TUTORIAL_6": "At level 10 you can equip Items in Menu >> Equipment, and at level 20 you can assign Stat Points.",
+		"TUTORIAL_1_TOUCH": "To move, tap the ground where you want to go. You can also turn on the Joystick in MENU >> SETTINGS.",
+		"TUTORIAL_WELCOME": "Welcome to Land of Mana! Guide Aria is close by and will teach you the basics. Look for her near where you appeared.",
+		"TUTORIAL_TALK": "To talk to someone, click on them. Talk to Guide Aria to start your first quest.",
+		"TUTORIAL_TALK_TOUCH": "To talk to someone, tap them. Talk to Guide Aria to start your first quest.",
+		"TUTORIAL_GUIDE_ATTACK": "Click a Rat to attack it, or stand next to it and press Space.",
+		"TUTORIAL_GUIDE_ATTACK_TOUCH": "Tap a Rat to target it, then tap it again or press the attack button on your shortcut bar.",
+		"TUTORIAL_GUIDE_QUESTLOG": "Your quests and their progress are listed in MENU >> QUESTS.",
+		"TUTORIAL_GUIDE_RETURN": "Objective complete! Go back to Guide Aria and talk to her to claim your reward.",
+		"TUTORIAL_GUIDE_GOLD": "Quests reward you with gold and experience. Your gold is shown in MENU >> EQUIPMENT.",
+		"TUTORIAL_GUIDE_NEXT": "Talk to Guide Aria again for your next lesson.",
+		"TUTORIAL_GUIDE_LOOT": "Defeated monsters sometimes drop items. Click or tap an item on the ground to pick it up.",
+		"TUTORIAL_GUIDE_INVENTORY": "Everything you pick up goes into your inventory. Open MENU >> EQUIPMENT to see it.",
+		"TUTORIAL_GUIDE_POTION": "You got 5 Flasks! Each one restores 500 HP. To drink one, click the Flask on your shortcut bar or press 1.",
+		"TUTORIAL_GUIDE_POTION_TOUCH": "You got 5 Flasks! Each one restores 500 HP. To drink one, tap the Flask on your shortcut bar.",
+		"TUTORIAL_GUIDE_TARGET": "Press T to target the nearest monster, or Y to target the other way, then press Space to attack.",
+		"TUTORIAL_GUIDE_TARGET_TOUCH": "Tap a monster to target it, then press the attack button on your shortcut bar to attack it.",
+		"TUTORIAL_GUIDE_HEALTH": "Snakes attack anyone who comes close. If your health gets low, press 1 or click the Flask on your shortcut bar to drink it.",
+		"TUTORIAL_GUIDE_HEALTH_TOUCH": "Snakes attack anyone who comes close. If your health gets low, tap the Flask on your shortcut bar to drink it.",
+		"TUTORIAL_GUIDE_SKILL_USE": "Deadly Attack is in the second slot of your shortcut bar. Target a monster, then click it or press 2 to use it. Skills need a few seconds to recharge after each use.",
+		"TUTORIAL_GUIDE_SKILL_USE_TOUCH": "Deadly Attack is in the second slot of your shortcut bar. Target a monster, then tap it to use it. Skills need a few seconds to recharge after each use.",
+		"TUTORIAL_GUIDE_SKILLS": "You have more skills than Deadly Attack. Open MENU >> SKILLS and click a skill to select it and read what it does.",
+		"TUTORIAL_GUIDE_SKILLS_TOUCH": "You have more skills than Deadly Attack. Open MENU >> SKILLS and tap a skill to select it and read what it does.",
+		"TUTORIAL_GUIDE_SKILL_ASSIGN": "To add a skill to your shortcut bar, select it in MENU >> SKILLS, then click an empty shortcut slot (or drag the skill onto it). Press that slot's number key to use it.",
+		"TUTORIAL_GUIDE_SKILL_ASSIGN_TOUCH": "To add a skill to your shortcut bar, select it in MENU >> SKILLS, then tap an empty shortcut slot. Tap that slot to use it.",
+		"TUTORIAL_GUIDE_DONE_1": "Tutorial complete! Townsfolk all over Duskwater have quests for you. Follow the guide arrows to find them.",
+		"TUTORIAL_GUIDE_DONE_2": "Need supplies? MENU >> TOWN warps you to town, where you'll find the shops, the bank and the auction house.",
+		"TUTORIAL_GUIDE_DONE_3": "At level 10 you can equip weapons and armor, and later you'll earn stat points to shape your character.",
+		"TUTORIAL_GUIDE_DONE_4": "Press Enter to chat with other players, and use MENU >> SOCIAL to team up in a party. Have fun!",
+		"TUTORIAL_GUIDE_DONE_4_TOUCH": "Tap the chat button to talk with other players, and use MENU >> SOCIAL to team up in a party. Have fun!",
 
 		"ACHIEVEMENTS_0": "Kill {0} Monsters.",
 		"ACHIEVEMENTS_1": "Collect {0} Items.",
@@ -387,6 +416,13 @@
 				"56": [
 					[0, "I have no more quests for you, %player_name%. Head SOUTH and look for Quillen."],
 					[1, "Thanks Peregrine."]
+				]
+			},
+			"100": {
+				"237": [
+					[0, "You've learned the basics, %player_name%! I'm proud of you."],
+					[0, "The townsfolk of Duskwater all have work for you. Follow the guide arrows to find them."],
+					[1, "Thanks Aria."]
 				]
 			}
 		},
@@ -6112,6 +6148,124 @@
 				[
 					[0, "We can fill our buckets without fear, %player_name%."]
 				]
+			],
+			"1010000023701": [
+				[
+					[0, "Welcome to Duskwater, %player_name%! I'm Aria. I help new adventurers learn the ropes."],
+					[1, "Great, where do I start?"],
+					[0, "To walk, click the ground, or use the WASD or arrow keys."],
+					[0, "Rats scurry all over town. Click one to attack it, or stand next to it and press Space."],
+					[0, "Defeat 3 Rats, then come back and talk to me."]
+				],
+				[
+					[0, "Defeat %count% %name%s, then come back to me."]
+				],
+				[
+					[0, "How are those %name%s coming along? I need you to defeat %count%."]
+				],
+				[
+					[0, "Well fought, %player_name%! You're a natural."]
+				]
+			],
+			"1010000023702": [
+				[
+					[0, "When monsters are defeated, they sometimes drop things."],
+					[0, "The rats here keep stealing cheese from the market. Bring me 3 pieces."],
+					[0, "When an item drops, click or tap it to pick it up."]
+				],
+				[
+					[0, "Bring me %count% pieces of %name% from the %name2%s."]
+				],
+				[
+					[0, "Do you have the %count% pieces of %name% yet?"]
+				],
+				[
+					[0, "Perfect, %player_name%. Take these Flasks, they'll keep you alive out there."]
+				]
+			],
+			"1010000023703": [
+				[
+					[0, "Last lesson. Snakes slither around town too, and unlike rats they attack anyone who gets close."],
+					[0, "Press T to target the nearest monster, or Y to target the other way, then press Space to attack."],
+					[0, "If your health gets low, drink one of those Flasks. Defeat 3 Snakes and come back to me."]
+				],
+				[
+					[0, "Defeat %count% %name%s. Watch your health!"]
+				],
+				[
+					[0, "How many %name%s so far? I need you to defeat %count%."]
+				],
+				[
+					[0, "You're ready for anything now, %player_name%."]
+				]
+			],
+			"1010000023701_TOUCH": [
+				[
+					[0, "Welcome to Duskwater, %player_name%! I'm Aria. I help new adventurers learn the ropes."],
+					[1, "Great, where do I start?"],
+					[0, "To walk, tap the ground where you want to go."],
+					[0, "Rats scurry all over town. Tap one to target it, then tap it again or press the attack button on your shortcut bar."],
+					[0, "Defeat 3 Rats, then come back and talk to me."]
+				],
+				[
+					[0, "Defeat %count% %name%s, then come back to me."]
+				],
+				[
+					[0, "How are those %name%s coming along? I need you to defeat %count%."]
+				],
+				[
+					[0, "Well fought, %player_name%! You're a natural."]
+				]
+			],
+			"1010000023703_TOUCH": [
+				[
+					[0, "Last lesson. Snakes slither around town too, and unlike rats they attack anyone who gets close."],
+					[0, "Tap a monster to target it, then press the attack button on your shortcut bar to attack it."],
+					[0, "If your health gets low, drink one of those Flasks. Defeat 3 Snakes and come back to me."]
+				],
+				[
+					[0, "Defeat %count% %name%s. Watch your health!"]
+				],
+				[
+					[0, "How many %name%s so far? I need you to defeat %count%."]
+				],
+				[
+					[0, "You're ready for anything now, %player_name%."]
+				]
+			],
+			"1010000023704": [
+				[
+					[0, "One more thing before you go: skills."],
+					[0, "Deadly Attack is already in the second slot of your shortcut bar. Target a monster, then click it or press 2 to strike hard."],
+					[0, "You have other skills too. Open MENU >> SKILLS and click one to read what it does."],
+					[0, "With a skill selected, click an empty slot on your shortcut bar to add it. Try your skills out on 5 Rats."]
+				],
+				[
+					[0, "Use your skills to defeat %count% %name%s."]
+				],
+				[
+					[0, "How many %name%s so far? I need you to defeat %count%."]
+				],
+				[
+					[0, "Impressive! Skills grow stronger the more you use them, %player_name%."]
+				]
+			],
+			"1010000023704_TOUCH": [
+				[
+					[0, "One more thing before you go: skills."],
+					[0, "Deadly Attack is already in the second slot of your shortcut bar. Target a monster, then tap it to strike hard."],
+					[0, "You have other skills too. Open MENU >> SKILLS and tap one to read what it does."],
+					[0, "With a skill selected, tap an empty slot on your shortcut bar to add it. Try your skills out on 5 Rats."]
+				],
+				[
+					[0, "Use your skills to defeat %count% %name%s."]
+				],
+				[
+					[0, "How many %name%s so far? I need you to defeat %count%."]
+				],
+				[
+					[0, "Impressive! Skills grow stronger the more you use them, %player_name%."]
+				]
 			]
 		},
 
@@ -6500,7 +6654,11 @@
 			"1010000015901": "Thin out %count% %name%s around the south-eastern beach",
 			"1010000015902": "Fetch %count% witch hats from the %name2%s around the south-eastern beach",
 			"1010000016001": "Win back %count% spiders from the %name2%s of the south-eastern wildwood",
-			"1010000016002": "Defeat %count% %name%s in the south-eastern wildwood"
+			"1010000016002": "Defeat %count% %name%s in the south-eastern wildwood",
+			"1010000023701": "Defeat %count% %name%s for Guide Aria",
+			"1010000023702": "Bring Guide Aria %count% pieces of %name% from the %name2%s",
+			"1010000023703": "Defeat %count% %name%s for Guide Aria",
+			"1010000023704": "Use your skills to defeat %count% %name%s for Guide Aria"
 		}
 	}
 }
