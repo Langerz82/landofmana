@@ -95,7 +95,7 @@ var _alarm_ready_at := 0       # earliest time the next alert may show
 var _player_menu: PopupMenu
 var _menu_player = null
 var _chat_box: VBoxContainer
-const CHAT_HEIGHT_FRAC := 0.3  # default chat log height: 30% of the screen height
+const CHAT_HEIGHT := 250      # default chat log height (HUD units)
 const CHAT_WIDTH := 450
 const CHAT_MARGIN := 10       # gap from the bottom-left screen corner
 const BAR_MARGIN := 12.0      # gap between the menu / shortcut bars and the screen edge, and between the two bars
@@ -324,7 +324,7 @@ func _build_chat(root: Control) -> void:
 	_chat_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chat_log.add_theme_constant_override("outline_size", 3)
 	_chat_log.add_theme_color_override("font_outline_color", Color.BLACK)
-	_chat_log.add_theme_font_size_override("normal_font_size", 14)
+	_chat_log.add_theme_font_size_override("normal_font_size", 16)
 	# Black background at 50% opacity behind the chat log.
 	var chat_bg := StyleBoxFlat.new()
 	chat_bg.bg_color = Color(0, 0, 0, 0.25)
@@ -855,7 +855,7 @@ func _build_game_ui(root: Control) -> void:
 	joystick.direction_changed.connect(func(o): world.joystick_direction(o))
 	root.add_child(joystick)
 	_layout_joystick()
-	set_joystick_visible(bool(Config.get_setting("ui", "joystick", OS.has_feature("mobile"))))
+	set_joystick_visible(bool(Config.get_setting("ui", "joystick", false)))
 	set_chat_visible(bool(Config.get_setting("ui", "chat", true)))
 	data.achievement_completed.connect(func(a): alarm("Achievement Completed\n" + str(a.summary), 0, "achievement"))
 	data.party_invite.connect(_on_party_invite)
@@ -1303,9 +1303,8 @@ func _fit_menu() -> void:
 		_menu_panel.offset_right += dx
 
 
-## Chat log in the bottom-left corner, CHAT_HEIGHT_FRAC of the screen tall.
-## The HUD root is laid out at screen size / UI scale and drawn scaled, so a
-## fraction of ui_size() is the same fraction of the real screen at any scale.
+## Chat log in the bottom-left corner, chat_height() tall (CHAT_HEIGHT by
+## default), clamped to fit the screen.
 func _layout_chat() -> void:
 	if _chat_box == null:
 		return
@@ -1316,12 +1315,10 @@ func _layout_chat() -> void:
 	_chat_box.offset_top = -CHAT_MARGIN - _clamp_chat_height(chat_height())
 
 
-## Chat log height in HUD units. Stored as a fraction of the screen height
-## (Settings file: [ui] chatheightfrac) so it stays proportional when the
-## window size or UI scale changes.
+## Chat log height in HUD units (Settings file: [ui] chatheight, set by
+## dragging the log's top border; CHAT_HEIGHT until then).
 func chat_height() -> float:
-	var frac := float(Config.get_setting("ui", "chatheightfrac", CHAT_HEIGHT_FRAC))
-	return frac * ui_size().y
+	return float(Config.get_setting("ui", "chatheight", CHAT_HEIGHT))
 
 
 func _clamp_chat_height(h: float) -> float:
@@ -1333,7 +1330,7 @@ func set_chat_height(h: float, save := true) -> void:
 	h = _clamp_chat_height(h)
 	_chat_box.offset_top = _chat_box.offset_bottom - h
 	if save:
-		Config.set_setting("ui", "chatheightfrac", snappedf(h / maxf(1.0, ui_size().y), 0.001))
+		Config.set_setting("ui", "chatheight", roundi(h))
 
 
 func _chat_grip_hover(on: bool) -> void:

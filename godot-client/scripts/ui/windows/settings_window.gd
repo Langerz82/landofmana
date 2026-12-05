@@ -52,7 +52,7 @@ func _begin_rows() -> void:
 func build() -> void:
 	_begin_rows()
 	_toggle("Chat log", "ui", "chat", true, func(v): hud.set_chat_visible(v))
-	_toggle("Joystick", "ui", "joystick", OS.has_feature("mobile"), func(v): hud.set_joystick_visible(v))
+	_toggle("Joystick", "ui", "joystick", false, func(v): hud.set_joystick_visible(v))
 	_toggle("Fullscreen", "ui", "fullscreen", false, func(v):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v else DisplayServer.WINDOW_MODE_WINDOWED))
 	# Zoom: a number field in steps of 0.1; lower = closer, higher = further.
