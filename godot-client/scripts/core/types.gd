@@ -246,12 +246,24 @@ static func valid_name(t: String) -> bool:
 ## Makes a LineEdit drop disallowed name characters as they're typed or
 ## pasted, keeping the caret in place.
 static func filter_name_input(e: LineEdit) -> void:
+	filter_input(e, strip_name)
+
+
+## Chat may not contain '<' or '>' (shared/js/utils.js Utils.stripChatChars;
+## the game server strips them too), so it can never form an HTML tag.
+static func strip_chat(t: String) -> String:
+	return t.replace("<", "").replace(">", "")
+
+
+## Makes a LineEdit drop whatever strip(text) removes as it's typed or pasted,
+## keeping the caret in place.
+static func filter_input(e: LineEdit, strip: Callable) -> void:
 	e.text_changed.connect(func(t: String):
-		var clean := strip_name(t)
+		var clean: String = strip.call(t)
 		if clean == t:
 			return
 		var caret := e.caret_column
-		var removed := t.left(caret).length() - strip_name(t.left(caret)).length()
+		var removed := t.left(caret).length() - String(strip.call(t.left(caret))).length()
 		e.text = clean
 		e.caret_column = maxi(0, caret - removed))
 

@@ -173,6 +173,17 @@ Utils.stripNameChars = function (name) {
     return String(name).replace(Utils.NAME_DISALLOWED_CHARS, '');
 };
 
+// Chat: no '<' or '>' -- no HTML tag can be formed without them, so chat
+// can never insert HTML, even in a client that wrongly treats it as HTML
+// (the current clients show it as plain text anyway). The clients strip them
+// as the player types; the gameserver strips them again (Utils.cleanText).
+Utils.CHAT_DISALLOWED_CHARS = /[<>]/g;
+
+Utils.stripChatChars = function (text) {
+    if (text === null || typeof text === 'undefined') return '';
+    return String(text).replace(Utils.CHAT_DISALLOWED_CHARS, '');
+};
+
 Utils.checkInputName = function (name) {
     if (name === null) return false;
     else if (name === '') return false;

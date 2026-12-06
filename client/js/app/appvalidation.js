@@ -476,16 +476,27 @@ export function installAppValidation(proto) {
      * (non-English keyboards), and run again when the composition ends.
      */
     proto.installNameFilters = function (selector) {
+        this.installInputFilter(selector, Utils.stripNameChars);
+    };
+
+    // The chat box drops '<' and '>' as they're typed (Utils.stripChatChars).
+    proto.installChatFilter = function (selector) {
+        this.installInputFilter(selector, Utils.stripChatChars);
+    };
+
+    // Inputs (selector) that drop whatever strip(text) removes, as it's typed
+    // or pasted -- names (installNameFilters) and the chat box (no < >).
+    proto.installInputFilter = function (selector, strip) {
         const filter = function (input) {
             const value = input.value;
-            const clean = Utils.stripNameChars(value);
+            const clean = strip(value);
             if (clean === value) return;
             const caret = input.selectionStart;
             const removedBeforeCaret =
                 caret === null
                     ? 0
                     : value.slice(0, caret).length -
-                      Utils.stripNameChars(value.slice(0, caret)).length;
+                      strip(value.slice(0, caret)).length;
             input.value = clean;
             if (caret !== null) {
                 const pos = caret - removedBeforeCaret;

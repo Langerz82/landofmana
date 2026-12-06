@@ -30,11 +30,13 @@ Utils.sanitize = function (string) {
 // `"hi" <3 & bye` arrived as `&#34;hi&#34; &amp;lt;3 &amp;amp; bye` and was
 // shown that way. Removes control characters and the invisible bidi
 // override/isolate characters (which can make text display reversed or
-// pretend to come from someone else), then trims.
+// pretend to come from someone else) and '<' / '>' (so chat can never form
+// an HTML tag -- Utils.stripChatChars, shared/js/utils.js), then trims.
 Utils.cleanText = function (string) {
-    return String(string === null || typeof string === 'undefined' ? '' : string)
-        .replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
-        .trim();
+    return Utils.stripChatChars(
+        String(string === null || typeof string === 'undefined' ? '' : string)
+            .replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    ).trim();
 };
 
 // PERF/FIX: consolidates a `try { throw new Error(); } catch (e) { ...

@@ -348,6 +348,7 @@ func _build_chat(root: Control) -> void:
 	_chat_input = LineEdit.new()
 	_chat_input.placeholder_text = "Type a message and press Enter..."
 	_chat_input.max_length = 256
+	Types.filter_input(_chat_input, Types.strip_chat)  # no < > in chat
 	_chat_input.visible = false
 	_chat_input.text_submitted.connect(_on_chat_submitted)
 	box.add_child(_chat_input)

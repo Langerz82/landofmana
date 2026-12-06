@@ -160,6 +160,8 @@ export default class App {
         this.installNameFilters(
             '#user_name, #register_name, #forgot_name, #player_name, #shopUsername'
         );
+        // Chat box: no '<' or '>' (appvalidation.js installChatFilter).
+        this.installChatFilter('#chatinput');
 
         this.dropDialogPopuped = false;
         this.auctionsellDialogPopuped = false;

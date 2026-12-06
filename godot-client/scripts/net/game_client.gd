@@ -142,7 +142,7 @@ func send_attack(player, target, skill_id: int) -> void:
 
 
 func send_chat(text: String) -> void:
-	send([Types.Messages.CW_CHAT, text])
+	send([Types.Messages.CW_CHAT, Types.strip_chat(text)])
 
 
 func send_teleport_map(map_id: int, status: int, x: int, y: int, portal_id: int) -> void:
