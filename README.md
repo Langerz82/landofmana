@@ -1,14 +1,6 @@
 # Land of Mana - Beta.
 formerly Retro RPG Online 2/Rogue Quest
 
-## URGENT NOTICE:
-This game is free-to-play but the server costs and domain expenses cost real money. If you can spare few dollars I would much appreciate your donation to cover the costs. Support the project by donating here:
-
-**https://www.paypal.com/paypalme/Langerz82**
-
-Each $1 USD = 1,000 Gems in-game which can be used for cosmetics only. Be sure to e-mail me at **landofmana82 [at] gmail.com** your username along with the transaction id of your donation.
-All money made will directly go back into the project costs.
-
 ## NEWS:
 I have used AI to fix allot of code, and converted the code into Javascript ES6 Modules. Allot of work has been done, soon I will add more features.
 
@@ -179,8 +171,12 @@ npm run build
 See the [LICENSE](LICENSE) file for full details.
 
 ## FUNDING
-* If you have a spare few dollars I would appreciate the help to cover server costs, and to able to afford more game content assets.
-https://www.paypal.com/paypalme/Langerz82
+This game is free-to-play but the server costs and domain expenses cost real money. If you can spare few dollars I would much appreciate your donation to cover the costs. Support the project by donating here:
+
+**https://www.paypal.com/paypalme/Langerz82**
+
+Each $1 USD = 1,000 Gems in-game which can be used for cosmetics only. Be sure to e-mail me at **landofmana82 [at] gmail.com** your username along with the transaction id of your donation.
+All money made will directly go back into the project costs.
 
 ## COMMENTS:
 * Game is in Alpha Stage.
