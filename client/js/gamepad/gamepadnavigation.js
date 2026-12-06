@@ -123,7 +123,11 @@ export function runGamepadNavigation(self, navigate) {
             self.setSelectedItem(jqElement);
         }
     } else if (self.jqMenuWindow.is(':visible')) {
-        const len = self.menuButtons.length;
+        // Only the entries showing (a closed group's items are hidden). Step
+        // from the selected entry, as opening / closing a group moves the rest.
+        const buttons = self.menuButtons.filter((s) => $(s).is(':visible'));
+        const len = buttons.length;
+        if (len === 0) return;
         //{
         let mody = 0;
         if (navigate === Navigate.UP) {
@@ -134,8 +138,12 @@ export function runGamepadNavigation(self, navigate) {
         }
 
         if (navigate !== 0) {
+            const cur = self.selectedItem
+                ? buttons.findIndex((s) => self.selectedItem.is(s))
+                : -1;
+            if (cur >= 0) self.joystickY = cur;
             self.joystickY = (self.joystickY + mody + len) % len;
-            const index = self.menuButtons[self.joystickY];
+            const index = buttons[self.joystickY];
             self.setSelectedItem($(index));
         }
     } else if (self.mainButtonsActive) {

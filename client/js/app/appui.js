@@ -265,8 +265,29 @@ export function installAppUI(proto) {
             if (app.jqMenuContainer.is(':visible')) {
                 app.jqMenuContainer.fadeOut();
             } else {
+                app.collapseMenuGroups();
                 app.jqMenuContainer.show();
             }
+        });
+
+        // Grouped menu entries (Character / Journal / More): the header opens
+        // its items below it (one group at a time) and keeps the menu open.
+        app.collapseMenuGroups = function () {
+            app.jqMenuContainer.find('.menugroup, .menugroupitems').removeClass('open');
+        };
+        app.toggleMenuGroup = function (jqGroup) {
+            const open = !jqGroup.hasClass('open');
+            app.collapseMenuGroups();
+            if (open) {
+                jqGroup.addClass('open');
+                jqGroup.next('.menugroupitems').addClass('open');
+            }
+        };
+        const inMenuGroup = function (e) {
+            return $(e.target).closest('.menugroup').length > 0;
+        };
+        app.jqMenuContainer.on('click', '.menugroup', function (e) {
+            app.toggleMenuGroup($(this));
         });
 
         $(window).resize(function () {
@@ -275,11 +296,13 @@ export function installAppUI(proto) {
 
         $(document).ready(function () {
             app.jqMenuContainer.on('click', 'div', function (e) {
+                if (inMenuGroup(e)) return;
                 app.jqMenuContainer.fadeOut();
             });
         });
 
         app.jqMenuContainer.click(function (e) {
+            if (inMenuGroup(e)) return;
             app.jqMenuContainer.fadeOut();
         });
     };

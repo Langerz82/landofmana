@@ -79,6 +79,10 @@ var _menu: BoxContainer
 var _menu_panel: PanelContainer
 var _menu_toggle: Button   # before the menu icons (left of a row / above a column): hides / shows them
 var _menu_row: BoxContainer   # toggle + icons, laid out the same way as the icons
+var _menu_flyout: PanelContainer   # the open group's icons, beside its menu button
+var _flyout_box: BoxContainer
+var _flyout_group := ""            # MENU_LAYOUT id of the open group ("" = closed)
+var _flyout_button: Control        # the group button the flyout belongs to
 # Alarm box (quest / achievement alerts): same size and place as the NPC
 # dialogue box, one at a time, never together with a dialogue.
 const ALARM_DELAY_MS := 2000   # wait before each alert (and after a dialogue closes)
@@ -732,6 +736,15 @@ func _on_chat_submitted(text: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _menu_flyout and _menu_flyout.visible:
+		if event is InputEventMouseButton and event.pressed:
+			var p: Vector2 = event.position
+			if not _menu_flyout.get_global_rect().has_point(p) and not _menu_panel.get_global_rect().has_point(p):
+				close_menu_flyout()
+		elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			close_menu_flyout()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE and _chat_input.visible:
 			_chat_input.text = ""
@@ -760,6 +773,20 @@ const MENU := [
 	["town", 480, 0, "Warp to town", 0],
 	["settings", 32, 0, "Settings (Esc)", 0],
 	["gemshop", 160, 0, "Store (gems)", 0],
+]
+const RANKINGS_ENTRY := ["rankings", 384, 32, "Rankings", 0]   # only when LeaderboardWindow.available()
+
+## What the menu bar shows: a window name is a single icon, an array is a
+## group [id, title, [window names]] -- one icon (the first item's, with a
+## small corner marker) that opens the rest in a flyout beside it. A group
+## left with one item (e.g. no rankings) shows that item as a plain icon.
+const MENU_LAYOUT := [
+	"chat",
+	"inventory",
+	["character", "Character", ["stats", "skills"]],
+	["journal", "Journal", ["quests", "achievements", "rankings"]],
+	"social",
+	["more", "More", ["town", "gemshop", "settings"]],
 ]
 
 
@@ -823,20 +850,30 @@ func _build_game_ui(root: Control) -> void:
 	_menu = BoxContainer.new()
 	_menu.add_theme_constant_override("separation", 2)
 	mrow.add_child(_menu)
-	var entries: Array = MENU.duplicate()
-	if LeaderboardWindow.available():
-		entries.insert(entries.find(MENU[7]), ["rankings", 384, 32, "Rankings", 0])
-	for m in entries:
-		var b := TextureButton.new()
-		b.texture_normal = load(m[1]) if m[1] is String else UiStyle.menu_icon(m[1], m[2])
-		b.ignore_texture_size = true
-		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		b.custom_minimum_size = Vector2.ONE * MENU_BUTTON_SIZE * MENU_BUTTON_SCALE
-		b.tooltip_text = m[3]
-		b.focus_mode = Control.FOCUS_NONE
-		var wname: String = m[0]
-		b.pressed.connect(func(): menu_action(wname))
-		_menu.add_child(b)
+	for item in MENU_LAYOUT:
+		if item is String:
+			var e := _menu_entry(item)
+			if not e.is_empty():
+				_menu.add_child(_make_menu_button(e))
+			continue
+		var group_entries: Array = []
+		for n in item[2]:
+			var e := _menu_entry(n)
+			if not e.is_empty():
+				group_entries.append(e)
+		if group_entries.size() == 1:
+			_menu.add_child(_make_menu_button(group_entries[0]))
+		elif group_entries.size() > 1:
+			_menu.add_child(_make_group_button(item[0], item[1], group_entries))
+	# Flyout for the groups (one open at a time).
+	_menu_flyout = PanelContainer.new()
+	_menu_flyout.add_theme_stylebox_override("panel", UiStyle.panel(0.6))
+	_menu_flyout.visible = false
+	_panels.append(_menu_flyout)
+	root.add_child(_menu_flyout)
+	_flyout_box = BoxContainer.new()
+	_flyout_box.add_theme_constant_override("separation", 2)
+	_menu_flyout.add_child(_flyout_box)
 	# Desktop: the menu starts open (maximised). Phones / tablets: hidden at
 	# start, only the show / hide button shows until the player opens it.
 	set_menu_visible(not UiStyle.is_mobile(), false)
@@ -885,6 +922,8 @@ func pad_bar_controls() -> Array:
 		out.append(_menu_toggle)
 	if _menu:
 		out.append_array(_menu.get_children())
+	if _menu_flyout and _menu_flyout.visible:
+		out.append_array(_flyout_box.get_children())
 	if shortcut_bar and shortcut_bar.visible:
 		out.append_array(shortcut_bar.pad_controls())
 	return out
@@ -913,6 +952,105 @@ func toggle_window(wname: String) -> void:
 	var w := window(wname)
 	if w:
 		w.toggle()
+
+
+## [window, icon x, icon y, tooltip, hotkey] for a menu window name, or []
+## (rankings only when the leaderboard is available).
+func _menu_entry(wname: String) -> Array:
+	if wname == "rankings":
+		return RANKINGS_ENTRY if LeaderboardWindow.available() else []
+	for m in MENU:
+		if m[0] == wname:
+			return m
+	return []
+
+
+func _make_menu_button(m: Array) -> TextureButton:
+	var b := TextureButton.new()
+	b.texture_normal = load(m[1]) if m[1] is String else UiStyle.menu_icon(m[1], m[2])
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	b.custom_minimum_size = Vector2.ONE * MENU_BUTTON_SIZE * MENU_BUTTON_SCALE
+	b.tooltip_text = m[3]
+	b.focus_mode = Control.FOCUS_NONE
+	var wname: String = m[0]
+	b.pressed.connect(func():
+		close_menu_flyout()
+		menu_action(wname))
+	return b
+
+
+## A group's bar icon: the first item's icon plus a small triangle in the
+## bottom-right corner; pressing it opens / closes the group's flyout.
+func _make_group_button(gid: String, title: String, entries: Array) -> TextureButton:
+	var b := _make_menu_button(entries[0])
+	for c in b.pressed.get_connections():
+		b.pressed.disconnect(c.callable)
+	var names: Array = []
+	for e in entries:
+		names.append(str(e[3]).get_slice(" (", 0))
+	b.tooltip_text = "%s: %s" % [title, ", ".join(names)]
+	b.draw.connect(func():
+		var sz := b.size
+		var t := roundf(sz.x * 0.22)
+		b.draw_colored_polygon(PackedVector2Array([sz, Vector2(sz.x - t, sz.y), Vector2(sz.x, sz.y - t)]), Color(1, 0.85, 0.3, 0.95)))
+	b.pressed.connect(func(): _toggle_menu_flyout(gid, b, entries))
+	return b
+
+
+func _toggle_menu_flyout(gid: String, button: Control, entries: Array) -> void:
+	if _menu_flyout.visible and _flyout_group == gid:
+		close_menu_flyout()
+		return
+	for c in _flyout_box.get_children():
+		_flyout_box.remove_child(c)
+		c.queue_free()
+	var pad_bar: bool = gamepad != null and gamepad.bar_mode
+	for e in entries:
+		var b := _make_menu_button(e)
+		if pad_bar:
+			b.focus_mode = Control.FOCUS_ALL
+		_flyout_box.add_child(b)
+	_flyout_group = gid
+	_flyout_button = button
+	# Column menu (right edge): the flyout is a row to its left. Row menu
+	# (bottom edge): the flyout is a column above it.
+	_flyout_box.vertical = not _menu.vertical
+	_menu_flyout.visible = true
+	_place_menu_flyout()
+	if pad_bar:
+		(_flyout_box.get_child(0) as Control).grab_focus()
+
+
+func _place_menu_flyout() -> void:
+	if _menu_flyout == null or not _menu_flyout.visible or _flyout_button == null:
+		return
+	_menu_flyout.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_menu_flyout.reset_size()
+	var fs := _menu_flyout.get_combined_minimum_size()
+	var mp := _menu_panel.get_rect()
+	# Button rect in HUD units: through the menu panel (same parent as the flyout).
+	var inv := _menu_panel.get_global_transform().affine_inverse()
+	var bpos: Vector2 = mp.position + inv * _flyout_button.global_position
+	var bsize := _flyout_button.size
+	var pos: Vector2
+	if _menu.vertical:
+		pos = Vector2(mp.position.x - fs.x - 4, bpos.y + bsize.y / 2 - fs.y / 2)
+	else:
+		pos = Vector2(bpos.x + bsize.x / 2 - fs.x / 2, mp.position.y - fs.y - 4)
+	var vp := ui_size()
+	pos.x = clampf(pos.x, 0, maxf(0, vp.x - fs.x))
+	pos.y = clampf(pos.y, 0, maxf(0, vp.y - fs.y))
+	_menu_flyout.position = pos
+	_menu_flyout.size = fs
+
+
+func close_menu_flyout() -> void:
+	if _menu_flyout == null or not _menu_flyout.visible:
+		return
+	_menu_flyout.visible = false
+	_flyout_group = ""
+	_flyout_button = null
 
 
 func menu_action(wname: String) -> void:
@@ -1156,6 +1294,8 @@ func set_menu_visible(on: bool, save := true) -> void:
 	if _menu == null:
 		return
 	_menu.visible = on
+	if not on:
+		close_menu_flyout()
 	if save:
 		Config.set_setting("ui", "menuhidden", not on)
 	_layout_menu()
@@ -1170,6 +1310,7 @@ func _layout_menu() -> void:
 	var vertical_bar := str(Config.get_setting("ui", "shortcutstyle", UiStyle.default_shortcut_style())).begins_with("vertical")
 	var mp := _menu_panel
 	_menu.vertical = not vertical_bar
+	close_menu_flyout()
 	_layout_menu_toggle()
 	if vertical_bar:
 		mp.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)

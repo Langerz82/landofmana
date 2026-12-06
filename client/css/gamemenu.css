@@ -200,7 +200,7 @@ section {
     top: 55px;
     margin: 3px;
     width: 200px;
-    height: 398px;
+    height: auto;
     z-index: 30;
     cursor: pointer;
     pointer-events: auto;
@@ -231,7 +231,48 @@ section {
     background: url("../img/common/menuicons.png") no-repeat;
 }
 
+/* Grouped entries: a header row (icon + name + arrow) that opens its items
+   (indented) below it; one group open at a time (appui.js initMenuButton). */
+.menugroupicon {
+    display: inline-block;
+    width: 32px;
+    height: 32px;
+    margin: 3px;
+    padding: 0;
+    background: url("../img/common/menuicons.png") no-repeat;
+}
+#menugroupcharacter .menugroupicon { background-position: -128px 0; }
+#menugroupjournal .menugroupicon { background-position: -352px 0; }
+#menugroupmore .menugroupicon { background-position: -482px 0; }
+
+.menugrouptext {
+    position: relative;
+}
+.menugrouptext:after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: 13px;
+    border-style: solid;
+    border-width: 5px 0 5px 8px;
+    border-color: transparent transparent transparent white;
+}
+.menugroup.open .menugrouptext:after {
+    top: 15px;
+    border-width: 8px 5px 0 5px;
+    border-color: white transparent transparent transparent;
+}
+
+.menugroupitems {
+    display: none;
+    padding-left: 12px;
+}
+.menugroupitems.open {
+    display: block;
+}
+
 #inventorytext,
+.menugrouptext,
 #charactertext,
 #skilltext,
 #helptext,

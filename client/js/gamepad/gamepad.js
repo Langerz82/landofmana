@@ -204,17 +204,22 @@ export default class Gamepad {
         self.mainButtonsActive = false;
         self.mainButtons = ['#charactermenu', '#chatbutton'];
 
+        // Every menu entry in order; group items only count while their
+        // group is open (gamepadnavigation.js skips hidden ones).
         self.menuButtons = [
             '#inventorybutton',
+            '#menugroupcharacter',
             '#characterbutton',
             '#skillbutton',
+            '#menugroupjournal',
             '#helpbutton',
             '#achievementbutton',
             '#rankingsbutton',
             '#socialbutton',
+            '#menugroupmore',
             '#warpbutton',
-            '#settingsbutton',
-            '#storebutton'
+            '#storebutton',
+            '#settingsbutton'
         ];
 
         self.navMouse = false;
