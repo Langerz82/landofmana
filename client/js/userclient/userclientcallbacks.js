@@ -141,8 +141,48 @@ export function installUserClientCallbacks(proto) {
         app.isGuest = Number(data[1]) === 1;
     };
 
+    // One-time account notices after login (e.g. "your username has been
+    // changed"): shown in #account_notice until OK is pressed. Text only --
+    // the old names in them are exactly the kind that weren't safe.
+    proto.onNotice = function (data) {
+        const box = $('#account_notice');
+        const text = $('#account_notice_text').empty();
+        data.forEach(function (line) {
+            text.append($('<p>').text(String(line)));
+        });
+        box.prop('hidden', false);
+        $('#account_notice_ok')
+            .off('click')
+            .on('click', function () {
+                box.prop('hidden', true);
+            });
+    };
+
     proto.onError = function (data) {
         const error = data[0];
+
+        // This account was renamed by the server's name cleanup and its
+        // password was hashed with the old name (data[1..]): log in again
+        // with the password also hashed with those names. The server then
+        // re-saves it for the new name (userserver/js/user.js checkUser).
+        if (error === 'legacyname') {
+            const user = this.user;
+            const hashes = user
+                ? data.slice(1, 3).map(function (n) {
+                      return user.legacyHash(n);
+                  })
+                : [];
+            if (user && hashes.length > 0 && hashes.every(Boolean)) {
+                this.sendLoginUser(user, hashes);
+            } else {
+                // A saved login has no password to re-hash.
+                app.addValidationError(
+                    null,
+                    'Your username was changed. Please type your password to log in.'
+                );
+            }
+            return;
+        }
 
         switch (error) {
             case 'full':

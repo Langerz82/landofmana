@@ -365,6 +365,16 @@ class DatabaseLogic {
     loadUserData(user, data) {
         // Shown in the settings window (User.sendPlayers sends it as UC_USER_INFO).
         user.email = data.email ? String(data.email) : '';
+        // One-time notices (e.g. a rename by the name cleanup, see
+        // database/redis/migration.js sanitizeNames), shown after this login
+        // and then cleared -- user.js sendNotices().
+        user.notices = [];
+        try {
+            const notices = data.notices ? JSON.parse(data.notices) : [];
+            if (Array.isArray(notices)) user.notices = notices.map(String);
+        } catch (e) {
+            user.notices = [];
+        }
         // Guest account (PLAY AS GUEST) -- the clients show SAVE ACCOUNT for it.
         user.isGuest = String(data.guest) === '1';
         if (!data.gems) {
@@ -742,6 +752,22 @@ class DatabaseLogic {
     // loadPlayerInfo() above already do.
     savePassword(username, hash, salt) {
         this.dbh.savePassword(username, hash, salt);
+    }
+
+    clearUserFields(username, fields, callback) {
+        this.dbh.clearUserFields(username, fields, callback);
+    }
+
+    loadRenameEmailQueue(callback) {
+        this.dbh.loadRenameEmailQueue(callback);
+    }
+
+    removeFromRenameEmailQueue(username, callback) {
+        this.dbh.removeFromRenameEmailQueue(username, callback);
+    }
+
+    loadUserEmailAndNotices(username, callback) {
+        this.dbh.loadUserEmailAndNotices(username, callback);
     }
 
     setUserAdmin(username, flag, callback) {

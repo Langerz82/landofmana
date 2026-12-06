@@ -343,7 +343,9 @@ export function installAppValidation(proto) {
             );
             return false;
         }
-        if (username === username.replace(/^[A-Za-z0-9]+$/, '')) {
+        // Same rule the userserver applies (Utils.checkInputName): English
+        // letters and digits only -- nothing usable to inject HTML.
+        if (!Utils.checkInputName(username)) {
             this.addValidationError(
                 nameField,
                 lang.data['USERNAME_ALPHANUMERIC']
@@ -455,7 +457,8 @@ export function installAppValidation(proto) {
             );
             return false;
         }
-        if (playername === playername.replace(/^[A-Za-z0-9]+$/, '')) {
+        // Same rule the userserver applies (Utils.checkInputName).
+        if (!Utils.checkInputName(playername)) {
             this.addValidationError(
                 this.jqPlayerNameInput,
                 lang.data['PLAYERNAME_ALPHANUMERIC']
@@ -464,6 +467,38 @@ export function installAppValidation(proto) {
         }
 
         return true;
+    };
+
+    /**
+     * Name inputs (selector) only ever hold allowed characters: anything else
+     * (spaces, symbols, < > " ' & ...) is removed as it's typed or pasted,
+     * keeping the cursor where it was. Skipped while an IME is still composing
+     * (non-English keyboards), and run again when the composition ends.
+     */
+    proto.installNameFilters = function (selector) {
+        const filter = function (input) {
+            const value = input.value;
+            const clean = Utils.stripNameChars(value);
+            if (clean === value) return;
+            const caret = input.selectionStart;
+            const removedBeforeCaret =
+                caret === null
+                    ? 0
+                    : value.slice(0, caret).length -
+                      Utils.stripNameChars(value.slice(0, caret)).length;
+            input.value = clean;
+            if (caret !== null) {
+                const pos = caret - removedBeforeCaret;
+                input.setSelectionRange(pos, pos);
+            }
+        };
+        $(document).on('input', selector, function (e) {
+            if (e.originalEvent && e.originalEvent.isComposing) return;
+            filter(this);
+        });
+        $(document).on('compositionend', selector, function () {
+            filter(this);
+        });
     };
 
     proto.addValidationError = function (field, errorText) {

@@ -53,6 +53,20 @@ function safeCompare(a, b) {
 // garbage blob threw ("Malformed UTF-8 data" / "Unexpected end of JSON
 // input") and the client was left hanging with no reply. Returns the
 // password string, or null if it can't be decoded.
+// The name(s) a renamed account's password may have been hashed with: the
+// stored old name, and the same with HTML entities decoded (old builds
+// HTML-escaped usernames when saving them, but the client hashed what was typed).
+function legacyNameCandidates(legacyName) {
+    const name = String(legacyName);
+    const decoded = name
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;|&#34;/g, '"')
+        .replace(/&#39;|&#x27;/g, "'")
+        .replace(/&amp;/g, '&');
+    return decoded === name ? [name] : [name, decoded];
+}
+
 function decryptPassword(hash, challenge) {
     try {
         const bytes = CryptoJS.AES.decrypt(hash, challenge);
@@ -605,6 +619,11 @@ class User {
         let name = Utils.sanitize(message[0]);
         let hash = Utils.sanitize(message[1]);
         hash = Utils.btoa(hash);
+        // Renamed accounts only (see checkUser): the password hashed with the
+        // old name(s), wrapped the same way as `hash`.
+        this.legacyHashes = Array.isArray(message[2])
+            ? message[2].slice(0, 2).map((h) => Utils.btoa(Utils.sanitize(h)))
+            : null;
 
         console.info('Starting Client/Server Handshake');
 
@@ -986,6 +1005,71 @@ class User {
             done(true);
         };
 
+        // RENAMED ACCOUNTS (name cleanup, database/redis/migration.js
+        // sanitizeNames): the stored password was hashed by the client with
+        // the OLD username, kept in "legacy_name". The first login after the
+        // rename:
+        //  1. tries the password as normal (a password reset since then
+        //     already uses the new name) -- a match just clears legacy_name;
+        //  2. otherwise answers 'legacyname' + the old name(s), NOT counted as
+        //     a failed attempt; the client re-sends the login with the same
+        //     password also hashed with those names (this.legacyHashes);
+        //  3. a legacy hash that matches proves the password: it's re-saved
+        //     for the new name and legacy_name is cleared. No match counts as
+        //     a wrong password, as usual.
+        if (decrypt !== null && db_user.legacy_name) {
+            const candidates = legacyNameCandidates(db_user.legacy_name);
+            const clearLegacy = () => DBLogic.clearUserFields(this.name, ['legacy_name']);
+
+            if (!this.legacyHashes) {
+                this.verifyStoredPassword(decrypt, db_user, false, (matched) => {
+                    if (matched) {
+                        clearLegacy();
+                        finishCheck(true);
+                        return;
+                    }
+                    this.connection.send([
+                        Types.UserMessages.UC_ERROR,
+                        'legacyname',
+                        ...candidates
+                    ]);
+                    done(false);
+                });
+                return;
+            }
+
+            const tryLegacy = (i) => {
+                if (i >= this.legacyHashes.length) {
+                    finishCheck(false);
+                    return;
+                }
+                const legacyDecrypt = decryptPassword(this.legacyHashes[i], this.hashChallenge);
+                if (legacyDecrypt === null) {
+                    tryLegacy(i + 1);
+                    return;
+                }
+                this.verifyStoredPassword(legacyDecrypt, db_user, false, (matched) => {
+                    if (!matched) {
+                        tryLegacy(i + 1);
+                        return;
+                    }
+                    bcrypt.hash(decrypt, BCRYPT_SALT_ROUNDS, (err, newHash) => {
+                        if (err) {
+                            console.error('checkUser - legacy re-hash failed: ' + err.message);
+                            finishCheck(false);
+                            return;
+                        }
+                        console.info('checkUser: password moved to the new username for ' + this.name);
+                        DBLogic.savePassword(this.name, newHash, '');
+                        clearLegacy();
+                        finishCheck(true);
+                    });
+                });
+            };
+            tryLegacy(0);
+            return;
+        }
+
         // FIX: accounts can now be stored as either the legacy sha1(password +
         // salt) or a bcrypt hash (see BCRYPT_SALT_ROUNDS / handleCreateUser
         // below) -- bcrypt hashes always start with "$2a$"/"$2b$"/"$2y$", which
@@ -1044,6 +1128,37 @@ class User {
         }
     }
 
+    // Plain password check against the stored hash (bcrypt, or the legacy
+    // sha1(password + salt) format), without the login bookkeeping:
+    // callback(matched). Used by checkUser's renamed-account path; upgrade:
+    // re-save a matching legacy sha1 hash as bcrypt (as a normal login does).
+    verifyStoredPassword(decrypt, db_user, upgrade, callback) {
+        if (typeof db_user.hash === 'string' && /^\$2[aby]\$/.test(db_user.hash)) {
+            bcrypt.compare(decrypt, db_user.hash, (err, match) => {
+                if (err) console.error('verifyStoredPassword - bcrypt.compare failed: ' + err.message);
+                callback(!err && match);
+            });
+            return;
+        }
+        const hash = crypto.createHash('sha1').update(decrypt + (db_user.salt || '')).digest('hex');
+        const matched = typeof db_user.hash === 'string' && safeCompare(hash, db_user.hash);
+        if (matched && upgrade) {
+            bcrypt.hash(decrypt, BCRYPT_SALT_ROUNDS, (err, newHash) => {
+                if (!err) DBLogic.savePassword(this.name, newHash, '');
+            });
+        }
+        callback(matched);
+    }
+
+    // One-time account notices (DBLogic.loadUserData), sent once after a
+    // successful login and then removed from the account.
+    sendNotices() {
+        if (!Array.isArray(this.notices) || this.notices.length === 0) return;
+        this.connection.send([Types.UserMessages.UC_NOTICE, ...this.notices]);
+        DBLogic.clearUserFields(this.name, ['notices']);
+        this.notices = [];
+    }
+
     sendPlayers(db_players) {
         this.loadedUser = true;
         // The account's e-mail for the clients' settings window (set by
@@ -1053,6 +1168,7 @@ class User {
             this.email || '',
             this.isGuest ? 1 : 0
         ]);
+        this.sendNotices();
         if (!Array.isArray(db_players)) {
             this.connection.send([Types.UserMessages.UC_PLAYER_SUM, '0']);
             return;

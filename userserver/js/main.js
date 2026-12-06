@@ -26,6 +26,7 @@ import Metrics from './metrics.js';
 import ProductionConfig from './productionconfig.js';
 import User from './user.js';
 import WorldHandler from './worldhandler.js';
+import { sendRenameEmails } from './renamenotices.js';
 //import Utils from './utils.js';
 import DatabaseLogic from './database/databaselogic.js';
 import { replayPacket } from './replay.js';
@@ -318,6 +319,10 @@ async function main(config) {
     }
 
     migrationComplete = true;
+
+    // E-mail the new username to accounts renamed by the startup name
+    // cleanup (database/redis/migration.js sanitizeNames).
+    sendRenameEmails();
 
     //const selector = DatabaseSelector(config);
     //selector(config);

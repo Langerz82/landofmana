@@ -730,3 +730,31 @@
     line-height: 40px;
     cursor: pointer;
 }
+
+/* One-time account notices after login (userclientcallbacks.js onNotice). */
+#account_notice {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 480px;
+    max-width: 92vw;
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: 12px;
+    z-index: 1000;
+    text-align: center;
+}
+#account_notice[hidden] {
+    display: none;
+}
+#account_notice_text p {
+    color: #fff;
+    font-size: 16px;
+    margin: 10px 0;
+    text-align: left;
+}
+#account_notice_ok {
+    display: inline-block;
+    margin-top: 8px;
+}

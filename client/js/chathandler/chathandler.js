@@ -74,68 +74,37 @@ export default class ChatHandler {
         this.jqChatLog.scrollTop(999999);
     }
 
-    addToChatLog(message) {
-        // FIX: message may be raw untrusted chat text (see call sites); callers now escape untrusted
-        // content before calling this, since some callers intentionally wrap pre-built trusted HTML (e.g. <font> tags)
-        const self = this;
-        const el = $('<p style="color: white">' + message + '</p>');
-        $(el).appendTo(this.jqChatLog);
+    // One line in the chat log. `text` is always plain text (player names
+    // and chat are player-controlled): the line is built with .text(), so
+    // nothing in it is ever parsed as HTML. Callers must NOT pre-escape.
+    addLine(text, color) {
+        $('<p>')
+            .css('color', color || 'white')
+            .text(String(text === null || typeof text === 'undefined' ? '' : text))
+            .appendTo(this.jqChatLog);
         this.bumpOffLog();
     }
+
+    addToChatLog(text, color) {
+        this.addLine(text, color);
+    }
+
+    // game.js's showNotification(): a lang string formatted with server data.
     addNotification(message) {
-        const self = this;
-        // FIX: message can come from game.js's showNotification(), which formats server-supplied
-        // WC_NOTIFY data into a lang string via .format(data) - unlike every sibling addXxx method
-        // in this file (addNormalChat/addGameNotification/addRatingNotification), this one was
-        // never escaped before being inserted as HTML, a live XSS gap if any formatted argument
-        // ever includes user-controlled text (e.g. a player/guild name).
-        const el = $(
-            '<p style="color: rgba(128, 255, 128, 1)">' +
-                Utils.escapeHtml(message) +
-                '</p>'
-        );
-        $(el).appendTo(this.jqChatLog);
-        this.bumpOffLog();
+        this.addLine(message, 'rgba(128, 255, 128, 1)');
     }
+
     addNormalChat(entity, message) {
-        const self = this;
         if (!entity) return;
-        // FIX: entity.name and message are untrusted/server-controlled; escape before inserting as HTML to prevent XSS
-        const el = $(
-            '<p style="color: rgba(255, 255, 0, 1)">' +
-                Utils.escapeHtml(entity.name) +
-                ': ' +
-                Utils.escapeHtml(message) +
-                '</p>'
-        );
-        $(el).appendTo(this.jqChatLog);
-        this.bumpOffLog();
+        this.addLine(entity.name + ': ' + message, 'rgba(255, 255, 0, 1)');
     }
 
     addGameNotification(notificationType, message) {
-        const self = this;
-        // FIX: message may be untrusted/server-controlled; escape before inserting as HTML to prevent XSS
-        const el = $(
-            '<p style="color: rgba(255, 255, 0, 1)">' +
-                notificationType +
-                ': ' +
-                Utils.escapeHtml(message) +
-                '</p>'
-        );
-        $(el).appendTo(this.jqChatLog);
-        this.bumpOffLog();
+        this.addLine(notificationType + ': ' + message, 'rgba(255, 255, 0, 1)');
     }
 
     addRatingNotification(message) {
-        const self = this;
-        // FIX: message is untrusted/server-controlled; escape before inserting as HTML to prevent XSS
-        const el = $(
-            '<p style="color: rgba(255, 255, 0, 1)">' +
-                Utils.escapeHtml(message) +
-                '</p>'
-        );
-        $(el).appendTo(this.jqChatLog);
-        this.bumpOffLog();
+        this.addLine(message, 'rgba(255, 255, 0, 1)');
     }
 }
 

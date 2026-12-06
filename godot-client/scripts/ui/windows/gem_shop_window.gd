@@ -39,6 +39,7 @@ func build() -> void:
 	content.add_child(t)
 	_user = LineEdit.new()
 	_user.max_length = 16
+	Types.filter_name_input(_user)
 	content.add_child(_user)
 	_sku = OptionButton.new()
 	for s in SKUS:

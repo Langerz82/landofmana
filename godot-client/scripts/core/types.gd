@@ -40,6 +40,7 @@ const UserMessages := {
 	UC_PLAYER_SUM = 104,
 	UC_ERROR = 105,
 	UC_USER_INFO = 106,
+	UC_NOTICE = 107,         # one-time account notices after login: [text, ...]
 }
 
 const Messages := {
@@ -222,6 +223,36 @@ static func format(text: String, args) -> String:
 	for i in range(args.size()):
 		out = out.replace("{%d}" % i, to_str(args[i]))
 	return out
+
+
+## Names (usernames and player names) may only use English letters and
+## digits -- the same rule as shared/js/utils.js Utils.checkInputName,
+## which the user server applies. No spaces, symbols or anything usable to
+## inject markup.
+static var _name_bad: RegEx = null
+
+
+static func strip_name(t: String) -> String:
+	if _name_bad == null:
+		_name_bad = RegEx.create_from_string("[^A-Za-z0-9]")
+	return _name_bad.sub(t, "", true)
+
+
+static func valid_name(t: String) -> bool:
+	return t != "" and strip_name(t) == t
+
+
+## Makes a LineEdit drop disallowed name characters as they're typed or
+## pasted, keeping the caret in place.
+static func filter_name_input(e: LineEdit) -> void:
+	e.text_changed.connect(func(t: String):
+		var clean := strip_name(t)
+		if clean == t:
+			return
+		var caret := e.caret_column
+		var removed := t.left(caret).length() - strip_name(t.left(caret)).length()
+		e.text = clean
+		e.caret_column = maxi(0, caret - removed))
 
 
 ## Stringify a JSON value the way JS would (whole floats print without ".0").

@@ -35,7 +35,7 @@ import redis from 'redis';
 // is mixed onto DatabaseHandler.prototype (Object.assign, right after the
 // class below) so every call site here that already does
 // `this.migrateGoldFields(...)` etc. keeps working unchanged.
-import { initMigrations, migrationMethods } from './migration.js';
+import { initMigrations, migrationMethods, RENAME_EMAIL_QUEUE } from './migration.js';
 import {
     initXpLevelMigration,
     xpLevelMigrationMethods
@@ -401,6 +401,20 @@ class DatabaseHandler {
                     });
                 })
         );
+        // Poisoned usernames and player names (sanitizeNames(), migration.js) --
+        // after the key-prefix migration so it sees the current key names.
+        const playerNameCleanup = keyPrefixMigration.then(
+            () =>
+                new Promise((resolve, reject) => {
+                    this.sanitizeNames((err) => {
+                        if (err) {
+                            reject(err);
+                        } else {
+                            resolve();
+                        }
+                    });
+                })
+        );
         this.migrationReady = Promise.all([
             goldMigration,
             bankMigration,
@@ -410,7 +424,8 @@ class DatabaseHandler {
             questIdWipe,
             startupQuestWipe,
             looksMigration,
-            keyPrefixMigration
+            keyPrefixMigration,
+            playerNameCleanup
         ]);
     }
 
@@ -728,6 +743,46 @@ class DatabaseHandler {
             if (callback) {
                 callback(!err && renamed === 1, err);
             }
+        });
+    }
+
+    // Accounts renamed by the name cleanup that still need their e-mail
+    // (migration.js RENAME_EMAIL_QUEUE; sent by renamenotices.js).
+    loadRenameEmailQueue(callback) {
+        client.smembers(RENAME_EMAIL_QUEUE, (err, names) => {
+            callback(err ? [] : names || []);
+        });
+    }
+
+    removeFromRenameEmailQueue(username, callback) {
+        client.srem(RENAME_EMAIL_QUEUE, username, () => {
+            if (callback) callback();
+        });
+    }
+
+    // callback(email, notices): the account's e-mail ('' if none) and its
+    // pending notices (array of strings).
+    loadUserEmailAndNotices(username, callback) {
+        hgetarray('u:' + username, ['email', 'notices'], (err, reply) => {
+            if (err || !Array.isArray(reply)) {
+                callback('', []);
+                return;
+            }
+            let notices = [];
+            try {
+                const parsed = reply[1] ? JSON.parse(reply[1]) : [];
+                if (Array.isArray(parsed)) notices = parsed.map(String);
+            } catch (e) {
+                notices = [];
+            }
+            callback(reply[0] ? String(reply[0]) : '', notices);
+        });
+    }
+
+    // Deletes fields of u:<username> (e.g. "notices", "legacy_name").
+    clearUserFields(username, fields, callback) {
+        client.hdel('u:' + username, fields, (err) => {
+            if (callback) callback(!err, err);
         });
     }
 
@@ -1593,6 +1648,7 @@ class DatabaseHandler {
         });
     }
     // END LOOKS DB CALLS.
+
 
     // BANNED USERS
     // CHANGE: bans are now userserver-wide instead of per gameserver. They

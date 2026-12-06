@@ -28,12 +28,12 @@ export function installUserClientSend(proto) {
         this.sendMessage([Types.UserMessages.CU_CONNECT_USER]);
     };
 
-    proto.sendLoginUser = function (user) {
-        this.sendMessage([
-            Types.UserMessages.CU_LOGIN_USER,
-            user.username,
-            user.hash
-        ]);
+    // legacyHashes (optional): the password hashed with the account's old
+    // name(s), after the server answered 'legacyname' (userclientcallbacks.js).
+    proto.sendLoginUser = function (user, legacyHashes) {
+        const msg = [Types.UserMessages.CU_LOGIN_USER, user.username, user.hash];
+        if (legacyHashes && legacyHashes.length > 0) msg.push(legacyHashes);
+        this.sendMessage(msg);
     };
 
     // 3rd field: the optional e-mail from the create-account window ('' = none).

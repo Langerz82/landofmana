@@ -24,6 +24,19 @@ Utils.sanitize = function (string) {
     return sanitizer.escape(sanitizer.sanitize(string));
 };
 
+// Plain text a player typed (chat). Not HTML-escaped: every client shows chat
+// as text (the web client builds nodes with .text() / Utils.escapeHtml, the
+// Godot client escapes BBCode), so escaping here only garbled messages --
+// `"hi" <3 & bye` arrived as `&#34;hi&#34; &amp;lt;3 &amp;amp; bye` and was
+// shown that way. Removes control characters and the invisible bidi
+// override/isolate characters (which can make text display reversed or
+// pretend to come from someone else), then trims.
+Utils.cleanText = function (string) {
+    return String(string === null || typeof string === 'undefined' ? '' : string)
+        .replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+        .trim();
+};
+
 // PERF/FIX: consolidates a `try { throw new Error(); } catch (e) { ...
 // e.stack ... }` idiom that was hand-duplicated across ~8 files in
 // gameserver/js (pathfinder.js, map/pathfindingservice.js, format.js,

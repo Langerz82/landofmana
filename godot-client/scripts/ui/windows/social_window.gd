@@ -42,6 +42,7 @@ func build() -> void:
 	_name = LineEdit.new()
 	_name.placeholder_text = "Player name"
 	_name.max_length = 16
+	Types.filter_name_input(_name)
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(_name)
 	h.add_child(UiStyle.button("Invite", func():

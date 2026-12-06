@@ -88,6 +88,21 @@ export default class User {
         this.hash = this.hash || btoa(hash);
     }
 
+    // The password hashed with another (old) username, wrapped like `hash`
+    // -- for an account renamed by the server's name cleanup, whose stored
+    // password was hashed with its old name (userclientcallbacks.js
+    // 'legacyname'). null if the password isn't known here (a saved login).
+    legacyHash(oldName) {
+        if (!this.password) return null;
+        const sha = new jsSHA(
+            String(oldName).toLowerCase() + this.password,
+            'ASCII'
+        ).getHash('SHA-1', 'HEX');
+        return btoa(
+            CryptoJS.AES.encrypt(JSON.stringify(sha), app.hashChallenge).toString()
+        );
+    }
+
     setPlayerSummary(data) {
         const count = parseInt(data.shift());
         for (let i = 0; i < count; ++i) {

@@ -159,6 +159,20 @@ Utils.ceilTo = function (val, nearest) {
     return Math.ceil(val / nearest) * nearest;
 };
 
+// Every character a username or player name may NOT contain -- the
+// complement of what checkInputName() below allows: English letters and
+// digits only. So no spaces, punctuation, symbols or non-English letters,
+// and in particular nothing usable to inject HTML (< > " ' & etc.). The
+// clients strip these as the player types (Utils.stripNameChars); the
+// servers reject them with checkInputName(); names saved before this rule are
+// renamed at userserver startup (database/redis/migration.js).
+Utils.NAME_DISALLOWED_CHARS = /[^A-Za-z0-9]/g;
+
+Utils.stripNameChars = function (name) {
+    if (name === null || typeof name === 'undefined') return '';
+    return String(name).replace(Utils.NAME_DISALLOWED_CHARS, '');
+};
+
 Utils.checkInputName = function (name) {
     if (name === null) return false;
     else if (name === '') return false;
@@ -167,9 +181,8 @@ Utils.checkInputName = function (name) {
     for (let i = 0; i < name.length; i++) {
         const c = name.charCodeAt(i);
 
+        // English letters and digits only (Korean used to be allowed too).
         if (!(
-            (0xac00 <= c && c <= 0xd7a3) ||
-            (0x3131 <= c && c <= 0x318e) || // Korean (Unicode blocks "Hangul Syllables" and "Hangul Compatibility Jamo")
             (0x61 <= c && c <= 0x7a) ||
             (0x41 <= c && c <= 0x5a) || // English (lowercase and uppercase)
             (0x30 <= c && c <= 0x39) // Numbers

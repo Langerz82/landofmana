@@ -29,6 +29,7 @@ signal worlds_received(worlds: Array)        # [{index, name, count, max}]
 signal players_received(players: Array)      # [{index, name, exp, level, colors, sprites}]
 signal world_ready(info: Dictionary)         # {username, playername, hash, url}
 signal info(code: String)                    # UC_ERROR codes shown inline
+signal notice(lines: Array)                  # UC_NOTICE: one-time account notices after login
 
 var sio: SocketIOClient
 var intentional_disconnect := false
@@ -43,6 +44,9 @@ var is_guest := false
 ## The account's new username after "Save account" succeeded ("guestupgraded").
 var upgraded_username := ""
 var worlds: Array = []
+## The last login's typed name and password, kept only to answer 'legacyname'
+## (an account renamed by the server's name cleanup -- see _on_error).
+var _last_login := ["", ""]
 
 
 func _ready() -> void:
@@ -74,10 +78,19 @@ func send(packet: Array) -> void:
 
 # ---------------------------------------------------------------- sending
 
-func send_login_user(username: String, password: String) -> void:
+## legacy_names: the account's old name(s), after the server answered
+## 'legacyname' -- the password is also sent hashed with each of them.
+func send_login_user(username: String, password: String, legacy_names: Array = []) -> void:
 	Game.username = username.to_lower()
-	send([Types.UserMessages.CU_LOGIN_USER, Game.username,
-		CryptoJSCompat.make_login_hash(Game.username, password, Game.hash_challenge)])
+	_last_login = [username, password]
+	var packet := [Types.UserMessages.CU_LOGIN_USER, Game.username,
+		CryptoJSCompat.make_login_hash(Game.username, password, Game.hash_challenge)]
+	if not legacy_names.is_empty():
+		var hashes: Array = []
+		for n in legacy_names:
+			hashes.append(CryptoJSCompat.make_login_hash(str(n), password, Game.hash_challenge))
+		packet.append(hashes)
+	send(packet)
 
 
 ## email: optional ("" = none); the user server stores it in the u:<username> key.
@@ -185,6 +198,8 @@ func _receive_action(data: Array) -> void:
 		Types.UserMessages.UC_USER_INFO:
 			email = str(data[0]) if data.size() > 0 and data[0] != null else ""
 			is_guest = data.size() > 1 and Types.to_int(data[1]) == 1
+		Types.UserMessages.UC_NOTICE:
+			notice.emit(data.map(func(l): return str(l)))
 		Types.Messages.BI_SYNCTIME:
 			Game.set_world_time(Types.to_int(data[0]), Types.to_int(data[1]))
 		_:
@@ -218,6 +233,7 @@ func _on_worlds(data: Array) -> void:
 
 
 func _on_player_summary(data: Array) -> void:
+	_last_login = ["", ""]  # logged in: the password is no longer needed
 	players.clear()
 	var count := Types.to_int(data[0])
 	for i in range(count):
@@ -256,6 +272,15 @@ func _on_error(data: Array) -> void:
 		return
 	if code == "guestupgraded":
 		upgraded_username = str(data[1]) if data.size() > 1 else ""
+	# The account was renamed by the server's name cleanup and its password was
+	# hashed with the old name (data[1..]): log in again with the password also
+	# hashed with those names; the server re-saves it for the new name.
+	if code == "legacyname":
+		if _last_login[1] != "" and data.size() > 1:
+			send_login_user(_last_login[0], _last_login[1], data.slice(1, 3))
+		else:
+			error.emit("Your username was changed. Please type your password to log in.")
+		return
 	match code:
 		"guestlimit", "guestupgraded", "upgradefail", \
 		"full", "noserver", "invalidlogin", "userexists", "playerexists", \

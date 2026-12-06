@@ -109,6 +109,9 @@ const Types = {
         // if it is a guest account (0 otherwise), sent with the player list after login
         // so the settings window can show it and guests get the SAVE ACCOUNT button.
         UC_USER_INFO: 106,
+        // userserver -> client after a login: one-time notices for the account
+        // (e.g. its username or a character was renamed); [text, ...]
+        UC_NOTICE: 107,
 
         WU_CONNECT_WORLD: 501,
         WU_GAMESERVER_INFO: 502,

@@ -296,6 +296,7 @@ func _build_login() -> void:
 	server_row.add_child(_connect_btn)
 	_login_box.add_child(server_row)
 	_user = _field(_login_box, "Username")
+	Types.filter_name_input(_user)
 	_pass = _field(_login_box, "Password", true)
 	_user.text = str(Config.get_setting("login", "username", ""))
 	_pass.text_submitted.connect(func(_t): _try_login())
@@ -359,6 +360,7 @@ func _build_register() -> void:
 	_register_box.add_child(title)
 	_reg_title = title
 	_reg_user = _field(_register_box, "Username")
+	Types.filter_name_input(_reg_user)
 	_reg_user.max_length = 16
 	_reg_pass = _field(_register_box, "Password", true)
 	_reg_pass.max_length = 32
@@ -393,6 +395,7 @@ func _build_forgot() -> void:
 	title.add_theme_font_size_override("font_size", 20)
 	_forgot_box.add_child(title)
 	_fp_user = _field(_forgot_box, "Username")
+	Types.filter_name_input(_fp_user)
 	_fp_user.max_length = 16
 	_fp_email = _field(_forgot_box, "E-mail")
 	_fp_email.max_length = 254
@@ -508,6 +511,7 @@ func _build_players() -> void:
 	_player_box.add_child(_play_btn)
 	_player_box.add_child(HSeparator.new())
 	_new_name = _field(_player_box, "New hero")
+	Types.filter_name_input(_new_name)
 	_new_name.max_length = 16
 	_new_name.text_submitted.connect(func(_t): _create())
 	_create_btn = Button.new()
@@ -562,6 +566,7 @@ func connect_user_server() -> void:
 	_update_btn.visible = false
 	uc.update_required.connect(func(): _update_btn.visible = Config.get_update_page() != "")
 	uc.info.connect(_on_info)
+	uc.notice.connect(_show_notice)
 	uc.ready_for_login.connect(func():
 		_ready_for_login = true
 		_set_login_enabled(true)
@@ -782,11 +787,10 @@ func _try_forgot() -> void:
 		return
 	var name_t := _fp_user.text.strip_edges()
 	var email := _fp_email.text.strip_edges()
-	var alnum := RegEx.create_from_string("^[A-Za-z0-9]+$")
 	if name_t.length() < 2 or name_t.length() > 16:
 		_status.text = GameData.tr_lang("USERNAME_LENGTH")
 		return
-	if alnum.search(name_t) == null:
+	if not Types.valid_name(name_t):
 		_status.text = GameData.tr_lang("USERNAME_ALPHANUMERIC")
 		return
 	if not _valid_email(email):
@@ -923,11 +927,10 @@ func _try_register() -> void:
 	var name_t := _reg_user.text.strip_edges()
 	var pw := _reg_pass.text
 	var email := _reg_email.text.strip_edges()
-	var alnum := RegEx.create_from_string("^[A-Za-z0-9]+$")
 	if name_t.length() < 2 or name_t.length() > 16:
 		_status.text = GameData.tr_lang("USERNAME_LENGTH")
 		return
-	if alnum.search(name_t) == null:
+	if not Types.valid_name(name_t):
 		_status.text = GameData.tr_lang("USERNAME_ALPHANUMERIC")
 		return
 	if pw.length() < 6 or pw.length() > 32:
@@ -1007,10 +1010,29 @@ func _play() -> void:
 	uc.send_login_player(_world_index(), uc.players[sel[0]].index)
 
 
+## One-time account notices after login (e.g. "your username has been
+## changed"), in a dialog until OK is pressed. Plain text only.
+func _show_notice(lines: Array) -> void:
+	if lines.is_empty():
+		return
+	var d := AcceptDialog.new()
+	d.title = "Notice"
+	d.dialog_text = "\n\n".join(lines)
+	d.dialog_autowrap = true
+	d.min_size = Vector2i(420, 0)
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered()
+
+
 func _create() -> void:
 	var n := _new_name.text.strip_edges()
 	if n.length() < 2 or n.length() > 16:
 		_status.text = "Character names must be 2-16 characters."
+		return
+	if not Types.valid_name(n):
+		_status.text = GameData.tr_lang("PLAYERNAME_ALPHANUMERIC")
 		return
 	_create_btn.disabled = true
 	_status.text = "Creating character..."

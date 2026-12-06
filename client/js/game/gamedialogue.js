@@ -91,16 +91,12 @@ export function installGameDialogue(proto) {
                 { name: '[NPC] ' + msgEntity.name },
                 msg
             );
-            // FIX: XSS - NPC dialogue name/text was inserted unescaped via .html(); escape before rendering
-            this.jqNpcText.html(
-                Utils.escapeHtml(msgEntity.name) + ': ' + Utils.escapeHtml(msg)
-            );
+            // .text(): names and dialogue are never parsed as HTML
+            this.jqNpcText.text(msgEntity.name + ': ' + msg);
         } else {
             game.chathandler.addNormalChat(p, msg);
-            // FIX: XSS - chat message name/text was inserted unescaped via .html(); escape before rendering
-            this.jqNpcText.html(
-                Utils.escapeHtml(p.name) + ': ' + Utils.escapeHtml(msg)
-            );
+            // .text(): names and dialogue are never parsed as HTML
+            this.jqNpcText.text(p.name + ': ' + msg);
         }
         game.app.npcDialoguePic(msgEntity);
         this.jqDialogueWindow.show();

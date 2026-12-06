@@ -48,13 +48,15 @@ class WorldActionHandler {
         }
 
         // ADMIN: admin commands (/spawn, /despawn, ...) are parsed from the
-        // raw text -- the HTML-escaping sanitize() below would mangle names
+        // raw text -- cleanText() below strips characters that would mangle names
         // like "O'Brien" -- and never reach world chat. Non-admins get a
         // "no permission" reply instead of having them broadcast.
         // AdminCommands validates every argument itself.
         if (this.adminCommands.handle(message[0])) return;
 
-        let msg = Utils.sanitize(message[0]);
+        // FIX: was Utils.sanitize() (HTML escaping), which garbled any
+        // message with quotes, < > or & -- see Utils.cleanText().
+        let msg = Utils.cleanText(message[0]);
 
         // FIX: this was inverted (`now > chatBanEndTime`), which would have
         // muted a player only AFTER their mute ended, forever. Muted means

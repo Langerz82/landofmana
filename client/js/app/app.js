@@ -155,6 +155,12 @@ export default class App {
         this.jqPlayerNameInput = $('#player_name');
         this.playerFormFields = [this.jqPlayerNameInput];
 
+        // Username / player name boxes drop disallowed characters as they're
+        // typed or pasted (appvalidation.js installNameFilters).
+        this.installNameFilters(
+            '#user_name, #register_name, #forgot_name, #player_name, #shopUsername'
+        );
+
         this.dropDialogPopuped = false;
         this.auctionsellDialogPopuped = false;
 

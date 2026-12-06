@@ -409,9 +409,14 @@ class FormatChecker {
             stringField(userHashLenMin, userHashLenMax),
             stringField(0, userEmailLenMax).optional()
         ]);
+        // [username, hash, legacyHashes?] -- legacyHashes: the same password
+        // hashed with the account's old name(s), sent only after the server
+        // answered 'legacyname' (an account renamed by the name cleanup, see
+        // user.js checkUser).
         this.formats[Types.UserMessages.CU_LOGIN_USER] = tupleField([
             stringField(usernameLenMin, usernameLenMax),
-            stringField(userHashLenMin, userHashLenMax)
+            stringField(userHashLenMin, userHashLenMax),
+            arrayField(stringField(userHashLenMin, userHashLenMax), 1, 2).optional()
         ]);
         this.formats[Types.UserMessages.CU_LOGIN_PLAYER] = tupleField([
             numberField(0, maxWorldCount),

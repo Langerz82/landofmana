@@ -62,10 +62,8 @@ export default class SocialHandler {
     inviteParty(invitee) {
         const self = this;
 
-        // FIX: invitee.name is untrusted/server-controlled; escape before inserting as HTML to prevent XSS
-        this.jqSocialConfirmTitle.html(
-            'Party ' + Utils.escapeHtml(invitee.name) + '?'
-        );
+        // .text(): player names are never parsed as HTML
+        this.jqSocialConfirmTitle.text('Party ' + invitee.name + '?');
 
         this.jqSocialConfirm.show();
         // FIX: missing .off() before rebinding meant repeated party invites stacked duplicate click handlers on #socialconfirmyes,
@@ -87,10 +85,8 @@ export default class SocialHandler {
     inviteGuild(guildId, guildName, invitorName) {
         const self = this;
 
-        // FIX: guildName is untrusted/server-controlled; escape before inserting as HTML to prevent XSS
-        this.jqSocialConfirmTitle.html(
-            'Join Guild ' + Utils.escapeHtml(guildName) + '?'
-        );
+        // .text(): guild names are never parsed as HTML
+        this.jqSocialConfirmTitle.text('Join Guild ' + guildName + '?');
 
         this.jqSocialConfirm.show();
         // FIX: missing .off() before rebinding meant repeated guild invites stacked duplicate click handlers,
@@ -137,20 +133,7 @@ export default class SocialHandler {
             this.jqPartyLeave.show();
         }
 
-        // FIX: party member names are untrusted/server-controlled; escape before inserting as HTML to prevent XSS
-        let htmlStr = '<table><tr><th>Name</th></tr>';
-        htmlStr +=
-            '<tr><td>' +
-            Utils.escapeHtml(this.partymembers[0]) +
-            ' (L)</td></tr>';
-        for (let i = 1; i < this.partymembers.length; ++i) {
-            htmlStr +=
-                '<tr><td>' +
-                Utils.escapeHtml(this.partymembers[i]) +
-                '</td></tr>';
-        }
-        htmlStr += '</table>';
-        this.jqPartyNames.html(htmlStr);
+        this.jqPartyNames.empty().append(this.memberTable(this.partymembers));
     }
 
     displayGuild() {
@@ -161,20 +144,19 @@ export default class SocialHandler {
             this.jqGuildLeave.show();
         }
 
-        // FIX: guild member names are untrusted/server-controlled; escape before inserting as HTML to prevent XSS
-        let htmlStr = '<table><tr><th>Name</th></tr>';
-        htmlStr +=
-            '<tr><td>' +
-            Utils.escapeHtml(this.guildmembers[0]) +
-            ' (L)</td></tr>';
-        for (let i = 1; i < this.guildmembers.length; ++i) {
-            htmlStr +=
-                '<tr><td>' +
-                Utils.escapeHtml(this.guildmembers[i]) +
-                '</td></tr>';
-        }
-        htmlStr += '</table>';
-        this.jqGuildNames.html(htmlStr);
+        this.jqGuildNames.empty().append(this.memberTable(this.guildmembers));
+    }
+
+    // Member list table; names are player-controlled, so cells use .text().
+    // The first member is the leader.
+    memberTable(members) {
+        const table = $('<table>').append($('<tr>').append($('<th>').text('Name')));
+        members.forEach(function (name, i) {
+            table.append(
+                $('<tr>').append($('<td>').text(String(name) + (i === 0 ? ' (L)' : '')))
+            );
+        });
+        return table;
     }
 
     isPartyLeader(name) {

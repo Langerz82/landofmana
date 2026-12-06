@@ -40,10 +40,10 @@ export function installChatHandlerCommands(proto) {
         const m = game.getMouseGridPosition();
         const entity = game.getEntityAt(m.x, m.y);
         if (entity) {
-            // FIX: entity.name is untrusted/server-controlled; escape before inserting as HTML to prevent XSS
+            // addToChatLog() shows plain text (no escaping needed)
             this.addToChatLog(
                 'entity name: ' +
-                    Utils.escapeHtml(entity.name) +
+                    entity.name +
                     ', id: ' +
                     entity.id +
                     ', kind: ' +
@@ -360,17 +360,13 @@ export function installChatHandlerCommands(proto) {
             commandPatterns = {
                 // World chat
                 '/1 ': function (entityId, message) {
-                    // FIX: message is server-relayed/untrusted chat text; escape before inserting as HTML to prevent XSS
-                    self.addToChatLog(Utils.escapeHtml(message));
+                    // plain text: addToChatLog() never parses HTML
+                    self.addToChatLog(message);
                     return true;
                 },
                 '// ': function (entityId, message) {
-                    // FIX: message is server-relayed/untrusted chat text; escape before wrapping in trusted <font> tag to prevent XSS
-                    self.addToChatLog(
-                        '<font color="#00BFFF">' +
-                            Utils.escapeHtml(message) +
-                            '</font>'
-                    );
+                    // plain text: addToChatLog() never parses HTML
+                    self.addToChatLog(message, '#00BFFF');
                     return true;
                 },
                 '///': function (entityId, message) {
@@ -382,12 +378,8 @@ export function installChatHandlerCommands(proto) {
                             msg += splitMsg[i] + ' ';
                         }
                     }
-                    // FIX: msg is server-relayed/untrusted chat text; escape before wrapping in trusted <font> tag to prevent XSS
-                    self.addToChatLog(
-                        '<font color="#FFA500">' +
-                            Utils.escapeHtml(msg) +
-                            '</font>'
-                    );
+                    // plain text: addToChatLog() never parses HTML
+                    self.addToChatLog(msg, '#FFA500');
                     return true;
                 }
             };
