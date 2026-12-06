@@ -210,6 +210,7 @@ export default class Gamepad {
             '#skillbutton',
             '#helpbutton',
             '#achievementbutton',
+            '#rankingsbutton',
             '#socialbutton',
             '#warpbutton',
             '#settingsbutton',

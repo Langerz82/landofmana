@@ -17,12 +17,23 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types, Utils */
+/* global Types */
+
+// RANKINGS window. The data comes from the game server: CW_REQUEST 4 asks,
+// WC_LEADERBOARD answers with, per category, the top 100 [name, value] rows
+// plus this player's own rank and value (gameserver/js/world/leaderboard.js;
+// the userserver rebuilds the list from the database every few minutes).
+//
+// Every name is player-controlled, so rows are built with .text(), never
+// HTML strings.
+
+const RECORDS_PER_PAGE = 10;
 
 export default class LeaderboardHandler {
     constructor(game) {
         this.game = game;
         this.toggle = false;
+        this.data = null; // { key: { top: [[name, value]], rank, value } }
 
         const self = this;
         this.jqLeaderboard = $('#leaderboard');
@@ -30,9 +41,16 @@ export default class LeaderboardHandler {
         this.jqLbIndex = $('#lbindex');
         this.jqLbData = $('#lbdata');
 
-        const jqLeaderboardClose = $('#leaderboardclose');
-        jqLeaderboardClose.click(function (e) {
+        $('#leaderboardclose').click(function () {
             self.show();
+        });
+
+        this.jqLbSelect.off('change').change(function () {
+            self.jqLbIndex.val('');
+            self.render(true);
+        });
+        this.jqLbIndex.off('change').change(function () {
+            self.render(false);
         });
     }
 
@@ -45,171 +63,91 @@ export default class LeaderboardHandler {
             this.jqLeaderboard.css('display', 'none');
         }
     }
+
     display() {
         const self = this;
-        // FIX: was `let leaderJSON;` with no assignment anywhere in the file or the rest of the
-        // codebase - every $.each(leaderJSON, ...) below silently no-op'd on `undefined`, so the
-        // leaderboard rendered as a permanently empty table. This was caused by an earlier
-        // cleanup pass (see the FIX note near the bottom of this method) that removed a
-        // fetch()-based population of leaderJSON, believing it was dead/unreachable code - it
-        // was actually the only place leaderJSON was ever set.
-        // TODO: leaderJSON needs to be populated from the server before callback() runs (e.g.
-        // `fetch(<leaderboard endpoint>).then(r => r.json()).then(data => { leaderJSON = data;
-        // callback(); })`). There's no existing REST endpoint or WC_* socket message for this in
-        // the codebase to restore verbatim - confirm the real route/message with the server side
-        // before wiring this back up. Defaulting to {} here so the UI at least renders a
-        // deterministic empty table instead of silently doing nothing.
-        let leaderJSON = {};
-        const recordsPerPage = 10;
-
-        const callback = function () {
-            const leaders = [];
-
-            switch (self.jqLbSelect.val()) {
-                case 'xp':
-                    $.each(leaderJSON, function (key, value) {
-                        if (value.xp > 0)
-                            leaders.push({
-                                key: key,
-                                value: Types.getLevel(value.xp)
-                            });
-                    });
-                    break;
-                case 'pk':
-                    $.each(leaderJSON, function (key, value) {
-                        if (value.pk > 0)
-                            leaders.push({ key: key, value: value.pk });
-                    });
-                    break;
-                case 'pkd':
-                    $.each(leaderJSON, function (key, value) {
-                        const pkd =
-                            value.pd > 0
-                                ? Number(value.pk / value.pd).toFixed(2)
-                                : 0;
-                        if (pkd > 0) leaders.push({ key: key, value: pkd });
-                    });
-                    break;
-                case 'pd':
-                    $.each(leaderJSON, function (key, value) {
-                        if (value.pd > 0)
-                            leaders.push({ key: key, value: value.pd });
-                    });
-                    break;
-                case 'tk':
-                    $.each(leaderJSON, function (key, value) {
-                        if (value.tk > 0)
-                            leaders.push({ key: key, value: value.tk });
-                    });
-                    break;
-                case 'td':
-                    $.each(leaderJSON, function (key, value) {
-                        if (value.td > 0)
-                            leaders.push({ key: key, value: value.td });
-                    });
-                    break;
-                case 'tkd':
-                    $.each(leaderJSON, function (key, value) {
-                        const tkd =
-                            value.td > 0
-                                ? Number(value.tk / value.td).toFixed(2)
-                                : 0;
-                        if (tkd > 0) leaders.push({ key: key, value: tkd });
-                    });
-                    break;
-            }
-
-            leaders.sort(function (a, b) {
-                return b.value - a.value;
-            });
-
-            let playerIndex = -1;
-            const leadersLength = leaders.length;
-            for (let i = 0; i < leadersLength; ++i) {
-                const leader = leaders[i];
-                if (self.game.player.name === leader.key) {
-                    playerIndex = i;
-                    break;
-                }
-            }
-
-            let recStart;
-            let recEnd;
-
-            let pageIndex;
-            if (parseInt(self.jqLbIndex.val()) > 0)
-                pageIndex = parseInt(self.jqLbIndex.val());
-            else if (playerIndex >= 0)
-                // FIX: Math.ceil(playerIndex/recordsPerPage) is off by one whenever playerIndex is an exact multiple
-                // of recordsPerPage (e.g. rank 11, 21, 31...), landing one page too early so the player's own row
-                // wasn't shown; page number is (0-based index / pageSize) floored, plus 1
-                pageIndex = Math.floor(playerIndex / recordsPerPage) + 1;
-            else pageIndex = 1;
-
-            if (pageIndex > 0) {
-                recStart = (pageIndex - 1) * recordsPerPage;
-                recEnd = Math.min(leaders.length, recStart + recordsPerPage);
-            } else {
-                recStart = 0;
-                recEnd = Math.min(leaders.length, recStart + recordsPerPage);
-            }
-
-            let lbdata =
-                '<table><tr><th>Rank</th><th>Name</th><th>Score</th></tr>';
-            for (let i = recStart; i < recEnd; ++i) {
-                const leader = leaders[i];
-                if (i === playerIndex)
-                    lbdata +=
-                        '<tr class="lbplayer"><td>' +
-                        (i + 1) +
-                        '</td><td>' +
-                        Utils.escapeHtml(leader.key) +
-                        '</td><td>' +
-                        leader.value +
-                        '</td></tr>'; // FIX: leader.key (player name) is untrusted; escape before inserting as HTML to prevent XSS
-                else
-                    lbdata +=
-                        '<tr><td>' +
-                        (i + 1) +
-                        '</td><td>' +
-                        Utils.escapeHtml(leader.key) +
-                        '</td><td>' +
-                        leader.value +
-                        '</td></tr>'; // FIX: leader.key (player name) is untrusted; escape before inserting as HTML to prevent XSS
-            }
-            lbdata += '</table>';
-            self.jqLbData.html(lbdata);
-
-            const pagesCount = Math.ceil(leadersLength / recordsPerPage);
-            let pageData = ''; // FIX: was uninitialized, producing literal "undefined<option...>" on first concat
-            for (let i = 1; i <= pagesCount; ++i) {
-                if (pageIndex === i)
-                    pageData +=
-                        '<option value="' + i + '" selected>' + i + '</option>';
-                else pageData += '<option value="' + i + '">' + i + '</option>';
-            }
-            self.jqLbIndex.empty();
-            self.jqLbIndex.html(pageData);
-        };
-
-        // FIX: display() runs every time the leaderboard is opened (see show()), and this
-        // bound a fresh change() handler onto the same #lbselect/#lbindex elements each
-        // time without unbinding the previous one. Repeated opens stacked duplicate
-        // handlers, so one dropdown change re-ran callback() (and its DOM rebuild) once
-        // per past open. .off('change') before rebinding keeps it to a single handler.
-        self.jqLbSelect.off('change').change(function () {
-            self.jqLbIndex.val('');
-            callback();
+        const client = this.game.client;
+        if (!client) return;
+        if (!this.data) this.renderMessage('Loading...');
+        client.onLeaderboard(function (data) {
+            self.receive(data);
         });
+        client.sendLeaderboard();
+    }
 
-        self.jqLbIndex.off('change').change(function () {
-            callback();
-        });
+    // data: [[[key, top, myRank, myValue], ...]] (WC_LEADERBOARD)
+    receive(data) {
+        const categories = Array.isArray(data) ? data[0] : null;
+        if (!Array.isArray(categories)) return;
+        this.data = {};
+        for (const c of categories) {
+            if (!Array.isArray(c) || !Array.isArray(c[1])) continue;
+            this.data[String(c[0])] = {
+                top: c[1],
+                rank: parseInt(c[2], 10) || 0,
+                value: c[3]
+            };
+        }
+        this.render(true);
+    }
 
-        // FIX: previously removed as a dead/unreachable fetch() block (was after an
-        // unconditional `return;`, marked TODO - FIX) - but per the TODO at the top of this
-        // method, that fetch() was the only assignment site for leaderJSON, so removing it
-        // broke the feature entirely rather than just deleting dead code. Restore a working
-        // fetch here once the correct server endpoint is confirmed.
+    renderMessage(text) {
+        this.jqLbData.empty().append($('<p>').text(text));
+        this.jqLbIndex.empty();
+    }
+
+    // jumpToPlayer: open on the page holding this player's row.
+    render(jumpToPlayer) {
+        if (!this.data) return;
+        const cat = this.data[this.jqLbSelect.val()];
+        if (!cat || cat.top.length === 0) {
+            this.renderMessage('No rankings yet.');
+            return;
+        }
+
+        const leaders = cat.top;
+        const pagesCount = Math.ceil(leaders.length / RECORDS_PER_PAGE);
+        let pageIndex = parseInt(this.jqLbIndex.val(), 10);
+        if (jumpToPlayer || !(pageIndex > 0)) {
+            pageIndex =
+                cat.rank > 0 && cat.rank <= leaders.length
+                    ? Math.floor((cat.rank - 1) / RECORDS_PER_PAGE) + 1
+                    : 1;
+        }
+        pageIndex = Math.min(Math.max(pageIndex, 1), pagesCount);
+
+        const recStart = (pageIndex - 1) * RECORDS_PER_PAGE;
+        const recEnd = Math.min(leaders.length, recStart + RECORDS_PER_PAGE);
+
+        const table = $('<table>').append(
+            $('<tr>').append(
+                $('<th>').text('Rank'),
+                $('<th>').text('Name'),
+                $('<th>').text('Score')
+            )
+        );
+        for (let i = recStart; i < recEnd; ++i) {
+            const leader = leaders[i];
+            const row = $('<tr>').append(
+                $('<td>').text(i + 1),
+                $('<td>').text(String(leader[0])),
+                $('<td>').text(String(leader[1]))
+            );
+            if (i + 1 === cat.rank) row.addClass('lbplayer');
+            table.append(row);
+        }
+        this.jqLbData.empty().append(table);
+        if (cat.rank > leaders.length) {
+            this.jqLbData.append(
+                $('<p>').text('Your rank: #' + cat.rank + ' (' + cat.value + ')')
+            );
+        }
+
+        this.jqLbIndex.empty();
+        for (let i = 1; i <= pagesCount; ++i) {
+            this.jqLbIndex.append(
+                $('<option>').val(i).text(i).prop('selected', i === pageIndex)
+            );
+        }
     }
 }

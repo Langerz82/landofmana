@@ -569,6 +569,17 @@ Messages.LevelUp = class extends Message {
     }
 };
 
+// Rankings (world/leaderboard.js): [[category, [[name, value], ...], myRank, myValue], ...]
+Messages.Leaderboard = class extends Message {
+    constructor(categories) {
+        super();
+        this.categories = categories;
+    }
+    serialize() {
+        return [Types.Messages.WC_LEADERBOARD, this.categories];
+    }
+};
+
 Messages.List = class extends Message {
     // FIX: serialize() used to `unshift()` the type tag onto `this.ids`
     // directly -- mutating the caller's own array instead of returning a

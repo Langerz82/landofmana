@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rankings - Land of Mana</title>
+    <link rel="icon" type="image/png" href="img/common/favicon.png">
+    <meta name="description" content="Live player rankings for Land of Mana, the free browser MMORPG inspired by Secret of Mana and classic Zelda.">
+    <meta property="og:title" content="Land of Mana - Player Rankings">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://www.landofmana.com/play/leaderboard.html">
+    <meta property="og:image" content="https://www.landofmana.com/play/img/common/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:site_name" content="Land of Mana">
+    <meta property="og:description" content="Who's on top? Live player rankings for the free browser MMORPG Land of Mana.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://www.landofmana.com/play/img/common/og-image.jpg">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'">
+    <!--
+      Public rankings page: reads leader.json from this same folder, which the
+      userserver rewrites every few minutes when config.json "leaderboard_file"
+      points here (see userserver/js/leaderboard.js). No login needed.
+      Player names are untrusted: everything is rendered with textContent.
+    -->
+    <style>
+        @font-face {
+            font-family: "GraphicPixel";
+            src: url("fonts/graphicpixel-webfont.woff") format("woff"),
+                 url("fonts/graphicpixel-webfont.ttf") format("truetype");
+        }
+        @font-face {
+            font-family: "pixel-emulator";
+            src: url("fonts/Pixel-Emulator.otf") format("opentype");
+        }
+        * { box-sizing: border-box; }
+        html { background: #0f1c26; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(ellipse at top, #24485f 0%, #0f1c26 70%) fixed;
+            color: #fff;
+            font-family: "GraphicPixel", monospace;
+            font-size: 18px;
+        }
+        main { max-width: 640px; margin: 0 auto; padding: 24px 16px 40px; }
+        header { text-align: center; margin-bottom: 20px; }
+        header img { max-width: 100%; height: auto; image-rendering: pixelated; }
+        h1 {
+            font-family: "pixel-emulator", monospace;
+            font-size: 26px;
+            margin: 10px 0 4px;
+            letter-spacing: 2px;
+            text-shadow: 2px 2px 0 #000;
+        }
+        .meta { color: #b9d3e3; font-size: 15px; min-height: 1.2em; }
+        .panel {
+            background: rgba(56, 167, 223, 0.18);
+            border: 3px solid #38a7df;
+            border-radius: 8px;
+            padding: 14px;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+        }
+        .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+        .tabs button {
+            flex: 1 1 auto;
+            font: inherit;
+            font-size: 16px;
+            color: #fff;
+            background: #1b3445;
+            border: 2px solid #38a7df;
+            border-radius: 6px;
+            padding: 8px 10px;
+            cursor: pointer;
+        }
+        .tabs button[aria-selected="true"] { background: #38a7df; color: #0f1c26; }
+        .tabs button:focus-visible, .search input:focus-visible, .pager button:focus-visible {
+            outline: 3px solid #ffd700;
+            outline-offset: 1px;
+        }
+        .search { margin-bottom: 12px; }
+        .search input {
+            width: 100%;
+            font: inherit;
+            font-size: 16px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 2px solid #38a7df;
+            background: #0f1c26;
+            color: #fff;
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 7px 8px; text-align: left; }
+        th { color: #ffd700; border-bottom: 2px solid #38a7df; font-weight: normal; }
+        td.rank, th.rank { width: 64px; }
+        td.score, th.score { text-align: right; width: 90px; }
+        tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.05); }
+        tbody tr.medal-1 td.rank { color: #ffd700; }
+        tbody tr.medal-2 td.rank { color: #d9d9d9; }
+        tbody tr.medal-3 td.rank { color: #e0a060; }
+        tbody tr.found td { background: rgba(255, 215, 0, 0.3); }
+        td.name { word-break: break-all; }
+        .empty { text-align: center; padding: 24px 8px; color: #b9d3e3; }
+        .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+        .pager button {
+            font: inherit;
+            font-size: 16px;
+            color: #fff;
+            background: #1b3445;
+            border: 2px solid #38a7df;
+            border-radius: 6px;
+            padding: 6px 14px;
+            cursor: pointer;
+        }
+        .pager button:disabled { opacity: 0.4; cursor: default; }
+        .play {
+            display: block;
+            text-align: center;
+            margin: 22px auto 0;
+            max-width: 280px;
+            padding: 12px;
+            font-family: "pixel-emulator", monospace;
+            font-size: 20px;
+            color: #0f1c26;
+            background: #ffd700;
+            border-radius: 8px;
+            text-decoration: none;
+            box-shadow: 0 5px 0 #a88a00;
+        }
+        .play:active { transform: translateY(3px); box-shadow: 0 2px 0 #a88a00; }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <img src="img/common/landofmana.png" alt="Land of Mana" width="380" height="60">
+        <h1>RANKINGS</h1>
+        <div class="meta" id="meta">Loading...</div>
+    </header>
+
+    <section class="panel">
+        <div class="tabs" role="tablist" id="tabs"></div>
+        <div class="search">
+            <input type="search" id="search" placeholder="Find a player..." aria-label="Find a player" autocomplete="off">
+        </div>
+        <table>
+            <thead>
+                <tr><th class="rank">Rank</th><th>Name</th><th class="score" id="scorehead">Level</th></tr>
+            </thead>
+            <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden></div>
+        <div class="pager">
+            <button type="button" id="prev">&lt; Prev</button>
+            <span id="pageinfo"></span>
+            <button type="button" id="next">Next &gt;</button>
+        </div>
+    </section>
+
+    <a class="play" href="index.html">PLAY FREE NOW</a>
+</main>
+
+<script>
+(function () {
+    'use strict';
+
+    var CATEGORIES = [
+        { key: 'xp', label: 'Level', score: 'Level' },
+        { key: 'pk', label: 'PvP Kills', score: 'Kills' },
+        { key: 'pkd', label: 'PvP K/D', score: 'K/D' },
+        { key: 'pd', label: 'PvP Deaths', score: 'Deaths' }
+    ];
+    var PER_PAGE = 20;
+    var REFRESH_MS = 60 * 1000; // the file itself changes every ~5 minutes
+
+    var data = null;
+    var current = 'xp';
+    var page = 1;
+
+    var el = function (id) { return document.getElementById(id); };
+    var tabs = el('tabs'), rowsEl = el('rows'), empty = el('empty'),
+        meta = el('meta'), search = el('search'), scorehead = el('scorehead'),
+        prev = el('prev'), next = el('next'), pageinfo = el('pageinfo');
+
+    // Remember the chosen category in the link (#pk etc.) so it can be shared.
+    var fromHash = location.hash.replace('#', '');
+    CATEGORIES.forEach(function (c) { if (c.key === fromHash) current = c.key; });
+
+    CATEGORIES.forEach(function (c) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'tab');
+        b.textContent = c.label;
+        b.dataset.key = c.key;
+        b.addEventListener('click', function () {
+            current = c.key;
+            page = 1;
+            history.replaceState(null, '', '#' + c.key);
+            render();
+        });
+        tabs.appendChild(b);
+    });
+
+    search.addEventListener('input', function () { page = 1; render(); });
+    prev.addEventListener('click', function () { page--; render(); });
+    next.addEventListener('click', function () { page++; render(); });
+
+    function timeAgo(iso) {
+        var t = Date.parse(iso);
+        if (isNaN(t)) return '';
+        var mins = Math.round((Date.now() - t) / 60000);
+        if (mins < 1) return 'just now';
+        if (mins === 1) return '1 minute ago';
+        if (mins < 60) return mins + ' minutes ago';
+        var hours = Math.round(mins / 60);
+        return hours === 1 ? '1 hour ago' : hours + ' hours ago';
+    }
+
+    function cell(cls, text) {
+        var td = document.createElement('td');
+        td.className = cls;
+        td.textContent = text; // names are player-controlled: text only
+        return td;
+    }
+
+    function render() {
+        Array.prototype.forEach.call(tabs.children, function (b) {
+            b.setAttribute('aria-selected', String(b.dataset.key === current));
+        });
+        var cat = CATEGORIES.filter(function (c) { return c.key === current; })[0];
+        scorehead.textContent = cat.score;
+        rowsEl.textContent = '';
+
+        if (!data) return;
+        meta.textContent = 'Updated ' + timeAgo(data.updated) +
+            (data.players ? ' · ' + data.players + ' ranked players' : '');
+
+        var list = (data.categories && data.categories[current]) || [];
+        // keep the real rank while filtering by name
+        var ranked = list.map(function (r, i) { return { rank: i + 1, name: String(r[0]), value: r[1] }; });
+        var q = search.value.trim().toLowerCase();
+        var shown = q ? ranked.filter(function (r) { return r.name.toLowerCase().indexOf(q) !== -1; }) : ranked;
+
+        var pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
+        page = Math.min(Math.max(page, 1), pages);
+        shown.slice((page - 1) * PER_PAGE, page * PER_PAGE).forEach(function (r) {
+            var tr = document.createElement('tr');
+            if (r.rank <= 3) tr.className = 'medal-' + r.rank;
+            if (q && r.name.toLowerCase() === q) tr.className += ' found';
+            tr.appendChild(cell('rank', '#' + r.rank));
+            tr.appendChild(cell('name', r.name));
+            tr.appendChild(cell('score', String(r.value)));
+            rowsEl.appendChild(tr);
+        });
+
+        empty.hidden = shown.length > 0;
+        empty.textContent = q ? 'No player in the top ' + list.length + ' matches "' + search.value.trim() + '".'
+                              : 'No rankings yet - be the first!';
+        pageinfo.textContent = 'Page ' + page + ' / ' + pages;
+        prev.disabled = page <= 1;
+        next.disabled = page >= pages;
+    }
+
+    function load() {
+        fetch('leader.json?t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function (json) {
+                data = json;
+                render();
+            })
+            .catch(function () {
+                if (!data) meta.textContent = 'Rankings are not available right now.';
+            });
+    }
+
+    render();
+    load();
+    setInterval(load, REFRESH_MS);
+})();
+</script>
+</body>
+</html>

@@ -36,5 +36,6 @@
     text-align: left;
 }
 #lbdata table tr.lbplayer td {
-    background-color: #fff;
+    /* this player's own row; was #fff behind the white text */
+    background-color: rgba(255, 215, 0, 0.35);
 }

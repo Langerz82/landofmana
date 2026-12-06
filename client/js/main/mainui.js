@@ -116,6 +116,15 @@ export function installMainUI() {
     });
     game.achievementButton = self.achievementButton;
 
+    // Rankings Button
+    self.rankingsButton = new Button2('#rankings', {
+        background: { left: 384, top: 32 }
+    });
+    self.rankingsButton.onClick(function (sender, event) {
+        if (game && game.ready) game.leaderboardHandler.show();
+    });
+    game.rankingsButton = self.rankingsButton;
+
     // Store Button
     self.storeButton = new Button2('#store', { background: { left: 160 } });
     self.storeButton.onClick(function (sender, event) {

@@ -46,6 +46,7 @@ import PlayerCallback from './callbacks/playercallback.js';
 
 import Auction from './world/auction.js';
 import Looks from './world/looks.js';
+import Leaderboard from './world/leaderboard.js';
 
 import TaskHandler from './world/taskhandler.js';
 import BanManager from './world/banmanager.js';
@@ -106,6 +107,7 @@ class World {
 
         self.auction = new Auction();
         self.looks = new Looks();
+        self.leaderboard = new Leaderboard();
 
         self.lastUpdateTime = Date.now();
 

@@ -31,6 +31,10 @@ export function installGameClientCallbacks(proto) {
         this.player_callback = callback;
     };
 
+    proto.onLeaderboard = function (callback) {
+        this.leaderboard_callback = callback;
+    };
+
     proto.onPlayerInfo = function (callback) {
         this.playerinfo_callback = callback;
     };

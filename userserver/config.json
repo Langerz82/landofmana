@@ -33,5 +33,7 @@
   "smtp_user": "",
   "smtp_password": "",
   "mail_from": "",
-  "password_reset_cooldown_minutes": 15
+  "password_reset_cooldown_minutes": 15,
+  "leaderboard_file": "",
+  "leaderboard_file_top": 100
 }

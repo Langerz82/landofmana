@@ -88,6 +88,18 @@ UserMessages.LoadUserBans = class extends Message {
     }
 };
 
+// Leaderboard: every player's [name, exp, pk, pd] (leaderboard.js).
+UserMessages.Leaderboard = class extends Message {
+    constructor(rows) {
+        super();
+        this.rows = rows;
+    }
+
+    serialize() {
+        return [Types.UserMessages.UW_LEADERBOARD, this.rows];
+    }
+};
+
 // SendLoadPlayerData
 UserMessages.SendLoadPlayerData = class extends Message {
     constructor(playerName, playerData) {

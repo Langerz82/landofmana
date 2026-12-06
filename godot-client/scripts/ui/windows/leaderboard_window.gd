@@ -17,19 +17,20 @@
 
 class_name LeaderboardWindow
 extends GameWindow
-## Rankings (leaderboardhandler.js). The JS client has no working data
-## source for this; here it downloads JSON from config "leaderboardurl"
-## ({playerName: {xp, pk, pd, tk, td}}) when that key is set.
+## Rankings (leaderboardhandler.js). Asks the game server with CW_REQUEST 4;
+## WC_LEADERBOARD answers with, per category, the top 100 [name, value] rows
+## and this player's own rank and value
+## ([[key, [[name, value], ...], myRank, myValue], ...]; see
+## gameserver/js/world/leaderboard.js).
 
-const MODES := [["Experience", "xp"], ["Player kills", "pk"], ["PK ratio", "pkd"], ["Player deaths", "pd"],
-	["Mob kills", "tk"], ["Mob deaths", "td"], ["Mob K/D", "tkd"]]
+const MODES := [["Player level", "xp"], ["PvP kills", "pk"], ["PvP K/D", "pkd"], ["PvP deaths", "pd"]]
 const PER_PAGE := 10
 
 var _mode: OptionButton
 var _page: SpinBox
 var _table: Label
-var _json: Dictionary = {}
-var _http: HTTPRequest
+var _data: Dictionary = {}   # key -> {top, rank, value}
+var _loaded := false
 
 
 func _init() -> void:
@@ -37,7 +38,7 @@ func _init() -> void:
 
 
 static func available() -> bool:
-	return str(Config.build.get("leaderboardurl", "")) != ""
+	return true
 
 
 func build() -> void:
@@ -55,44 +56,49 @@ func build() -> void:
 	content.add_child(_page)
 	_table = UiStyle.label("", 14)
 	content.add_child(_table)
-	_http = HTTPRequest.new()
-	add_child(_http)
-	_http.request_completed.connect(func(_r, code, _h, body):
-		if code == 200:
-			var d = JSON.parse_string(body.get_string_from_utf8())
-			if d is Dictionary:
-				_json = d
-		_render())
 
 
 func refresh() -> void:
-	if available():
-		_http.request(str(Config.build.leaderboardurl))
+	if world and world.client:
+		world.client.on(Types.Messages.WC_LEADERBOARD, _on_leaderboard)
+		world.client.send([Types.Messages.CW_REQUEST, 4])
+	_render()
+
+
+func _on_leaderboard(d: Array) -> void:
+	if d.is_empty() or not (d[0] is Array):
+		return
+	_data = {}
+	for c in d[0]:
+		if c is Array and c.size() >= 4 and c[1] is Array:
+			_data[str(c[0])] = {"top": c[1], "rank": Types.to_int(c[2]), "value": c[3]}
+	_loaded = true
+	_page.value = 0
 	_render()
 
 
 func _render() -> void:
-	var key: String = MODES[_mode.selected][1]
-	var leaders: Array = []
-	for n in _json:
-		var v: Dictionary = _json[n]
-		var val := 0.0
-		match key:
-			"pkd": val = float(v.get("pk", 0)) / float(v.get("pd", 0)) if float(v.get("pd", 0)) > 0 else 0.0
-			"tkd": val = float(v.get("tk", 0)) / float(v.get("td", 0)) if float(v.get("td", 0)) > 0 else 0.0
-			_: val = float(v.get(key, 0))
-		if val > 0:
-			leaders.append([n, val])
-	leaders.sort_custom(func(a, b): return a[1] > b[1])
-	var pages := maxi(1, int(ceil(leaders.size() / float(PER_PAGE))))
+	if not _loaded:
+		_table.text = "Loading..."
+		return
+	var cat: Dictionary = _data.get(MODES[_mode.selected][1], {})
+	var top: Array = cat.get("top", [])
+	if top.is_empty():
+		_table.text = "No rankings yet."
+		return
+	var rank := int(cat.get("rank", 0))
+	var pages := maxi(1, int(ceil(top.size() / float(PER_PAGE))))
 	_page.max_value = pages
 	var p := int(_page.value)
 	if p <= 0:
-		p = 1
-		for i in range(leaders.size()):
-			if leaders[i][0] == (world.player.ename if world else ""):
-				p = i / PER_PAGE + 1
+		p = (rank - 1) / PER_PAGE + 1 if rank > 0 and rank <= top.size() else 1
+	p = clampi(p, 1, pages)
 	var lines: Array = []
-	for i in range((p - 1) * PER_PAGE, mini(leaders.size(), p * PER_PAGE)):
-		lines.append("%d.  %s   %s" % [i + 1, leaders[i][0], Types.to_str(snappedf(leaders[i][1], 0.01))])
-	_table.text = "\n".join(lines) if not lines.is_empty() else ("No data." if available() else "No rankings server configured (config_build.json \"leaderboardurl\").")
+	for i in range((p - 1) * PER_PAGE, mini(top.size(), p * PER_PAGE)):
+		var row: Array = top[i]
+		var mark := ">" if i + 1 == rank else " "
+		lines.append("%s%d.  %s   %s" % [mark, i + 1, str(row[0]), Types.to_str(row[1])])
+	if rank > top.size():
+		lines.append("")
+		lines.append("Your rank: #%d (%s)" % [rank, Types.to_str(cat.get("value", 0))])
+	_table.text = "\n".join(lines)

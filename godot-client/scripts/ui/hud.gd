@@ -824,7 +824,7 @@ func _build_game_ui(root: Control) -> void:
 	mrow.add_child(_menu)
 	var entries: Array = MENU.duplicate()
 	if LeaderboardWindow.available():
-		entries.insert(entries.find(MENU[7]), ["rankings", 448, 32, "Rankings", 0])
+		entries.insert(entries.find(MENU[7]), ["rankings", 384, 32, "Rankings", 0])
 	for m in entries:
 		var b := TextureButton.new()
 		b.texture_normal = load(m[1]) if m[1] is String else UiStyle.menu_icon(m[1], m[2])

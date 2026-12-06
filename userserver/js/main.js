@@ -26,6 +26,7 @@ import Metrics from './metrics.js';
 import ProductionConfig from './productionconfig.js';
 import User from './user.js';
 import WorldHandler from './worldhandler.js';
+import Leaderboard from './leaderboard.js';
 import { sendRenameEmails } from './renamenotices.js';
 //import Utils from './utils.js';
 import DatabaseLogic from './database/databaselogic.js';
@@ -319,6 +320,9 @@ async function main(config) {
     }
 
     migrationComplete = true;
+
+    // Player rankings: rebuilt every few minutes and pushed to the gameservers.
+    Leaderboard.start();
 
     // E-mail the new username to accounts renamed by the startup name
     // cleanup (database/redis/migration.js sanitizeNames).

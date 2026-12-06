@@ -159,6 +159,11 @@ export function installGameClientSend(proto) {
         this.sendMessage([Types.Messages.CW_REQUEST, 2]);
     };
 
+    // Rankings (leaderboardhandler.js); answered with WC_LEADERBOARD.
+    proto.sendLeaderboard = function () {
+        this.sendMessage([Types.Messages.CW_REQUEST, 4]);
+    };
+
     proto.sendAuctionOpen = function (type) {
         this.sendMessage([Types.Messages.CW_AUCTIONOPEN, type]);
     };

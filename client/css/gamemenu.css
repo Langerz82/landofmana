@@ -200,7 +200,7 @@ section {
     top: 55px;
     margin: 3px;
     width: 200px;
-    height: 360px;
+    height: 398px;
     z-index: 30;
     cursor: pointer;
     pointer-events: auto;
@@ -220,6 +220,7 @@ section {
 #warpbutton,
 #socialbutton,
 #achievementbutton,
+#rankingsbutton,
 #storebutton {
     display: inline-block;
     width: 32px;
@@ -238,6 +239,7 @@ section {
 #warptext,
 #socialtext,
 #achievementtext,
+#rankingstext,
 #storetext {
     display: inline-block;
     font-family: "pixel-emulator";

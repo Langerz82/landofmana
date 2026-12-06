@@ -178,6 +178,10 @@ export default class GameClient {
         this.handlers[Types.Messages.WC_CLIENTDATA] = function (data) {
             onClientData(data);
         };
+        // rankings (leaderboardhandler.js), set when the window opens
+        this.handlers[Types.Messages.WC_LEADERBOARD] = function (data) {
+            if (this.leaderboard_callback) this.leaderboard_callback(data);
+        };
         this.handlers[Types.Messages.WC_PLAYER] = this.player_callback;
         this.handlers[Types.Messages.WC_ERROR] = this.onServerError;
     }

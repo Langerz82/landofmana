@@ -21,6 +21,7 @@
 import crypto from 'crypto';
 import { checkWithReason, logRejectedPacket } from './rejectlog.js';
 import UserMessages from './usermessage.js';
+import Leaderboard from './leaderboard.js';
 // FIX: this file used `Types.UserMessages.*` (in the `listener` below) and
 // `Utils.ArrayParseInt` (in sendLooksToWorld) with no import for either --
 // same missing-import pattern just fixed in format.js, and for the same
@@ -379,6 +380,7 @@ class WorldHandler {
         self.sendAuctionsToWorld(self.worldIndex);
         self.sendLooksToWorld(self.worldIndex);
         self.sendBansToWorld(self.worldIndex);
+        Leaderboard.sendToWorld(self);
     }
 
     handleUpdatePlayerCount(msg) {

@@ -133,7 +133,10 @@ const Types = {
         UW_LOAD_USER_BANS: 606,
         // userserver -> gameserver: WU_GAMESERVER_INFO password rejected;
         // the userserver disconnects right after sending this.
-        UW_AUTH_FAILED: 607
+        UW_AUTH_FAILED: 607,
+        // userserver -> gameserver: player rankings rebuilt from the database
+        // every few minutes (userserver/js/leaderboard.js); [[name, exp, pk, pd], ...]
+        UW_LEADERBOARD: 608
     },
 
     Messages: {
@@ -215,7 +218,9 @@ const Types = {
         WC_VERSION: 338,
         // client data updates pushed by the game server (gameserver/js/clientdata.js)
         WC_CLIENTDATA: 339,
-        WC_SKILL_CAST: 340
+        WC_SKILL_CAST: 340,
+        // rankings, the reply to CW_REQUEST 4 (gameserver/js/world/leaderboard.js)
+        WC_LEADERBOARD: 341
     },
 
     Orientations: {

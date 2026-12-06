@@ -349,8 +349,13 @@ class CombatHandler {
                         ])
                     );
 
-                sEntity.pStats.pk++;
-                tEntity.pStats.pd++;
+                // FIX: was sEntity.pStats.pk++ / tEntity.pStats.pd++ --
+                // pStats is an array ([pk, pd], saved as pStats.join(','),
+                // see user/worldhandler.js), so those named properties were
+                // never saved and every PvP kill/death was lost on logout.
+                // Index 0 = kills, 1 = deaths (new players start at "0,0").
+                sEntity.pStats[0] = (sEntity.pStats[0] || 0) + 1;
+                tEntity.pStats[1] = (tEntity.pStats[1] || 0) + 1;
             }
         }
     }

@@ -822,6 +822,10 @@ class DatabaseLogic {
         this.dbh.loadBans(callback);
     }
 
+    loadLeaderboardData(callback) {
+        this.dbh.loadLeaderboardData(callback);
+    }
+
     addPlayerGoldOffline(playerName, goldAmount) {
         this.dbh.addPlayerGoldOffline(playerName, goldAmount);
     }

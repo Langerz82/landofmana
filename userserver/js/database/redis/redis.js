@@ -1649,6 +1649,61 @@ class DatabaseHandler {
     }
     // END LOOKS DB CALLS.
 
+    // LEADERBOARD
+    // Every player's ranking stats, for leaderboard.js: callback(rows) with
+    // rows = [[name, exp, pk, pd], ...]. exp is the base exp (exps[0]); pk/pd
+    // are pStats[0]/pStats[1] (PvP kills/deaths). Names come from the
+    // "player" set (every player record; deletePlayerRecord() SREMs from it).
+    // The hash reads go out in batches so one huge MULTI doesn't hold Redis
+    // for the whole player base at once. On an error, callback(null).
+    loadLeaderboardData(callback) {
+        const BATCH = 500;
+        client.smembers('player', (err, names) => {
+            if (err || !Array.isArray(names)) {
+                console.warn('loadLeaderboardData - smembers: ' + JSON.stringify(err));
+                if (callback) callback(null);
+                return;
+            }
+            const rows = [];
+            const toInt = (v) => {
+                const n = parseInt(v, 10);
+                return Number.isFinite(n) && n > 0 ? n : 0;
+            };
+            const next = (start) => {
+                if (start >= names.length) {
+                    if (callback) callback(rows);
+                    return;
+                }
+                const batch = names.slice(start, start + BATCH);
+                const m = client.multi();
+                for (const name of batch) {
+                    m.hget('p:' + name, 'exps');
+                    m.hget('p:' + name, 'pStats');
+                }
+                m.exec((err2, replies) => {
+                    if (err2 || !Array.isArray(replies)) {
+                        console.warn('loadLeaderboardData - exec: ' + JSON.stringify(err2));
+                        if (callback) callback(null);
+                        return;
+                    }
+                    for (let i = 0; i < batch.length; ++i) {
+                        const exps = replies[i * 2];
+                        if (exps === null || typeof exps === 'undefined') continue; // no record
+                        const pStats = String(replies[i * 2 + 1] || '').split(',');
+                        rows.push([
+                            batch[i],
+                            toInt(String(exps).split(',')[0]),
+                            toInt(pStats[0]),
+                            toInt(pStats[1])
+                        ]);
+                    }
+                    next(start + BATCH);
+                });
+            };
+            next(0);
+        });
+    }
+    // END LEADERBOARD.
 
     // BANNED USERS
     // CHANGE: bans are now userserver-wide instead of per gameserver. They

@@ -31,6 +31,8 @@ import SkillData from '../data/skilldata.js';
 import { G_DEBUG } from '../constants.js';
 import { handleClientDataPacket } from '../clientdata.js';
 
+const LEADERBOARD_REQUEST_MS = 2000;
+
 /* global EventType */
 
 // This file used to be a single ~1300-line class handling every incoming
@@ -472,7 +474,23 @@ class PacketHandler {
             case 3: // CW_WHO REQUEST
                 p.map.entities.processWho(p);
                 break;
+            case 4: // CW_LEADERBOARD
+                this.handleLeaderboard();
+                break;
         }
+    }
+
+    // Rankings (world/leaderboard.js). At most one reply per
+    // LEADERBOARD_REQUEST_MS per player, so spamming the request can't make
+    // the server build and send the payload over and over.
+    handleLeaderboard() {
+        const now = Date.now();
+        if (this.lastLeaderboardTime && now - this.lastLeaderboardTime < LEADERBOARD_REQUEST_MS)
+            return;
+        this.lastLeaderboardTime = now;
+        const lb = this.server.leaderboard;
+        if (!lb) return;
+        this.sendPlayer(new Messages.Leaderboard(lb.getFor(this.player.name)));
     }
 
     handleAppearanceList(msg) {
