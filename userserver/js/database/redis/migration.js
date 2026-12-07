@@ -2379,8 +2379,10 @@ function sanitizeUsernames(callback) {
             return;
         }
         const renames = planRenames(names || [], { prefix: 'user', lowerCase: true });
-        if (renames.length > 0)
-            console.info('sanitizeUsernames: renaming ' + renames.length + ' username(s).');
+        console.info(
+            'sanitizeUsernames: checked ' + (names || []).length + ' username(s), ' +
+                (renames.length > 0 ? 'renaming ' + renames.length + '.' : 'all clean.')
+        );
 
         eachSeries(
             renames,
@@ -2459,11 +2461,14 @@ function sanitizePlayerNames(callback) {
             return;
         }
         const renames = planRenames(names || [], { prefix: 'player', lowerCase: false });
+        console.info(
+            'sanitizePlayerNames: checked ' + (names || []).length + ' player name(s), ' +
+                (renames.length > 0 ? 'renaming ' + renames.length + '.' : 'all clean.')
+        );
         if (renames.length === 0) {
             if (callback) callback(null);
             return;
         }
-        console.info('sanitizePlayerNames: renaming ' + renames.length + ' player name(s).');
 
         // 1) the player records themselves
         const moved = [];
