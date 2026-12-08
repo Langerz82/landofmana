@@ -1,0 +1,33 @@
+{
+ "hash": "68503f12794045925d768fbb2b684788eae2d3ee",
+ "files": {
+  "data/appearance.json": "a9237ad1d4cbfa682cc74ba3da64149ed383bc46",
+  "data/craft.json": "ec0566c1983ad8a993343ea0d51fb906a7b635e2",
+  "data/itemloot.json": "ec4e9d6a3e339296a1bfaf5cbcf840428d03e6a3",
+  "data/items2.json": "c1a66783f638b40f43b3ee28ddcb995750565637",
+  "data/lang.json": "1f8fb11476f20754bb166378b01b628bdbe70fd7",
+  "data/missing_sprites.json": "045d1663d9be1b997ee339d32fcbfa4b7093dd65",
+  "data/mobs.json": "4d34a9eb1aa7057bd989655ec0cfd51c93ddb996",
+  "data/mobs_speech.json": "822a482bb921d9013c18f2b3681cfa237708a968",
+  "data/notifications.json": "6efaa7093707f55bfa0a6d56282baab0b80922ce",
+  "data/npcs.json": "493fde0584639b86e3533969bdcd18a664e81c00",
+  "data/products.json": "18c4e2862171c6bf5cdbae00542b78be7175cfcf",
+  "data/quests.json": "53f9dab61a1f1d7110ced53806742774a33cf5ce",
+  "data/skills2.json": "80f6f2050a02ef06d52e967bc056f7ec0e79b955",
+  "data/sprites.json": "9c6dca032fc3ab5854ecc1ea66262f9e5cb4292a",
+  "data/staticsheet.json": "cf6287890318501a89ccb1c1f4adfb9933e87503",
+  "maps/map0/map0.json": "f32b91e68a2cb71f02a759cc8383e23edf97d693",
+  "maps/map1/map1_0_0.json": "1da3f80075f455ba6334766704b8fe9cee4f907d",
+  "maps/map1/map1_1_0.json": "2708a32f95712468cb9eeb16ee7f60dcb9a00e47",
+  "maps/map1/map1_2_0.json": "fc0cc84ad41a974533943fbdf25335ba56442a2f",
+  "maps/map1/map1_3_0.json": "366f51fd83ece5c25993560cd7d38e782e605a1e",
+  "maps/map1/map1_int.json": "485856abf424e630fe8ae1f166abbd7ff2a48fe3",
+  "maps/map2/map2_0_0.json": "46ddf103de814f9ed86107ec00337b7b10bd5dc4",
+  "maps/map2/map2_1_0.json": "103da65c42e56e4fc6c15406bfb4b28a828e299b",
+  "maps/map2/map2_2_0.json": "ce71041b7262a6bc6e5d44b42704a76fc9adc934",
+  "maps/map2/map2_3_0.json": "92c3be1224edb429d0d047eb0379835feb85d6d9",
+  "maps/map2/map2_int.json": "f112db481c04a89e01e75e9fb29b9bb1cbb06f06",
+  "maps/map3/map3.json": "73f19cea679725dfe36fcff760848506f752455b",
+  "maps/maplist.json": "7e771b43e61bef336e30c5194c7cbfc65974e444"
+ }
+}

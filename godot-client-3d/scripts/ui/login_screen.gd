@@ -1,0 +1,1126 @@
+# This file is part of Land of Mana (https://github.com/Langerz82/landofmana).
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2023-2026 Joshua Langley and contributors
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, version 3 of the License.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. See the LICENSE file in the project root,
+# or <https://www.gnu.org/licenses/>.
+
+class_name LoginScreen
+extends Control
+## Login / registration / forgot password / character selection / account
+## settings (e-mail, new password, delete account). Replaces the HTML user,
+## create-account, forgot-password, player, settings and delete-account windows
+## and app/*.js validation of the JS client.
+
+signal enter_world(info: Dictionary)
+
+const KOMIKA := preload("res://assets/fonts/KOMIKAH.ttf")
+const LOGO := preload("res://assets/img/common/landofmana.png")
+## Narrowest the login / character panel is laid out at (before scaling).
+const PANEL_WIDTH := 450.0
+## Desktop: widest the panel appears on screen, in screen pixels -- the UI
+## scale does not change it; on narrower screens it spans the full width.
+## Mobile: the panel is laid out PANEL_MAX_WIDTH wide and scaled so it fills
+## the full screen width.
+const PANEL_MAX_WIDTH := 450.0
+## Space kept free above + below the panel (screen pixels).
+const PANEL_V_MARGIN := 16.0
+
+const INFO_KEYS := {
+	"timeout": "TIMEOUT_CONNECT",
+	"invalidlogin": "LOGIN_INVALID",
+	"userexists": "USERNAME_TAKEN",
+	"playerexists": "PLAYERNAME_TAKEN",
+	"invalidusername": "USERNAME_INVALID_CHARS",
+	"invalidemail": "EMAIL_INVALID",
+	"passwordfail": "PASSWORD_CHANGE_FAILED",
+	"passwordreset": "PASSWORD_RESET_SENT",
+	"resetwait": "PASSWORD_RESET_WAIT",
+	"mailunavailable": "MAIL_UNAVAILABLE",
+	"emailfail": "EMAIL_UPDATE_FAILED",
+	"removed_user_ok": "USER_REMOVED",
+	"removed_user_fail": "USER_REMOVE_FAILED",
+	"invalidname": "PLAYERNAME_ALPHANUMERIC",
+	"loggedin": "USER_ALREADY_LOGGEDIN",
+	"ban": "USER_BANNED",
+	"full": "SERVERS_FULL",
+	"noserver": "NOSERVER",
+	"passwordChanged": "PASSWORD_CHANGED",
+	"guestlimit": "GUEST_LIMIT",
+	"upgradefail": "GUEST_UPGRADE_FAILED",
+}
+
+## Play as guest: guest accounts are "guest" + 8 lowercase letters / digits
+## (the user server checks the same shape) with a random password, both kept
+## in the settings file's [guest] section -- all that gets the player back into
+## the account until it's saved with "Save account".
+const GUEST_NAME_CHARS := "abcdefghijklmnopqrstuvwxyz0123456789"
+const GUEST_PW_CHARS := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+
+var uc: UserClient
+var _host: LineEdit
+var _port: LineEdit
+var _user: LineEdit
+var _pass: LineEdit
+var _remember: CheckBox
+var _login_btn: Button
+var _register_btn: Button
+var _guest_btn: Button
+var _guest_pending := false   # a guest create / login request is waiting for its answer
+var _guest_creating := false  # ... and it's creating a new guest account
+## The create-account window is open as "Save account" for the logged-in guest
+## account (_show_upgrade).
+var _upgrading := false
+var _reg_title: Label
+var _account_btn: Button      # "Account settings" (hidden for a guest account)
+var _save_btn: Button         # "Save account" on the character list (guest accounts)
+var _connect_btn: Button
+var _status: Label
+var _update_btn: Button     # shown when the server runs a newer client version
+var _login_box: VBoxContainer
+## Start box, shown first: Play guest / Sign in (the login box) / Create account
+## (the create-account box). See _show_start().
+var _start_box: VBoxContainer
+## Create-account window: opened by "Create account" on the login box, in its
+## place (see _show_register / _try_register).
+var _register_box: VBoxContainer
+var _reg_user: LineEdit
+var _reg_pass: LineEdit
+var _reg_pass2: LineEdit
+var _reg_email: LineEdit
+var _reg_create_btn: Button
+## Forgot-password window: opened by "Forgot password?" on the login box (see
+## _show_forgot / _try_forgot). Username + e-mail; the user server e-mails a
+## temporary password if they match an account.
+var _forgot_box: VBoxContainer
+## Account settings window, once logged in: opened by "Account settings" on the
+## character list. E-mail and new password (saved together by Save -- see
+## _update_settings_save_btn / _try_save_settings), and Delete account.
+var _settings_box: VBoxContainer
+var _st_email: LineEdit
+var _st_pass: LineEdit
+var _st_pass2: LineEdit
+var _st_save_btn: Button
+## Answers still expected for the last Save (one per changed item), the
+## messages from those that arrived, and the e-mail that Save sent.
+var _st_pending := 0
+var _st_msgs: Array[String] = []
+var _st_sent_email := ""
+## Delete-account window, from the settings window: current password + type YES.
+var _delete_box: VBoxContainer
+var _del_pass: LineEdit
+var _del_confirm: LineEdit
+var _del_btn: Button
+var _fp_user: LineEdit
+var _fp_email: LineEdit
+var _fp_btn: Button
+var _player_box: VBoxContainer
+var _world_select: OptionButton
+var _player_list: ItemList
+var _new_name: LineEdit
+var _play_btn: Button
+var _create_btn: Button
+var _ready_for_login := false
+var _panel: PanelContainer
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = Color(0.06, 0.05, 0.1)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Hud.panel_style(0.9))
+	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
+	center.add_child(panel)
+	_panel = panel
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	panel.add_child(v)
+	var logo := TextureRect.new()
+	logo.texture = LOGO
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(400, 140)
+	v.add_child(logo)
+	_start_box = VBoxContainer.new()
+	_start_box.add_theme_constant_override("separation", 10)
+	v.add_child(_start_box)
+	_login_box = VBoxContainer.new()
+	_login_box.add_theme_constant_override("separation", 6)
+	_login_box.visible = false
+	v.add_child(_login_box)
+	_register_box = VBoxContainer.new()
+	_register_box.add_theme_constant_override("separation", 6)
+	_register_box.visible = false
+	v.add_child(_register_box)
+	_forgot_box = VBoxContainer.new()
+	_forgot_box.add_theme_constant_override("separation", 6)
+	_forgot_box.visible = false
+	v.add_child(_forgot_box)
+	_settings_box = VBoxContainer.new()
+	_settings_box.add_theme_constant_override("separation", 6)
+	_settings_box.visible = false
+	v.add_child(_settings_box)
+	_delete_box = VBoxContainer.new()
+	_delete_box.add_theme_constant_override("separation", 6)
+	_delete_box.visible = false
+	v.add_child(_delete_box)
+	_player_box = VBoxContainer.new()
+	_player_box.add_theme_constant_override("separation", 6)
+	_player_box.visible = false
+	v.add_child(_player_box)
+	_status = Label.new()
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.custom_minimum_size = Vector2(400, 0)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
+	v.add_child(_status)
+	_update_btn = Button.new()
+	_update_btn.text = "Update"
+	_update_btn.visible = false
+	_update_btn.pressed.connect(func():
+		if not Config.open_update_page():
+			_status.text = "Could not open the update page.")
+	v.add_child(_update_btn)
+	_build_login()
+	_build_start()
+	_build_register()
+	_build_forgot()
+	_build_settings()
+	_build_delete()
+	_build_players()
+	var version := Label.new()
+	version.text = "Godot client %s  -  protocol v%d" % [ProjectSettings.get_setting("application/config/version", "0"), Config.get_version()]
+	version.add_theme_font_size_override("font_size", 10)
+	version.add_theme_color_override("font_color", Color(1, 1, 1, 0.4))
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(version)
+	# Settings -> UI scale applies here too (same crisp-font setup as the HUD).
+	UiStyle.set_hud_root(self)
+	apply_ui_scale()
+	get_viewport().size_changed.connect(apply_ui_scale)
+	panel.minimum_size_changed.connect(apply_ui_scale, CONNECT_DEFERRED)
+	connect_user_server()
+
+
+## Desktop: the login / character panel spans the full screen width, up to
+## PANEL_MAX_WIDTH screen pixels whatever the UI scale (centred). The screen
+## is laid out at screen size / scale and drawn scaled (like the HUD); the scale is the biggest at
+## which the panel's natural size (PANEL_WIDTH wide, or its content if wider)
+## fits that width and, with PANEL_V_MARGIN, the screen height. When the
+## height is what limits it (landscape phones) the panel is laid out wider so
+## it still reaches that width.
+##
+## Mobile: as wide as the screen's width or height, whichever is smaller
+## (the full width in portrait) -- the panel is laid out PANEL_MAX_WIDTH wide
+## and scaled by that size / PANEL_MAX_WIDTH (or, if that would make it taller
+## than the screen, scaled to fit the height and laid out wider so it still
+## reaches that width).
+func apply_ui_scale() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var s := UiStyle.ui_scale
+	var mobile := UiStyle.is_mobile()
+	var target_w := minf(vp.x, vp.y) if mobile else minf(vp.x, PANEL_MAX_WIDTH)
+	if _panel:
+		var need := _natural_panel_size(PANEL_MAX_WIDTH if mobile else PANEL_WIDTH)
+		s = minf(target_w / need.x, maxf(vp.y - PANEL_V_MARGIN, 1.0) / need.y)
+		s = clampf(s, UiStyle.UI_SCALE_MIN, UiStyle.UI_SCALE_MAX)
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	position = Vector2.ZERO
+	scale = Vector2(s, s)
+	size = vp / s
+	if _panel:
+		_panel.custom_minimum_size.x = target_w / s
+
+
+## The panel's size without the full-width stretch: its content plus the
+## panel margins, at least min_width across.
+func _natural_panel_size(min_width: float) -> Vector2:
+	var inner := (_panel.get_child(0) as Control).get_combined_minimum_size()
+	var sb := _panel.get_theme_stylebox("panel")
+	var n := inner + (sb.get_minimum_size() if sb else Vector2.ZERO)
+	n.x = maxf(n.x, min_width)
+	return n
+
+
+func _field(parent: Control, label: String, secret := false, label_width := 90.0) -> LineEdit:
+	var h := HBoxContainer.new()
+	var l := Label.new()
+	l.text = label
+	l.custom_minimum_size = Vector2(label_width, 0)
+	h.add_child(l)
+	var e := LineEdit.new()
+	e.secret = secret
+	if secret:
+		e.secret_character = "*"
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(e)
+	parent.add_child(h)
+	return e
+
+
+func _build_login() -> void:
+	var server_row := HBoxContainer.new()
+	var sl := Label.new()
+	sl.text = "Server"
+	sl.custom_minimum_size = Vector2(90, 0)
+	server_row.add_child(sl)
+	_host = LineEdit.new()
+	_host.text = Config.get_host()
+	_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	server_row.add_child(_host)
+	_port = LineEdit.new()
+	_port.text = str(Config.get_port())
+	_port.custom_minimum_size = Vector2(70, 0)
+	server_row.add_child(_port)
+	_connect_btn = Button.new()
+	_connect_btn.text = "Connect"
+	_connect_btn.pressed.connect(func():
+		Config.set_server(_host.text.strip_edges(), int(_port.text))
+		connect_user_server())
+	server_row.add_child(_connect_btn)
+	_login_box.add_child(server_row)
+	_user = _field(_login_box, "Username")
+	Types.filter_name_input(_user)
+	_pass = _field(_login_box, "Password", true)
+	_user.text = str(Config.get_setting("login", "username", ""))
+	_pass.text_submitted.connect(func(_t): _try_login())
+	_remember = CheckBox.new()
+	_remember.text = "Remember username"
+	_remember.button_pressed = _user.text != ""
+	_login_box.add_child(_remember)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	_login_btn = Button.new()
+	_login_btn.text = "Login"
+	_login_btn.custom_minimum_size = Vector2(140, 34)
+	_login_btn.pressed.connect(func(): _try_login())
+	buttons.add_child(_login_btn)
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(140, 34)
+	back.pressed.connect(_show_start)
+	buttons.add_child(back)
+	buttons.move_child(back, 0)
+	_login_box.add_child(buttons)
+	var forgot := Button.new()
+	forgot.text = "Forgot password?"
+	forgot.flat = true
+	forgot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	forgot.pressed.connect(_show_forgot)
+	_login_box.add_child(forgot)
+	_set_login_enabled(false)
+
+
+## The start box: Play guest (or Continue guest, with a guest account saved on
+## this device), Sign in, Create account.
+func _build_start() -> void:
+	var title := Label.new()
+	title.text = "Welcome"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	_start_box.add_child(title)
+	_guest_btn = Button.new()
+	_guest_btn.pressed.connect(_try_guest)
+	_register_btn = Button.new()
+	_register_btn.text = "Create account"
+	_register_btn.pressed.connect(_show_register)
+	var sign_in := Button.new()
+	sign_in.text = "Sign in"
+	sign_in.pressed.connect(_show_sign_in)
+	for b: Button in [_guest_btn, sign_in, _register_btn]:
+		b.custom_minimum_size = Vector2(240, 40)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_start_box.add_child(b)
+	_update_guest_btn()
+	_set_login_enabled(_ready_for_login)
+
+
+func _build_register() -> void:
+	var title := Label.new()
+	title.text = "Create account"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	_register_box.add_child(title)
+	_reg_title = title
+	_reg_user = _field(_register_box, "Username")
+	Types.filter_name_input(_reg_user)
+	_reg_user.max_length = 16
+	_reg_pass = _field(_register_box, "Password", true)
+	_reg_pass.max_length = 32
+	_reg_pass2 = _field(_register_box, "Confirm", true)
+	_reg_pass2.max_length = 32
+	_reg_email = _field(_register_box, "E-mail")
+	_reg_email.max_length = 254
+	_reg_email.placeholder_text = "optional"
+	_reg_email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
+	for e: LineEdit in [_reg_user, _reg_pass, _reg_pass2, _reg_email]:
+		e.text_submitted.connect(func(_t): _try_register())
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(140, 34)
+	back.pressed.connect(_show_login)
+	buttons.add_child(back)
+	_reg_create_btn = Button.new()
+	_reg_create_btn.text = "Create"
+	_reg_create_btn.custom_minimum_size = Vector2(140, 34)
+	_reg_create_btn.pressed.connect(_try_register)
+	buttons.add_child(_reg_create_btn)
+	_register_box.add_child(buttons)
+
+
+func _build_forgot() -> void:
+	var title := Label.new()
+	title.text = "Forgot password"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	_forgot_box.add_child(title)
+	_fp_user = _field(_forgot_box, "Username")
+	Types.filter_name_input(_fp_user)
+	_fp_user.max_length = 16
+	_fp_email = _field(_forgot_box, "E-mail")
+	_fp_email.max_length = 254
+	_fp_email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
+	for e: LineEdit in [_fp_user, _fp_email]:
+		e.text_submitted.connect(func(_t): _try_forgot())
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(140, 34)
+	back.pressed.connect(_show_login)
+	buttons.add_child(back)
+	_fp_btn = Button.new()
+	_fp_btn.text = "Send"
+	_fp_btn.custom_minimum_size = Vector2(140, 34)
+	_fp_btn.pressed.connect(_try_forgot)
+	buttons.add_child(_fp_btn)
+	_forgot_box.add_child(buttons)
+
+
+func _title(parent: Control, text: String) -> void:
+	var title := Label.new()
+	title.text = text
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	parent.add_child(title)
+
+
+func _button_row(parent: Control, buttons: Array) -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	for b: Button in buttons:
+		b.custom_minimum_size = Vector2(140, 34)
+		row.add_child(b)
+	parent.add_child(row)
+
+
+func _make_button(text: String, on_pressed: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.pressed.connect(on_pressed)
+	return b
+
+
+func _build_settings() -> void:
+	_title(_settings_box, "Account settings")
+	_st_email = _field(_settings_box, "E-mail")
+	_st_email.max_length = 254
+	_st_email.placeholder_text = "none"
+	_st_email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
+	_st_pass = _field(_settings_box, "New password", true, 150.0)
+	_st_pass.max_length = 32
+	_st_pass.placeholder_text = "unchanged"
+	_st_pass2 = _field(_settings_box, "Confirm password", true, 150.0)
+	_st_pass2.max_length = 32
+	_st_pass2.placeholder_text = "unchanged"
+	# Save is only enabled once there's a valid change (_update_settings_save_btn).
+	for e: LineEdit in [_st_email, _st_pass, _st_pass2]:
+		e.text_submitted.connect(func(_t): _try_save_settings())
+		e.text_changed.connect(func(_t): _update_settings_save_btn(_ready_for_login, true))
+	_st_save_btn = _make_button("Save", _try_save_settings)
+	_st_save_btn.custom_minimum_size = Vector2(140, 34)
+	_st_save_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_settings_box.add_child(_st_save_btn)
+	_settings_box.add_child(HSeparator.new())
+	_button_row(_settings_box, [_make_button("Delete account", _show_delete)])
+	_settings_box.add_child(HSeparator.new())
+	_button_row(_settings_box, [_make_button("Back", _show_players)])
+
+
+func _build_delete() -> void:
+	_title(_delete_box, "Delete account")
+	var warn := Label.new()
+	warn.text = "This permanently deletes your account and all its characters."
+	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warn.custom_minimum_size = Vector2(400, 0)
+	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_delete_box.add_child(warn)
+	_del_pass = _field(_delete_box, "Password", true, 120.0)
+	_del_pass.max_length = 32
+	_del_confirm = _field(_delete_box, "Type YES", false, 120.0)
+	_del_confirm.max_length = 3
+	_del_confirm.text_submitted.connect(func(_t): _try_delete())
+	_del_btn = _make_button("Delete", _try_delete)
+	_button_row(_delete_box, [_make_button("Back", _show_settings), _del_btn])
+
+
+func _build_players() -> void:
+	var wl := HBoxContainer.new()
+	var l := Label.new()
+	l.text = "World"
+	l.custom_minimum_size = Vector2(90, 0)
+	wl.add_child(l)
+	_world_select = OptionButton.new()
+	_world_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wl.add_child(_world_select)
+	_player_box.add_child(wl)
+	var pl := Label.new()
+	pl.text = "Characters"
+	_player_box.add_child(pl)
+	_player_list = ItemList.new()
+	_player_list.custom_minimum_size = Vector2(400, 120)
+	_player_list.item_activated.connect(func(_i): _play())
+	_player_box.add_child(_player_list)
+	_play_btn = Button.new()
+	_play_btn.text = "Play"
+	_play_btn.custom_minimum_size = Vector2(160, 34)
+	_play_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_play_btn.pressed.connect(_play)
+	_player_box.add_child(_play_btn)
+	_player_box.add_child(HSeparator.new())
+	_new_name = _field(_player_box, "New hero")
+	Types.filter_name_input(_new_name)
+	_new_name.max_length = 16
+	_new_name.text_submitted.connect(func(_t): _create())
+	_create_btn = Button.new()
+	_create_btn.text = "Create character"
+	_create_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_create_btn.pressed.connect(_create)
+	_player_box.add_child(_create_btn)
+	_player_box.add_child(HSeparator.new())
+	_save_btn = Button.new()
+	_save_btn.text = "Save account"
+	_save_btn.custom_minimum_size = Vector2(200, 34)
+	_save_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_save_btn.visible = false
+	_save_btn.pressed.connect(_show_upgrade)
+	_player_box.add_child(_save_btn)
+	var settings := Button.new()
+	settings.text = "Account settings"
+	settings.flat = true
+	settings.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	settings.pressed.connect(_show_settings)
+	_player_box.add_child(settings)
+	_account_btn = settings
+
+
+# ------------------------------------------------------------- user server
+
+func connect_user_server() -> void:
+	if uc:
+		uc.close()
+		uc.queue_free()
+	_ready_for_login = false
+	# A new connection is not logged in to anything yet.
+	_guest_pending = false
+	if _upgrading:
+		_upgrading = false
+		_reg_title.text = "Create account"
+		_reg_create_btn.text = "Create"
+	_set_login_enabled(false)
+	_start_box.visible = true
+	_login_box.visible = false
+	_register_box.visible = false
+	_forgot_box.visible = false
+	_settings_box.visible = false
+	_delete_box.visible = false
+	_player_box.visible = false
+	uc = UserClient.new()
+	uc.name = "UserClient"
+	add_child(uc)
+	Game.user_client = uc
+	uc.status.connect(func(t): _status.text = t)
+	uc.error.connect(_on_error)
+	_update_btn.visible = false
+	uc.update_required.connect(func(): _update_btn.visible = Config.get_update_page() != "")
+	uc.info.connect(_on_info)
+	uc.notice.connect(_show_notice)
+	uc.ready_for_login.connect(func():
+		_ready_for_login = true
+		_set_login_enabled(true)
+		# Nothing is focused automatically (no on-screen keyboard popping up);
+		# the player clicks the username / password box.
+		_status.text = "Connected to %s:%d" % [Config.get_host(), Config.get_port()])
+	uc.worlds_received.connect(_on_worlds)
+	uc.players_received.connect(_on_players)
+	uc.world_ready.connect(func(info):
+		_status.text = "Entering the world..."
+		enter_world.emit(info))
+	uc.connect_to_server()
+
+
+func _set_login_enabled(on: bool) -> void:
+	_login_btn.disabled = not on
+	if _register_btn:  # null while _build_login runs (the start box is built after it)
+		_register_btn.disabled = not on
+	if _guest_btn:
+		_guest_btn.disabled = not on
+	if _reg_create_btn:  # null while _build_login runs (built after it)
+		_reg_create_btn.disabled = not on
+	if _fp_btn:
+		_fp_btn.disabled = not on
+	if _st_save_btn:
+		_update_settings_save_btn(on)
+	if _del_btn:
+		_del_btn.disabled = not on
+
+
+func _try_login() -> void:
+	if not _ready_for_login:
+		return
+	var name_t := _user.text.strip_edges()
+	var pw := _pass.text
+	if name_t.length() < 2 or name_t.length() > 16:
+		_status.text = "Username must be 2-16 characters."
+		return
+	if pw.length() < 1:
+		_status.text = "Please enter a password."
+		return
+	Config.set_setting("login", "username", name_t if _remember.button_pressed else "")
+	_set_login_enabled(false)
+	_status.text = "Logging in..."
+	uc.send_login_user(name_t, pw)
+
+
+# ------------------------------------------------------------- guest play
+
+## Guest-play messages from lang.json, with the English text as a fallback for a
+## device whose cached shared data predates these keys.
+const GUEST_MSG_FALLBACK := {
+	"GUEST_NOTICE": "Playing as a guest. Save account to keep your characters.",
+	"GUEST_UPGRADE_INFO": "Choose a username and password to keep your characters.",
+	"GUEST_UPGRADED": "Account saved! Log in as {0} from now on.",
+	"GUEST_NAME_RESERVED": "Names like guest1234abcd are kept for guest accounts. Please choose another.",
+	"GUEST_NOT_FOUND": "Your guest account could not be found. Press Play guest to start a new one.",
+}
+
+
+func _guest_msg(key: String, args = null) -> String:
+	var msg := GameData.tr_lang(key, args)
+	if msg == key:
+		msg = Types.format(GUEST_MSG_FALLBACK.get(key, key), args) if args != null else GUEST_MSG_FALLBACK.get(key, key)
+	return msg
+
+
+func _guest_creds() -> Dictionary:
+	var n := str(Config.get_setting("guest", "username", ""))
+	var pw := str(Config.get_setting("guest", "password", ""))
+	return {"name": n, "pw": pw} if n != "" and pw != "" else {}
+
+
+## Saves (creds = {name, pw}) or forgets ({}) this device's guest account.
+func _set_guest_creds(creds: Dictionary) -> void:
+	Config.set_setting("guest", "username", creds.get("name", ""))
+	Config.set_setting("guest", "password", creds.get("pw", ""))
+	_update_guest_btn()
+
+
+func _update_guest_btn() -> void:
+	_guest_btn.text = "Play guest" if _guest_creds().is_empty() else "Continue guest"
+
+
+static func _random_chars(chars: String, count: int) -> String:
+	var crypto := Crypto.new()
+	var bytes := crypto.generate_random_bytes(count)
+	var out := ""
+	for i in range(count):
+		out += chars[bytes[i] % chars.length()]
+	return out
+
+
+## Play as guest / Continue as guest: logs in to this device's guest account,
+## or makes up a new one -- saved on the device before it's sent, so it isn't
+## lost if the app closes -- and creates it. Either way the user server
+## answers with the player list, like a login.
+func _try_guest() -> void:
+	if not _ready_for_login or _guest_pending:
+		return
+	var creds := _guest_creds()
+	_guest_creating = creds.is_empty()
+	if _guest_creating:
+		creds = {
+			"name": "guest" + _random_chars(GUEST_NAME_CHARS, 8),
+			"pw": _random_chars(GUEST_PW_CHARS, 24),
+		}
+		_set_guest_creds(creds)
+	_guest_pending = true
+	_set_login_enabled(false)
+	_status.text = "Starting..."
+	if _guest_creating:
+		uc.send_create_guest(creds.name, creds.pw)
+	else:
+		uc.send_login_user(creds.name, creds.pw)
+
+
+## Character list -> "Save account" (guest accounts): the create-account
+## window, relabelled, to choose a username and password for the account.
+func _show_upgrade() -> void:
+	_upgrading = true
+	_reg_title.text = "Save account"
+	_reg_create_btn.text = "Save"
+	_reg_user.text = ""
+	_reg_pass.text = ""
+	_reg_pass2.text = ""
+	_reg_email.text = ""
+	_player_box.visible = false
+	_register_box.visible = true
+	_status.text = _guest_msg("GUEST_UPGRADE_INFO")
+
+
+## Back to the character list from "Save account" (saved or not).
+func _end_upgrade() -> void:
+	_upgrading = false
+	_reg_title.text = "Create account"
+	_reg_create_btn.text = "Create"
+	_reg_pass.text = ""
+	_reg_pass2.text = ""
+	_register_box.visible = false
+	_player_box.visible = true
+	_update_account_btn()
+	_status.text = _guest_msg("GUEST_NOTICE") if uc and uc.is_guest else ""
+
+
+## A guest account gets "Save account" instead of "Account settings".
+func _update_account_btn() -> void:
+	var guest: bool = uc != null and uc.is_guest
+	_account_btn.visible = not guest
+	_save_btn.visible = guest
+
+
+## Opens the create-account window in place of the login box, carrying over
+## the username typed there.
+func _show_register() -> void:
+	_reg_user.text = _user.text.strip_edges()
+	_reg_pass.text = ""
+	_reg_pass2.text = ""
+	_start_box.visible = false
+	_login_box.visible = false
+	_register_box.visible = true
+	_status.text = "Choose a username and password. The e-mail is optional."
+
+
+## Back to the login box from the create-account or forgot-password window,
+## keeping the username typed there.
+## The start box -- shown first, and by Back on the login and create-account boxes.
+func _show_start() -> void:
+	_reg_pass.text = ""
+	_reg_pass2.text = ""
+	_login_box.visible = false
+	_register_box.visible = false
+	_forgot_box.visible = false
+	_start_box.visible = true
+	_status.text = ""
+
+
+## Start box -> Sign in: the login box.
+func _show_sign_in() -> void:
+	_start_box.visible = false
+	_login_box.visible = true
+	_status.text = ""
+
+
+func _show_login() -> void:
+	if _upgrading:
+		_end_upgrade()
+		return
+	if _register_box.visible:
+		# Opened from the start box's Create account.
+		if _reg_user.text.strip_edges() != "":
+			_user.text = _reg_user.text.strip_edges()
+		_show_start()
+		return
+	if _register_box.visible and _reg_user.text.strip_edges() != "":
+		_user.text = _reg_user.text.strip_edges()
+	if _forgot_box.visible and _fp_user.text.strip_edges() != "":
+		_user.text = _fp_user.text.strip_edges()
+	_reg_pass.text = ""
+	_reg_pass2.text = ""
+	_register_box.visible = false
+	_forgot_box.visible = false
+	_login_box.visible = true
+	_status.text = ""
+
+
+## Opens the forgot-password window in place of the login box, carrying over
+## the username typed there.
+func _show_forgot() -> void:
+	_fp_user.text = _user.text.strip_edges()
+	_login_box.visible = false
+	_forgot_box.visible = true
+	_status.text = "Enter your username and the e-mail saved on your account."
+
+
+func _try_forgot() -> void:
+	if not _ready_for_login:
+		return
+	var name_t := _fp_user.text.strip_edges()
+	var email := _fp_email.text.strip_edges()
+	if name_t.length() < 2 or name_t.length() > 16:
+		_status.text = GameData.tr_lang("USERNAME_LENGTH")
+		return
+	if not Types.valid_name(name_t):
+		_status.text = GameData.tr_lang("USERNAME_ALPHANUMERIC")
+		return
+	if not _valid_email(email):
+		_status.text = GameData.tr_lang("EMAIL_REQUIRED")
+		return
+	_set_login_enabled(false)
+	_status.text = "Sending..."
+	uc.send_forgot_password(name_t, email)
+
+
+## Opens the account settings window (logged in) -- from the character list,
+## or back from the delete-account window.
+func _show_settings() -> void:
+	_clear_password_fields()
+	_del_pass.text = ""
+	_del_confirm.text = ""
+	if _player_box.visible:
+		_st_email.text = uc.email if uc else ""
+		_st_pending = 0
+		_st_msgs.clear()
+	_update_settings_save_btn()
+	_player_box.visible = false
+	_delete_box.visible = false
+	_settings_box.visible = true
+	_status.text = "Account: %s" % Game.username
+
+
+## Back to the character list from the settings window.
+func _show_players() -> void:
+	_clear_password_fields()
+	_settings_box.visible = false
+	_player_box.visible = true
+	_status.text = ""
+
+
+## Opens the delete-account window from the settings window.
+func _show_delete() -> void:
+	_del_pass.text = ""
+	_del_confirm.text = ""
+	_settings_box.visible = false
+	_delete_box.visible = true
+	_status.text = "Enter your password and type YES to delete your account."
+
+
+## Settings window: Save is enabled when connected, no earlier Save is still
+## waiting for its answers, and there's something valid to save -- the e-mail
+## differs from the saved one (uc.email) and/or a new password has been typed
+## in both fields that's valid and matches (_settings_password_problem). A
+## half-entered or invalid new password keeps it disabled even if the e-mail
+## changed. `edited` (a field was just changed): clears the last Save's
+## messages and, once the confirm field has been typed in, shows why the new
+## password can't be saved yet.
+func _update_settings_save_btn(on := _ready_for_login, edited := false) -> void:
+	var saved := uc.email if uc else ""
+	var email_changed := _st_email.text.strip_edges() != saved
+	var pw_entered := _st_pass.text != "" or _st_pass2.text != ""
+	var problem := _settings_password_problem(_st_pass.text, _st_pass2.text) if pw_entered else ""
+	_st_save_btn.disabled = not on or _st_pending > 0 \
+		or not (email_changed or pw_entered) or problem != ""
+	if edited:
+		_st_msgs.clear()
+		_status.text = GameData.tr_lang(problem) if problem != "" and _st_pass2.text != "" \
+			else "Account: %s" % Game.username
+
+
+## Same rules as the JS client's settingsPasswordProblem (app/appvalidation.js):
+## "" if the new password can be saved, else the lang key saying why not.
+func _settings_password_problem(pw: String, pw2: String) -> String:
+	if pw.length() < 6 or pw.length() > 32:
+		return "PASSWORD_LENGTH"
+	if pw != pw2:
+		return "PASSWORD_MISMATCH"
+	return ""
+
+
+## Settings window Save: sends whatever changed -- the e-mail ("" removes it)
+## and/or the new password (for the logged-in account). Each gets its own
+## answer (_on_info -> _settings_answered); Save stays disabled until they've
+## all arrived.
+func _try_save_settings() -> void:
+	if not _ready_for_login or _st_save_btn.disabled:
+		return
+	var new_email := _st_email.text.strip_edges()
+	var email_changed := new_email != (uc.email if uc else "")
+	var new_pw := _st_pass.text
+	if email_changed and new_email != "" and not _valid_email(new_email):
+		_status.text = GameData.tr_lang("EMAIL_INVALID")
+		return
+	_st_msgs.clear()
+	_st_pending = (1 if email_changed else 0) + (1 if new_pw != "" else 0)
+	_set_login_enabled(false)
+	_status.text = "Saving..."
+	if email_changed:
+		_st_sent_email = new_email
+		uc.send_update_email(new_email)
+	if new_pw != "":
+		uc.send_change_password(new_pw)
+
+
+## One answer to the settings window's Save: adds its message to the ones shown
+## and returns them all (for _on_info to show).
+func _settings_answered(msg: String) -> String:
+	_st_pending = maxi(0, _st_pending - 1)
+	_st_msgs.append(msg)
+	_update_settings_save_btn()
+	return "\n".join(_st_msgs)
+
+
+func _try_delete() -> void:
+	if not _ready_for_login:
+		return
+	if _del_pass.text.is_empty():
+		_status.text = GameData.tr_lang("PASSWORD_LENGTH")
+		return
+	if _del_confirm.text.strip_edges() != "YES":
+		_status.text = GameData.tr_lang("USER_REMOVE_CONFIRM")
+		return
+	_set_login_enabled(false)
+	_status.text = "Deleting account..."
+	uc.send_remove_user(_del_pass.text)
+
+
+func _clear_password_fields() -> void:
+	_st_pass.text = ""
+	_st_pass2.text = ""
+
+
+## Same rules as the JS client's validateRegisterForm (app/appvalidation.js);
+## the e-mail check matches shared/js/utils.js Utils.checkInputEmail, which the
+## user server applies again.
+func _try_register() -> void:
+	if not _ready_for_login:
+		return
+	var name_t := _reg_user.text.strip_edges()
+	var pw := _reg_pass.text
+	var email := _reg_email.text.strip_edges()
+	if name_t.length() < 2 or name_t.length() > 16:
+		_status.text = GameData.tr_lang("USERNAME_LENGTH")
+		return
+	if not Types.valid_name(name_t):
+		_status.text = GameData.tr_lang("USERNAME_ALPHANUMERIC")
+		return
+	if pw.length() < 6 or pw.length() > 32:
+		_status.text = GameData.tr_lang("PASSWORD_LENGTH")
+		return
+	if pw != _reg_pass2.text:
+		_status.text = GameData.tr_lang("PASSWORD_MISMATCH")
+		return
+	if email != "" and not _valid_email(email):
+		_status.text = GameData.tr_lang("EMAIL_INVALID")
+		return
+	if _upgrading:
+		if RegEx.create_from_string("^guest[a-z0-9]{8}$").search(name_t.to_lower()) != null:
+			_status.text = _guest_msg("GUEST_NAME_RESERVED")
+			return
+		_set_login_enabled(false)
+		_status.text = "Saving account..."
+		uc.send_upgrade_guest(name_t, pw, email)
+		return
+	Config.set_setting("login", "username", name_t if _remember.button_pressed else "")
+	_set_login_enabled(false)
+	_status.text = "Creating account..."
+	uc.send_create_user(name_t, pw, email)
+
+
+static func _valid_email(email: String) -> bool:
+	if email.length() < 6 or email.length() > 254:
+		return false
+	var re := RegEx.create_from_string(
+		"^[A-Za-z0-9._%+\\-]+@[A-Za-z0-9\\-]+(\\.[A-Za-z0-9\\-]+)*\\.[A-Za-z]{2,}$")
+	return re.search(email) != null
+
+
+func _on_worlds(worlds: Array) -> void:
+	_world_select.clear()
+	for w in worlds:
+		_world_select.add_item("%s  %d/%d" % [w.name, w.count, w.max], w.index)
+
+
+func _on_players(players: Array) -> void:
+	_start_box.visible = false
+	_login_box.visible = false
+	_register_box.visible = false
+	_forgot_box.visible = false
+	_settings_box.visible = false
+	_delete_box.visible = false
+	_player_box.visible = true
+	_upgrading = false
+	_update_account_btn()
+	_player_list.clear()
+	for p in players:
+		_player_list.add_item("%s   Lv %d" % [p.name, p.level])
+	if players.is_empty():
+		_status.text = "Create your first character."
+		_new_name.grab_focus()
+	else:
+		_player_list.select(players.size() - 1)
+		_status.text = "Choose a character."
+		_play_btn.grab_focus()
+	if uc.is_guest:
+		_status.text += "\n" + _guest_msg("GUEST_NOTICE")
+
+
+func _world_index() -> int:
+	if _world_select.item_count == 0:
+		return 0
+	return _world_select.get_selected_id()
+
+
+func _play() -> void:
+	var sel := _player_list.get_selected_items()
+	if sel.is_empty():
+		_status.text = "Select a character first."
+		return
+	_play_btn.disabled = true
+	_status.text = "Loading character..."
+	uc.send_login_player(_world_index(), uc.players[sel[0]].index)
+
+
+## One-time account notices after login (e.g. "your username has been
+## changed"), in a dialog until OK is pressed. Plain text only.
+func _show_notice(lines: Array) -> void:
+	if lines.is_empty():
+		return
+	var d := AcceptDialog.new()
+	d.title = "Notice"
+	d.dialog_text = "\n\n".join(lines)
+	d.dialog_autowrap = true
+	d.min_size = Vector2i(420, 0)
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered()
+
+
+func _create() -> void:
+	var n := _new_name.text.strip_edges()
+	if n.length() < 2 or n.length() > 16:
+		_status.text = "Character names must be 2-16 characters."
+		return
+	if not Types.valid_name(n):
+		_status.text = GameData.tr_lang("PLAYERNAME_ALPHANUMERIC")
+		return
+	_create_btn.disabled = true
+	_status.text = "Creating character..."
+	uc.send_create_player(_world_index(), n)
+
+
+func _on_info(code: String) -> void:
+	_set_login_enabled(_ready_for_login)
+	if _guest_pending:
+		_guest_pending = false
+		# A new guest's made-up name was taken (astronomically unlikely): try another.
+		if _guest_creating and code == "userexists":
+			_set_guest_creds({})
+			_try_guest()
+			return
+		# This device's guest account no longer exists: forget it.
+		if not _guest_creating and code == "invalidlogin":
+			_set_guest_creds({})
+			_status.text = _guest_msg("GUEST_NOT_FOUND")
+			return
+	if code == "guestlimit":
+		_set_guest_creds({})  # the made-up name was never used
+	if code == "guestupgraded":
+		# "Save account" worked: the account now has the chosen username. The
+		# guest login on this device is no longer needed.
+		Game.username = uc.upgraded_username
+		uc.is_guest = false
+		_set_guest_creds({})
+		_user.text = uc.upgraded_username
+		Config.set_setting("login", "username", uc.upgraded_username)
+		_end_upgrade()
+		_status.text = _guest_msg("GUEST_UPGRADED", [uc.upgraded_username])
+		return
+	_play_btn.disabled = false
+	_create_btn.disabled = false
+	var key: String = INFO_KEYS.get(code, "")
+	var msg := GameData.tr_lang(key) if key != "" else code
+	if code == "guestlimit" and msg == key:
+		msg = "Too many guest accounts from this connection. Please register instead."
+	if code == "upgradefail" and msg == key:
+		msg = "Your account could not be saved. Please try again."
+	if msg == key:
+		msg = code
+	if code == "invalidemail" and _forgot_box.visible:
+		msg = GameData.tr_lang("EMAIL_REQUIRED")
+	# Answers to the settings window's Save (one per changed item).
+	if code == "emailupdated":
+		uc.email = _st_sent_email
+		msg = _settings_answered(GameData.tr_lang("EMAIL_UPDATED" if uc.email != "" else "EMAIL_REMOVED"))
+	if code == "passwordChanged":
+		_clear_password_fields()
+		msg = _settings_answered(msg)
+	if code in ["emailfail", "passwordfail"] or (code == "invalidemail" and _settings_box.visible):
+		msg = _settings_answered(msg)
+	if code == "removed_user_ok" or code == "removed_user_fail":
+		# The user server has closed the connection (expected -- see
+		# UserClient._on_error); back to the login box to reconnect.
+		_ready_for_login = false
+		_set_login_enabled(false)
+		_del_pass.text = ""
+		_del_confirm.text = ""
+		_delete_box.visible = false
+		_settings_box.visible = false
+		_player_box.visible = false
+		_login_box.visible = true
+		if code == "removed_user_ok":
+			_user.text = ""
+			_pass.text = ""
+			Config.set_setting("login", "username", "")
+		msg += "\nPress Connect to continue."
+	if code == "passwordreset":
+		# Same answer whether or not anything matched -- back to the login box
+		# with the username filled in, ready for the temporary password.
+		_show_login()
+		_pass.text = ""
+	_status.text = msg
+
+
+func _on_error(text: String) -> void:
+	_ready_for_login = false
+	_set_login_enabled(false)
+	_play_btn.disabled = false
+	_create_btn.disabled = false
+	_login_box.visible = true
+	_register_box.visible = false
+	_forgot_box.visible = false
+	_settings_box.visible = false
+	_delete_box.visible = false
+	_player_box.visible = false
+	_start_box.visible = false
+	_status.text = text + "\nCheck the server address and press Connect."

@@ -76,6 +76,8 @@ If you change the IP address you might have to edit the CORS header in the clien
 ### For Godot Client:
 The Godot 4 client is in the godot-client directory. Open godot-client/project.godot in Godot 4.7 and press F5 to run it. It connects to the same user server and game server as the JavaScript client, so players on both clients can play together. See godot-client/README.md for details.
 
+A 3D version of the Godot client is in the godot-client-3d directory. It has the same game logic, UI and servers, but draws the world with a perspective camera, a 3D tile map and standing sprites. Open godot-client-3d/project.godot the same way. See godot-client-3d/README.md.
+
 You can also play the Godot client in your browser at https://landofmana.com/play-godot/index.html or on Android at https://play.google.com/store/apps/details?id=com.landofmana.godot
 
 ### Shared Directory
