@@ -258,7 +258,7 @@ func _update_camera() -> void:
 	var vr := view3d.visible_ground_rect()
 	map_renderer.update_view(vr.get_center(), vr.size)
 	get_viewport().canvas_transform = view3d.canvas_affine()
-	map_renderer.set_fade(view3d.roof_point_over(Vector2(player.x, player.y)) if not player.is_dead else null)
+	map_renderer.set_fade(View3D.to3d(Vector2(player.x, player.y)) + view3d.body_offset() if not player.is_dead else null)
 	for e in entities.values():
 		e.hidden_by_area = camera_area != null and not (camera_area.rect as Rect2i).has_point(Vector2i(e.x, e.y))
 
