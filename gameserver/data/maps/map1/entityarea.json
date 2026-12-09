@@ -4273,7 +4273,8 @@
    "h": 1120,
    "include": "10",
    "boss": 3,
-   "spawnDelay": 300
+   "spawnDelay": 300,
+   "aggro": 0
   },
   {
    "id": 323,
@@ -4299,7 +4300,8 @@
    "h": 1488,
    "include": "10",
    "boss": 3,
-   "spawnDelay": 300
+   "spawnDelay": 300,
+   "aggro": 0
   },
   {
    "id": 325,
@@ -4312,7 +4314,8 @@
    "h": 1488,
    "include": "10",
    "boss": 3,
-   "spawnDelay": 300
+   "spawnDelay": 300,
+   "aggro": 0
   },
   {
    "id": 326,
@@ -4351,7 +4354,8 @@
    "h": 1200,
    "include": "10",
    "boss": 3,
-   "spawnDelay": 300
+   "spawnDelay": 300,
+   "aggro": 0
   },
   {
    "id": 329,
@@ -4364,7 +4368,8 @@
    "h": 1120,
    "include": "10",
    "boss": 3,
-   "spawnDelay": 300
+   "spawnDelay": 300,
+   "aggro": 0
   },
   {
    "id": 330,
@@ -4403,7 +4408,8 @@
    "h": 1488,
    "include": "10",
    "boss": 3,
-   "spawnDelay": 300
+   "spawnDelay": 300,
+   "aggro": 0
   },
   {
    "id": 333,
@@ -4416,7 +4422,8 @@
    "h": 1488,
    "include": "10",
    "boss": 3,
-   "spawnDelay": 300
+   "spawnDelay": 300,
+   "aggro": 0
   },
   {
    "id": 334,
@@ -4442,7 +4449,8 @@
    "h": 1200,
    "include": "10",
    "boss": 3,
-   "spawnDelay": 300
+   "spawnDelay": 300,
+   "aggro": 0
   },
   {
    "id": 336,
