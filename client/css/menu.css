@@ -94,8 +94,9 @@
     font-size: 18px;
 }
 
-/* Start window, shown first: PLAY GUEST / SIGN IN / CREATE ACCOUNT stacked in the
-   middle (appui.js showStartWindow). Same frame as #user_window. */
+/* Continue window, shown first on a device that remembers a login or has a guest
+   account (appui.js showContinueWindow): a greeting, one big CONTINUE and a link to
+   the login window. Same frame as #user_window. */
 #start_window {
     display: none;
     position: absolute;
@@ -109,10 +110,18 @@
     font-size: 18px;
     z-index: 5;
 }
-#start_guest,
-#start_signin,
-#start_register {
+#start_text {
     position: absolute;
+    top: 25px;
+    left: 10px;
+    width: 328px;
+    text-align: center;
+    font-family: "GraphicPixel";
+    font-size: 20px;
+}
+#start_continue {
+    position: absolute;
+    top: 100px;
     left: 50%;
     width: 240px;
     margin-left: -120px;
@@ -120,36 +129,69 @@
     line-height: 40px;
     cursor: pointer;
 }
-#start_guest {
-    top: 25px;
-}
-#start_signin {
-    top: 95px;
-}
-#start_register {
-    top: 165px;
-}
-#start_guest.loading {
+#start_continue.loading {
     opacity: 0.5;
     cursor: default;
+}
+#start_other {
+    position: absolute;
+    top: 170px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: "GraphicPixel";
+    font-size: 16px;
+    text-decoration: underline;
+    cursor: pointer;
 }
 #start_window .validation-summary {
     top: 235px;
 }
 
-/* The sign-in window starts hidden behind #start_window (SIGN IN shows it). */
+/* Login window (#user_window), shown first on a new device: log in, then "Create
+   account" / "Forgot password?" links, and PLAY GUEST at the bottom. Taller than
+   the other account windows (its size is set after the shared rule above). */
 #user_window {
     display: none;
+    height: 440px;
+    margin-top: -220px;
 }
-
-/* BACK on the sign-in window (#user_window), back to #start_window. */
-#user_back {
+#user_window .validation-summary {
+    top: 240px;
+}
+#user_or {
+    position: absolute;
+    top: 300px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: "GraphicPixel";
+    font-size: 16px;
+    opacity: 0.75;
+}
+#user_guest {
     position: absolute;
     bottom: 0;
-    left: 3%;
-    width: 140px;
+    left: 50%;
+    width: 240px;
+    margin-left: -120px;
     height: 50px;
     line-height: 40px;
+    cursor: pointer;
+}
+#user_guest.loading {
+    opacity: 0.5;
+    cursor: default;
+}
+#user_register {
+    position: absolute;
+    top: 205px;
+    left: 10px;
+    width: 160px;
+    text-align: center;
+    font-family: "GraphicPixel";
+    font-size: 16px;
+    text-decoration: underline;
     cursor: pointer;
 }
 
@@ -187,8 +229,7 @@
     top: 60px;
 }
 #lbl_user_remember {
-    top: 110px;
-    width: 250px;
+    top: 105px;
 }
 
 #user_name {
@@ -203,8 +244,8 @@
 }
 #user_remember {
     position: absolute;
-    top: 100px;
-    left: 200px;
+    top: 98px;
+    left: 150px;
     width: 32px;
     height: 32px;
     cursor: pointer;
@@ -212,9 +253,10 @@
 
 #user_load {
     position: absolute;
-    bottom: 0;
-    right: 3%;
-    width: 140px;
+    top: 145px;
+    left: 50%;
+    margin-left: -120px;
+    width: 240px;
     height: 50px;
     line-height: 40px;
     cursor: pointer;
@@ -259,8 +301,27 @@
     border-radius: 10px;
 }
 
+/* Taller than the other account windows: the account buttons (SETTINGS /
+   INVITE, or SAVE ACCOUNT for guests) sit under the character list. */
 #player_window {
     display: none;
+    height: 400px;
+    margin-top: -200px;
+}
+/* Only one world (appui.js / userclientcallbacks.js onWorlds): no World row,
+   and the character row moves up into its place. */
+#player_window.one-world #lbl_player_server,
+#player_window.one-world #player_server {
+    display: none;
+}
+#player_window.one-world #lbl_player_select,
+#player_window.one-world #player_select,
+#player_window.one-world #lbl_player_name,
+#player_window.one-world #player_name {
+    top: 34px;
+}
+#player_window.one-world .validation-summary {
+    top: 110px;
 }
 
 #player_window,
@@ -544,30 +605,35 @@
     right: 3%;
 }
 
-/* SETTINGS button on the character-select screen (bottom left; opens
-   #settings_window below). */
-#user_settings {
+/* SETTINGS and INVITE in the character window, side by side under the
+   character list (non-guest accounts; guests get SAVE ACCOUNT there instead).
+   SETTINGS opens #settings_window below, INVITE #invite_window. */
+#user_settings,
+#user_invite {
     position: absolute;
-    left: 0;
-    bottom: 0;
-    /* Wide enough for SAVE ACCOUNT (guest accounts, appui.js updateGuestUi). */
-    width: 200px;
+    top: 205px;
+    width: 140px;
     height: 50px;
     line-height: 40px;
     color: white;
     cursor: pointer;
     display: none;
-    opacity: 0.75;
     z-index: 1;
+}
+#user_settings {
+    left: 3%;
+}
+#user_invite {
+    right: 3%;
 }
 
 /* "Forgot password?" link on the login window, and the forgot-password
    window it opens (two fields, BACK left and SEND right). */
 #user_forgot {
     position: absolute;
-    top: 206px;
-    left: 0;
-    right: 0;
+    top: 205px;
+    right: 10px;
+    width: 160px;
     text-align: center;
     font-family: "GraphicPixel";
     font-size: 16px;
@@ -773,22 +839,20 @@
 #register_invite {
     text-transform: uppercase;
 }
-
-/* INVITE button on the character-select screen, beside SETTINGS (opens
-   #invite_window below). Hidden for guest accounts (appui.js updateGuestUi). */
-#user_invite {
+/* "Have an invite code?" - shown in the invite code row's place until clicked
+   (appui.js updateRegisterInviteRow). */
+#register_invite_link {
     position: absolute;
-    left: 200px;
-    bottom: 0;
-    width: 140px;
-    height: 50px;
-    line-height: 40px;
-    color: white;
+    top: 180px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: "GraphicPixel";
+    font-size: 16px;
+    text-decoration: underline;
     cursor: pointer;
-    display: none;
-    opacity: 0.75;
-    z-index: 1;
 }
+
 
 /* Invite window, once logged in: friend's e-mail and SEND, then the invite
    link to copy (app.js showInviteWindow / appvalidation.js trySendInvite). */

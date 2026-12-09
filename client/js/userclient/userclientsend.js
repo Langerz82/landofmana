@@ -36,6 +36,18 @@ export function installUserClientSend(proto) {
         this.sendMessage(msg);
     };
 
+    // CONTINUE on the continue window: log in with the remember-me token saved on
+    // this device instead of the password (answered like a login, or 'invalidtoken').
+    proto.sendLoginToken = function (username, token) {
+        this.sendMessage([Types.UserMessages.CU_LOGIN_TOKEN, username, token]);
+    };
+
+    // Once logged in with "Remember me" ticked: ask for a remember-me token
+    // (answered 'logintoken' [token]).
+    proto.sendMakeLoginToken = function () {
+        this.sendMessage([Types.UserMessages.CU_MAKE_LOGIN_TOKEN]);
+    };
+
     // 3rd field: the optional e-mail from the create-account window ('' = none);
     // 4th: the optional invite code ('' = none, userserver/js/invites.js).
     proto.sendCreateUser = function (user) {

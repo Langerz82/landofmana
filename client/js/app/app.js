@@ -56,18 +56,27 @@ export default class App {
         // set once. Must run before this.loadWindow(...) below, which uses jqAboutButton/
         // jqUserRemove.
         this.jqUserLoad = $('#user_load');
-        // Start window (#start_window), shown first: PLAY GUEST, SIGN IN (the login
-        // window, #user_window, which has BACK to return here) and CREATE ACCOUNT (the
-        // create-account window) - see showStartWindow()/showSignInWindow() in appui.js.
+        // The first window is picked by chooseStartWindow() (appui.js) once the saved
+        // login / guest account have been read below:
+        // - Continue window (#start_window): a device that remembers a login (savedLogin,
+        //   {name, token} - CONTINUE logs in with the remember-me token) or has a guest
+        //   account (CONTINUE plays it). Its link opens the login window.
+        // - Login window (#user_window) otherwise: log in, PLAY GUEST, and links to the
+        //   create-account and forgot-password windows.
         this.jqStartWindow = $('#start_window');
-        this.jqStartSignin = $('#start_signin');
+        this.jqStartText = $('#start_text');
+        this.jqStartContinue = $('#start_continue');
+        this.jqStartOther = $('#start_other');
         this.jqStartInfo = $('#startInfo');
-        this.jqUserBack = $('#user_back');
-        this.jqUserCreate = $('#start_register');
+        this.continueMode = null; // 'login' / 'guest' while the continue window is up
+        this.savedLogin = null;
+        // Ask the server for a remember-me token once logged in ("Remember me" ticked).
+        this.wantLoginToken = false;
+        this.jqUserCreate = $('#user_register');
         // PLAY GUEST / CONTINUE GUEST (appvalidation.js tryGuestPlay). guestCreds
         // is this device's guest account ({name, pw}, from localforage below) or null;
         // isGuest is whether the logged-in account is a guest one (UC_USER_INFO).
-        this.jqUserGuest = $('#start_guest');
+        this.jqUserGuest = $('#user_guest');
         this.guestCreds = null;
         this.guestPending = false;
         this.guestCreating = false;
@@ -111,6 +120,8 @@ export default class App {
         // this.inviteCode - see readInviteCode below) or typed. Sent with CREATE /
         // SAVE ACCOUNT; the friend who sent it gets gems (userserver/js/invites.js).
         this.jqRegisterInvite = $('#register_invite');
+        this.jqLblRegisterInvite = $('#lbl_register_invite');
+        this.jqRegisterInviteLink = $('#register_invite_link');
         this.inviteCode = '';
         this.jqRegisterSubmit = $('#register_submit');
         this.jqRegisterBack = $('#register_back');
@@ -195,7 +206,6 @@ export default class App {
         this.userReady = false;
 
         this.classNames = ['user_window', 'player_window'];
-        this.loadWindow(this.classNames[1], 'start_window');
 
         // Hoisted above the localforage callbacks below (was previously declared further
         // down, just before the first place it was needed) so those callbacks - which are
@@ -203,34 +213,29 @@ export default class App {
         // `self` to reuse the already-cached form-field lookups instead of re-querying.
         const self = this;
 
-        localforage.getItem('user_hash', function (e, val) {
-            log.info('val=' + val);
-            if (val) {
-                // FIX: .value is a no-op on a jQuery object; use .val() to actually set the field
-                self.jqUserHashInput.val(val);
-            }
-        });
-        // FIX: user_name/password field prefill was unconditional - .val(val) with val
-        // undefined (no saved login) still sets the field to '', and the password field
-        // was force-cleared on every load regardless of whether a login was saved. That
-        // clobbered whatever the browser's own autofill had already placed in these fields
-        // for users with no saved username/password. Now both only get touched when a saved
-        // login actually exists (val is truthy) - the password itself is never persisted
-        // (only its hash is, above), so clearing it here is only meaningful/safe once we know
-        // a saved username was restored to pair with it.
-        // This device's guest account, if PLAY AS GUEST was used here before.
-        localforage.getItem('guest_name', function (e, name) {
-            if (!name) return;
-            localforage.getItem('guest_pw', function (e2, pw) {
-                if (pw) self.setGuestCreds({ name: name, pw: pw });
-            });
-        });
-        localforage.getItem('user_name', function (e, val) {
-            log.info('val=' + val);
-            if (val) {
-                self.jqUsernameInput.val(val);
+        // This device's saved login (username, and a remember-me token if "Remember me"
+        // was ticked) and guest account (if PLAY GUEST was used here before) decide the
+        // first window - see chooseStartWindow() in appui.js. 'user_hash' was the old
+        // "remember" value: a password blob encrypted for one connection only, so it
+        // never worked for a later visit - dropped.
+        localforage.removeItem('user_hash');
+        Promise.all(
+            ['user_name', 'login_token', 'guest_name', 'guest_pw'].map(function (key) {
+                return localforage.getItem(key).catch(function () {
+                    return null;
+                });
+            })
+        ).then(function (vals) {
+            const name = vals[0], token = vals[1], guestName = vals[2], guestPw = vals[3];
+            if (guestName && guestPw) self.setGuestCreds({ name: guestName, pw: guestPw });
+            if (name) {
+                self.jqUsernameInput.val(name);
                 self.jqUserPasswordInput.val('');
             }
+            // Ticked only if the player chose "Remember me" before (a token is saved).
+            self.jqUserSave.prop('checked', !!(name && token));
+            self.savedLogin = name && token ? { name: String(name), token: String(token) } : null;
+            self.chooseStartWindow();
         });
         this.readInviteCode();
 
@@ -414,6 +419,14 @@ export default class App {
 
         // TODO - revise below.
         this.info_callback = function (data) {
+            // CONTINUE logs in like the login window does; any answer here (rather than
+            // the player list) means it didn't work - carry on from the login window,
+            // where the error is shown. A refused remember-me token is forgotten.
+            if (self.continueMode && data[0] !== 'logintoken') {
+                self.jqStartContinue.removeClass('loading');
+                if (data[0] === 'invalidtoken') self.forgetSavedLogin(false);
+                self.showLoginWindow();
+            }
             // Any answer ends the guest button's request (a retry starts a new one) and
             // the SAVE ACCOUNT request ('guestupgraded' reads it first, below).
             const guestCreating = self.guestCreating;
@@ -456,7 +469,7 @@ export default class App {
                     self.setGuestCreds(null);
                     self.forgetInviteCode(); // sent with the SAVE ACCOUNT request
                     localforage.setItem('user_name', String(data[1]));
-                    localforage.removeItem('user_hash');
+                    localforage.removeItem('login_token');
                     self.jqUsernameInput.val(String(data[1]));
                     self.hideRegisterWindow();
                     self.jqPlayerSummary.text(
@@ -629,8 +642,9 @@ export default class App {
                 case 'passwordChanged':
                     // userserver/js/user.js handleChangePassword saved the new password.
                     // A remembered login hash was made from the old password.
-                    localforage.removeItem('user_hash');
                     self.jqUserHashInput.val('');
+                    // The server logged out every remembered device - remember this one again.
+                    if (self.savedLogin) self.userclient.sendMakeLoginToken();
                     self.jqSettingsPassword.val('');
                     self.jqSettingsPassword2.val('');
                     self.settingsSaveAnswered(lang.data['PASSWORD_CHANGED']);
@@ -664,8 +678,7 @@ export default class App {
                             ? lang.data['USER_REMOVED']
                             : lang.data['USER_REMOVE_FAILED'];
                     if (data[0] === 'removed_user_ok') {
-                        localforage.removeItem('user_name');
-                        localforage.removeItem('user_hash');
+                        self.forgetSavedLogin(true);
                     }
                     break;
 
@@ -712,6 +725,22 @@ export default class App {
                 case 'inviteself':
                 case 'invitefail':
                     self.inviteAnswered(data);
+                    break;
+
+                // CONTINUE's remember-me token was refused (expired, or the password was
+                // changed): the username is still filled in.
+                case 'invalidtoken':
+                    self.addValidationError(self.jqUserPasswordInput, lang.data['LOGIN_AGAIN']);
+                    break;
+
+                // "Remember me": the remember-me token for CONTINUE next time
+                // (userserver/js/user.js handleMakeLoginToken).
+                case 'logintoken':
+                    if (self.user && self.user.username) {
+                        self.savedLogin = { name: self.user.username, token: String(data[1]) };
+                        localforage.setItem('user_name', self.savedLogin.name);
+                        localforage.setItem('login_token', self.savedLogin.token);
+                    }
                     break;
 
                 case 'passwordreset':
@@ -873,11 +902,22 @@ export default class App {
                 return false;
             }
         });
-        this.jqStartSignin.click(function () {
-            self.showSignInWindow();
+        // Create-account window: "Have an invite code?" shows the invite code row.
+        this.jqRegisterInviteLink.click(function () {
+            self.updateRegisterInviteRow(true);
         });
-        this.jqUserBack.click(function () {
-            self.showStartWindow();
+        // Continue window: CONTINUE, and "Not you?" / "Sign in or create an account".
+        this.jqStartContinue.click(function () {
+            self.tryContinue();
+        });
+        this.jqStartOther.click(function () {
+            self.leaveContinueWindow();
+        });
+        this.jqStartWindow.keydown(function (e) {
+            if (e.which === 13) {
+                self.tryContinue();
+                return false;
+            }
         });
         this.jqUserGuest.click(function () {
             if (self.jqUserGuest.hasClass('loading')) return;

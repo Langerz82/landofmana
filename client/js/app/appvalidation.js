@@ -76,6 +76,22 @@ export function installAppValidation(proto) {
         else this.userclient.sendLoginUser(user);
     };
 
+    /** CONTINUE: log in with the remember-me token, or play the guest account. */
+    proto.tryContinue = function () {
+        if (!this.continueMode || !this.userReady || this.starting) return;
+        if (this.jqStartContinue.hasClass('loading')) return;
+        this.clearValidationErrors();
+        this.jqStartContinue.addClass('loading');
+        if (this.continueMode === 'guest') {
+            this.tryGuestPlay();
+            return;
+        }
+        const user = (this.user = new User(this.userclient, this.savedLogin.name, ''));
+        this.userclient.user = user;
+        this.wantLoginToken = false; // the token CONTINUE used stays valid
+        this.userclient.sendLoginToken(this.savedLogin.name, this.savedLogin.token);
+    };
+
     // A new guest's made-up name was taken ('userexists' - astronomically unlikely):
     // try again with another one, keeping the same password.
     proto.retryGuestCreate = function () {
@@ -129,9 +145,12 @@ export function installAppValidation(proto) {
             if (action === 3) userpw = this.jqRemovePassword.val();
             else if (registering) userpw = this.jqRegisterPassword.val();
             else userpw = this.jqUserPasswordInput.val();
-            let hash = null;
-            if (userpw === '') hash = this.jqUserHashInput.val();
-            log.info('hash=' + hash);
+            // A password is needed (there's no saved one any more - CONTINUE uses a
+            // remember-me token instead, see tryContinue).
+            if (action === 1 && userpw === '' && username) {
+                this.addValidationError(this.jqUserPasswordInput, lang.data['PASSWORD_LENGTH']);
+                return;
+            }
 
             let email = '';
             if (registering) {
@@ -160,9 +179,15 @@ export function installAppValidation(proto) {
                 : '';
             this.userclient.user = this.user;
 
-            if (this.jqUserSave.is(':checked')) {
-                localforage.setItem('user_name', username);
-                localforage.setItem('user_hash', this.user.hash);
+            // "Remember me" on the login window - unticked unless the player ticks it:
+            // keep the username and ask for a remember-me token once logged in
+            // (onUserInfo) so CONTINUE works next time. Unticked forgets any saved login.
+            // A new account (action 2) never gets one - its form has no "Remember me";
+            // the player can tick it on their next login.
+            this.wantLoginToken = action === 1 && this.jqUserSave.is(':checked');
+            if (action === 1) {
+                if (this.wantLoginToken) localforage.setItem('user_name', username);
+                else this.forgetSavedLogin(true);
             }
 
             if (action === 1) this.userclient.sendLoginUser(this.user);
@@ -304,6 +329,11 @@ export function installAppValidation(proto) {
                 ps = new PlayerSummary(this.user.playerSum.length, {
                     name: username
                 });
+            }
+            // Remembered on this device so the character list selects it next time
+            // (userclientcallbacks.js onPlayerSummary).
+            if (ps && ps.name && this.user && this.user.username) {
+                localforage.setItem('last_player_' + this.user.username, String(ps.name));
             }
             if (ps) this.startGame(server, ps);
         }

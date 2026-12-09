@@ -121,36 +121,42 @@
 			</article>
 		</div>
 	</div>
-	<!-- Start window: the first thing shown - PLAY GUEST (app.js tryGuestPlay), SIGN IN
-	     (#user_window) and CREATE ACCOUNT (#register_window). See appui.js showStartWindow. -->
+	<!-- Continue window: shown first on a device that remembers a login (CONTINUE logs in
+	     with its remember-me token - CU_LOGIN_TOKEN) or has a guest account (CONTINUE plays it).
+	     "Not you?" / "Sign in or create an account" opens #user_window. See appui.js
+	     chooseStartWindow / showContinueWindow. -->
 	<div class="frame" id="start_window" tabindex="0">
 		<div class="frame-heading" id="startHeading">WELCOME</div>
 		<div class="frame-content">
 			<article id="startchoices">
-			<div class="frame-new-button" id="start_guest">PLAY GUEST</div>
-			<div class="frame-new-button" id="start_signin">SIGN IN</div>
-			<div class="frame-new-button" id="start_register">CREATE ACCOUNT</div>
+			<div class="frame-stroke1" id="start_text"></div>
+			<div class="frame-new-button loading" id="start_continue">CONTINUE</div>
+			<div class="frame-stroke1" id="start_other">Not you?</div>
 			<div class="validation-summary frame-stroke1" id="startInfo">Loading, Please wait..</div>
 			</article>
 		</div>
 	</div>
+	<!-- Login window, shown first on a new device: log in, PLAY GUEST, and links to the
+	     create-account (#register_window) and forgot-password (#forgot_window) windows. -->
 	<div class="frame" id="user_window" tabindex="0">
-		<div class="frame-heading" id="userHeading">ACCOUNT</div>
+		<div class="frame-heading" id="userHeading">WELCOME</div>
 		<div class="frame-content">
 			<article id="loadcharacter">
 			<div class="newFieldName" id="lbl_user_name">Username</div>
 			<div class="newFieldName" id="lbl_user_password">Password</div>
-			<div class="newFieldName" id="lbl_user_remember">Remember Login</div>
+			<div class="newFieldName" id="lbl_user_remember">Remember me</div>
 			<form action="none" method="get" accept-charset="utf-8" autocomplete="off">
-				<input type="text" id="user_name" class="stroke" name="player-name" placeholder="Character Name" maxlength="16" autocomplete="off" autofocus />
-				<input type="password" id="user_password" class="stroke" name="player-loginpw" placeholder="Password" maxlength="32" autocomplete="off"/><br>
+				<input type="text" id="user_name" class="stroke" name="player-name" placeholder="Username" maxlength="16" autocomplete="username" autofocus />
+				<input type="password" id="user_password" class="stroke" name="player-loginpw" placeholder="Password" maxlength="32" autocomplete="current-password"/><br>
         <input type="checkbox" id="user_remember" value="Save"/>
 				<input type="hidden" id="user_hash" />
 			</form>
-			<div class="frame-new-button play loading" id="user_load">LOGIN</div>
-			<div class="frame-new-button" id="user_back">BACK</div>
+			<div class="frame-new-button play loading" id="user_load">LOG IN</div>
+			<div class="frame-stroke1" id="user_register">Create account</div>
 			<div class="frame-stroke1" id="user_forgot">Forgot password?</div>
 			<div class="validation-summary frame-stroke1" id="loginInfo">Loading, Please wait..</div>
+			<div class="frame-stroke1" id="user_or">or</div>
+			<div class="frame-new-button" id="user_guest">PLAY GUEST</div>
 			</article>
 		</div>
 	</div>
@@ -173,6 +179,9 @@
 				     friend who sent it gets gems (userserver/js/invites.js). -->
 				<input type="text" id="register_invite" class="stroke" name="register-invite" placeholder="(optional)" maxlength="20" autocomplete="off"/>
 			</form>
+			<!-- Shown instead of the invite code row unless there's a code from a link
+			     (appui.js updateRegisterInviteRow). -->
+			<div class="frame-stroke1" id="register_invite_link">Have an invite code?</div>
 			<div class="frame-new-button" id="register_back">BACK</div>
 			<div class="frame-new-button" id="register_submit">CREATE</div>
 			<div class="validation-summary frame-stroke1" id="registerInfo"></div>
@@ -222,8 +231,6 @@
 		</div>
 	</div>
   <div class="frame-new-button" id="aboutbutton">ABOUT</div>
-  <div class="frame-new-button" id="user_settings">SETTINGS</div>
-  <div class="frame-new-button" id="user_invite">INVITE</div>
 
 	<!-- Invite a friend, once logged in to a non-guest account: opened by the INVITE button on
 	     the character-select screen (see app.js showInviteWindow). SEND asks the user server for
@@ -261,16 +268,16 @@
   </div>
 
 	<div class="frame" id="player_window" tabindex="0">
-		<div class="frame-heading">PLAYERS</div>
+		<div class="frame-heading">CHARACTERS</div>
 		<div class="frame-content">
 			<article id="createcharacter">
-      <div class="newFieldName" id="lbl_player_select">Select</div>
+      <div class="newFieldName" id="lbl_player_select">Character</div>
       <div class="newFieldName" id="lbl_player_server">World</div>
 			<form action="none" method="get" accept-charset="utf-8">
         <select id="player_select">
         </select>
         <div id="player_create_form">
-          <div class="newFieldName" id="lbl_player_name">Player Name</div>
+          <div class="newFieldName" id="lbl_player_name">Name</div>
     			<!--<div class="newFieldName" id="lbl_player_class">Class</div>-->
 
           <input type="text" id="player_name" class="stroke" name="player_name" placeholder="Character Name" maxlength="16"/>
@@ -279,11 +286,14 @@
 				</select>
 			</form>
 			<div class="frame-new-button" id="player_create">CREATE</div>
-			<div class="frame-new-button" id="player_load">LOAD</div>
+			<div class="frame-new-button" id="player_load">PLAY</div>
 			<!-- BACK from "create another character" to the character list (appui.js showPlayerCreate). -->
 			<div class="frame-new-button" id="player_cancel">BACK</div>
 			<!-- SAVE ACCOUNT, guest accounts only (appui.js updateGuestUi / showUpgradeWindow). -->
 			<div class="frame-new-button" id="player_save">SAVE ACCOUNT</div>
+			<!-- Account buttons, non-guest accounts (appui.js loadWindow / updateGuestUi). -->
+			<div class="frame-new-button" id="user_settings">SETTINGS</div>
+			<div class="frame-new-button" id="user_invite">INVITE</div>
 			<div class="validation-summary frame-stroke1"></div>
 			</article>
 		</div>

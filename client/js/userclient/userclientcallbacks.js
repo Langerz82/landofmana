@@ -22,7 +22,7 @@
 // pattern used for gameclient/gameclient.js -> gameclient/gameclientcallbacks.js.
 import config from '../config.js';
 
-/* global Types, Utils, log */
+/* global Types, Utils, log, localforage */
 
 export function installUserClientCallbacks(proto) {
     proto.onPlayerSummary = function (data) {
@@ -52,6 +52,18 @@ export function installUserClientCallbacks(proto) {
             );
             jqSelectedOption.attr('selected', true);
             app.showPlayerLoad();
+            // Select the character last played on this device, if it's still there
+            // (appvalidation.js tryPlayerAction saves it).
+            const jqSelect = this.jqPlayerSelect;
+            localforage.getItem('last_player_' + user.username).then(function (last) {
+                if (!last) return;
+                for (let i = 0; i < count; ++i) {
+                    if (user.playerSum[i].name === last) {
+                        jqSelect.val(String(i));
+                        break;
+                    }
+                }
+            }).catch(function () {});
         }
 
         if (count === 0) {
@@ -62,6 +74,8 @@ export function installUserClientCallbacks(proto) {
     };
 
     proto.onWorlds = function (data) {
+        // Hide the World row when there's only one world to choose (menu.css one-world).
+        app.jqPlayerWindow.toggleClass('one-world', data.length <= 4);
         // FIX: world/server list entries were string-concatenated into <option> HTML
         // with no escaping and an unquoted value attribute, unlike every other
         // server-controlled string in this file (onError/onVersion already use
@@ -145,6 +159,12 @@ export function installUserClientCallbacks(proto) {
         // been sent with it (CREATE ACCOUNT) or isn't needed. Guests keep it for SAVE
         // ACCOUNT.
         if (!app.isGuest && app.inviteCode) app.forgetInviteCode();
+        // "Remember me" was ticked on the login / create-account window: ask for a
+        // remember-me token so CONTINUE works next time ('logintoken' in app.js).
+        if (!app.isGuest && app.wantLoginToken) {
+            app.wantLoginToken = false;
+            this.sendMakeLoginToken();
+        }
     };
 
     // One-time account notices after login (e.g. "your username has been
@@ -223,6 +243,9 @@ export function installUserClientCallbacks(proto) {
             case 'inviteguest':
             case 'inviteself':
             case 'invitefail':
+            // CONTINUE (remember-me token).
+            case 'invalidtoken':
+            case 'logintoken':
                 app.info_callback(data);
                 return;
             // FIX: removed duplicate unreachable 'timeout' case (referenced undefined `self`); merged its isTimeout logic here using `this`

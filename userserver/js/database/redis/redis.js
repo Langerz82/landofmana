@@ -1288,6 +1288,43 @@ class DatabaseHandler {
 
     // INVITES - END.
 
+    // REMEMBER-ME TOKENS. ltok:<sha256 of token> -> username, expiring after
+    // ttlSeconds; ltoks:<username> is the set of that account's token keys, so
+    // they can all be revoked at once (password change/reset). Only the token's
+    // hash is stored, so the database alone can't be used to log in.
+    saveLoginToken(username, tokenHash, ttlSeconds, callback) {
+        client
+            .multi()
+            .set('ltok:' + tokenHash, username, 'EX', ttlSeconds)
+            .sadd('ltoks:' + username, tokenHash)
+            .expire('ltoks:' + username, ttlSeconds)
+            .exec((err) => callback(!err));
+    }
+
+    // callback(ok): the token belongs to `username` (and is renewed for
+    // another ttlSeconds).
+    useLoginToken(username, tokenHash, ttlSeconds, callback) {
+        const key = 'ltok:' + tokenHash;
+        client.get(key, (err, owner) => {
+            if (err || owner !== username) {
+                callback(false);
+                return;
+            }
+            client.multi().expire(key, ttlSeconds).expire('ltoks:' + username, ttlSeconds).exec(() => callback(true));
+        });
+    }
+
+    revokeLoginTokens(username) {
+        const setKey = 'ltoks:' + username;
+        client.smembers(setKey, (err, hashes) => {
+            const multi = client.multi();
+            for (const h of hashes || []) multi.del('ltok:' + h);
+            multi.del(setKey);
+            multi.exec(() => {});
+        });
+    }
+
+
     // FIX: was hget -> compute new CSV string in JS -> hset, a classic
     // read-modify-write race. Two concurrent modifyGold calls for the same
     // player (e.g. two auction settlements landing close together) could both

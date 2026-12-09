@@ -82,16 +82,24 @@ var _guest_creating := false  # ... and it's creating a new guest account
 ## account (_show_upgrade).
 var _upgrading := false
 var _reg_title: Label
-var _account_btn: Button      # "Account settings" (hidden for a guest account)
+var _account_btn: Button      # "Settings" (hidden for a guest account)
 var _invite_btn: Button       # "Invite friends" (hidden for a guest account)
 var _save_btn: Button         # "Save account" on the character list (guest accounts)
 var _connect_btn: Button
 var _status: Label
 var _update_btn: Button     # shown when the server runs a newer client version
+## Login box: log in, links to Create account / Forgot password, Play guest.
 var _login_box: VBoxContainer
-## Start box, shown first: Play guest / Sign in (the login box) / Create account
-## (the create-account box). See _show_start().
+## Continue box, shown first on a device that remembers a login or has a guest
+## account (see _show_start): a greeting, Continue, and a link to the login box.
 var _start_box: VBoxContainer
+var _start_text: Label
+var _continue_btn: Button
+var _start_other: Button
+## "login" / "guest" while the continue box is up, "" otherwise.
+var _continue_mode := ""
+## Ask for a remember-me token once logged in ("Remember me" ticked).
+var _want_token := false
 ## Create-account window: opened by "Create account" on the login box, in its
 ## place (see _show_register / _try_register).
 var _register_box: VBoxContainer
@@ -102,6 +110,11 @@ var _reg_email: LineEdit
 ## Optional invite code -- from an invite link (web build: ?invite=) or typed;
 ## kept in the settings file's [login] invite_code until it's used (_invite_code).
 var _reg_invite: LineEdit
+## "Have an invite code?" -- shown in the invite code row's place until pressed
+## (_update_reg_invite_row).
+var _reg_invite_link: Button
+## The character list's World row, hidden when there's only one world.
+var _world_row: HBoxContainer
 var _reg_create_btn: Button
 ## Invite window, once logged in to a non-guest account: opened by "Invite
 ## friends" on the character list. Friend's e-mail (optional) and Send, then the
@@ -118,7 +131,7 @@ var _invite_pending := false
 ## _show_forgot / _try_forgot). Username + e-mail; the user server e-mails a
 ## temporary password if they match an account.
 var _forgot_box: VBoxContainer
-## Account settings window, once logged in: opened by "Account settings" on the
+## Account settings window, once logged in: opened by "Settings" on the
 ## character list. E-mail and new password (saved together by Save -- see
 ## _update_settings_save_btn / _try_save_settings), and Delete account.
 var _settings_box: VBoxContainer
@@ -318,58 +331,77 @@ func _build_login() -> void:
 	_login_box.add_child(server_row)
 	_user = _field(_login_box, "Username")
 	Types.filter_name_input(_user)
+	_user.placeholder_text = "Username"
 	_pass = _field(_login_box, "Password", true)
+	_pass.placeholder_text = "Password"
 	_user.text = str(Config.get_setting("login", "username", ""))
+	_user.text_submitted.connect(func(_t): _try_login())
 	_pass.text_submitted.connect(func(_t): _try_login())
 	_remember = CheckBox.new()
-	_remember.text = "Remember username"
-	_remember.button_pressed = _user.text != ""
+	_remember.text = "Remember me"
+	# Unticked unless the player chose "Remember me" before (a token is saved).
+	_remember.button_pressed = _saved_token() != ""
+	_remember.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_login_box.add_child(_remember)
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 12)
 	_login_btn = Button.new()
-	_login_btn.text = "Login"
-	_login_btn.custom_minimum_size = Vector2(140, 34)
+	_login_btn.text = "Log in"
+	_login_btn.custom_minimum_size = Vector2(240, 40)
+	_login_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_login_btn.pressed.connect(func(): _try_login())
-	buttons.add_child(_login_btn)
-	var back := Button.new()
-	back.text = "Back"
-	back.custom_minimum_size = Vector2(140, 34)
-	back.pressed.connect(_show_start)
-	buttons.add_child(back)
-	buttons.move_child(back, 0)
-	_login_box.add_child(buttons)
+	_login_box.add_child(_login_btn)
+	var links := HBoxContainer.new()
+	links.alignment = BoxContainer.ALIGNMENT_CENTER
+	links.add_theme_constant_override("separation", 24)
+	_register_btn = Button.new()
+	_register_btn.text = "Create account"
+	_register_btn.flat = true
+	_register_btn.pressed.connect(_show_register)
+	links.add_child(_register_btn)
 	var forgot := Button.new()
 	forgot.text = "Forgot password?"
 	forgot.flat = true
-	forgot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	forgot.pressed.connect(_show_forgot)
-	_login_box.add_child(forgot)
+	links.add_child(forgot)
+	_login_box.add_child(links)
+	var or_label := Label.new()
+	or_label.text = "or"
+	or_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	or_label.modulate = Color(1, 1, 1, 0.75)
+	_login_box.add_child(or_label)
+	_guest_btn = Button.new()
+	_guest_btn.custom_minimum_size = Vector2(240, 40)
+	_guest_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_guest_btn.pressed.connect(_try_guest)
+	_login_box.add_child(_guest_btn)
+	_update_guest_btn()
 	_set_login_enabled(false)
 
 
-## The start box: Play guest (or Continue guest, with a guest account saved on
-## this device), Sign in, Create account.
+## The continue box: shown first on a device that remembers a login ("login":
+## Continue logs in with its remember-me token) or has a guest account
+## ("guest": Continue plays it). Its link opens the login box. See _show_start.
 func _build_start() -> void:
 	var title := Label.new()
 	title.text = "Welcome"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 20)
 	_start_box.add_child(title)
-	_guest_btn = Button.new()
-	_guest_btn.pressed.connect(_try_guest)
-	_register_btn = Button.new()
-	_register_btn.text = "Create account"
-	_register_btn.pressed.connect(_show_register)
-	var sign_in := Button.new()
-	sign_in.text = "Sign in"
-	sign_in.pressed.connect(_show_sign_in)
-	for b: Button in [_guest_btn, sign_in, _register_btn]:
-		b.custom_minimum_size = Vector2(240, 40)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		_start_box.add_child(b)
-	_update_guest_btn()
+	_start_text = Label.new()
+	_start_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_start_text.custom_minimum_size = Vector2(400, 0)
+	_start_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_start_box.add_child(_start_text)
+	_continue_btn = Button.new()
+	_continue_btn.text = "Continue"
+	_continue_btn.custom_minimum_size = Vector2(240, 44)
+	_continue_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_continue_btn.pressed.connect(_try_continue)
+	_start_box.add_child(_continue_btn)
+	_start_other = Button.new()
+	_start_other.flat = true
+	_start_other.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_start_other.pressed.connect(_leave_continue)
+	_start_box.add_child(_start_other)
 	_set_login_enabled(_ready_for_login)
 
 
@@ -389,11 +421,17 @@ func _build_register() -> void:
 	_reg_pass2.max_length = 32
 	_reg_email = _field(_register_box, "E-mail")
 	_reg_email.max_length = 254
-	_reg_email.placeholder_text = "optional"
+	_reg_email.placeholder_text = "optional - for password reset"
 	_reg_email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
 	_reg_invite = _field(_register_box, "Invite code")
 	_reg_invite.max_length = 20
 	_reg_invite.placeholder_text = "optional"
+	_reg_invite_link = Button.new()
+	_reg_invite_link.text = "Have an invite code?"
+	_reg_invite_link.flat = true
+	_reg_invite_link.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_reg_invite_link.pressed.connect(func(): _update_reg_invite_row(true))
+	_register_box.add_child(_reg_invite_link)
 	for e: LineEdit in [_reg_user, _reg_pass, _reg_pass2, _reg_email, _reg_invite]:
 		e.text_submitted.connect(func(_t): _try_register())
 	var buttons := HBoxContainer.new()
@@ -552,6 +590,7 @@ func _build_invite() -> void:
 
 func _build_players() -> void:
 	var wl := HBoxContainer.new()
+	_world_row = wl
 	var l := Label.new()
 	l.text = "World"
 	l.custom_minimum_size = Vector2(90, 0)
@@ -574,7 +613,7 @@ func _build_players() -> void:
 	_play_btn.pressed.connect(_play)
 	_player_box.add_child(_play_btn)
 	_player_box.add_child(HSeparator.new())
-	_new_name = _field(_player_box, "New hero")
+	_new_name = _field(_player_box, "New character")
 	Types.filter_name_input(_new_name)
 	_new_name.max_length = 16
 	_new_name.text_submitted.connect(func(_t): _create())
@@ -591,20 +630,23 @@ func _build_players() -> void:
 	_save_btn.visible = false
 	_save_btn.pressed.connect(_show_upgrade)
 	_player_box.add_child(_save_btn)
+	# Account buttons, side by side (non-guest accounts; guests get Save account).
+	var account_row := HBoxContainer.new()
+	account_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	account_row.add_theme_constant_override("separation", 12)
 	var settings := Button.new()
-	settings.text = "Account settings"
-	settings.flat = true
-	settings.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	settings.text = "Settings"
+	settings.custom_minimum_size = Vector2(140, 34)
 	settings.pressed.connect(_show_settings)
-	_player_box.add_child(settings)
+	account_row.add_child(settings)
 	_account_btn = settings
 	var invite := Button.new()
 	invite.text = "Invite friends"
-	invite.flat = true
-	invite.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	invite.custom_minimum_size = Vector2(140, 34)
 	invite.pressed.connect(_show_invite)
-	_player_box.add_child(invite)
+	account_row.add_child(invite)
 	_invite_btn = invite
+	_player_box.add_child(account_row)
 
 
 # ------------------------------------------------------------- user server
@@ -621,7 +663,7 @@ func connect_user_server() -> void:
 		_reg_title.text = "Create account"
 		_reg_create_btn.text = "Create"
 	_set_login_enabled(false)
-	_start_box.visible = true
+	_start_box.visible = false
 	_login_box.visible = false
 	_register_box.visible = false
 	_forgot_box.visible = false
@@ -630,6 +672,7 @@ func connect_user_server() -> void:
 	_invite_box.visible = false
 	_invite_pending = false
 	_player_box.visible = false
+	_show_start()
 	uc = UserClient.new()
 	uc.name = "UserClient"
 	add_child(uc)
@@ -656,10 +699,12 @@ func connect_user_server() -> void:
 
 func _set_login_enabled(on: bool) -> void:
 	_login_btn.disabled = not on
-	if _register_btn:  # null while _build_login runs (the start box is built after it)
+	if _register_btn:
 		_register_btn.disabled = not on
 	if _guest_btn:
 		_guest_btn.disabled = not on
+	if _continue_btn:  # null while _build_login runs (the continue box is built after it)
+		_continue_btn.disabled = not on
 	if _reg_create_btn:  # null while _build_login runs (built after it)
 		_reg_create_btn.disabled = not on
 	if _fp_btn:
@@ -683,7 +728,7 @@ func _try_login() -> void:
 	if pw.length() < 1:
 		_status.text = "Please enter a password."
 		return
-	Config.set_setting("login", "username", name_t if _remember.button_pressed else "")
+	_apply_remember(name_t)
 	_set_login_enabled(false)
 	_status.text = "Logging in..."
 	uc.send_login_user(name_t, pw)
@@ -770,6 +815,7 @@ func _show_upgrade() -> void:
 	_reg_pass2.text = ""
 	_reg_email.text = ""
 	_reg_invite.text = _invite_code()
+	_update_reg_invite_row()
 	_player_box.visible = false
 	_register_box.visible = true
 	_status.text = _guest_msg("GUEST_UPGRADE_INFO")
@@ -788,7 +834,7 @@ func _end_upgrade() -> void:
 	_status.text = _guest_msg("GUEST_NOTICE") if uc and uc.is_guest else ""
 
 
-## A guest account gets "Save account" instead of "Account settings".
+## A guest account gets "Save account" instead of "Settings" and "Invite friends".
 func _update_account_btn() -> void:
 	var guest: bool = uc != null and uc.is_guest
 	_account_btn.visible = not guest
@@ -803,30 +849,105 @@ func _show_register() -> void:
 	_reg_pass.text = ""
 	_reg_pass2.text = ""
 	_reg_invite.text = _invite_code()
+	_update_reg_invite_row()
 	_start_box.visible = false
 	_login_box.visible = false
 	_register_box.visible = true
-	_status.text = "Choose a username and password. The e-mail is optional."
+	_status.text = "Choose a username and password.\n" + _msg("REGISTER_EMAIL_HINT",
+		"E-mail is optional. It is only used to reset your password.")
 
 
-## Back to the login box from the create-account or forgot-password window,
-## keeping the username typed there.
-## The start box -- shown first, and by Back on the login and create-account boxes.
+## Create-account box: the invite code row only when there's a code (from an
+## invite link, or opened with "Have an invite code?"); otherwise just that link.
+func _update_reg_invite_row(open := false) -> void:
+	var row_visible := open or _reg_invite.text.strip_edges() != ""
+	(_reg_invite.get_parent() as Control).visible = row_visible
+	_reg_invite_link.visible = not row_visible
+	if open:
+		_reg_invite.grab_focus()
+
+
+## Text from lang.json, with English as a fallback for a device whose cached
+## shared data predates the key.
+func _msg(key: String, fallback: String, args = null) -> String:
+	var msg := GameData.tr_lang(key, args)
+	if msg == key:
+		return Types.format(fallback, args) if args != null else fallback
+	return msg
+
+
+func _saved_token() -> String:
+	return str(Config.get_setting("login", "token", ""))
+
+
+## The first box: the continue box for a remembered login (username + remember-me
+## token) or, failing that, a guest account on this device; otherwise the login box.
 func _show_start() -> void:
 	_reg_pass.text = ""
 	_reg_pass2.text = ""
-	_login_box.visible = false
 	_register_box.visible = false
 	_forgot_box.visible = false
+	var saved_name := str(Config.get_setting("login", "username", ""))
+	if saved_name != "" and _saved_token() != "":
+		_continue_mode = "login"
+		_start_text.text = _msg("START_WELCOME_BACK", "Welcome back, {0}!", [saved_name])
+		_start_other.text = _msg("START_NOT_YOU", "Not you?")
+	elif not _guest_creds().is_empty():
+		_continue_mode = "guest"
+		_start_text.text = _msg("START_GUEST_BACK", "Welcome back! Your guest game is saved on this device.")
+		_start_other.text = _msg("START_SIGN_IN_OTHER", "Sign in or create an account")
+	else:
+		_show_sign_in()
+		return
+	_login_box.visible = false
 	_start_box.visible = true
 	_status.text = ""
 
 
-## Start box -> Sign in: the login box.
+## The login box: from the continue box's link, Back on the create-account and
+## forgot-password boxes, or first on a new device.
 func _show_sign_in() -> void:
+	_continue_mode = ""
 	_start_box.visible = false
+	_register_box.visible = false
+	_forgot_box.visible = false
 	_login_box.visible = true
 	_status.text = ""
+
+
+## Continue: log in with the remember-me token, or play the guest account.
+func _try_continue() -> void:
+	if not _ready_for_login or _continue_mode == "":
+		return
+	if _continue_mode == "guest":
+		_try_guest()
+		return
+	_want_token = false  # the token Continue uses stays valid
+	_set_login_enabled(false)
+	_status.text = "Logging in..."
+	uc.send_login_token(str(Config.get_setting("login", "username", "")), _saved_token())
+
+
+## "Not you?" forgets the remembered login on this device; "Sign in or create an
+## account" (guest) just opens the login box, where Play guest still continues it.
+func _leave_continue() -> void:
+	if _continue_mode == "login":
+		Config.set_setting("login", "token", "")
+		Config.set_setting("login", "username", "")
+		_user.text = ""
+		_pass.text = ""
+	_show_sign_in()
+
+
+## "Remember me" on the login box (unticked unless the player ticks it): keep the
+## username and ask for a remember-me token once logged in (_on_players);
+## unticked forgets both.
+func _apply_remember(name_t: String) -> void:
+	var on := _remember.button_pressed
+	Config.set_setting("login", "username", name_t if on else "")
+	if not on:
+		Config.set_setting("login", "token", "")
+	_want_token = on
 
 
 func _show_login() -> void:
@@ -834,10 +955,10 @@ func _show_login() -> void:
 		_end_upgrade()
 		return
 	if _register_box.visible:
-		# Opened from the start box's Create account.
+		# Opened from the login box's Create account.
 		if _reg_user.text.strip_edges() != "":
 			_user.text = _reg_user.text.strip_edges()
-		_show_start()
+		_show_sign_in()
 		return
 	if _register_box.visible and _reg_user.text.strip_edges() != "":
 		_user.text = _reg_user.text.strip_edges()
@@ -1116,7 +1237,9 @@ func _try_register() -> void:
 		_status.text = "Saving account..."
 		uc.send_upgrade_guest(name_t, pw, email, invite)
 		return
-	Config.set_setting("login", "username", name_t if _remember.button_pressed else "")
+	# A new account never gets a remember-me token -- this box has no "Remember
+	# me"; the player can tick it on their next login.
+	_want_token = false
 	_set_login_enabled(false)
 	_status.text = "Creating account..."
 	uc.send_create_user(name_t, pw, email, invite)
@@ -1132,6 +1255,7 @@ static func _valid_email(email: String) -> bool:
 
 func _on_worlds(worlds: Array) -> void:
 	_world_select.clear()
+	_world_row.visible = worlds.size() > 1  # nothing to choose with one world
 	for w in worlds:
 		_world_select.add_item("%s  %d/%d" % [w.name, w.count, w.max], w.index)
 
@@ -1151,6 +1275,10 @@ func _on_players(players: Array) -> void:
 	# sent with it (Create account) or isn't needed. Guests keep it for Save account.
 	if not uc.is_guest and _invite_code() != "":
 		Config.set_setting("login", "invite_code", "")
+	_continue_mode = ""
+	if not uc.is_guest and _want_token:
+		_want_token = false
+		uc.send_make_login_token()
 	_player_list.clear()
 	for p in players:
 		_player_list.add_item("%s   Lv %d" % [p.name, p.level])
@@ -1158,7 +1286,15 @@ func _on_players(players: Array) -> void:
 		_status.text = "Create your first character."
 		_new_name.grab_focus()
 	else:
-		_player_list.select(players.size() - 1)
+		# The character last played on this device (saved by _play / _create),
+		# else the newest.
+		var last := str(Config.get_setting("last_player", Game.username, ""))
+		var sel := players.size() - 1
+		for i in range(players.size()):
+			if str(players[i].name) == last:
+				sel = i
+				break
+		_player_list.select(sel)
 		_status.text = "Choose a character."
 		_play_btn.grab_focus()
 	if uc.is_guest:
@@ -1178,6 +1314,7 @@ func _play() -> void:
 		return
 	_play_btn.disabled = true
 	_status.text = "Loading character..."
+	Config.set_setting("last_player", Game.username, str(uc.players[sel[0]].name))
 	uc.send_login_player(_world_index(), uc.players[sel[0]].index)
 
 
@@ -1207,11 +1344,26 @@ func _create() -> void:
 		return
 	_create_btn.disabled = true
 	_status.text = "Creating character..."
+	Config.set_setting("last_player", Game.username, n)
 	uc.send_create_player(_world_index(), n)
 
 
 func _on_info(code: String) -> void:
 	_set_login_enabled(_ready_for_login)
+	if code == "logintoken":
+		# "Remember me": Continue logs in with this next time.
+		Config.set_setting("login", "token", uc.login_token)
+		return
+	# Continue logs in like the login box does; any answer here (rather than the
+	# character list) means it didn't work -- carry on from the login box. A
+	# refused remember-me token is forgotten.
+	if _continue_mode != "":
+		if code == "invalidtoken":
+			Config.set_setting("login", "token", "")
+		_show_sign_in()
+	if code == "invalidtoken":
+		_status.text = _msg("LOGIN_AGAIN", "Please log in again.")
+		return
 	if _guest_pending:
 		_guest_pending = false
 		# A new guest's made-up name was taken (astronomically unlikely): try another.
@@ -1261,6 +1413,9 @@ func _on_info(code: String) -> void:
 		msg = _settings_answered(GameData.tr_lang("EMAIL_UPDATED" if uc.email != "" else "EMAIL_REMOVED"))
 	if code == "passwordChanged":
 		_clear_password_fields()
+		# The server logged out every remembered device -- remember this one again.
+		if _saved_token() != "":
+			uc.send_make_login_token()
 		msg = _settings_answered(msg)
 	if code in ["emailfail", "passwordfail"] or (code == "invalidemail" and _settings_box.visible):
 		msg = _settings_answered(msg)
@@ -1280,6 +1435,7 @@ func _on_info(code: String) -> void:
 			_user.text = ""
 			_pass.text = ""
 			Config.set_setting("login", "username", "")
+			Config.set_setting("login", "token", "")
 		msg += "\nPress Connect to continue."
 	if code == "passwordreset":
 		# Same answer whether or not anything matched -- back to the login box

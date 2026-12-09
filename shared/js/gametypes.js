@@ -106,6 +106,15 @@ const Types = {
         // CU_CREATE_USER and CU_UPGRADE_GUEST take the invite code as an optional
         // 4th field (see userserver/js/invites.js).
         CU_SEND_INVITE: 12,
+        // [username, token] from the clients' CONTINUE button: logs in with a remember-me
+        // token instead of the password (userserver/js/user.js handleLoginToken). Answered
+        // like a login, or 'invalidtoken' (expired, revoked or unknown - log in again).
+        CU_LOGIN_TOKEN: 13,
+        // [] once logged in to a non-guest account with "Remember" ticked: asks for a
+        // remember-me token (user.js handleMakeLoginToken). Answered 'logintoken' [token].
+        // Tokens last 60 days from their last use and are revoked when the password
+        // changes or is reset.
+        CU_MAKE_LOGIN_TOKEN: 14,
 
         UC_WORLD_READY: 101,
         UC_WORLDS: 102,

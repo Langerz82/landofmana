@@ -425,8 +425,9 @@ export function installAppUI(proto) {
             this.jqForgotWindow.hide();
             this.jqSettingsWindow.hide();
             this.jqInviteWindow.hide();
-            // Logged in from the start window's PLAY GUEST.
+            // Logged in from the continue window's CONTINUE.
             this.jqStartWindow.hide();
+            this.continueMode = null;
         } else {
             this.jqSettingsButton.hide();
             this.jqInviteButton.hide();
@@ -444,7 +445,8 @@ export function installAppUI(proto) {
         this.jqRegisterPassword.val('');
         this.jqRegisterPassword2.val('');
         this.jqRegisterInvite.val(this.inviteCode || '');
-        this.jqRegisterInfo.text('');
+        this.updateRegisterInviteRow();
+        this.jqRegisterInfo.text(lang.data['REGISTER_EMAIL_HINT']);
         this.jqUserWindow.hide();
         this.jqStartWindow.hide();
         this.jqRegisterWindow.show();
@@ -584,11 +586,30 @@ export function installAppUI(proto) {
 
     /** Back to the login window, keeping the username typed on the create-account window. */
     /**
-     * The start window (#start_window): PLAY GUEST, SIGN IN and CREATE ACCOUNT. Shown
-     * first, and by BACK on the sign-in and create-account windows.
+     * The first window, once this device's saved login and guest account are known
+     * (app.js constructor): the continue window for a remembered login (CONTINUE logs
+     * in with its remember-me token) or, failing that, a guest account (CONTINUE plays
+     * it); otherwise the login window.
      */
-    proto.showStartWindow = function () {
+    proto.chooseStartWindow = function () {
+        if (this.loggedIn) return;
+        if (this.savedLogin) this.showContinueWindow('login');
+        else if (this.guestCreds) this.showContinueWindow('guest');
+        else this.showLoginWindow();
+    };
+
+    /** The continue window (#start_window) for mode 'login' or 'guest'. */
+    proto.showContinueWindow = function (mode) {
         this.clearValidationErrors();
+        this.continueMode = mode;
+        if (mode === 'login') {
+            this.jqStartText.text(lang.data['START_WELCOME_BACK'].format([this.savedLogin.name]));
+            this.jqStartOther.text(lang.data['START_NOT_YOU']);
+        } else {
+            this.jqStartText.text(lang.data['START_GUEST_BACK']);
+            this.jqStartOther.text(lang.data['START_SIGN_IN_OTHER']);
+        }
+        this.jqStartContinue.toggleClass('loading', !this.userReady);
         this.jqUserWindow.hide();
         this.jqRegisterWindow.hide();
         this.jqForgotWindow.hide();
@@ -597,12 +618,53 @@ export function installAppUI(proto) {
         this.jqStartWindow.focus();
     };
 
-    /** SIGN IN on the start window: the login window (#user_window). */
-    proto.showSignInWindow = function () {
+    /**
+     * The login window (#user_window): shown first on a new device, from the continue
+     * window's link, and by BACK on the create-account and forgot-password windows.
+     */
+    proto.showLoginWindow = function () {
         this.clearValidationErrors();
+        this.continueMode = null;
         this.jqStartWindow.hide();
+        this.jqRegisterWindow.hide();
+        this.jqForgotWindow.hide();
         this.jqUserWindow.show();
+        this.jqAboutButton.show();
         (this.jqUsernameInput.val() ? this.jqUserPasswordInput : this.jqUsernameInput).focus();
+    };
+
+    /**
+     * "Not you?" (remembered login): forgets it on this device and opens an empty login
+     * window. "Sign in or create an account" (guest): just opens the login window - its
+     * button still says CONTINUE GUEST.
+     */
+    proto.leaveContinueWindow = function () {
+        if (this.jqStartContinue.hasClass('loading') && this.userReady) return; // in flight
+        if (this.continueMode === 'login') {
+            this.forgetSavedLogin(true);
+            this.jqUsernameInput.val('');
+            this.jqUserPasswordInput.val('');
+        }
+        this.showLoginWindow();
+    };
+
+    /**
+     * Create-account window: the invite code row only when there's a code (from an
+     * invite link, or opened with "Have an invite code?"); otherwise just that link.
+     */
+    proto.updateRegisterInviteRow = function (open) {
+        const show = !!open || !!this.jqRegisterInvite.val();
+        this.jqRegisterInvite.toggle(show);
+        this.jqLblRegisterInvite.toggle(show);
+        this.jqRegisterInviteLink.toggle(!show);
+        if (open) this.jqRegisterInvite.focus();
+    };
+
+    /** Forgets this device's remember-me token, and the username too if withName. */
+    proto.forgetSavedLogin = function (withName) {
+        this.savedLogin = null;
+        localforage.removeItem('login_token');
+        if (withName) localforage.removeItem('user_name');
     };
 
     /**
@@ -621,6 +683,7 @@ export function installAppUI(proto) {
         this.jqRegisterPassword2.val('');
         this.jqRegisterEmail.val('');
         this.jqRegisterInvite.val(this.inviteCode || '');
+        this.updateRegisterInviteRow();
         this.jqRegisterInfo.text(lang.data['GUEST_UPGRADE_INFO']);
         this.jqPlayerWindow.hide();
         this.jqSettingsButton.hide();
@@ -795,8 +858,8 @@ export function installAppUI(proto) {
         if (this.jqRegisterName.val()) this.jqUsernameInput.val(this.jqRegisterName.val());
         this.jqRegisterPassword.val('');
         this.jqRegisterPassword2.val('');
-        // Opened from the start window's CREATE ACCOUNT - back there.
-        this.showStartWindow();
+        // Opened from the login window's "Create account" - back there.
+        this.showLoginWindow();
     };
 
     proto.resizeUi = function () {
@@ -816,5 +879,6 @@ export function installAppUI(proto) {
         app.jqUserLoad.removeClass('loading');
         app.jqLoginInfo.text('Connected.');
         app.jqStartInfo.text('');
+        app.jqStartContinue.removeClass('loading');
     };
 }

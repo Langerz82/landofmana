@@ -763,6 +763,13 @@ class DatabaseLogic {
     // public methods), and keeping a single seam here if any of these ever
     // need real business logic later, the way savePlayerInfo()/
     // loadPlayerInfo() above already do.
+    // Remember-me tokens (user.js handleLoginToken / handleMakeLoginToken):
+    // logs out every device that remembered this account. Called when the
+    // password is changed or reset, not when it's only re-hashed.
+    revokeLoginTokens(username) {
+        this.dbh.revokeLoginTokens(username);
+    }
+
     savePassword(username, hash, salt) {
         this.dbh.savePassword(username, hash, salt);
     }

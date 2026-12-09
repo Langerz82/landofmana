@@ -420,6 +420,12 @@ class FormatChecker {
             // Optional invite code ('' = none) -- the code the guest arrived with.
             stringField(0, inviteCodeLenMax).optional()
         ]);
+        // [username, remember-me token] -- 64 hex chars (user.js handleLoginToken).
+        this.formats[Types.UserMessages.CU_LOGIN_TOKEN] = tupleField([
+            stringField(usernameLenMin, usernameLenMax),
+            stringField(64, 64)
+        ]);
+        this.formats[Types.UserMessages.CU_MAKE_LOGIN_TOKEN] = tupleField([]);
         // [friend's e-mail] ('' = just make an invite link). Only accepted once
         // logged in (user.js handleSendInvite), which checks the e-mail's format.
         this.formats[Types.UserMessages.CU_SEND_INVITE] = tupleField([

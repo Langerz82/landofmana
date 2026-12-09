@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-/* global require, module, log, DBLogic, MainConfig */
+/* global require, module, log, DBLogic, DBH, MainConfig */
 
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
@@ -208,6 +208,12 @@ const isDebug = () => !!(global.MainConfig && global.MainConfig.debug);
 // documented reasonable-default cost factor as of this writing.
 const BCRYPT_SALT_ROUNDS = 10;
 
+// Remember-me tokens (handleMakeLoginToken / handleLoginToken): 32 random
+// bytes as hex, valid for LOGIN_TOKEN_TTL from their last use.
+const LOGIN_TOKEN_TTL = 60 * 24 * 60 * 60; // seconds
+const LOGIN_TOKEN_RE = /^[0-9a-f]{64}$/;
+const tokenHash = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
 class PlayerSummary {
     constructor(index, db_player) {
         this.index = index;
@@ -327,6 +333,9 @@ class User {
                 case Types.UserMessages.CU_CREATE_GUEST:
                     self.handleCreateGuest(message);
                     return;
+                case Types.UserMessages.CU_LOGIN_TOKEN:
+                    self.handleLoginToken(message);
+                    return;
             }
 
             if (!self.loadedUser) {
@@ -355,6 +364,9 @@ class User {
                     return;
                 case Types.UserMessages.CU_SEND_INVITE:
                     self.handleSendInvite(message);
+                    return;
+                case Types.UserMessages.CU_MAKE_LOGIN_TOKEN:
+                    self.handleMakeLoginToken();
                     return;
             }
 
@@ -732,6 +744,60 @@ class User {
         }
     }
 
+    // CONTINUE on the clients' start screen: [username, token], a remember-me
+    // token from handleMakeLoginToken instead of the password. Same checks as
+    // handleLoginUser; a token that's unknown, expired, revoked or for another
+    // account is answered 'invalidtoken' (and counts as a failed login), and
+    // the client falls back to the login form.
+    handleLoginToken(message) {
+        if (this.loadedUser || this.hasLoggedIn) return;
+        const name = Utils.sanitize(message[0]).substr(0, 16).trim().toLowerCase();
+        const token = String(message[1]);
+        if (!Utils.checkInputName(name) || !LOGIN_TOKEN_RE.test(token)) {
+            this.connection.send([Types.UserMessages.UC_ERROR, 'invalidtoken']);
+            return;
+        }
+        this.name = name;
+        if (users.has(this.name)) {
+            this.connection.send([Types.UserMessages.UC_ERROR, 'loggedin']);
+            this.connection.close('user logged in.');
+            return;
+        }
+        if (isLoginBlocked(loginKey(this))) {
+            this.connection.send([Types.UserMessages.UC_ERROR, 'invalidlogin', 0]);
+            this.connection.close('Too many failed logins: ' + this.name);
+            return;
+        }
+        DBH.useLoginToken(name, tokenHash(token), LOGIN_TOKEN_TTL, (ok) => {
+            if (!ok) {
+                recordLoginFailure(loginKey(this));
+                console.info('Token login refused: ' + name);
+                this.connection.send([Types.UserMessages.UC_ERROR, 'invalidtoken']);
+                return;
+            }
+            // checkUser() skips the password check for this connection (it
+            // still applies bans and the already-logged-in checks).
+            this.tokenVerified = true;
+            this.hash = '';
+            this.legacyHashes = null;
+            this.loggedInDate = Date.now();
+            console.info('Token login: ' + name);
+            DBLogic.loadUser(this);
+        });
+    }
+
+    // "Remember" ticked on a login or new account (non-guest accounts only --
+    // guests are remembered by their device-made password): makes a
+    // remember-me token. Answered 'logintoken' [token]; nothing if it fails.
+    handleMakeLoginToken() {
+        if (this.isGuest || !this.name || this.madeLoginToken) return;
+        this.madeLoginToken = true; // one per connection
+        const token = crypto.randomBytes(32).toString('hex');
+        DBH.saveLoginToken(this.name, tokenHash(token), LOGIN_TOKEN_TTL, (ok) => {
+            if (ok) this.connection.send([Types.UserMessages.UC_ERROR, 'logintoken', token]);
+        });
+    }
+
     // Change-password window (both clients, on the character-select screen):
     // [newHash], the new password wrapped like a login's. Only reaches here once this
     // connection has logged in (see the listener: it's dispatched after the
@@ -756,6 +822,8 @@ class User {
                 return;
             }
             DBLogic.savePassword(this.name, bcryptHash, '');
+            DBLogic.revokeLoginTokens(this.name); // remembered devices must log in again
+            this.madeLoginToken = false; // this device may ask for a new one
             console.info('Password changed: ' + this.name);
             this.connection.send([
                 Types.UserMessages.UC_ERROR,
@@ -873,6 +941,7 @@ class User {
                         if (!ok) return; // keep the old password
                         resetByName.set(name, Date.now());
                         DBLogic.savePassword(name, bcryptHash, '');
+                        DBLogic.revokeLoginTokens(name);
                         loginFailures.delete(loginKey({ connection: this.connection, name }));
                         console.info('Forgot password: temporary password sent for ' + name);
                     }
@@ -1076,6 +1145,12 @@ class User {
         //  3. a legacy hash that matches proves the password: it's re-saved
         //     for the new name and legacy_name is cleared. No match counts as
         //     a wrong password, as usual.
+        // Logged in with a remember-me token (handleLoginToken already checked it).
+        if (this.tokenVerified) {
+            finishCheck(true);
+            return;
+        }
+
         if (decrypt !== null && db_user.legacy_name) {
             const candidates = legacyNameCandidates(db_user.legacy_name);
             const clearLegacy = () => DBLogic.clearUserFields(this.name, ['legacy_name']);

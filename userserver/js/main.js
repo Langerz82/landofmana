@@ -579,6 +579,7 @@ function changePassword(args) {
             return;
         }
         DBLogic.savePassword(username, hash, '');
+        DBLogic.revokeLoginTokens(username);
     });
 }
 

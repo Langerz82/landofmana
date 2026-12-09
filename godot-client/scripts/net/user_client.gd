@@ -49,6 +49,8 @@ var invite_reward_gems := 1000
 ## The last "invitesent" answer: {code, link, left, mailed}; or the minutes to
 ## wait after "invitelimit" ({minutes}).
 var invite_result := {}
+## The remember-me token from the last "logintoken" answer.
+var login_token := ""
 var worlds: Array = []
 ## The last login's typed name and password, kept only to answer 'legacyname'
 ## (an account renamed by the server's name cleanup -- see _on_error).
@@ -127,6 +129,20 @@ func send_upgrade_guest(username: String, password: String, new_email := "", inv
 	send([Types.UserMessages.CU_UPGRADE_GUEST, uname,
 		CryptoJSCompat.make_login_hash(uname, password, Game.hash_challenge),
 		new_email.strip_edges(), invite_code])
+
+
+## Continue on the start screen: log in with the remember-me token saved on
+## this device instead of the password. Answered like a login, or
+## "invalidtoken" (expired, or the password was changed).
+func send_login_token(username: String, token: String) -> void:
+	Game.username = username.to_lower()
+	send([Types.UserMessages.CU_LOGIN_TOKEN, Game.username, token])
+
+
+## Once logged in with "Remember me" ticked: asks for a remember-me token.
+## Answered "logintoken" (login_token is then set).
+func send_make_login_token() -> void:
+	send([Types.UserMessages.CU_MAKE_LOGIN_TOKEN])
 
 
 ## Invite window, once logged in to a non-guest account: the friend's e-mail
@@ -293,6 +309,8 @@ func _on_error(data: Array) -> void:
 	if code == "invitesent" and data.size() > 4:
 		invite_result = {"code": str(data[1]), "link": str(data[2]),
 			"left": Types.to_int(data[3]), "mailed": Types.to_int(data[4]) == 1}
+	if code == "logintoken":
+		login_token = str(data[1]) if data.size() > 1 else ""
 	if code == "invitelimit":
 		invite_result = {"minutes": Types.to_int(data[1]) if data.size() > 1 else 60}
 	# The account was renamed by the server's name cleanup and its password was
@@ -310,7 +328,8 @@ func _on_error(data: Array) -> void:
 		"loggedin", "invalidusername", "invalidname", "ban", "passwordChanged", "timeout", \
 		"invalidemail", "passwordfail", "passwordreset", "resetwait", "mailunavailable", \
 		"emailupdated", "emailfail", \
-		"invitesent", "invitelimit", "inviteguest", "inviteself", "invitefail":
+		"invitesent", "invitelimit", "inviteguest", "inviteself", "invitefail", \
+		"invalidtoken", "logintoken":
 			info.emit(code)
 		_:
 			error.emit(GameData.tr_lang(code))
