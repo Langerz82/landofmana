@@ -83,6 +83,7 @@ var _guest_creating := false  # ... and it's creating a new guest account
 var _upgrading := false
 var _reg_title: Label
 var _account_btn: Button      # "Account settings" (hidden for a guest account)
+var _invite_btn: Button       # "Invite friends" (hidden for a guest account)
 var _save_btn: Button         # "Save account" on the character list (guest accounts)
 var _connect_btn: Button
 var _status: Label
@@ -98,7 +99,21 @@ var _reg_user: LineEdit
 var _reg_pass: LineEdit
 var _reg_pass2: LineEdit
 var _reg_email: LineEdit
+## Optional invite code -- from an invite link (web build: ?invite=) or typed;
+## kept in the settings file's [login] invite_code until it's used (_invite_code).
+var _reg_invite: LineEdit
 var _reg_create_btn: Button
+## Invite window, once logged in to a non-guest account: opened by "Invite
+## friends" on the character list. Friend's e-mail (optional) and Send, then the
+## invite link to copy (see _show_invite / _try_send_invite / _invite_answered).
+var _invite_box: VBoxContainer
+var _inv_text: Label
+var _inv_email: LineEdit
+var _inv_send_btn: Button
+var _inv_link_row: HBoxContainer
+var _inv_link: LineEdit
+var _inv_more: Label
+var _invite_pending := false
 ## Forgot-password window: opened by "Forgot password?" on the login box (see
 ## _show_forgot / _try_forgot). Username + e-mail; the user server e-mails a
 ## temporary password if they match an account.
@@ -180,6 +195,10 @@ func _ready() -> void:
 	_delete_box.add_theme_constant_override("separation", 6)
 	_delete_box.visible = false
 	v.add_child(_delete_box)
+	_invite_box = VBoxContainer.new()
+	_invite_box.add_theme_constant_override("separation", 6)
+	_invite_box.visible = false
+	v.add_child(_invite_box)
 	_player_box = VBoxContainer.new()
 	_player_box.add_theme_constant_override("separation", 6)
 	_player_box.visible = false
@@ -203,7 +222,9 @@ func _ready() -> void:
 	_build_forgot()
 	_build_settings()
 	_build_delete()
+	_build_invite()
 	_build_players()
+	_read_invite_from_url()
 	var version := Label.new()
 	version.text = "Godot client %s  -  protocol v%d" % [ProjectSettings.get_setting("application/config/version", "0"), Config.get_version()]
 	version.add_theme_font_size_override("font_size", 10)
@@ -370,7 +391,10 @@ func _build_register() -> void:
 	_reg_email.max_length = 254
 	_reg_email.placeholder_text = "optional"
 	_reg_email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
-	for e: LineEdit in [_reg_user, _reg_pass, _reg_pass2, _reg_email]:
+	_reg_invite = _field(_register_box, "Invite code")
+	_reg_invite.max_length = 20
+	_reg_invite.placeholder_text = "optional"
+	for e: LineEdit in [_reg_user, _reg_pass, _reg_pass2, _reg_email, _reg_invite]:
 		e.text_submitted.connect(func(_t): _try_register())
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -486,6 +510,46 @@ func _build_delete() -> void:
 	_button_row(_delete_box, [_make_button("Back", _show_settings), _del_btn])
 
 
+func _build_invite() -> void:
+	_title(_invite_box, "Invite friends")
+	_inv_text = Label.new()
+	_inv_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_inv_text.custom_minimum_size = Vector2(400, 0)
+	_inv_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_invite_box.add_child(_inv_text)
+	_inv_email = _field(_invite_box, "Friend's e-mail", false, 130.0)
+	_inv_email.max_length = 254
+	_inv_email.placeholder_text = "optional"
+	_inv_email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
+	_inv_email.text_submitted.connect(func(_t): _try_send_invite())
+	_inv_send_btn = _make_button("Send", _try_send_invite)
+	_inv_send_btn.custom_minimum_size = Vector2(140, 34)
+	_inv_send_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_invite_box.add_child(_inv_send_btn)
+	# The invite link, once made: read-only, selected on click, plus Copy.
+	_inv_link_row = HBoxContainer.new()
+	_inv_link_row.add_theme_constant_override("separation", 6)
+	_inv_link_row.visible = false
+	_inv_link = LineEdit.new()
+	_inv_link.editable = false
+	_inv_link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inv_link.focus_entered.connect(func(): _inv_link.select_all())
+	_inv_link_row.add_child(_inv_link)
+	var copy := _make_button("Copy", func():
+		DisplayServer.clipboard_set(_inv_link.text)
+		_inv_more.text = GameData.tr_lang("INVITE_COPIED"))
+	copy.custom_minimum_size = Vector2(80, 34)
+	_inv_link_row.add_child(copy)
+	_invite_box.add_child(_inv_link_row)
+	_inv_more = Label.new()
+	_inv_more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_inv_more.custom_minimum_size = Vector2(400, 0)
+	_inv_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_invite_box.add_child(_inv_more)
+	_invite_box.add_child(HSeparator.new())
+	_button_row(_invite_box, [_make_button("Back", _show_players)])
+
+
 func _build_players() -> void:
 	var wl := HBoxContainer.new()
 	var l := Label.new()
@@ -534,6 +598,13 @@ func _build_players() -> void:
 	settings.pressed.connect(_show_settings)
 	_player_box.add_child(settings)
 	_account_btn = settings
+	var invite := Button.new()
+	invite.text = "Invite friends"
+	invite.flat = true
+	invite.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	invite.pressed.connect(_show_invite)
+	_player_box.add_child(invite)
+	_invite_btn = invite
 
 
 # ------------------------------------------------------------- user server
@@ -556,6 +627,8 @@ func connect_user_server() -> void:
 	_forgot_box.visible = false
 	_settings_box.visible = false
 	_delete_box.visible = false
+	_invite_box.visible = false
+	_invite_pending = false
 	_player_box.visible = false
 	uc = UserClient.new()
 	uc.name = "UserClient"
@@ -595,6 +668,8 @@ func _set_login_enabled(on: bool) -> void:
 		_update_settings_save_btn(on)
 	if _del_btn:
 		_del_btn.disabled = not on
+	if _inv_send_btn:
+		_inv_send_btn.disabled = not on or _invite_pending
 
 
 func _try_login() -> void:
@@ -694,6 +769,7 @@ func _show_upgrade() -> void:
 	_reg_pass.text = ""
 	_reg_pass2.text = ""
 	_reg_email.text = ""
+	_reg_invite.text = _invite_code()
 	_player_box.visible = false
 	_register_box.visible = true
 	_status.text = _guest_msg("GUEST_UPGRADE_INFO")
@@ -716,6 +792,7 @@ func _end_upgrade() -> void:
 func _update_account_btn() -> void:
 	var guest: bool = uc != null and uc.is_guest
 	_account_btn.visible = not guest
+	_invite_btn.visible = not guest  # Save account first (user server "inviteguest")
 	_save_btn.visible = guest
 
 
@@ -725,6 +802,7 @@ func _show_register() -> void:
 	_reg_user.text = _user.text.strip_edges()
 	_reg_pass.text = ""
 	_reg_pass2.text = ""
+	_reg_invite.text = _invite_code()
 	_start_box.visible = false
 	_login_box.visible = false
 	_register_box.visible = true
@@ -818,12 +896,99 @@ func _show_settings() -> void:
 	_status.text = "Account: %s" % Game.username
 
 
-## Back to the character list from the settings window.
+## Back to the character list from the settings or invite window.
 func _show_players() -> void:
 	_clear_password_fields()
 	_settings_box.visible = false
+	_invite_box.visible = false
 	_player_box.visible = true
 	_status.text = ""
+
+
+## Invite code kept on this device (from an invite link, or "" if none).
+func _invite_code() -> String:
+	return str(Config.get_setting("login", "invite_code", ""))
+
+
+## Web build opened from an invite link (?invite=CODE): keep the code so it's
+## still there for Create account -- or Save account after playing as a guest.
+func _read_invite_from_url() -> void:
+	if not OS.has_feature("web"):
+		return
+	var raw = JavaScriptBridge.eval(
+		"(new URLSearchParams(window.location.search)).get('invite') || ''", true)
+	var code := _clean_invite_code(str(raw) if raw != null else "")
+	if code != "":
+		Config.set_setting("login", "invite_code", code)
+
+
+## Letters and digits only, upper case (the user server checks the rest).
+static func _clean_invite_code(raw: String) -> String:
+	var out := ""
+	for ch in raw.to_upper():
+		if (ch >= "A" and ch <= "Z") or (ch >= "0" and ch <= "9"):
+			out += ch
+	return out.substr(0, 20)
+
+
+## Character list -> "Invite friends" (non-guest accounts).
+func _show_invite() -> void:
+	if uc == null or uc.is_guest:
+		return
+	_inv_text.text = GameData.tr_lang("INVITE_INFO", [str(uc.invite_reward_gems)])
+	_inv_email.text = ""
+	_inv_link.text = ""
+	_inv_link_row.visible = false
+	_inv_more.text = ""
+	_inv_send_btn.disabled = _invite_pending or not _ready_for_login
+	_player_box.visible = false
+	_invite_box.visible = true
+	_status.text = ""
+
+
+func _try_send_invite() -> void:
+	if not _ready_for_login or _invite_pending or uc == null or uc.is_guest:
+		return
+	var email := _inv_email.text.strip_edges()
+	if email != "" and not _valid_email(email):
+		_status.text = GameData.tr_lang("EMAIL_INVALID")
+		return
+	_invite_pending = true
+	_inv_send_btn.disabled = true
+	_status.text = "Sending..."
+	uc.send_invite(email)
+
+
+## The user server's answer to Send (see UserClient.send_invite).
+func _invite_answered(code: String) -> void:
+	_invite_pending = false
+	_inv_send_btn.disabled = not _ready_for_login
+	_status.text = ""
+	if code == "invitesent":
+		var r: Dictionary = uc.invite_result
+		var key := "INVITE_SENT_LINK"
+		if _inv_email.text.strip_edges() != "":
+			key = "INVITE_SENT_MAIL" if r.get("mailed", false) else "INVITE_MAIL_FAILED"
+		_status.text = GameData.tr_lang(key)
+		_inv_link.text = str(r.get("link", ""))
+		_inv_link_row.visible = true
+		_inv_more.text = GameData.tr_lang("INVITE_CODE", [str(r.get("code", ""))]) + "\n" \
+			+ GameData.tr_lang("INVITE_LEFT", [str(r.get("left", 0))])
+		_inv_email.text = ""
+		return
+	_inv_link_row.visible = false
+	_inv_more.text = ""
+	match code:
+		"invitelimit":
+			_status.text = GameData.tr_lang("INVITE_LIMIT", [str(uc.invite_result.get("minutes", 60))])
+		"inviteself":
+			_status.text = GameData.tr_lang("INVITE_SELF")
+		"invalidemail":
+			_status.text = GameData.tr_lang("EMAIL_INVALID")
+		"inviteguest":
+			_status.text = GameData.tr_lang("INVITE_GUEST")
+		_:
+			_status.text = GameData.tr_lang("INVITE_FAILED")
 
 
 ## Opens the delete-account window from the settings window.
@@ -927,6 +1092,7 @@ func _try_register() -> void:
 	var name_t := _reg_user.text.strip_edges()
 	var pw := _reg_pass.text
 	var email := _reg_email.text.strip_edges()
+	var invite := _clean_invite_code(_reg_invite.text)
 	if name_t.length() < 2 or name_t.length() > 16:
 		_status.text = GameData.tr_lang("USERNAME_LENGTH")
 		return
@@ -948,12 +1114,12 @@ func _try_register() -> void:
 			return
 		_set_login_enabled(false)
 		_status.text = "Saving account..."
-		uc.send_upgrade_guest(name_t, pw, email)
+		uc.send_upgrade_guest(name_t, pw, email, invite)
 		return
 	Config.set_setting("login", "username", name_t if _remember.button_pressed else "")
 	_set_login_enabled(false)
 	_status.text = "Creating account..."
-	uc.send_create_user(name_t, pw, email)
+	uc.send_create_user(name_t, pw, email, invite)
 
 
 static func _valid_email(email: String) -> bool:
@@ -977,9 +1143,14 @@ func _on_players(players: Array) -> void:
 	_forgot_box.visible = false
 	_settings_box.visible = false
 	_delete_box.visible = false
+	_invite_box.visible = false
 	_player_box.visible = true
 	_upgrading = false
 	_update_account_btn()
+	# A real account is logged in on this device: an invite code from a link was
+	# sent with it (Create account) or isn't needed. Guests keep it for Save account.
+	if not uc.is_guest and _invite_code() != "":
+		Config.set_setting("login", "invite_code", "")
 	_player_list.clear()
 	for p in players:
 		_player_list.add_item("%s   Lv %d" % [p.name, p.level])
@@ -1061,10 +1232,16 @@ func _on_info(code: String) -> void:
 		Game.username = uc.upgraded_username
 		uc.is_guest = false
 		_set_guest_creds({})
+		Config.set_setting("login", "invite_code", "")  # sent with Save account
 		_user.text = uc.upgraded_username
 		Config.set_setting("login", "username", uc.upgraded_username)
 		_end_upgrade()
 		_status.text = _guest_msg("GUEST_UPGRADED", [uc.upgraded_username])
+		return
+	# Answers to the invite window's Send.
+	if code in ["invitesent", "invitelimit", "inviteguest", "inviteself", "invitefail"] \
+			or (code == "invalidemail" and _invite_box.visible):
+		_invite_answered(code)
 		return
 	_play_btn.disabled = false
 	_create_btn.disabled = false
@@ -1096,6 +1273,7 @@ func _on_info(code: String) -> void:
 		_del_confirm.text = ""
 		_delete_box.visible = false
 		_settings_box.visible = false
+		_invite_box.visible = false
 		_player_box.visible = false
 		_login_box.visible = true
 		if code == "removed_user_ok":
@@ -1121,6 +1299,8 @@ func _on_error(text: String) -> void:
 	_forgot_box.visible = false
 	_settings_box.visible = false
 	_delete_box.visible = false
+	_invite_box.visible = false
+	_invite_pending = false
 	_player_box.visible = false
 	_start_box.visible = false
 	_status.text = text + "\nCheck the server address and press Connect."

@@ -136,9 +136,15 @@ export function installUserClientCallbacks(proto) {
     // player list - shown in the settings window (app/appui.js showSettingsWindow) - and
     // whether it's a guest account (SAVE ACCOUNT instead of SETTINGS, appui.js
     // updateGuestUi).
+    // data[2]: gems for each friend who joins from an invite (invite window text).
     proto.onUserInfo = function (data) {
         app.userEmail = data[0] ? String(data[0]) : '';
         app.isGuest = Number(data[1]) === 1;
+        if (data.length > 2 && Number(data[2]) >= 0) app.inviteRewardGems = Number(data[2]);
+        // A real account is logged in on this device: an invite code from a link has
+        // been sent with it (CREATE ACCOUNT) or isn't needed. Guests keep it for SAVE
+        // ACCOUNT.
+        if (!app.isGuest && app.inviteCode) app.forgetInviteCode();
     };
 
     // One-time account notices after login (e.g. "your username has been
@@ -211,6 +217,12 @@ export function installUserClientCallbacks(proto) {
             case 'guestlimit':
             case 'guestupgraded':
             case 'upgradefail':
+            // Invite window.
+            case 'invitesent':
+            case 'invitelimit':
+            case 'inviteguest':
+            case 'inviteself':
+            case 'invitefail':
                 app.info_callback(data);
                 return;
             // FIX: removed duplicate unreachable 'timeout' case (referenced undefined `self`); merged its isTimeout logic here using `this`

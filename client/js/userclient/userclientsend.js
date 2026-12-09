@@ -36,13 +36,15 @@ export function installUserClientSend(proto) {
         this.sendMessage(msg);
     };
 
-    // 3rd field: the optional e-mail from the create-account window ('' = none).
+    // 3rd field: the optional e-mail from the create-account window ('' = none);
+    // 4th: the optional invite code ('' = none, userserver/js/invites.js).
     proto.sendCreateUser = function (user) {
         this.sendMessage([
             Types.UserMessages.CU_CREATE_USER,
             user.username,
             user.hash,
-            user.email || ''
+            user.email || '',
+            user.inviteCode || ''
         ]);
     };
 
@@ -58,13 +60,22 @@ export function installUserClientSend(proto) {
 
     // SAVE ACCOUNT window, once logged in to a guest account: the chosen username,
     // the new password's hash (made with that username) and the optional e-mail.
-    proto.sendUpgradeGuest = function (username, hash, email) {
+    // inviteCode: the invite this guest arrived with ('' = none) - the inviter is
+    // rewarded now that it's a real account.
+    proto.sendUpgradeGuest = function (username, hash, email, inviteCode) {
         this.sendMessage([
             Types.UserMessages.CU_UPGRADE_GUEST,
             username,
             hash,
-            email || ''
+            email || '',
+            inviteCode || ''
         ]);
+    };
+
+    // Invite window, once logged in (non-guest): the friend's e-mail ('' = just
+    // make a link). Answered 'invitesent' [code, link, left, mailed] etc.
+    proto.sendInvite = function (email) {
+        this.sendMessage([Types.UserMessages.CU_SEND_INVITE, email || '']);
     };
 
     // Settings window SAVE, once logged in: the new password's hash, made like a

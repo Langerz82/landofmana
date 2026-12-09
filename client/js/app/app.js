@@ -107,13 +107,19 @@ export default class App {
         this.jqRegisterPassword = $('#register_password');
         this.jqRegisterPassword2 = $('#register_password2');
         this.jqRegisterEmail = $('#register_email');
+        // Optional invite code: filled in from an invite link (?invite=, kept in
+        // this.inviteCode - see readInviteCode below) or typed. Sent with CREATE /
+        // SAVE ACCOUNT; the friend who sent it gets gems (userserver/js/invites.js).
+        this.jqRegisterInvite = $('#register_invite');
+        this.inviteCode = '';
         this.jqRegisterSubmit = $('#register_submit');
         this.jqRegisterBack = $('#register_back');
         this.registerFormFields = [
             this.jqRegisterName,
             this.jqRegisterPassword,
             this.jqRegisterPassword2,
-            this.jqRegisterEmail
+            this.jqRegisterEmail,
+            this.jqRegisterInvite
         ];
 
         // Forgot-password window (#forgot_window), opened by "Forgot password?" on the
@@ -150,6 +156,24 @@ export default class App {
         // messages from those that have arrived - see settingsSaveAnswered() in appui.js.
         this.settingsPending = 0;
         this.settingsMessages = [];
+
+        // Invite window (#invite_window), opened once logged in by the INVITE button on
+        // the character-select screen (non-guest accounts). See showInviteWindow()/
+        // hideInviteWindow()/inviteAnswered() in appui.js and trySendInvite() in
+        // appvalidation.js. inviteRewardGems comes from UC_USER_INFO.
+        this.jqInviteButton = $('#user_invite');
+        this.jqInviteWindow = $('#invite_window');
+        this.jqInviteText = $('#invite_text');
+        this.jqInviteEmail = $('#invite_email');
+        this.jqInviteSend = $('#invite_send');
+        this.jqInviteLink = $('#invite_link');
+        this.jqInviteCopy = $('#invite_copy');
+        this.jqInviteInfo = $('#inviteInfo');
+        this.jqInviteMore = $('#invite_more');
+        this.jqInviteBack = $('#invite_back');
+        this.inviteFormFields = [this.jqInviteEmail];
+        this.invitePending = false;
+        this.inviteRewardGems = 1000;
 
         // Create new character form fields
         this.jqPlayerNameInput = $('#player_name');
@@ -208,6 +232,7 @@ export default class App {
                 self.jqUserPasswordInput.val('');
             }
         });
+        this.readInviteCode();
 
         // FIX: menucolor/buttoncolor were only ever read from localforage and applied
         // inside SettingsHandler's constructor (settingshandler.js), which isn't created
@@ -429,6 +454,7 @@ export default class App {
                     }
                     self.isGuest = false;
                     self.setGuestCreds(null);
+                    self.forgetInviteCode(); // sent with the SAVE ACCOUNT request
                     localforage.setItem('user_name', String(data[1]));
                     localforage.removeItem('user_hash');
                     self.jqUsernameInput.val(String(data[1]));
@@ -662,6 +688,10 @@ export default class App {
                         );
                         break;
                     }
+                    if (self.inviteFormActive()) {
+                        self.inviteAnswered(data);
+                        break;
+                    }
                     self.addValidationError(
                         self.forgotFormActive()
                             ? self.jqForgotEmail
@@ -672,6 +702,16 @@ export default class App {
                             ? lang.data['EMAIL_REQUIRED']
                             : lang.data['EMAIL_INVALID']
                     );
+                    break;
+
+                // Answers to the invite window's SEND (userserver/js/user.js
+                // handleSendInvite) - see inviteAnswered() in appui.js.
+                case 'invitesent':
+                case 'invitelimit':
+                case 'inviteguest':
+                case 'inviteself':
+                case 'invitefail':
+                    self.inviteAnswered(data);
                     break;
 
                 case 'passwordreset':
@@ -805,6 +845,33 @@ export default class App {
         // SAVE ACCOUNT in the character-list window, for a guest account.
         this.jqPlayerSave.click(function () {
             self.showUpgradeWindow();
+        });
+        // INVITE on the character-select screen, and the invite window's buttons.
+        this.jqInviteButton.click(function () {
+            self.showInviteWindow();
+        });
+        this.jqInviteSend.click(function () {
+            self.trySendInvite();
+        });
+        this.jqInviteCopy.click(function () {
+            self.copyInviteLink();
+        });
+        this.jqInviteLink.on('focus click', function () {
+            this.select();
+        });
+        this.jqInviteBack.click(function () {
+            self.hideInviteWindow();
+        });
+        this.jqInviteWindow.keydown(function (e) {
+            if (e.which === 13) {
+                $('input').blur(); // exit keyboard on mobile
+                self.trySendInvite();
+                return false;
+            }
+            if (e.which === 27) {
+                self.hideInviteWindow();
+                return false;
+            }
         });
         this.jqStartSignin.click(function () {
             self.showSignInWindow();

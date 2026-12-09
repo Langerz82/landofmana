@@ -471,11 +471,11 @@
     display: none;
     position: absolute;
     width: 350px;
-    height: 370px;
+    height: 410px;
     top: 50%;
     left: 50%;
     margin-left: -175px;
-    margin-top: -185px;
+    margin-top: -205px;
     color: white;
     font-size: 18px;
     z-index: 5;
@@ -526,7 +526,7 @@
     top: 135px;
 }
 #register_window .validation-summary {
-    top: 175px;
+    top: 215px;
 }
 #register_back,
 #register_submit {
@@ -757,4 +757,134 @@
 #account_notice_ok {
     display: inline-block;
     margin-top: 8px;
+}
+
+/* Create-account window's invite code row (from an invite link, or typed). */
+#lbl_register_invite {
+    position: absolute;
+    width: 120px;
+    text-align: right;
+    left: 10px;
+}
+#lbl_register_invite,
+#register_invite {
+    top: 175px;
+}
+#register_invite {
+    text-transform: uppercase;
+}
+
+/* INVITE button on the character-select screen, beside SETTINGS (opens
+   #invite_window below). Hidden for guest accounts (appui.js updateGuestUi). */
+#user_invite {
+    position: absolute;
+    left: 200px;
+    bottom: 0;
+    width: 140px;
+    height: 50px;
+    line-height: 40px;
+    color: white;
+    cursor: pointer;
+    display: none;
+    opacity: 0.75;
+    z-index: 1;
+}
+
+/* Invite window, once logged in: friend's e-mail and SEND, then the invite
+   link to copy (app.js showInviteWindow / appvalidation.js trySendInvite). */
+#invite_window {
+    display: none;
+    position: absolute;
+    width: 350px;
+    height: 480px;
+    top: 50%;
+    left: 50%;
+    margin-left: -175px;
+    margin-top: -240px;
+    color: white;
+    font-size: 18px;
+    z-index: 5;
+}
+#invite_window input {
+    position: absolute;
+    font-family: "GraphicPixel";
+    font-size: 18px;
+    text-align: center;
+    color: #000;
+}
+#invite_window input:focus {
+    color: #000;
+}
+#invite_window input.field-error {
+    background: rgba(255, 0, 0, 0.1);
+    border-color: #f84444;
+}
+#invite_window input[hidden],
+#invite_window div[hidden] {
+    display: none;
+}
+#invite_text,
+#invite_more {
+    position: absolute;
+    left: 10px;
+    width: 328px;
+    font-family: "GraphicPixel";
+    font-size: 16px;
+    text-align: center;
+}
+#invite_text {
+    top: 10px;
+}
+#lbl_invite_email {
+    position: absolute;
+    top: 95px;
+    left: 5px;
+    width: 155px;
+    text-align: right;
+}
+#invite_email {
+    top: 95px;
+    left: 170px;
+    width: 155px;
+}
+#invite_send {
+    position: absolute;
+    top: 135px;
+    left: 170px;
+    width: 140px;
+    cursor: pointer;
+}
+#invite_send.disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+#invite_window .validation-summary {
+    top: 190px;
+    height: 50px;
+}
+#invite_link {
+    top: 250px;
+    left: 10px;
+    width: 245px;
+    font-size: 12px !important;
+}
+#invite_copy {
+    position: absolute;
+    top: 243px;
+    right: 10px;
+    width: 75px;
+    cursor: pointer;
+}
+#invite_more {
+    top: 295px;
+    white-space: pre-line;
+}
+#invite_back {
+    position: absolute;
+    bottom: 0;
+    left: 3%;
+    width: 140px;
+    height: 50px;
+    line-height: 40px;
+    cursor: pointer;
 }

@@ -414,18 +414,22 @@ export function installAppUI(proto) {
             this.jqAboutButton.show();
         }
         if (destination === 'player_window') {
-            // Logged in - SETTINGS (e-mail, new password, delete account) sits bottom left.
+            // Logged in - SETTINGS (e-mail, new password, delete account) sits bottom left,
+            // INVITE beside it.
             this.jqSettingsButton.show();
+            this.jqInviteButton.show();
             this.updateGuestUi();
             // Logged in / account created - the create-account window may still be up
             // (it's opened over a hidden #user_window, see showRegisterWindow below).
             this.jqRegisterWindow.hide();
             this.jqForgotWindow.hide();
             this.jqSettingsWindow.hide();
+            this.jqInviteWindow.hide();
             // Logged in from the start window's PLAY GUEST.
             this.jqStartWindow.hide();
         } else {
             this.jqSettingsButton.hide();
+            this.jqInviteButton.hide();
         }
     };
 
@@ -439,6 +443,7 @@ export function installAppUI(proto) {
         this.jqRegisterName.val(this.jqUsernameInput.val());
         this.jqRegisterPassword.val('');
         this.jqRegisterPassword2.val('');
+        this.jqRegisterInvite.val(this.inviteCode || '');
         this.jqRegisterInfo.text('');
         this.jqUserWindow.hide();
         this.jqStartWindow.hide();
@@ -615,9 +620,11 @@ export function installAppUI(proto) {
         this.jqRegisterPassword.val('');
         this.jqRegisterPassword2.val('');
         this.jqRegisterEmail.val('');
+        this.jqRegisterInvite.val(this.inviteCode || '');
         this.jqRegisterInfo.text(lang.data['GUEST_UPGRADE_INFO']);
         this.jqPlayerWindow.hide();
         this.jqSettingsButton.hide();
+        this.jqInviteButton.hide();
         this.jqRegisterWindow.show();
         this.jqRegisterName.focus();
     };
@@ -631,7 +638,142 @@ export function installAppUI(proto) {
         this.jqPlayerWindow.toggleClass('guest', !!this.isGuest); // taller, see menu.css
         if (this.isGuest) {
             this.jqSettingsButton.hide();
+            this.jqInviteButton.hide(); // SAVE ACCOUNT first (userserver 'inviteguest')
             this.jqPlayerSummary.text(lang.data['GUEST_NOTICE']);
+        }
+    };
+
+    /**
+     * Invite code from an invite link (?invite=CODE): kept in localforage so it's still
+     * there for CREATE ACCOUNT - or SAVE ACCOUNT after playing as a guest - even if the
+     * page is reloaded, and filled into the create-account window's invite field.
+     * Forgotten once used (forgetInviteCode).
+     */
+    proto.readInviteCode = function () {
+        const self = this;
+        let fromUrl = '';
+        try {
+            fromUrl = new URLSearchParams(window.location.search).get('invite') || '';
+        } catch (e) {
+            fromUrl = '';
+        }
+        fromUrl = fromUrl.replace(/[^A-Za-z0-9]/g, '').toUpperCase().substr(0, 20);
+        if (fromUrl) {
+            this.inviteCode = fromUrl;
+            this.jqRegisterInvite.val(fromUrl);
+            localforage.setItem('invite_code', fromUrl);
+            return;
+        }
+        localforage.getItem('invite_code', function (e, val) {
+            if (!val) return;
+            self.inviteCode = String(val);
+            if (!self.jqRegisterInvite.val()) self.jqRegisterInvite.val(self.inviteCode);
+        });
+    };
+
+    /** The invite code was sent with a new / saved account (or this device has an account). */
+    proto.forgetInviteCode = function () {
+        this.inviteCode = '';
+        localforage.removeItem('invite_code');
+    };
+
+    /**
+     * Opens the invite window (#invite_window) over the character-select screen: the
+     * friend's e-mail (optional) and SEND, which asks the user server for an invite link
+     * (appvalidation.js trySendInvite).
+     */
+    proto.showInviteWindow = function () {
+        if (this.isGuest) return;
+        this.clearValidationErrors();
+        this.jqInviteText.text(
+            lang.data['INVITE_INFO'].format([String(this.inviteRewardGems)])
+        );
+        this.jqInviteEmail.val('');
+        this.jqInviteInfo.text('');
+        this.jqInviteMore.text('');
+        this.jqInviteLink.val('').prop('hidden', true);
+        this.jqInviteCopy.prop('hidden', true);
+        this.jqInviteSend.toggleClass('disabled', this.invitePending);
+        this.jqPlayerWindow.hide();
+        this.jqSettingsButton.hide();
+        this.jqInviteButton.hide();
+        this.jqInviteWindow.show();
+        this.jqInviteEmail.focus();
+    };
+
+    proto.hideInviteWindow = function () {
+        this.clearValidationErrors();
+        this.jqInviteWindow.hide();
+        this.jqPlayerWindow.show();
+        this.jqSettingsButton.show();
+        this.jqInviteButton.show();
+        this.updateGuestUi();
+    };
+
+    /**
+     * The user server's answer to the invite window's SEND (app.js info_callback):
+     * 'invitesent' [code, link, invitesLeftThisHour, mailed 0/1], or 'invitelimit'
+     * [minutes], 'inviteguest', 'inviteself', 'invalidemail', 'invitefail'.
+     */
+    proto.inviteAnswered = function (data) {
+        this.invitePending = false;
+        this.jqInviteSend.removeClass('disabled');
+        const code = data[0];
+        if (code === 'invitesent') {
+            const email = this.jqInviteEmail.val().trim();
+            const mailed = Number(data[4]) === 1;
+            this.jqInviteInfo.text(
+                !email
+                    ? lang.data['INVITE_SENT_LINK']
+                    : mailed
+                      ? lang.data['INVITE_SENT_MAIL']
+                      : lang.data['INVITE_MAIL_FAILED']
+            );
+            this.jqInviteLink.val(String(data[2])).prop('hidden', false);
+            this.jqInviteCopy.prop('hidden', false);
+            this.jqInviteMore.text(
+                lang.data['INVITE_CODE'].format([String(data[1])]) +
+                    '\n' +
+                    lang.data['INVITE_LEFT'].format([String(data[3])])
+            );
+            this.jqInviteEmail.val('');
+            return;
+        }
+        this.jqInviteLink.prop('hidden', true);
+        this.jqInviteCopy.prop('hidden', true);
+        this.jqInviteMore.text('');
+        if (code === 'invalidemail' || code === 'inviteself') {
+            this.addValidationError(
+                this.jqInviteEmail,
+                lang.data[code === 'inviteself' ? 'INVITE_SELF' : 'EMAIL_INVALID']
+            );
+            return;
+        }
+        if (code === 'invitelimit') {
+            this.jqInviteInfo.text(lang.data['INVITE_LIMIT'].format([String(data[1])]));
+            return;
+        }
+        this.jqInviteInfo.text(
+            lang.data[code === 'inviteguest' ? 'INVITE_GUEST' : 'INVITE_FAILED']
+        );
+    };
+
+    /** COPY next to the invite link. */
+    proto.copyInviteLink = function () {
+        const link = this.jqInviteLink.val();
+        if (!link) return;
+        const done = () => this.jqInviteMore.text(lang.data['INVITE_COPIED']);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(link).then(done, () => {
+                this.jqInviteLink.focus().select();
+            });
+            return;
+        }
+        this.jqInviteLink.focus().select();
+        try {
+            if (document.execCommand('copy')) done();
+        } catch (e) {
+            // Selected - the player can copy it themselves.
         }
     };
 

@@ -35,6 +35,7 @@ import { checkWithReason, logRejectedPacket } from './rejectlog.js';
 // both are static, non-circular exports from common.js.
 import { Types, Utils } from './common.js';
 import { mailConfigured, sendMail } from './mailer.js';
+import { createInvite, redeemInvite, inviteRewardGems } from './invites.js';
 
 // FIX: added for checkUser()'s password-hash comparison below -- plain
 // `!==` on a hash string short-circuits on the first mismatched character,
@@ -352,6 +353,9 @@ class User {
                 case Types.UserMessages.CU_UPGRADE_GUEST:
                     self.handleUpgradeGuest(message);
                     return;
+                case Types.UserMessages.CU_SEND_INVITE:
+                    self.handleSendInvite(message);
+                    return;
             }
 
             if (!self.loadedPlayer) {
@@ -412,6 +416,9 @@ class User {
             return;
         }
         self.email = email;
+        // Optional 4th field: an invite code (invites.js). Redeemed by
+        // DBLogic.createUser once the account exists; a bad code is ignored.
+        self.inviteCode = typeof message[3] === 'string' ? message[3] : '';
 
         const decrypt = decryptPassword(hash, this.hashChallenge);
 
@@ -537,6 +544,9 @@ class User {
 
         const newName = Utils.sanitize(message[0]).substr(0, 16).trim().toLowerCase();
         const email = typeof message[2] === 'string' ? message[2].trim() : '';
+        // Optional 4th field: the invite code this guest arrived with -- the
+        // inviter is only rewarded now, once it's a real account (invites.js).
+        const inviteCode = typeof message[3] === 'string' ? message[3] : '';
         if (!Utils.checkInputName(newName) || GUEST_NAME_RE.test(newName)) {
             send('invalidusername');
             return;
@@ -573,8 +583,57 @@ class User {
                 this.isGuest = false;
                 console.info('Guest account saved: ' + oldName + ' -> ' + newName);
                 send('guestupgraded', newName);
+                if (inviteCode) redeemInvite(newName, inviteCode, this.remoteIp());
             });
         });
+    }
+
+    // Invite window (both clients, once logged in): [friend's e-mail], '' for
+    // just a link to share. Makes a one-time invite code (invites.js
+    // createInvite) and e-mails it if an address was given and e-mail is set
+    // up; when a new account is created with the code, this account gets
+    // invite_reward_gems (default 1000) gems. At most invites_per_hour
+    // (default 5) per rolling hour.
+    // Answers 'invitesent' [code, link, invitesLeftThisHour, mailed 0/1], or
+    // 'invitelimit' [minutes until the next one], 'inviteguest' (guest
+    // accounts must SAVE ACCOUNT first), 'inviteself', 'invalidemail',
+    // 'invitefail'.
+    handleSendInvite(message) {
+        const send = (...data) =>
+            this.connection.send([Types.UserMessages.UC_ERROR, ...data]);
+        if (this.isGuest) {
+            send('inviteguest');
+            return;
+        }
+        if (this.invitePending) return; // one at a time per connection
+        const email = typeof message[0] === 'string' ? message[0].trim() : '';
+        if (email !== '' && !Utils.checkInputEmail(email)) {
+            send('invalidemail');
+            return;
+        }
+        if (email !== '' && this.email && email.toLowerCase() === this.email.toLowerCase()) {
+            send('inviteself');
+            return;
+        }
+        this.invitePending = true;
+        createInvite(this.name, email, (err, result) => {
+            this.invitePending = false;
+            if (err === 'invitelimit') {
+                send('invitelimit', result.minutes);
+                return;
+            }
+            if (err) {
+                send('invitefail');
+                return;
+            }
+            send('invitesent', result.code, result.link, result.left, result.mailed ? 1 : 0);
+        });
+    }
+
+    // This connection's IP address ('' if unknown).
+    remoteIp() {
+        const sock = this.connection && this.connection._connection;
+        return sock && sock.remoteAddress ? String(sock.remoteAddress) : '';
     }
 
     // Records a failed "username already taken" registration attempt (called from
@@ -1166,7 +1225,10 @@ class User {
         this.connection.send([
             Types.UserMessages.UC_USER_INFO,
             this.email || '',
-            this.isGuest ? 1 : 0
+            this.isGuest ? 1 : 0,
+            // Gems for each friend who joins from an invite (invites.js), for
+            // the invite window's text.
+            inviteRewardGems()
         ]);
         this.sendNotices();
         if (!Array.isArray(db_players)) {

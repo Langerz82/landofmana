@@ -34,6 +34,7 @@ const UserMessages := {
 	CU_UPDATE_EMAIL = 9,
 	CU_CREATE_GUEST = 10,
 	CU_UPGRADE_GUEST = 11,
+	CU_SEND_INVITE = 12,     # invite window: [friend's e-mail] ("" = just a link)
 	UC_WORLD_READY = 101,
 	UC_WORLDS = 102,
 	UC_VERSION = 103,

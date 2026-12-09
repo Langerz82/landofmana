@@ -43,6 +43,12 @@ var email := ""
 var is_guest := false
 ## The account's new username after "Save account" succeeded ("guestupgraded").
 var upgraded_username := ""
+## Gems for each friend who joins from an invite (UC_USER_INFO), for the
+## invite window's text.
+var invite_reward_gems := 1000
+## The last "invitesent" answer: {code, link, left, mailed}; or the minutes to
+## wait after "invitelimit" ({minutes}).
+var invite_result := {}
 var worlds: Array = []
 ## The last login's typed name and password, kept only to answer 'legacyname'
 ## (an account renamed by the server's name cleanup -- see _on_error).
@@ -94,11 +100,13 @@ func send_login_user(username: String, password: String, legacy_names: Array = [
 
 
 ## email: optional ("" = none); the user server stores it in the u:<username> key.
-func send_create_user(username: String, password: String, email := "") -> void:
+## invite_code: optional ("" = none) -- the friend who sent it gets gems
+## (userserver/js/invites.js).
+func send_create_user(username: String, password: String, email := "", invite_code := "") -> void:
 	Game.username = username.to_lower()
 	send([Types.UserMessages.CU_CREATE_USER, Game.username,
 		CryptoJSCompat.make_login_hash(Game.username, password, Game.hash_challenge),
-		email.strip_edges()])
+		email.strip_edges(), invite_code])
 
 
 ## Play as guest: the made-up guest username ("guest" + 8 lowercase letters /
@@ -114,11 +122,19 @@ func send_create_guest(username: String, password: String) -> void:
 ## new password hashed for that username, and the optional e-mail. Answered
 ## "guestupgraded" (upgraded_username is then set), or "userexists",
 ## "invalidusername", "invalidemail", "upgradefail".
-func send_upgrade_guest(username: String, password: String, new_email := "") -> void:
+func send_upgrade_guest(username: String, password: String, new_email := "", invite_code := "") -> void:
 	var uname := username.to_lower()
 	send([Types.UserMessages.CU_UPGRADE_GUEST, uname,
 		CryptoJSCompat.make_login_hash(uname, password, Game.hash_challenge),
-		new_email.strip_edges()])
+		new_email.strip_edges(), invite_code])
+
+
+## Invite window, once logged in to a non-guest account: the friend's e-mail
+## ("" = just make a link). Answered "invitesent" (invite_result is then
+## {code, link, left, mailed}), "invitelimit" ({minutes}), "inviteguest",
+## "inviteself", "invalidemail" or "invitefail".
+func send_invite(friend_email: String) -> void:
+	send([Types.UserMessages.CU_SEND_INVITE, friend_email.strip_edges()])
 
 
 ## Change-password window, once logged in: the new password hashed like a
@@ -198,6 +214,8 @@ func _receive_action(data: Array) -> void:
 		Types.UserMessages.UC_USER_INFO:
 			email = str(data[0]) if data.size() > 0 and data[0] != null else ""
 			is_guest = data.size() > 1 and Types.to_int(data[1]) == 1
+			if data.size() > 2:
+				invite_reward_gems = Types.to_int(data[2])
 		Types.UserMessages.UC_NOTICE:
 			notice.emit(data.map(func(l): return str(l)))
 		Types.Messages.BI_SYNCTIME:
@@ -272,6 +290,11 @@ func _on_error(data: Array) -> void:
 		return
 	if code == "guestupgraded":
 		upgraded_username = str(data[1]) if data.size() > 1 else ""
+	if code == "invitesent" and data.size() > 4:
+		invite_result = {"code": str(data[1]), "link": str(data[2]),
+			"left": Types.to_int(data[3]), "mailed": Types.to_int(data[4]) == 1}
+	if code == "invitelimit":
+		invite_result = {"minutes": Types.to_int(data[1]) if data.size() > 1 else 60}
 	# The account was renamed by the server's name cleanup and its password was
 	# hashed with the old name (data[1..]): log in again with the password also
 	# hashed with those names; the server re-saves it for the new name.
@@ -286,7 +309,8 @@ func _on_error(data: Array) -> void:
 		"full", "noserver", "invalidlogin", "userexists", "playerexists", \
 		"loggedin", "invalidusername", "invalidname", "ban", "passwordChanged", "timeout", \
 		"invalidemail", "passwordfail", "passwordreset", "resetwait", "mailunavailable", \
-		"emailupdated", "emailfail":
+		"emailupdated", "emailfail", \
+		"invitesent", "invitelimit", "inviteguest", "inviteself", "invitefail":
 			info.emit(code)
 		_:
 			error.emit(GameData.tr_lang(code))

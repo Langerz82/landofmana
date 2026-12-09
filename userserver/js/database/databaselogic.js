@@ -47,6 +47,8 @@
 // exports from common.js (Types, Utils) or runtime-populated globals owned
 // by main.js (users), not a circular import back to this file.
 
+import { redeemInvite } from '../invites.js';
+
 // Gems cap -- matches redis.js's gemsMax (see that constant's comment for
 // why gems has no format.js wire-level equivalent to source this from, the
 // way playerGoldMax there does). Duplicated here rather than reached into
@@ -122,6 +124,13 @@ class DatabaseLogic {
                     users.set(user.name, user);
 
                     this.sendPlayers(user);
+
+                    // Created with an invite code: reward the inviter. Guest
+                    // accounts never send one here -- theirs comes with SAVE
+                    // ACCOUNT (user.js handleUpgradeGuest).
+                    if (!user.isGuest && user.inviteCode) {
+                        redeemInvite(user.name, user.inviteCode, user.remoteIp());
+                    }
                 });
             });
         });
@@ -240,8 +249,12 @@ class DatabaseLogic {
                 callback(null);
                 return;
             }
-            this.dbh.loadUserInfo(username, (uname, data) => {
-                callback(data && data.email ? String(data.email) : '');
+            // FIX: was loadUserInfo(), which also clears the staged
+            // "gemsoffline" credit (it's meant for logins, which fold it into
+            // "gems") -- so a forgot-password request silently threw away any
+            // gems waiting for the account (admin credits, invite rewards).
+            this.dbh.loadUserEmailAndNotices(username, (email) => {
+                callback(email ? String(email) : '');
             });
         });
     }

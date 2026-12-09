@@ -1182,6 +1182,112 @@ class DatabaseHandler {
         });
     }
 
+    // INVITES - BEGIN. Primitives for the invite-a-friend feature; the rules
+    // (limits, reward, who gets credited) live in ../../invites.js.
+
+    // Rate limit for sending invites: invlog:<username> is a sorted set of send
+    // times. Drops entries older than windowMs, and if fewer than `limit`
+    // remain, records this send (member = the invite code) -- all in one Lua
+    // script so two sends at once can't both squeeze past the limit.
+    // callback(allowed, countInWindow, oldestTimeInWindow).
+    reserveInviteSlot(username, now, windowMs, limit, member, callback) {
+        const script =
+            "redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', tonumber(ARGV[1]) - tonumber(ARGV[2])) " +
+            "local n = redis.call('ZCARD', KEYS[1]) " +
+            "if n >= tonumber(ARGV[3]) then " +
+            "  local o = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES') " +
+            "  return {0, n, o[2] or '0'} " +
+            "end " +
+            "redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4]) " +
+            "redis.call('PEXPIRE', KEYS[1], ARGV[2]) " +
+            "return {1, n + 1, '0'}";
+        client.eval(
+            script, 1, 'invlog:' + username, now, windowMs, limit, member,
+            (err, reply) => {
+                if (err || !Array.isArray(reply)) {
+                    console.warn('redis.reserveInviteSlot: ' + JSON.stringify(err));
+                    callback(false, -1, 0);
+                    return;
+                }
+                callback(Number(reply[0]) === 1, Number(reply[1]), Number(reply[2]) || 0);
+            }
+        );
+    }
+
+    // Gives back a slot taken by reserveInviteSlot (the invite couldn't be saved).
+    releaseInviteSlot(username, member) {
+        client.zrem('invlog:' + username, member);
+    }
+
+    // Saves an invite as inv:<code> { inviter, email, created }, expiring after
+    // ttlSeconds. callback(ok).
+    saveInvite(code, fields, ttlSeconds, callback) {
+        const key = 'inv:' + code;
+        const multi = client.multi();
+        for (const [field, value] of Object.entries(fields)) {
+            multi.hset(key, field, value);
+        }
+        multi.expire(key, ttlSeconds);
+        multi.exec((err) => callback(!err));
+    }
+
+    // Reads and deletes inv:<code> in one MULTI, so an invite can only ever be
+    // used once even if two new accounts try it at the same moment.
+    // callback(fields | null).
+    takeInvite(code, callback) {
+        const key = 'inv:' + code;
+        client.multi().hgetall(key).del(key).exec((err, replies) => {
+            if (err || !Array.isArray(replies)) {
+                callback(null);
+                return;
+            }
+            const data = replies[0];
+            callback(data && typeof data === 'object' && data.inviter ? data : null);
+        });
+    }
+
+    // The inviter's account fields the invite reward needs. callback(fields |
+    // null) -- null when the account no longer exists.
+    loadInviterInfo(username, callback) {
+        hgetarray('u:' + username, ['username', 'ipAddresses', 'guest'], (err, reply) => {
+            if (err || !Array.isArray(reply) || !reply[0]) {
+                callback(null);
+                return;
+            }
+            callback({
+                username: String(reply[0]),
+                ipAddresses: reply[1] ? String(reply[1]) : '',
+                guest: String(reply[2]) === '1'
+            });
+        });
+    }
+
+    // Appends one line to the u:<username> "notices" JSON array (shown once at
+    // the next login -- user.js sendNotices). Done in Lua so it can't lose a
+    // notice added at the same moment by something else.
+    addUserNotice(username, text) {
+        const script =
+            "local raw = redis.call('HGET', KEYS[1], 'notices') " +
+            "local list = {} " +
+            "if raw and raw ~= '' then " +
+            "  local ok, parsed = pcall(cjson.decode, raw) " +
+            "  if ok and type(parsed) == 'table' then list = parsed end " +
+            "end " +
+            "table.insert(list, ARGV[1]) " +
+            "redis.call('HSET', KEYS[1], 'notices', cjson.encode(list)) " +
+            "return #list";
+        client.eval(script, 1, 'u:' + username, text, (err) => {
+            if (err) console.warn('redis.addUserNotice: ' + JSON.stringify(err));
+        });
+    }
+
+    // Counts friends who joined from this account's invites (u:<name> "invites_joined").
+    addInviteJoined(username) {
+        client.hincrby('u:' + username, 'invites_joined', 1);
+    }
+
+    // INVITES - END.
+
     // FIX: was hget -> compute new CSV string in JS -> hset, a classic
     // read-modify-write race. Two concurrent modifyGold calls for the same
     // player (e.g. two auction settlements landing close together) could both

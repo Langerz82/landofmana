@@ -99,15 +99,23 @@ const Types = {
         // to a guest account (userserver/js/user.js handleUpgradeGuest): renames the guest
         // account and gives it a real password. Answered with 'guestupgraded'.
         CU_UPGRADE_GUEST: 11,
+        // [email] ('' = just make a link) from the clients' invite window, once logged
+        // in to a non-guest account (userserver/js/user.js handleSendInvite). Answered
+        // 'invitesent' [code, link, invitesLeftThisHour, mailed 0/1], or 'invitelimit'
+        // [minutes], 'inviteguest', 'inviteself', 'invalidemail', 'invitefail'.
+        // CU_CREATE_USER and CU_UPGRADE_GUEST take the invite code as an optional
+        // 4th field (see userserver/js/invites.js).
+        CU_SEND_INVITE: 12,
 
         UC_WORLD_READY: 101,
         UC_WORLDS: 102,
         UC_VERSION: 103,
         UC_PLAYER_SUM: 104,
         UC_ERROR: 105,
-        // [email, isGuest] -- the logged-in account's saved e-mail ('' if none) and 1
-        // if it is a guest account (0 otherwise), sent with the player list after login
-        // so the settings window can show it and guests get the SAVE ACCOUNT button.
+        // [email, isGuest, inviteRewardGems] -- the logged-in account's saved e-mail
+        // ('' if none) and 1 if it is a guest account (0 otherwise), sent with the player
+        // list after login so the settings window can show it and guests get the SAVE
+        // ACCOUNT button; and the gems a friend joining from an invite earns (invite window).
         UC_USER_INFO: 106,
         // userserver -> client after a login: one-time notices for the account
         // (e.g. its username or a character was renamed); [text, ...]

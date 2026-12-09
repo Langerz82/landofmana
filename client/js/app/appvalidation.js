@@ -153,6 +153,11 @@ export function installAppValidation(proto) {
                 userpw
             ));
             user.email = email;
+            // CREATE ACCOUNT's optional invite code (spaces/dashes allowed; the server
+            // checks it - a bad one just isn't rewarded, the account is still made).
+            user.inviteCode = registering
+                ? this.jqRegisterInvite.val().replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+                : '';
             this.userclient.user = this.user;
 
             if (this.jqUserSave.is(':checked')) {
@@ -195,7 +200,25 @@ export function installAppValidation(proto) {
         }
         const newUser = new User(this.userclient, username, userpw);
         this.upgradePending = { username: newUser.username, password: userpw, hash: newUser.hash };
-        this.userclient.sendUpgradeGuest(newUser.username, newUser.hash, email);
+        const inviteCode = this.jqRegisterInvite.val().replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        this.userclient.sendUpgradeGuest(newUser.username, newUser.hash, email, inviteCode);
+    };
+
+    // Invite window SEND: [friend's e-mail] ('' = just a link) with CU_SEND_INVITE
+    // (userclientsend.js sendInvite); answered with 'invitesent' etc. (app.js
+    // info_callback -> inviteAnswered in appui.js). One request at a time.
+    proto.trySendInvite = function () {
+        if (this.invitePending || !this.loggedIn || this.isGuest) return;
+        this.clearValidationErrors();
+        const email = this.jqInviteEmail.val().trim();
+        if (email !== '' && !Utils.checkInputEmail(email)) {
+            this.addValidationError(this.jqInviteEmail, lang.data['EMAIL_INVALID']);
+            return;
+        }
+        this.invitePending = true;
+        this.jqInviteSend.addClass('disabled');
+        this.jqInviteInfo.text('');
+        this.userclient.sendInvite(email);
     };
 
     // Forgot-password window: sends [username, email] (userclientsend.js
@@ -306,12 +329,17 @@ export function installAppValidation(proto) {
         return this.jqSettingsWindow.is(':visible');
     };
 
+    proto.inviteFormActive = function () {
+        return this.jqInviteWindow.is(':visible');
+    };
+
     // The fields of whichever account window (login, create account, forgot password,
     // settings) is showing - for clearing a server-sent error once the player edits them.
     proto.activeAccountFormFields = function () {
         if (this.registerFormActive()) return this.registerFormFields;
         if (this.forgotFormActive()) return this.forgotFormFields;
         if (this.settingsFormActive()) return this.settingsFormFields;
+        if (this.inviteFormActive()) return this.inviteFormFields;
         return this.userFormFields;
     };
 
@@ -581,6 +609,7 @@ export function installAppValidation(proto) {
         else if (this.registerFormActive()) fields = this.registerFormFields;
         else if (this.forgotFormActive()) fields = this.forgotFormFields;
         else if (this.settingsFormActive()) fields = this.settingsFormFields;
+        else if (this.inviteFormActive()) fields = this.inviteFormFields;
         else if (this.playerFormActive()) fields = this.playerFormFields;
 
         if (fields) {

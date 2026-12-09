@@ -167,6 +167,9 @@ const userHashLenMax = 120;
 // with an 'invalidemail' UC_ERROR instead of closing the connection.
 // 254 = the longest address RFC 5321 allows.
 const userEmailLenMax = 254;
+// Optional invite code on CU_CREATE_USER / CU_UPGRADE_GUEST (invites.js). Room
+// for a code typed with spaces or dashes; its real shape is checked there.
+const inviteCodeLenMax = 20;
 
 const playerNameLenMin = 2;
 const playerNameLenMax = 16;
@@ -383,7 +386,9 @@ class FormatChecker {
             stringField(usernameLenMin, usernameLenMax),
             stringField(userHashLenMin, userHashLenMax),
             // Optional e-mail (missing, or '' when the player left it blank).
-            stringField(0, userEmailLenMax).optional()
+            stringField(0, userEmailLenMax).optional(),
+            // Optional invite code ('' = none).
+            stringField(0, inviteCodeLenMax).optional()
         ]);
         // [new password hash] -- same AES-wrapped form as CU_LOGIN_USER's.
         // Only accepted once logged in (user.js handleChangePassword).
@@ -411,7 +416,14 @@ class FormatChecker {
         this.formats[Types.UserMessages.CU_UPGRADE_GUEST] = tupleField([
             stringField(usernameLenMin, usernameLenMax),
             stringField(userHashLenMin, userHashLenMax),
-            stringField(0, userEmailLenMax).optional()
+            stringField(0, userEmailLenMax).optional(),
+            // Optional invite code ('' = none) -- the code the guest arrived with.
+            stringField(0, inviteCodeLenMax).optional()
+        ]);
+        // [friend's e-mail] ('' = just make an invite link). Only accepted once
+        // logged in (user.js handleSendInvite), which checks the e-mail's format.
+        this.formats[Types.UserMessages.CU_SEND_INVITE] = tupleField([
+            stringField(0, userEmailLenMax)
         ]);
         // [username, hash, legacyHashes?] -- legacyHashes: the same password
         // hashed with the account's old name(s), sent only after the server
