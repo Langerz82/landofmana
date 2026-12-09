@@ -241,12 +241,18 @@ section {
     padding: 0;
     background: url("../img/common/menuicons.png") no-repeat;
 }
-#menugroupcharacter .menugroupicon { background-position: -128px 0; }
-#menugroupjournal .menugroupicon { background-position: -352px 0; }
-#menugroupmore .menugroupicon { background-position: -482px 0; }
+#menugroupcharacter .menugroupicon { background-position: 0 -64px; }
+#menugroupjournal .menugroupicon { background-position: -64px -32px; }
+#menugroupmore .menugroupicon { background-position: -384px 0; }
 
 .menugrouptext {
     position: relative;
+}
+/* Wider than the other labels (120px) so the expand arrow at the right edge
+   clears "CHARACTER" (~130px in bold pixel-emulator 18px) instead of being
+   drawn over its last letter. Still fits the 200px menu. */
+.menugroup .menugrouptext {
+    width: 142px;
 }
 .menugrouptext:after {
     content: "";

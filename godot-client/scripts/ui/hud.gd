@@ -777,16 +777,17 @@ const MENU := [
 const RANKINGS_ENTRY := ["rankings", 384, 32, "Rankings", 0]   # only when LeaderboardWindow.available()
 
 ## What the menu bar shows: a window name is a single icon, an array is a
-## group [id, title, [window names]] -- one icon (the first item's, with a
-## small corner marker) that opens the rest in a flyout beside it. A group
-## left with one item (e.g. no rankings) shows that item as a plain icon.
+## group [id, title, [window names], Vector2i icon] -- one icon (its own cell
+## in img/common/menuicons.png, with a small corner marker) that opens the
+## rest in a flyout beside it. A group left with one item (e.g. no rankings)
+## shows that item as a plain icon.
 const MENU_LAYOUT := [
 	"chat",
 	"inventory",
-	["character", "Character", ["stats", "skills"]],
-	["journal", "Journal", ["quests", "achievements", "rankings"]],
+	["character", "Character", ["stats", "skills"], Vector2i(0, 64)],
+	["journal", "Journal", ["quests", "achievements", "rankings"], Vector2i(64, 32)],
 	"social",
-	["more", "More", ["town", "gemshop", "settings"]],
+	["more", "More", ["town", "gemshop", "settings"], Vector2i(384, 0)],
 ]
 
 
@@ -864,7 +865,7 @@ func _build_game_ui(root: Control) -> void:
 		if group_entries.size() == 1:
 			_menu.add_child(_make_menu_button(group_entries[0]))
 		elif group_entries.size() > 1:
-			_menu.add_child(_make_group_button(item[0], item[1], group_entries))
+			_menu.add_child(_make_group_button(item[0], item[1], group_entries, item[3]))
 	# Flyout for the groups (one open at a time).
 	_menu_flyout = PanelContainer.new()
 	_menu_flyout.add_theme_stylebox_override("panel", UiStyle.panel(0.6))
@@ -980,10 +981,12 @@ func _make_menu_button(m: Array) -> TextureButton:
 	return b
 
 
-## A group's bar icon: the first item's icon plus a small triangle in the
-## bottom-right corner; pressing it opens / closes the group's flyout.
-func _make_group_button(gid: String, title: String, entries: Array) -> TextureButton:
+## A group's bar icon: the group's own icon (so it doesn't repeat one of its
+## items) plus a small triangle in the bottom-right corner; pressing it opens /
+## closes the group's flyout.
+func _make_group_button(gid: String, title: String, entries: Array, icon: Vector2i) -> TextureButton:
 	var b := _make_menu_button(entries[0])
+	b.texture_normal = UiStyle.menu_icon(icon.x, icon.y)
 	for c in b.pressed.get_connections():
 		b.pressed.disconnect(c.callable)
 	var names: Array = []

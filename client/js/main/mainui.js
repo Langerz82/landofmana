@@ -84,7 +84,7 @@ export function installMainUI() {
     game.settingsButton = self.settingsButton;
 
     // Warp Button
-    self.warpButton = new Button2('#warp', { background: { left: 482 } });
+    self.warpButton = new Button2('#warp', { background: { left: 480 } });
     self.warpButton.onClick(function (sender, event) {
         app.toggleWarp();
     });
