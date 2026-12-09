@@ -64,6 +64,18 @@ UserMessages.LoadPlayerAuctions = class extends Message {
     }
 };
 
+// LoadGuilds: this world's saved guilds as one JSON string ('' if none yet).
+UserMessages.LoadGuilds = class extends Message {
+    constructor(json) {
+        super();
+        this.json = json || '';
+    }
+
+    serialize() {
+        return [Types.UserMessages.UW_LOAD_GUILDS, this.json];
+    }
+};
+
 // LoadPlayerLooks
 UserMessages.LoadPlayerLooks = class extends Message {
     constructor(data) {

@@ -679,6 +679,46 @@ Messages.Party = class extends Message {
     }
 };
 
+// WC_GUILD 1: member list, [1, guildId, guildName, name, online, ...] --
+// leader first; guildId 0 (and no members) means "not in a guild".
+Messages.Guild = class extends Message {
+    constructor(id, name, members) {
+        super();
+        this.id = id;
+        this.name = name;
+        this.members = members; // flat [name, online(0|1), ...]
+    }
+    serialize() {
+        return [Types.Messages.WC_GUILD, 1, this.id, this.name].concat(this.members);
+    }
+};
+
+// WC_GUILD 2: [2, guildId, guildName, inviterName] -- answered with CW_GUILD 3.
+Messages.GuildInvite = class extends Message {
+    constructor(id, name, inviter) {
+        super();
+        this.id = id;
+        this.name = name;
+        this.inviter = inviter;
+    }
+    serialize() {
+        return [Types.Messages.WC_GUILD, 2, this.id, this.name, this.inviter];
+    }
+};
+
+// WC_GUILD 3: [3, senderName, message] guild chat. Sent by name, not entity
+// id, since guildmates are usually not in view.
+Messages.GuildChat = class extends Message {
+    constructor(sender, text) {
+        super();
+        this.sender = sender;
+        this.text = text;
+    }
+    serialize() {
+        return [Types.Messages.WC_GUILD, 3, this.sender, this.text];
+    }
+};
+
 Messages.PlayerInfo = class extends Message {
     constructor(player) {
         super();

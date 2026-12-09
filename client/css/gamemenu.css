@@ -218,7 +218,8 @@ section {
 #helpbutton,
 #settingsbutton,
 #warpbutton,
-#socialbutton,
+#partybutton,
+#guildbutton,
 #achievementbutton,
 #rankingsbutton,
 #storebutton {
@@ -244,6 +245,7 @@ section {
 #menugroupcharacter .menugroupicon { background-position: 0 -64px; }
 #menugroupjournal .menugroupicon { background-position: -64px -32px; }
 #menugroupmore .menugroupicon { background-position: -384px 0; }
+#menugroupsocial .menugroupicon { background-position: -32px -64px; }
 
 .menugrouptext {
     position: relative;
@@ -284,7 +286,8 @@ section {
 #helptext,
 #settingstext,
 #warptext,
-#socialtext,
+#partytext,
+#guildtext,
 #achievementtext,
 #rankingstext,
 #storetext {

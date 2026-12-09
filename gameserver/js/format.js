@@ -602,6 +602,13 @@ class FormatChecker {
             optionalStringField(playerNameLenMin, playerNameLenMax),
             optionalIntField(0, 3)
         ]);
+        // [action 1-7, text (guild/player name or chat line) | null,
+        // number | null (the invite reply: 1 yes, 0 no)] -- guildhandler.js.
+        this.formats[Types.Messages.CW_GUILD] = tupleField([
+            intField(1, 7),
+            optionalStringField(0, maxChatLength),
+            optionalIntField(0, 1)
+        ]);
         this.formats[Types.Messages.CW_HARVEST] = tupleField([
             numberField(0, mapCoordsMax),
             numberField(0, mapCoordsMax)

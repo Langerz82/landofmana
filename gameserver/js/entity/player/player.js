@@ -460,6 +460,7 @@ class Player extends Character {
             if (self.isAdmin) self.sendAdminMode();
             self.quests.sendNpcQuestState(true);
             self.quests.sendPendingRewards();
+            if (self.world.guilds) self.world.guilds.onPlayerLogin(self);
         }
     }
 

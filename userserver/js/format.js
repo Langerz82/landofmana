@@ -80,6 +80,10 @@ const itemExperienceMax = 9999999;
 const itemPriceMax = 99999999;
 
 const auctionEntriesMax = 9999;
+// WU_SAVE_GUILDS: the whole world's guild list as one JSON string. Keep in
+// step with gameserver/js/world/guildmanager.js's GUILDS_JSON_MAX (its guild
+// and member caps keep a full list well under this).
+const guildsJsonMax = 600000;
 
 const achievementIndexMax = 99;
 const achievementRankMax = 10;
@@ -1094,6 +1098,42 @@ class FormatChecker {
                     console.warn('record=' + JSON.stringify(rec));
                     return false;
                 }
+            }
+            return true;
+        }
+
+        if (type === Types.UserMessages.WU_SAVE_GUILDS) {
+            // [json]: an array of [id, name, leader, [members...]] guilds.
+            const json = message[0];
+            if (
+                message.length !== 1 ||
+                typeof json !== 'string' ||
+                json.length > guildsJsonMax
+            ) {
+                console.error('WU_SAVE_GUILDS: not a JSON string within size.');
+                return false;
+            }
+            let guilds;
+            try {
+                guilds = JSON.parse(json);
+            } catch (err) {
+                console.error('WU_SAVE_GUILDS: invalid JSON.');
+                return false;
+            }
+            const guildShape = z.array(
+                z.tuple([
+                    z.number().int().min(1),
+                    stringField(1, 32),
+                    stringField(playerNameLenMin, playerNameLenMax),
+                    z.array(stringField(playerNameLenMin, playerNameLenMax)).min(1).max(100)
+                ])
+            );
+            const res = guildShape.safeParse(guilds);
+            if (!res.success) {
+                console.error(
+                    `WU_SAVE_GUILDS format failed: ${describeZodError(res.error)}`
+                );
+                return false;
             }
             return true;
         }

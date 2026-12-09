@@ -189,6 +189,9 @@ class WorldHandler {
             } else if (action === Types.UserMessages.WU_ADD_PLAYER_GOLD) {
                 self.handleAddPlayerGold(message);
                 return;
+            } else if (action === Types.UserMessages.WU_SAVE_GUILDS) {
+                self.handleSaveGuilds(message);
+                return;
             }
         };
         this.connection.listen(this.listener);
@@ -243,6 +246,16 @@ class WorldHandler {
         DBLogic.saveAuctions(this.world.key, msg, function (key, data) {
             self.SAVED_AUCTIONS = true;
         });
+    }
+
+    // [json] -- every guild on this world (format.js has already checked it
+    // is a JSON string within the size limit).
+    handleSaveGuilds(msg) {
+        if (!this.world) {
+            console.warn('handleSaveGuilds: world is not set.');
+            return;
+        }
+        DBLogic.saveGuilds(this.world.key, msg[0]);
     }
 
     handleSavePlayerLooks(msg) {
@@ -380,6 +393,7 @@ class WorldHandler {
         self.sendAuctionsToWorld(self.worldIndex);
         self.sendLooksToWorld(self.worldIndex);
         self.sendBansToWorld(self.worldIndex);
+        self.sendGuildsToWorld();
         Leaderboard.sendToWorld(self);
     }
 
@@ -811,6 +825,17 @@ class WorldHandler {
             let data = db_data.split(',');
             data = Utils.ArrayParseInt(data);
             self.sendMessage(new UserMessages.LoadPlayerLooks(data));
+        });
+    }
+
+    sendGuildsToWorld() {
+        const self = this;
+        if (!this.world) {
+            console.warn('sendGuildsToWorld - no world set.');
+            return;
+        }
+        DBLogic.loadGuilds(this.world.key, function (key, json) {
+            self.sendMessage(new UserMessages.LoadGuilds(json));
         });
     }
 

@@ -22,7 +22,7 @@
 // ChatHandler.prototype via installChatHandlerCommands(...) call in chathandler.js; not a
 // standalone class.
 
-/* global Utils */
+/* global Utils, game, lang */
 
 export function installChatHandlerCommands(proto) {
     proto.handleAddSpawn = function (data) {
@@ -175,6 +175,66 @@ export function installChatHandlerCommands(proto) {
         game.useAutoPotion = parseInt(data[0]);
     };
 
+    proto.handleGuildCommand = function (message) {
+        const sh = game.socialHandler;
+        if (/^guild:/i.test(message)) {
+            const text = message.substring(6).trim();
+            if (!text) return;
+            if (sh.hasGuild()) game.client.talkToGuild(text);
+            else this.addNotification('You are not in a guild.');
+            return;
+        }
+        const rest = message.replace(/^\/guild\s*/i, '');
+        const sp = rest.indexOf(' ');
+        const sub = (sp < 0 ? rest : rest.substring(0, sp)).toLowerCase();
+        const arg = sp < 0 ? '' : rest.substring(sp + 1).trim();
+        switch (sub) {
+            case 'create':
+                if (arg) game.client.sendNewGuild(arg);
+                else this.addNotification('Usage: /guild create <name>');
+                return;
+            case 'invite':
+                if (arg) game.client.sendGuildInvite(arg.split(' ')[0]);
+                else this.addNotification('Usage: /guild invite <player>');
+                return;
+            case 'kick':
+                if (arg) game.client.sendGuildKick(arg.split(' ')[0]);
+                else this.addNotification('Usage: /guild kick <player>');
+                return;
+            case 'leader':
+                if (arg) game.client.sendGuildLeader(arg.split(' ')[0]);
+                else this.addNotification('Usage: /guild leader <player>');
+                return;
+            case 'leave':
+                game.client.sendLeaveGuild();
+                return;
+            case 'accept':
+            case 'decline': {
+                const answer = sub === 'decline' ? 'no' : arg.toLowerCase();
+                if (answer !== 'yes' && answer !== 'no') {
+                    this.addNotification('Usage: /guild accept yes|no');
+                    return;
+                }
+                const inv = sh.pendingGuildInvite();
+                if (!inv) {
+                    this.addNotification(
+                        'You have no guild invite, or it has expired.'
+                    );
+                    return;
+                }
+                game.client.sendGuildInviteReply(inv.guildId, answer === 'yes');
+                sh.guildInvite = null;
+                sh.jqSocialConfirm.hide();
+                return;
+            }
+            default:
+                this.addNotification(
+                    lang.data['GUILD_USAGE'] ||
+                        'Guild: /guild create|invite|accept|kick|leader|leave, /g <message>'
+                );
+        }
+    };
+
     proto.processSenders = function (entityId, message) {
         const data = message.split(' ', 5);
         if (!data) data[0] = message;
@@ -209,91 +269,27 @@ export function installChatHandlerCommands(proto) {
                 this.handleAutoPotion(data);
                 return true;
         }
-        //#cli guilds
-        const regexp =
-            /^\/guild\ (invite|create|accept)\s+([^\s]*)|(guild:)\s*(.*)$|^\/guild\ (leave)$/i;
-        const args = message.match(regexp);
-        if (Array.isArray(args) && args.length > 1) {
-            switch (args[1]) {
-                case 'invite':
-                    if (game.player.hasGuild()) {
-                        game.client.sendGuildInvite(args[2]);
-                    } else {
-                        this.addNotification('You are not in a guild.');
-                    }
-                    break;
-                case 'create':
-                    game.client.sendNewGuild(args[2]);
-                    break;
-                case undefined:
-                    if (args[5] === 'leave') {
-                        game.client.sendLeaveGuild();
-                    } else if (game.player.hasGuild()) {
-                        game.client.talkToGuild(args[4]);
-                    } else {
-                        this.addNotification('You got no-one to talk to…');
-                    }
-                    break;
-                case 'accept':
-                    let status;
-                    if (args[2] === 'yes') {
-                        status = game.player.checkInvite();
-                        if (status === false) {
-                            this.addNotification(
-                                'You were not invited anyway…'
-                            );
-                        } else if (status < 0) {
-                            this.addNotification("Sorry to say it's too late…");
-                            // FIX: was `setTimeout(function () { self.addNotification(...) },
-                            // 2500)` -- `self` isn't declared until `const ... self = this ...`
-                            // a few lines below (line ~170), but this `case 'accept':` block
-                            // (part of the guild-command switch, which returns early via
-                            // `return true;` right after the switch) runs and returns before
-                            // that declaration is ever reached. `self` stays in the temporal
-                            // dead zone forever for this code path, so the setTimeout callback
-                            // threw `ReferenceError: Cannot access 'self' before initialization`
-                            // 2.5s after a player accepted a stale guild invite. Using an arrow
-                            // function here closes over the outer method's own `this` directly,
-                            // with no dependency on the later `self` declaration.
-                            setTimeout(() => {
-                                this.addNotification(
-                                    'Find someone and ask for another invite.'
-                                );
-                            }, 2500);
-                        } else {
-                            game.client.sendGuildInviteReply(
-                                game.player.invite.guildId,
-                                true
-                            );
-                        }
-                    } else if (args[2] === 'no') {
-                        status = game.player.checkInvite();
-                        if (status !== false) {
-                            game.client.sendGuildInviteReply(
-                                game.player.invite.guildId,
-                                false
-                            );
-                            game.player.deleteInvite();
-                        } else {
-                            this.addNotification('Whatever…');
-                        }
-                    } else {
-                        this.addNotification(
-                            '“guild accept” is a YES or NO question!!'
-                        );
-                    }
-                    break;
-            }
+        // Guilds (gameserver/js/packets/guildhandler.js):
+        //   /guild create <name>      found a guild (names may have spaces)
+        //   /guild invite <player>    leader only
+        //   /guild accept yes|no      answer an invite (also /guild decline)
+        //   /guild kick <player>      leader only
+        //   /guild leader <player>    leader only: hand over leadership
+        //   /guild leave
+        //   /g <message>, guild: <message>   guild chat
+        // The server checks every rule and answers with a notification.
+        if (/^\/guild(\s|$)/i.test(message) || /^guild:/i.test(message)) {
+            this.handleGuildCommand(message);
             return true;
         }
         const pattern = message.substring(0, 3),
             self = this,
             commandPatterns = {
                 '/g ': function (message) {
-                    if (game.player.hasGuild()) {
+                    if (game.socialHandler.hasGuild()) {
                         game.client.talkToGuild(message);
                     } else {
-                        self.addNotification('You got no-one to talk to…');
+                        self.addNotification('You are not in a guild.');
                     }
                     return true;
                 },

@@ -269,6 +269,39 @@ export function installGameClientSend(proto) {
         this.sendMessage([Types.Messages.CW_PARTY, 4, null, 0]);
     };
 
+    // Guilds -- CW_GUILD [action, text|null, number|null]; see
+    // gameserver/js/packets/guildhandler.js.
+    proto.sendNewGuild = function (name) {
+        this.sendMessage([Types.Messages.CW_GUILD, 1, String(name), null]);
+    };
+
+    proto.sendGuildInvite = function (name) {
+        this.sendMessage([Types.Messages.CW_GUILD, 2, String(name), null]);
+    };
+
+    // The server keeps the pending invite itself; guildId is only kept in
+    // the signature for the existing callers.
+    proto.sendGuildInviteReply = function (guildId, accept) {
+        this.sendMessage([Types.Messages.CW_GUILD, 3, null, accept ? 1 : 0]);
+    };
+
+    proto.sendLeaveGuild = function () {
+        this.sendMessage([Types.Messages.CW_GUILD, 4, null, null]);
+    };
+
+    proto.sendGuildKick = function (name) {
+        this.sendMessage([Types.Messages.CW_GUILD, 5, String(name), null]);
+    };
+
+    proto.sendGuildLeader = function (name) {
+        this.sendMessage([Types.Messages.CW_GUILD, 6, String(name), null]);
+    };
+
+    proto.talkToGuild = function (message) {
+        const text = String(message).trim().substring(0, 256);
+        if (text) this.sendMessage([Types.Messages.CW_GUILD, 7, text, null]);
+    };
+
     proto.sendHarvest = function (x, y) {
         this.sendMessage([Types.Messages.CW_HARVEST, x, y]);
     };

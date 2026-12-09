@@ -331,7 +331,7 @@ func run() -> void:
 	check("skill cooldown running", actions.skill_cooldown_left(0) > 0)
 	hud.window("skills").close()
 	# ------------------------------------------------ other windows
-	for n in ["quests", "achievements", "social", "settings", "gemshop"]:
+	for n in ["quests", "achievements", "party", "guild", "settings", "gemshop"]:
 		var w = hud.open_window(n)
 		await wait(150)
 		check("window " + n, w != null and w.visible)

@@ -31,6 +31,10 @@ export default class SocialHandler {
         this.jqGuildLeave = $('#guildleave');
         this.jqGuildNames = $('#guildnames');
         this.jqSocialWindow = $('#socialwindow');
+        this.jqSocialTitle = $('#socialtitle');
+        this.jqParty = $('#party');
+        this.jqGuild = $('#guild');
+        this.section = 'party';
         this.jqSocialConfirmTitle = $('#socialconfirmtitle');
         this.jqSocialConfirm = $('#socialconfirm');
         this.jqSocialConfirmYes = $('#socialconfirmyes');
@@ -47,15 +51,21 @@ export default class SocialHandler {
             self.show();
         });
 
+        // Guild state comes from the server (WC_GUILD 1, see
+        // clientcallbackssocial.js onGuild): guildmembers are names, leader
+        // first; guildOnline holds whether each one is online.
+        this.guildId = 0;
+        this.guildName = '';
         this.guildmembers = [];
+        this.guildOnline = [];
+        this.guildInvite = null; // { guildId, guildName, inviter, time }
         this.jqGuildLeave.click(function (event) {
             self.game.client.sendLeaveGuild();
-            self.jqGuildNames.html('');
             self.show();
         });
         const jqSocialClose = $('#socialclose');
         jqSocialClose.click(function (e) {
-            self.show();
+            self.hide();
         });
     }
 
@@ -85,6 +95,21 @@ export default class SocialHandler {
     inviteGuild(guildId, guildName, invitorName) {
         const self = this;
 
+        // Also answerable with "/guild accept yes|no" for a minute (the
+        // server's limit), after this prompt has closed.
+        this.guildInvite = {
+            guildId: guildId,
+            guildName: guildName,
+            inviter: invitorName,
+            time: Date.now()
+        };
+        if (this.game.chathandler) {
+            this.game.chathandler.addNotification(
+                invitorName + ' invited you to the guild ' + guildName +
+                    '. Type /guild accept yes or /guild accept no.'
+            );
+        }
+
         // .text(): guild names are never parsed as HTML
         this.jqSocialConfirmTitle.text('Join Guild ' + guildName + '?');
 
@@ -93,10 +118,12 @@ export default class SocialHandler {
         // sending sendGuildInviteReply() multiple times per click
         this.jqSocialConfirmYes.off().on('click', function (event) {
             self.game.client.sendGuildInviteReply(guildId, true);
+            self.guildInvite = null;
             self.jqSocialConfirm.hide();
         });
         this.jqSocialConfirmNo.off().on('click', function (event) {
             self.game.client.sendGuildInviteReply(guildId, false);
+            self.guildInvite = null;
             self.jqSocialConfirm.hide();
         });
 
@@ -105,24 +132,54 @@ export default class SocialHandler {
         }, 10000);
     }
 
-    show() {
-        this.toggle = !this.toggle;
-        if (this.toggle) {
-            this.displayParty();
-            this.displayGuild();
-            this.jqSocialWindow.css('display', 'block');
-        } else {
-            this.jqSocialWindow.css('display', 'none');
+    // section: 'party' or 'guild' -- the menu's PARTY / GUILD entries (both
+    // under the SOCIAL group) open this window on that section. Pressing the
+    // entry that is already showing closes it; no section toggles the window.
+    show(section) {
+        if (this.toggle && (section === undefined || section === this.section)) {
+            this.hide();
+            return;
         }
+        if (section) this.section = section;
+        const guild = this.section === 'guild';
+        this.jqSocialTitle.text(guild ? 'GUILD' : 'PARTY');
+        this.jqParty.toggle(!guild);
+        this.jqGuild.toggle(guild);
+        this.displayParty();
+        this.displayGuild();
+        this.toggle = true;
+        this.jqSocialWindow.css('display', 'block');
+    }
+
+    hide() {
+        this.toggle = false;
+        this.jqSocialWindow.css('display', 'none');
     }
     setPartyMembers(members) {
         this.partymembers = members;
         this.displayParty();
     }
 
-    setGuildMembers(members) {
-        this.guildmembers = members;
+    // members: [{ name, online }], leader first. id 0 = not in a guild.
+    setGuild(id, name, members) {
+        this.guildId = id;
+        this.guildName = id ? name : '';
+        this.guildmembers = id ? members.map((m) => m.name) : [];
+        this.guildOnline = id ? members.map((m) => m.online) : [];
+        if (id) this.guildInvite = null;
         this.displayGuild();
+    }
+
+    hasGuild() {
+        return this.guildId > 0;
+    }
+
+    // The invite still answerable, or null.
+    pendingGuildInvite() {
+        const inv = this.guildInvite;
+        if (inv && Date.now() - inv.time < 60000) return inv;
+        this.guildInvite = null;
+        return null;
     }
 
     displayParty() {
@@ -137,14 +194,24 @@ export default class SocialHandler {
     }
 
     displayGuild() {
-        if (this.guildmembers.length <= 0) {
-            this.jqGuildNames.html('No guild.');
+        if (!this.hasGuild() || this.guildmembers.length <= 0) {
+            this.jqGuildNames.text('No guild. Type /guild create <name> to found one (1000 gold).');
+            this.jqGuildLeave.hide();
             return;
-        } else {
-            this.jqGuildLeave.show();
         }
+        this.jqGuildLeave.show();
 
-        this.jqGuildNames.empty().append(this.memberTable(this.guildmembers));
+        const online = this.guildOnline;
+        const count = online.filter(Boolean).length;
+        // .text(): guild and player names are never parsed as HTML
+        const title = $('<div>').text(
+            this.guildName + ' (' + count + '/' + this.guildmembers.length + ' online)'
+        );
+        const table = this.memberTable(this.guildmembers);
+        table.find('td').each(function (i) {
+            if (!online[i]) $(this).css('opacity', 0.5);
+        });
+        this.jqGuildNames.empty().append(title, table);
     }
 
     // Member list table; names are player-controlled, so cells use .text().

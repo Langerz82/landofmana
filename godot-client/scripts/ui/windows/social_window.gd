@@ -17,8 +17,8 @@
 
 class_name SocialWindow
 extends GameWindow
-## Social / party (socialhandler.js, chathandlercommands.js party commands).
-## Guilds exist in the JS UI but not on the server, so they are not shown.
+## Party (socialhandler.js, chathandlercommands.js party commands). The
+## menu's SOCIAL group holds this and the guild window (guild_window.gd).
 
 var data: PlayerData
 var actions: ItemActions
@@ -28,7 +28,7 @@ var _leave: Button
 
 
 func _init() -> void:
-	super._init("SOCIAL", Vector2(360, 0))
+	super._init("PARTY", Vector2(360, 0))
 
 
 func build() -> void:

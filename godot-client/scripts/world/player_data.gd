@@ -37,6 +37,8 @@ signal shortcuts_changed
 signal appearances_changed
 signal party_changed
 signal party_invite(player_name: String)
+signal guild_changed
+signal guild_invite(guild_name: String, inviter: String)
 signal auction_changed(type: int)
 signal player_info_changed
 signal stats_changed
@@ -60,6 +62,10 @@ var shortcuts: Array = []     # {type: 0 none/1 item/2 skill, id}
 var appearances := PackedByteArray()
 var appearance_prices: Array = []
 var party: Array = []         # member names, [0] = leader
+var guild_id := 0             # 0 = not in a guild
+var guild_name := ""
+var guild: Array = []         # {name, online}, [0] = leader
+var guild_invite_at := 0      # msec of the last guild invite (answerable for a minute)
 var auctions: Dictionary = {} # type -> Array of {index, player, price, room}
 
 
@@ -322,6 +328,45 @@ func apply_party(data: Array) -> void:
 		party_changed.emit()
 	elif t == 2 and not d.is_empty():
 		party_invite.emit(str(d[0]))
+
+
+## WC_GUILD types 1 (member list) and 2 (invite); 3 (chat) is shown by World.
+func apply_guild(data: Array) -> void:
+	var d := data.duplicate()
+	var t := Types.to_int(d.pop_front())
+	if t == 1 and d.size() >= 2:
+		guild_id = Types.to_int(d[0])
+		guild_name = str(d[1]) if guild_id > 0 else ""
+		guild = []
+		var i := 2
+		while guild_id > 0 and i + 1 < d.size():
+			guild.append({"name": str(d[i]), "online": Types.to_int(d[i + 1]) == 1})
+			i += 2
+		if guild_id > 0:
+			guild_invite_at = 0
+		guild_changed.emit()
+	elif t == 2 and d.size() >= 3:
+		guild_invite_at = Time.get_ticks_msec()
+		guild_invite.emit(str(d[1]), str(d[2]))
+
+
+func has_guild() -> bool:
+	return guild_id > 0
+
+
+func is_guild_leader(n: String) -> bool:
+	return not guild.is_empty() and guild[0].name == n
+
+
+func is_guild_member(n: String) -> bool:
+	for m in guild:
+		if m.name == n:
+			return true
+	return false
+
+
+func has_guild_invite() -> bool:
+	return guild_invite_at > 0 and Time.get_ticks_msec() - guild_invite_at < 60000
 
 
 func is_party_leader(n: String) -> bool:

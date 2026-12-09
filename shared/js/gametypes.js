@@ -124,6 +124,9 @@ const Types = {
         WU_SAVE_USER_BANS: 509,
         WU_ADD_PLAYER_GOLD: 510,
         WU_UPDATE_PLAYER_COUNT: 511,
+        // gameserver -> userserver: every guild on this world as one JSON
+        // string (gameserver/js/world/guildmanager.js); [json]
+        WU_SAVE_GUILDS: 512,
 
         UW_LOAD_PLAYER_AUCTIONS: 601,
         UW_LOAD_PLAYER_LOOKS: 602,
@@ -136,7 +139,10 @@ const Types = {
         UW_AUTH_FAILED: 607,
         // userserver -> gameserver: player rankings rebuilt from the database
         // every few minutes (userserver/js/leaderboard.js); [[name, exp, pk, pd], ...]
-        UW_LEADERBOARD: 608
+        UW_LEADERBOARD: 608,
+        // userserver -> gameserver: this world's saved guilds, sent once the
+        // gameserver has authenticated; [json] ('' when none saved yet)
+        UW_LOAD_GUILDS: 609
     },
 
     Messages: {
@@ -178,6 +184,10 @@ const Types = {
         CW_CONFIG: 234,
         // client data updates (gameserver/js/clientdata.js): hello / one-file request
         CW_CLIENTDATA: 235,
+        // guilds (gameserver/js/packets/guildhandler.js): [action, text|null, number]
+        // 1 create [name], 2 invite [player], 3 reply [null, 1 yes | 0 no],
+        // 4 leave, 5 kick [player], 6 leader [player], 7 chat [message]
+        CW_GUILD: 236,
 
         WC_ERROR: 300,
         WC_PLAYER: 301,
@@ -220,7 +230,11 @@ const Types = {
         WC_CLIENTDATA: 339,
         WC_SKILL_CAST: 340,
         // rankings, the reply to CW_REQUEST 4 (gameserver/js/world/leaderboard.js)
-        WC_LEADERBOARD: 341
+        WC_LEADERBOARD: 341,
+        // guilds: [1, guildId, guildName, name, online(0|1), ...] member list
+        // (leader first; guildId 0 = not in a guild), [2, guildId, guildName,
+        // inviterName] invite, [3, senderName, message] guild chat
+        WC_GUILD: 342
     },
 
     Orientations: {

@@ -19,6 +19,7 @@
 import Messages from '../message.js';
 import { check as formatCheck } from '../format.js';
 import PartyHandler from './partyhandler.js';
+import GuildHandler from './guildhandler.js';
 import ShopHandler from './shophandler.js';
 import CombatHandler from './combathandler.js';
 import MovementHandler from './movementhandler.js';
@@ -168,6 +169,10 @@ const PACKET_HANDLERS = new Map([
         (h, message) => h.partyHandler.handleParty(message)
     ],
     [
+        Types.Messages.CW_GUILD,
+        (h, message) => h.guildHandler.handleGuild(message)
+    ],
+    [
         Types.Messages.CW_HARVEST,
         (h, message) => h.worldActionHandler.handleHarvest(message)
     ],
@@ -238,6 +243,7 @@ class PacketHandler {
         this.connection = player.connection;
         this.world = this.server = player.world;
         this.partyHandler = new PartyHandler(this);
+        this.guildHandler = new GuildHandler(this);
         this.shopHandler = new ShopHandler(this);
         this.combatHandler = new CombatHandler(this);
         this.movementHandler = new MovementHandler(this);

@@ -96,4 +96,30 @@ export function installClientCallbacksSocial(proto) {
             game.socialHandler.inviteParty(player);
         }
     };
+
+    // WC_GUILD (gameserver/js/message.js Messages.Guild/GuildInvite/GuildChat)
+    proto.onGuild = function (data) {
+        const type = Number(data.shift());
+        const sh = game.socialHandler;
+        if (type === 1) {
+            // [guildId, guildName, name, online, name, online, ...]
+            const id = Number(data.shift());
+            const name = String(data.shift() || '');
+            const members = [];
+            for (let i = 0; i + 1 < data.length; i += 2) {
+                members.push({ name: String(data[i]), online: Number(data[i + 1]) === 1 });
+            }
+            sh.setGuild(id, name, members);
+        } else if (type === 2) {
+            // [guildId, guildName, inviterName]
+            sh.inviteGuild(Number(data[0]), String(data[1]), String(data[2]));
+        } else if (type === 3) {
+            // [senderName, message]
+            game.chathandler.addLine(
+                '[Guild] ' + data[0] + ': ' + data[1],
+                'rgba(120, 255, 140, 1)'
+            );
+            game.audioManager.playSound('chat');
+        }
+    };
 }

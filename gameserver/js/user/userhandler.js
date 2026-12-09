@@ -79,6 +79,13 @@ function isValidUserMessage(action, message) {
         case Types.UserMessages.UW_WORLD_SAVE:
         case Types.UserMessages.UW_WORLD_CLOSE:
             return true; // no payload fields are read for either.
+        case Types.UserMessages.UW_LOAD_GUILDS:
+            // [json] -- '' when nothing saved yet; parsed in GuildManager.load().
+            return (
+                Array.isArray(message) &&
+                message.length === 1 &&
+                typeof message[0] === 'string'
+            );
         case Types.UserMessages.UW_LEADERBOARD:
             // [[[name, exp, pk, pd], ...]] -- rows are checked again in Leaderboard.load().
             return (
@@ -157,6 +164,9 @@ class UserHandler {
                         return;
                     case Types.UserMessages.UW_LEADERBOARD:
                         self.handleLeaderboard(message);
+                        return;
+                    case Types.UserMessages.UW_LOAD_GUILDS:
+                        if (self.world.guilds) self.world.guilds.load(message[0]);
                         return;
                 }
             } catch (err) {
@@ -600,6 +610,10 @@ class UserHandler {
 
     sendAuctionsData(data) {
         this.sendToUserServer(new UserMessages.SavePlayerAuctions(data));
+    }
+
+    sendGuildsData(json) {
+        this.sendToUserServer(new UserMessages.SaveGuilds(json));
     }
 
     sendLooksData(data) {

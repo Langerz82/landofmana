@@ -80,6 +80,7 @@ const Messages := {
 	CW_REQUEST = 233,
 	CW_CONFIG = 234,
 	CW_CLIENTDATA = 235,     # shared data / map updates (ClientData): hello, one-file request
+	CW_GUILD = 236,          # [action, text|null, number|null]: 1 create, 2 invite, 3 reply, 4 leave, 5 kick, 6 leader, 7 chat
 
 	WC_ERROR = 300,
 	WC_PLAYER = 301,
@@ -119,6 +120,7 @@ const Messages := {
 	WC_CLIENTDATA = 339,     # shared data / map updates pushed by the game server (ClientData)
 	WC_SKILL_CAST = 340,     # [sourceId, skillId, targetId...]: play the skill's particle burst (SkillFx)
 	WC_LEADERBOARD = 341,    # [[key, [[name, value]...], myRank, myValue]...]: rankings (LeaderboardWindow)
+	WC_GUILD = 342,          # [1, id, name, member, online...] list, [2, id, name, inviter] invite, [3, sender, text] chat
 }
 
 enum Orientation { NONE = 0, UP = 1, DOWN = 2, LEFT = 3, RIGHT = 4 }

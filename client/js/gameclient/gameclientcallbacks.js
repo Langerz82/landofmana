@@ -27,6 +27,10 @@ export function installGameClientCallbacks(proto) {
         this.party_callback = callback;
     };
 
+    proto.onGuild = function (callback) {
+        this.guild_callback = callback;
+    };
+
     proto.onPlayer = function (callback) {
         this.player_callback = callback;
     };

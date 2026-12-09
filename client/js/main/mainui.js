@@ -95,17 +95,27 @@ export function installMainUI() {
         }
     };
 
-    // Party Button
-    self.socialButton = new Button2('#social', { background: { left: 416 } });
-    self.socialButton.onClick(function (sender, event) {
-        app.toggleSocial();
+    // Social group: Party and Guild buttons, each opening the social window
+    // on its own section (socialhandler.js show()).
+    self.partyButton = new Button2('#party', { background: { left: 416 } });
+    self.partyButton.onClick(function (sender, event) {
+        app.toggleParty();
     });
-    game.socialButton = self.socialButton;
-    app.toggleSocial = function () {
-        if (game && game.ready) {
-            game.socialHandler.show();
-        }
+    game.partyButton = self.partyButton;
+    self.guildButton = new Button2('#guild', {
+        background: { left: 64, top: 64 }
+    });
+    self.guildButton.onClick(function (sender, event) {
+        app.toggleGuild();
+    });
+    game.guildButton = self.guildButton;
+    app.toggleParty = function () {
+        if (game && game.ready) game.socialHandler.show('party');
     };
+    app.toggleGuild = function () {
+        if (game && game.ready) game.socialHandler.show('guild');
+    };
+    app.toggleSocial = app.toggleParty;
 
     // Leader Button
     self.achievementButton = new Button2('#achievement', {

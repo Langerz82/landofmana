@@ -58,6 +58,16 @@ UserMessages.SavePlayerAuctions = class SavePlayerAuctions extends Message {
     }
 };
 
+UserMessages.SaveGuilds = class SaveGuilds extends Message {
+    constructor(json) {
+        super();
+        this.json = json;
+    }
+    serialize() {
+        return [Types.UserMessages.WU_SAVE_GUILDS, this.json];
+    }
+};
+
 UserMessages.SavePlayerLooks = class SavePlayerLooks extends Message {
     constructor(data) {
         super();

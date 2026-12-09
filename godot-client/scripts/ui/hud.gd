@@ -769,11 +769,14 @@ const MENU := [
 	["skills", 96, 0, "Skills (K)", KEY_K],
 	["quests", 352, 0, "Quests (Q)", KEY_Q],
 	["achievements", 448, 0, "Achievements (J)", KEY_J],
-	["social", 416, 0, "Social / party (O)", KEY_O],
+	["party", 416, 0, "Party (O)", KEY_O],
+	["guild", 64, 64, "Guild (G)", KEY_G],
 	["town", 480, 0, "Warp to town", 0],
 	["settings", 32, 0, "Settings (Esc)", 0],
 	["gemshop", 160, 0, "Store (gems)", 0],
 ]
+# preloaded rather than a class_name, so no global class cache refresh is needed
+const GUILD_WINDOW := preload("res://scripts/ui/windows/guild_window.gd")
 const RANKINGS_ENTRY := ["rankings", 384, 32, "Rankings", 0]   # only when LeaderboardWindow.available()
 
 ## What the menu bar shows: a window name is a single icon, an array is a
@@ -786,7 +789,7 @@ const MENU_LAYOUT := [
 	"inventory",
 	["character", "Character", ["stats", "skills"], Vector2i(0, 64)],
 	["journal", "Journal", ["quests", "achievements", "rankings"], Vector2i(64, 32)],
-	"social",
+	["social", "Social", ["party", "guild"], Vector2i(32, 64)],
 	["more", "More", ["town", "gemshop", "settings"], Vector2i(384, 0)],
 ]
 
@@ -820,9 +823,12 @@ func _build_game_ui(root: Control) -> void:
 	var ach := AchievementWindow.new()
 	_add_window(wlayer, "achievements", ach)
 	ach.bind(data)
-	var social := SocialWindow.new()
-	_add_window(wlayer, "social", social)
-	social.bind(data, actions)
+	var party := SocialWindow.new()
+	_add_window(wlayer, "party", party)
+	party.bind(data, actions)
+	var guild = GUILD_WINDOW.new()
+	_add_window(wlayer, "guild", guild)
+	guild.bind(data)
 	_add_window(wlayer, "settings", SettingsWindow.new())
 	_add_window(wlayer, "uisettings", UiSettingsWindow.new())
 	_add_window(wlayer, "soundsettings", SoundSettingsWindow.new())
@@ -898,6 +904,7 @@ func _build_game_ui(root: Control) -> void:
 	set_chat_visible(bool(Config.get_setting("ui", "chat", true)))
 	data.achievement_completed.connect(func(a): alarm("Achievement Completed\n" + str(a.summary), 0, "achievement"))
 	data.party_invite.connect(_on_party_invite)
+	data.guild_invite.connect(_on_guild_invite)
 	data.gold_changed.connect(func(): update_bars(world.player))
 	gamepad = Gamepad.new()
 	gamepad.hud = self
@@ -1627,6 +1634,18 @@ func take_shortcut_pick() -> Dictionary:
 	return best
 
 
+func _on_guild_invite(guild_name: String, inviter: String) -> void:
+	add_notification("%s invited you to the guild %s. Type /guild accept yes or /guild accept no." % [inviter, guild_name])
+	modals.ask_yes_no("%s invited you to the guild %s. Join?" % [inviter, guild_name], _answer_guild_invite, 30000)
+
+
+## Unanswered prompts say no after 30s; /guild accept may have answered already.
+func _answer_guild_invite(ok: bool) -> void:
+	if world.data.has_guild_invite():
+		world.data.guild_invite_at = 0
+		world.send_guild(3, null, 1 if ok else 0)
+
+
 func show_player_menu(p) -> void:
 	_menu_player = p
 	var data: PlayerData = world.data
@@ -1638,6 +1657,8 @@ func show_player_menu(p) -> void:
 	if data.is_party_leader(me) and data.is_party_member(p.ename):
 		_player_menu.add_item("Make party leader", 2)
 		_player_menu.add_item("Kick from party", 3)
+	if data.has_guild() and data.is_guild_leader(me) and not data.is_guild_member(p.ename):
+		_player_menu.add_item("Invite to guild", 5)
 	if p.level >= 20 and world.player.level >= 20 and world.map_index != 0:
 		_player_menu.add_item("Stop attacking" if world.player.pvp_target == p else "Attack (PvP)", 4)
 	_player_menu.reset_size()
@@ -1649,11 +1670,12 @@ func _on_player_menu(id: int) -> void:
 	var p = _menu_player
 	if p == null or not is_instance_valid(p):
 		return
-	var social: SocialWindow = windows.get("social")
+	var social: SocialWindow = windows.get("party")
 	match id:
 		1: social.invite(p.ename)
 		2: social.make_leader(p.ename)
 		3: social.kick(p.ename)
+		5: world.send_guild(2, p.ename)
 		4:
 			if world.player.pvp_target == p:
 				world.player.pvp_target = null

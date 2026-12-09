@@ -19,18 +19,20 @@
     position: absolute;
     top: 2%;
     left: 2%;
-    width: 46%;
+    width: 96%;
     height: 80%;
     text-align: center;
     cursor: pointer;
     pointer-events: auto;
 }
 
+/* The window shows one of these at a time (PARTY or GUILD menu entry,
+   socialhandler.js show()), so each takes the full width. */
 #guild {
     position: absolute;
     top: 2%;
-    left: 52%;
-    width: 46%;
+    left: 2%;
+    width: 96%;
     height: 80%;
     text-align: center;
     cursor: pointer;

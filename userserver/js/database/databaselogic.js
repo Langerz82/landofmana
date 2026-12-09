@@ -818,6 +818,14 @@ class DatabaseLogic {
         this.dbh.loadLooks(worldKey, callback);
     }
 
+    loadGuilds(worldKey, callback) {
+        this.dbh.loadGuilds(worldKey, callback);
+    }
+
+    saveGuilds(worldKey, json, callback) {
+        this.dbh.saveGuilds(worldKey, json, callback);
+    }
+
     loadBans(callback) {
         this.dbh.loadBans(callback);
     }

@@ -113,6 +113,7 @@ export default class ClientCallbacks {
         client.onBlockModify(this.onBlockModify.bind(this));
         client.onCharacterChangePoints(this.onCharacterChangePoints.bind(this));
         client.onParty(this.onParty.bind(this));
+        client.onGuild(this.onGuild.bind(this));
         client.onHarvest(this.onHarvest.bind(this));
         client.onPlayerInfo(this.onPlayerInfo.bind(this));
         client.onPlayer(this.onPlayer.bind(this));

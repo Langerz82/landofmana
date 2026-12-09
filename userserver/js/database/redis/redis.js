@@ -1649,6 +1649,33 @@ class DatabaseHandler {
     }
     // END LOOKS DB CALLS.
 
+    // GUILD DB CALLS.
+    // Every guild on a world, stored as the one JSON string the gameserver
+    // builds (gameserver/js/world/guildmanager.js), under gs:guilds-<world>
+    // next to that world's auctions and looks. callback(worldKey, json),
+    // json is '' when the world has no saved guilds yet.
+    loadGuilds(worldKey, callback) {
+        const key = 'gs:guilds-' + worldKey;
+        client.get(key, (err, reply) => {
+            if (err) {
+                console.warn('loadGuilds - err: ' + JSON.stringify(err));
+            }
+            if (callback) callback(worldKey, typeof reply === 'string' ? reply : '');
+        });
+    }
+
+    saveGuilds(worldKey, json, callback) {
+        const key = 'gs:guilds-' + worldKey;
+        client.set(key, json, (err, reply) => {
+            if (err) {
+                console.error('redis - saveGuilds: ' + JSON.stringify(err));
+                return;
+            }
+            if (callback) callback(worldKey, reply);
+        });
+    }
+    // END GUILD DB CALLS.
+
     // LEADERBOARD
     // Every player's ranking stats, for leaderboard.js: callback(rows) with
     // rows = [[name, exp, pk, pd], ...]. exp is the base exp (exps[0]); pk/pd

@@ -166,6 +166,7 @@ export default class GameClient {
             this.teleportmap_callback;
         this.handlers[Types.Messages.WC_BLOCK_MODIFY] = this.block_callback;
         this.handlers[Types.Messages.WC_PARTY] = this.party_callback;
+        this.handlers[Types.Messages.WC_GUILD] = this.guild_callback;
         //					this.handlers[Types.Messages.WC_LOOKS] = this.looks_callback;
         this.handlers[Types.Messages.WC_PLAYERINFO] = this.playerinfo_callback;
         this.handlers[Types.Messages.WC_HARVEST] = this.harvest_callback;

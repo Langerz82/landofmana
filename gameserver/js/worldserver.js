@@ -51,6 +51,7 @@ import Leaderboard from './world/leaderboard.js';
 import TaskHandler from './world/taskhandler.js';
 import BanManager from './world/banmanager.js';
 import PartyManager from './world/partymanager.js';
+import GuildManager from './world/guildmanager.js';
 
 import LootManager from './world/lootmanager.js';
 
@@ -81,6 +82,7 @@ class World {
 
         self.ban = new BanManager(self);
         self.party = new PartyManager(self);
+        self.guilds = new GuildManager(self);
         self.loot = new LootManager(self);
 
         self.mobCallback = new MobCallback();
@@ -185,6 +187,7 @@ class World {
                 //console.info("Player: " + player.name + " has exited the world.");
 
                 self.party.removePlayer(player);
+                self.guilds.onPlayerLogout(player);
 
                 if (self.removed_callback) self.removed_callback(player);
 
@@ -304,6 +307,8 @@ class World {
         if (this.auction.save(this)) this.AUCTIONS_SAVED = true;
 
         if (this.looks.save(this)) this.LOOKS_SAVED = true;
+
+        this.guilds.save();
 
         if (this.ban.save()) {
             this.BANS_SAVED = true;

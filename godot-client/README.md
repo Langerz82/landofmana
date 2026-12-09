@@ -36,7 +36,7 @@ Open this folder in **Godot 4.7** (`project.godot`) and press **F5**.
 | Party: invite / accept / kick / leader / leave, player right-click menu | done | `socialdialog.js`, `playerpopupmenu.js` |
 | Settings (chat, sound, music, joystick, fullscreen, menu/button/panel border/panel background colours, font size, zoom, shortcut layout, health bar speed, log out) | done | `settingsdialog.js` |
 | Gem shop (opens the payment page), leaderboard | done | `gemshop*`, `leaderboard*` |
-| Chat commands (`/w`, `//`, `///`, `/party`, `/invite`, `/kick`, `/leader`, `/leave`, `/warp`, `/autopotion`, `/id`) | done | `chathandler.js` |
+| Chat commands (`/w`, `//`, `///`, `/party`, `/invite`, `/kick`, `/leader`, `/leave`, `/guild`, `/g`, `/warp`, `/autopotion`, `/id`) | done | `chathandler.js` |
 | Harvesting (axe/pickaxe on trees, rocks and nodes), pushing/placing blocks | done | `gameinteraction*.js` |
 | Gamepad, touch joystick, cursor shapes | done | `gamepad.js`, `joystick.js`, `cursor*.js` |
 
@@ -45,8 +45,12 @@ Open this folder in **Godot 4.7** (`project.godot`) and press **F5**.
 * **Leaderboard** – the JS dialog had no data source. Here it downloads JSON
   from `"leaderboardurl"` in `config_build.json` and is hidden when that key is
   not set.
-* **Guilds** – the server has no guild support, so guild commands only show a
-  notice.
+* **Guilds** – the JS client had a guild panel and `/guild` commands but no
+  server support. The gameserver now has guilds (saved by the userserver), and
+  here they have their own window (menu: Social → Guild, or G: create,
+  invite, kick, make leader, leave, online members), next to Party (Social →
+  Party, or O), plus "Invite to guild" on the player right-click menu and
+  chat (`/guild ...`, `/g message`).
 * **Player popup menu** – never opened in the JS client; here it is on right
   click on another player.
 * **Auto potion** (`/autopotion`) is implemented on the client.

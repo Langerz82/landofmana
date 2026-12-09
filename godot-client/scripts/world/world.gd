@@ -1602,6 +1602,7 @@ func _register_handlers() -> void:
 	client.on(M.WC_APPEARANCE, func(d): data.apply_appearances(d))
 	client.on(M.WC_AUCTIONOPEN, func(d): data.apply_auction(d))
 	client.on(M.WC_PARTY, func(d): data.apply_party(_party_names(d)))
+	client.on(M.WC_GUILD, _on_guild)
 	client.on(M.WC_SKILLLOAD, func(d): data.set_skill_exp(Types.to_int(d[0]), Types.to_int(d[1])))
 	client.on(M.WC_SKILL_XP, _on_skill_xp)
 	client.on(M.WC_PLAYERINFO, _on_player_info)
@@ -2374,8 +2375,9 @@ func _chat_command(message: String) -> bool:
 			if e:
 				hud.add_notification("entity name: %s, id: %d, kind: %d, x: %d, y: %d" % [e.ename, e.id, e.kind, e.x, e.y])
 			return true
-	if message.begins_with("/guild") or message.begins_with("/g "):
-		hud.add_notification("Guilds are not available on this server.")
+	var lower := message.to_lower()
+	if lower == "/guild" or lower.begins_with("/guild ") or message.begins_with("/g ") or lower.begins_with("guild:"):
+		_guild_command(message)
 		return true
 	var pattern := message.substr(0, 3)
 	match pattern:
@@ -2645,6 +2647,63 @@ func _on_block_modify(d: Array) -> void:
 		e.holding_block = b
 	else:
 		e.holding_block = null
+
+
+func _on_guild(d: Array) -> void:
+	if d.size() >= 3 and Types.to_int(d[0]) == 3:
+		if hud:
+			hud.add_chat("[Guild] " + str(d[1]), str(d[2]), Color(0.47, 1, 0.55))
+		if audio:
+			audio.play_sound("chat")
+		return
+	data.apply_guild(d)
+
+
+func send_guild(action: int, text = null, num = null) -> void:
+	client.send([Types.Messages.CW_GUILD, action, text, num])
+
+
+## /guild create|invite|accept|decline|kick|leader|leave, /g and guild: chat
+## (gameserver guildhandler.js checks every rule and answers).
+func _guild_command(message: String) -> void:
+	if message.to_lower().begins_with("guild:") or message.begins_with("/g "):
+		var text := message.substr(6 if message.to_lower().begins_with("guild:") else 3).strip_edges()
+		if text == "":
+			return
+		if data.has_guild():
+			send_guild(7, text.left(256))
+		else:
+			hud.add_notification("You are not in a guild.")
+		return
+	var rest := message.substr(6).strip_edges()
+	var sp := rest.find(" ")
+	var sub := (rest if sp < 0 else rest.substr(0, sp)).to_lower()
+	var arg := "" if sp < 0 else rest.substr(sp + 1).strip_edges()
+	var first := arg.split(" ", false)[0] if arg != "" else ""
+	match sub:
+		"create":
+			if arg != "":
+				send_guild(1, arg)
+			else:
+				hud.add_notification("Usage: /guild create <name>")
+		"invite", "kick", "leader":
+			if first == "":
+				hud.add_notification("Usage: /guild %s <player>" % sub)
+			else:
+				send_guild({"invite": 2, "kick": 5, "leader": 6}[sub], first)
+		"leave":
+			send_guild(4)
+		"accept", "decline":
+			var answer := "no" if sub == "decline" else arg.to_lower()
+			if answer != "yes" and answer != "no":
+				hud.add_notification("Usage: /guild accept yes|no")
+			elif not data.has_guild_invite():
+				hud.add_notification("You have no guild invite, or it has expired.")
+			else:
+				data.guild_invite_at = 0
+				send_guild(3, null, 1 if answer == "yes" else 0)
+		_:
+			hud.add_notification(GameData.tr_lang("GUILD_USAGE"))
 
 
 func _party_names(d: Array) -> Array:
