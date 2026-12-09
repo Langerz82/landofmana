@@ -1790,6 +1790,10 @@ func _spawn_entity(pkt: Array, e) -> void:
 	e.level = Types.to_int(pkt[8]) if pkt.size() > 8 else 0
 	if e is Mob:
 		e.setup_kind(e.kind, e.level)
+		# The mob's real aggro (its area's "aggro" can override its kind's
+		# isAggressive); older servers don't send it, so keep the kind's.
+		if pkt.size() > 11:
+			e.is_aggressive = Types.to_int(pkt[11]) == 1
 	if pkt.size() > 10 and e is Character:
 		e.set_hp_max(Types.to_int(pkt[10]))
 		e.set_hp(Types.to_int(pkt[9]))

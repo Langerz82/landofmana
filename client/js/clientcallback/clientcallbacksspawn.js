@@ -106,6 +106,10 @@ export function installClientCallbacksSpawn(proto) {
             entity.setHpMax(Number(data[10]));
             entity.setHp(Number(data[9]));
         }
+        // A mob's real aggro (its area's "aggro" can override its kind's
+        // isAggressive); older servers don't send it, so keep the kind's.
+        if (entity.type === Types.EntityTypes.MOB && data.length > 11)
+            entity.isAggressive = Number(data[11]) === 1;
 
         if (entity.type === Types.EntityTypes.PLAYER) {
             entity.setSpriteByIndex(0, Number(data[12]));

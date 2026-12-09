@@ -57,7 +57,11 @@ export function installRendererDrawNames(proto) {
             let playerLvl;
 
             color = '#FFFF00';
-            if (entity.data.isAggressive) color = '#FF3333';
+            // Red only if it would attack us on sight: aggressive, and we're
+            // at most double its level (gameserver mobai.js checkAggro).
+            playerLvl = game.player ? game.player.level : 0;
+            if (entity.isAggressive && mobLvl * 2 >= playerLvl)
+                color = '#FF3333';
 
             name = 'Level ' + entity.level;
         } else if (

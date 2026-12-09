@@ -371,7 +371,11 @@ class Mob extends Character {
         return this._getBaseState().concat([
             this.level,
             this.stats.hp,
-            this.stats.hpMax
+            this.stats.hpMax,
+            // Whether this mob attacks on sight -- its kind's isAggressive,
+            // or its area's / entity.json's "aggro" override. The clients
+            // colour aggressive mobs' names red from it.
+            this.isAggressive ? 1 : 0
         ]);
     }
 

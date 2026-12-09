@@ -449,7 +449,10 @@ func _draw_name(e, sp: Vector2, s: float) -> void:
 		color = Color(1, 1, 0) if e == world.player else (Color(1, 0, 0) if e.admin else Color("#fcda5c"))
 	elif e is Mob:
 		text = "Level %d" % e.level
-		color = Color("#FF3333") if e.is_aggressive else Color(1, 1, 0)
+		# Red only if it would attack us on sight: aggressive, and we're at
+		# most double its level (gameserver mobai.js checkAggro).
+		var plvl: int = world.player.level if world.player else 0
+		color = Color("#FF3333") if e.is_aggressive and e.level * 2 >= plvl else Color(1, 1, 0)
 	elif e is Npc:
 		text = e.ename
 		# Same colour as the NPC's guide arrow: gold = go back to it (quest
