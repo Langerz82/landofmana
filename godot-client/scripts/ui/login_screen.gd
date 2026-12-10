@@ -1284,7 +1284,10 @@ func _on_players(players: Array) -> void:
 		_player_list.add_item("%s   Lv %d" % [p.name, p.level])
 	if players.is_empty():
 		_status.text = "Create your first character."
-		_new_name.grab_focus()
+		# Phones / tablets: focusing the name field would pop up the on-screen
+		# keyboard over the screen; the player taps the field when ready.
+		if not UiStyle.is_mobile():
+			_new_name.grab_focus()
 	else:
 		# The character last played on this device (saved by _play / _create),
 		# else the newest.
