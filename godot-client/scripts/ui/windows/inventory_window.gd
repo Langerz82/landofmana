@@ -156,7 +156,34 @@ func _make_slot(t: int, i: int) -> ItemSlot:
 	s.secondary.connect(_on_slot_activated)
 	s.dropped.connect(_on_slot_dropped)
 	s.drag_released_outside.connect(_on_drag_outside)
+	s.long_pressed.connect(_on_slot_long_pressed)
 	return s
+
+
+## Touch: long press shows the item with what can be done to it (right click
+## and dragging out of the window are awkward on a touch screen).
+func _on_slot_long_pressed(s: ItemSlot) -> void:
+	var t := s.store_type
+	var i := s.index
+	var r = data.get_room(t, i)
+	if r == null or hud == null:
+		return
+	var kind := int(r.kind)
+	var acts: Array = []
+	if actions.mode == ItemActions.Mode.NORMAL:
+		if t == PlayerData.Store.EQUIPMENT:
+			acts.append(["Unequip", func(): actions.activate_item(t, i)])
+		elif ItemTypes.is_equippable(kind):
+			acts.append(["Equip", func(): actions.activate_item(t, i)])
+		elif ItemTypes.is_consumable(kind):
+			acts.append(["Use", func(): actions.activate_item(t, i)])
+		if t == PlayerData.Store.INVENTORY and ItemTypes.is_shortcut_item(kind):
+			acts.append(["Add to shortcut", func(): _select(t, i)])
+		if t == PlayerData.Store.INVENTORY:
+			acts.append(["Drop", func(): actions.drop_item(t, i)])
+	elif actions.selectable_in_mode(r):
+		acts.append([str(MODE_TEXT.get(actions.mode, "OK")).capitalize(), func(): actions.activate_item(t, i, true)])
+	hud.show_action_sheet(ItemTypes.name_of(kind), ItemTypes.info_text(r), acts, s.get_global_transform_with_canvas() * (s.size / 2.0))
 
 
 func _on_slot_activated(slot: ItemSlot) -> void:
@@ -254,6 +281,8 @@ func _select(t: int, i: int) -> void:
 	s.set_selected(true)
 	var r = data.get_room(t, i)
 	_info.text = ItemTypes.info_text(r) if r != null else ""
+	if r != null and actions.mode == ItemActions.Mode.NORMAL and t == PlayerData.Store.INVENTORY and ItemTypes.is_shortcut_item(int(r.kind)):
+		_info.text += "\n%s a lit shortcut slot to put it there." % ("Tap" if UiStyle.is_mobile() else "Click")
 	var price := actions.mode_price(t, i)
 	_price.text = ("Price: %d" % price) if price >= 0 else ""
 	_action.text = str(MODE_TEXT.get(actions.mode, "DROP"))

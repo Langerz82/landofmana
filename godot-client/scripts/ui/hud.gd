@@ -74,6 +74,12 @@ var windows: Dictionary = {}     # name -> GameWindow
 var modals: Modals
 var shortcut_bar: ShortcutBar
 var joystick: TouchJoystick
+var _touch_buttons: Control   # holds the Action and Target touch buttons
+## Phones (not tablets): windows are as tall as the screen beside the
+## shortcut bar and stay clear of it (window_sheet_area()). Worked out once: is_tablet() asks the browser on web.
+var _phone := false
+const SHEET_MARGIN := 6.0      # gap between a window sheet and the screen edges
+const SHEET_MIN_SIZE := Vector2(240, 180)   # smaller than this: back to normal windows
 var gamepad: Gamepad
 var _menu: BoxContainer
 var _menu_panel: PanelContainer
@@ -97,6 +103,9 @@ var _alarm_current: Array = []
 var _alarm_until := 0          # >0 while an alert is showing
 var _alarm_ready_at := 0       # earliest time the next alert may show
 var _player_menu: PopupMenu
+var _sheet: Control = null   # open action sheet (its full-screen tap catcher)
+const SHEET_WIDTH := 260.0
+const SHEET_BUTTON_HEIGHT := 40.0
 var _menu_player = null
 var _chat_box: VBoxContainer
 const CHAT_HEIGHT := 250      # default chat log height (HUD units)
@@ -119,6 +128,7 @@ var _landscape = null   # last screen orientation seen on mobile (null = not kno
 
 func _ready() -> void:
 	layer = 10
+	_phone = UiStyle.is_mobile() and not UiStyle.is_tablet()
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -777,6 +787,12 @@ const MENU := [
 ]
 # preloaded rather than a class_name, so no global class cache refresh is needed
 const GUILD_WINDOW := preload("res://scripts/ui/windows/guild_window.gd")
+const TouchButton := preload("res://scripts/ui/widgets/touch_button.gd")
+const MenuWindow := preload("res://scripts/ui/windows/menu_window.gd")
+## Action / Target touch buttons (Settings -> Touch buttons): sizes in HUD units.
+const ACTION_BUTTON_RADIUS := 40.0
+const TARGET_BUTTON_RADIUS := 26.0
+const TOUCH_BUTTONS_SIZE := Vector2(122, 122)
 const RANKINGS_ENTRY := ["rankings", 384, 32, "Rankings", 0]   # only when LeaderboardWindow.available()
 
 ## What the menu bar shows: a window name is a single icon, an array is a
@@ -834,6 +850,10 @@ func _build_game_ui(root: Control) -> void:
 	_add_window(wlayer, "soundsettings", SoundSettingsWindow.new())
 	_add_window(wlayer, "gemshop", GemShopWindow.new())
 	_add_window(wlayer, "rankings", LeaderboardWindow.new())
+	if _compact_menu():
+		var mw := MenuWindow.new()
+		mw.entries = _all_menu_entries()
+		_add_window(wlayer, "menu", mw)
 	# shortcut bar
 	shortcut_bar = ShortcutBar.new()
 	root.add_child(shortcut_bar)
@@ -852,7 +872,12 @@ func _build_game_ui(root: Control) -> void:
 	_menu_toggle = Button.new()
 	_menu_toggle.focus_mode = Control.FOCUS_NONE
 	UiStyle.style_button(_menu_toggle)
-	_menu_toggle.pressed.connect(func(): set_menu_visible(not _menu.visible))
+	_menu_toggle.pressed.connect(func():
+		if _compact_menu():
+			toggle_window("menu")
+		else:
+			set_menu_visible(not _menu.visible))
+	_menu_toggle.draw.connect(_draw_menu_icon)
 	mrow.add_child(_menu_toggle)
 	_menu = BoxContainer.new()
 	_menu.add_theme_constant_override("separation", 2)
@@ -899,8 +924,11 @@ func _build_game_ui(root: Control) -> void:
 	joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	joystick.direction_changed.connect(func(o): world.joystick_direction(o))
 	root.add_child(joystick)
+	_build_touch_buttons(root, wlayer)
+	root.move_child(joystick, wlayer.get_index())   # under the windows too
 	_layout_joystick()
-	set_joystick_visible(bool(Config.get_setting("ui", "joystick", false)))
+	set_joystick_visible(bool(Config.get_setting("ui", "joystick", UiStyle.is_mobile())))
+	set_touch_buttons_visible(bool(Config.get_setting("ui", "touchbuttons", UiStyle.is_mobile())))
 	set_chat_visible(bool(Config.get_setting("ui", "chat", true)))
 	data.achievement_completed.connect(func(a): alarm("Achievement Completed\n" + str(a.summary), 0, "achievement"))
 	data.party_invite.connect(_on_party_invite)
@@ -922,13 +950,77 @@ func pad_panel_button() -> Button:
 	return null
 
 
+## Phones: the area (HUD units) windows stay inside -- the whole screen apart
+## from the shortcut bar's side, so items and skills can still be dragged onto
+## it: left of the vertical bar (and of the Menu button next to it), or above
+## the horizontal bar. Windows take its full height at their normal width.
+## Empty elsewhere (tablets, desktop): normal windows.
+func window_sheet_area() -> Rect2:
+	if not _phone or _root == null:
+		return Rect2()
+	var vp := ui_size()
+	var left := SHEET_MARGIN
+	var top := SHEET_MARGIN
+	var right := vp.x - SHEET_MARGIN
+	var bottom := vp.y - SHEET_MARGIN
+	var vertical_bar := str(Config.get_setting("ui", "shortcutstyle", UiStyle.default_shortcut_style())).begins_with("vertical")
+	if shortcut_bar and shortcut_bar.visible:
+		var sb := shortcut_bar.get_rect()
+		if vertical_bar:
+			right = minf(right, sb.position.x - BAR_MARGIN)
+		else:
+			bottom = minf(bottom, sb.position.y - BAR_MARGIN)
+	if vertical_bar and _menu_panel and _menu_panel.visible:
+		right = minf(right, _menu_panel.get_rect().position.x - BAR_MARGIN)
+	var r := Rect2(left, top, right - left, bottom - top)
+	if r.size.x < SHEET_MIN_SIZE.x or r.size.y < SHEET_MIN_SIZE.y:
+		return Rect2()
+	return r
+
+
+## One Menu button (three lines) instead of the icon bar, on every platform;
+## it opens the menu window with every option as a big labelled button.
+## (The icon bar and its group flyouts are only used when this is false.)
+func _compact_menu() -> bool:
+	return true
+
+
+## The menu window's button for a menu option (tests click it), or null.
+func menu_window_button(wname: String) -> Button:
+	var w := window("menu")
+	return w.buttons.get(wname) if w else null
+
+
+## Every menu option in bar order, groups flattened (rankings only when the
+## leaderboard is available).
+func _all_menu_entries() -> Array:
+	var out: Array = []
+	for item in MENU_LAYOUT:
+		var names: Array = [item] if item is String else item[2]
+		for n in names:
+			var e := _menu_entry(n)
+			if not e.is_empty():
+				out.append(e)
+	return out
+
+
+func _draw_menu_icon() -> void:
+	if not _compact_menu() or _menu_toggle == null:
+		return
+	var sz := _menu_toggle.size
+	var w := maxf(2.0, roundf(sz.y * 0.08))
+	for i in 3:
+		var y := roundf(sz.y * (0.3 + 0.2 * i))
+		_menu_toggle.draw_line(Vector2(sz.x * 0.25, y), Vector2(sz.x * 0.75, y), Color.WHITE, w)
+
+
 ## Gamepad Select (gamepad.js mainButtons + menuButtons + playerShortcut):
 ## the menu toggle, the menu icons and the shortcut bar slots.
 func pad_bar_controls() -> Array:
 	var out: Array = []
 	if _menu_toggle:
 		out.append(_menu_toggle)
-	if _menu:
+	if _menu and not _compact_menu():
 		out.append_array(_menu.get_children())
 	if _menu_flyout and _menu_flyout.visible:
 		out.append_array(_flyout_box.get_children())
@@ -1271,6 +1363,63 @@ func set_joystick_visible(v: bool) -> void:
 		joystick.visible = v
 
 
+func set_touch_buttons_visible(v: bool) -> void:
+	if _touch_buttons:
+		_touch_buttons.visible = v
+	_layout_joystick()   # it lines up with the Action button while that shows
+
+
+## Action (attack / talk / pick up what you face: Space) and Target (next
+## target: T) buttons for the right thumb, under the windows so an open
+## window covers them.
+func _build_touch_buttons(root: Control, wlayer: Control) -> void:
+	_touch_buttons = Control.new()
+	_touch_buttons.name = "TouchButtons"
+	_touch_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_touch_buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	var action := TouchButton.new()
+	action.radius = ACTION_BUTTON_RADIUS
+	action.icon = ShortcutBar.ATTACK_ICON
+	action.position = TOUCH_BUTTONS_SIZE - Vector2.ONE * ACTION_BUTTON_RADIUS * 2
+	action.triggered.connect(func():
+		if world:
+			world.make_player_interact_next_to())
+	_touch_buttons.add_child(action)
+	var target := TouchButton.new()
+	target.radius = TARGET_BUTTON_RADIUS
+	target.crosshair = true
+	target.position = Vector2.ZERO
+	target.triggered.connect(func():
+		if world:
+			world.player_target_closest_entity(1))
+	_touch_buttons.add_child(target)
+	root.add_child(_touch_buttons)
+	root.move_child(_touch_buttons, wlayer.get_index())
+
+
+## Bottom-right corner, BAR_MARGIN above the bar docked along the bottom
+## edge and left of the bar docked on the right edge (HUD units).
+func _layout_touch_buttons() -> void:
+	if _touch_buttons == null:
+		return
+	var vp := ui_size()
+	var right := BAR_MARGIN
+	var bottom := BAR_MARGIN
+	for c in [shortcut_bar, _menu_panel]:
+		if c == null or not c.visible:
+			continue
+		var r: Rect2 = c.get_rect()
+		if r.end.y >= vp.y - BAR_MARGIN - 1.0:   # along the bottom edge
+			bottom = maxf(bottom, vp.y - r.position.y + BAR_MARGIN)
+		elif r.end.x >= vp.x - BAR_MARGIN - 1.0:   # on the right edge
+			right = maxf(right, vp.x - r.position.x + BAR_MARGIN)
+	var sz := TOUCH_BUTTONS_SIZE
+	_touch_buttons.offset_right = -right
+	_touch_buttons.offset_left = -right - sz.x
+	_touch_buttons.offset_bottom = -bottom
+	_touch_buttons.offset_top = -bottom - sz.y
+
+
 func apply_shortcut_style() -> void:
 	if shortcut_bar == null:
 		return
@@ -1303,6 +1452,9 @@ func apply_shortcut_style() -> void:
 func set_menu_visible(on: bool, save := true) -> void:
 	if _menu == null:
 		return
+	if _compact_menu():
+		on = false   # the Menu button opens the menu window instead
+		save = false
 	_menu.visible = on
 	if not on:
 		close_menu_flyout()
@@ -1349,9 +1501,12 @@ func _layout_menu() -> void:
 
 ## Joystick in the bottom-left corner, BAR_MARGIN above the top of whichever
 ## bar sits along the bottom of the screen (shortcut bar or menu row, by the
-## shortcut layout). Measured in HUD units, so the UI scale and
+## shortcut layout). With the touch buttons showing, it is centred on the
+## same line as the Action button instead (never closer than BAR_MARGIN to
+## the bottom edge). Measured in HUD units, so the UI scale and
 ## MENU_BUTTON_SCALE are taken into account.
 func _layout_joystick() -> void:
+	_layout_touch_buttons()
 	if joystick == null:
 		return
 	var vp := ui_size()
@@ -1365,6 +1520,11 @@ func _layout_joystick() -> void:
 	var sz := joystick.get_combined_minimum_size()
 	if sz == Vector2.ZERO:
 		sz = Vector2(140, 140)
+	if _touch_buttons and _touch_buttons.visible:
+		# Action button centre, measured up from the bottom edge: the holder's
+		# bottom (it sits in the holder's bottom-right corner) plus its radius.
+		var action_center := -_touch_buttons.offset_bottom + ACTION_BUTTON_RADIUS
+		bottom = maxf(BAR_MARGIN, action_center - sz.y / 2.0)
 	joystick.offset_left = 20
 	joystick.offset_right = 20 + sz.x
 	joystick.offset_bottom = -bottom
@@ -1376,6 +1536,15 @@ func _layout_joystick() -> void:
 ## points the way the icons will go.
 func _layout_menu_toggle() -> void:
 	if _menu_toggle == null:
+		return
+	if _compact_menu():
+		var side := MENU_BUTTON_SIZE * MENU_BUTTON_SCALE * 1.15
+		_menu_toggle.custom_minimum_size = Vector2(side, side)
+		_menu_toggle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_menu_toggle.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_menu_toggle.text = ""
+		_menu_toggle.tooltip_text = "Menu"
+		_menu_toggle.queue_redraw()
 		return
 	var vertical := _menu.vertical
 	var on := _menu.visible
@@ -1410,6 +1579,15 @@ func _dock_bars_mobile() -> void:
 		_dock_center_right(right)
 		if bottom.get_rect().intersects(right.get_rect()):
 			_dock_bottom_right(bottom, BAR_MARGIN + right.get_combined_minimum_size().x + BAR_MARGIN, BAR_MARGIN)
+	# Phone windows stay inside the space beside the bars: follow them.
+	if _phone:
+		_place_open_windows.call_deferred()
+
+
+func _place_open_windows() -> void:
+	for w in windows.values():
+		if w.visible:
+			w._place()
 
 
 ## BAR_MARGIN from the right edge, centred vertically on its real height.
@@ -1456,19 +1634,37 @@ func _fit_menu() -> void:
 
 
 ## Chat log in the bottom-left corner, chat_height() tall (CHAT_HEIGHT by
-## default), clamped to fit the screen.
+## default), clamped to fit the screen. Phones / tablets: it reaches the
+## middle of the screen (half its width), and its height is in device pixels
+## (dp / CSS px), so on screen it is that height x the device pixel ratio
+## (_chat_scale()).
 func _layout_chat() -> void:
 	if _chat_box == null:
 		return
+	var k := _chat_scale()
+	var w := float(CHAT_WIDTH)
+	if UiStyle.is_mobile():
+		w = maxf(100.0, ui_size().x / 2.0 - CHAT_MARGIN)
 	# Offsets from the bottom-left anchor (setting `position` here would be absolute).
+	_chat_box.custom_minimum_size.x = w
 	_chat_box.offset_left = CHAT_MARGIN
-	_chat_box.offset_right = CHAT_MARGIN + CHAT_WIDTH
+	_chat_box.offset_right = CHAT_MARGIN + w
 	_chat_box.offset_bottom = -CHAT_MARGIN
-	_chat_box.offset_top = -CHAT_MARGIN - _clamp_chat_height(chat_height())
+	_chat_box.offset_top = -CHAT_MARGIN - _clamp_chat_height(chat_height() * k)
 
 
-## Chat log height in HUD units (Settings file: [ui] chatheight, set by
-## dragging the log's top border; CHAT_HEIGHT until then).
+## HUD units per chat size unit: 1 on desktop; on phones / tablets the
+## device pixel ratio / UI scale, so the chat log's size is in device pixels
+## (the HUD is drawn UI scale times bigger, so the screen size is size x ratio).
+func _chat_scale() -> float:
+	if not UiStyle.is_mobile():
+		return 1.0
+	return UiStyle.device_pixel_ratio() / maxf(UiStyle.ui_scale, 0.01)
+
+
+## Chat log height in chat size units (Settings file: [ui] chatheight, set by
+## dragging the log's top border; CHAT_HEIGHT until then). HUD units on
+## desktop, device pixels on phones / tablets (_chat_scale()).
 func chat_height() -> float:
 	return float(Config.get_setting("ui", "chatheight", CHAT_HEIGHT))
 
@@ -1478,11 +1674,12 @@ func _clamp_chat_height(h: float) -> float:
 	return clampf(h, CHAT_MIN_HEIGHT, maxf(CHAT_MIN_HEIGHT, vp.y - 140))
 
 
+## `h` in HUD units; saved in chat size units (chat_height()).
 func set_chat_height(h: float, save := true) -> void:
 	h = _clamp_chat_height(h)
 	_chat_box.offset_top = _chat_box.offset_bottom - h
 	if save:
-		Config.set_setting("ui", "chatheight", roundi(h))
+		Config.set_setting("ui", "chatheight", roundi(h / _chat_scale()))
 
 
 func _chat_grip_hover(on: bool) -> void:
@@ -1533,10 +1730,13 @@ func apply_ui_scale() -> void:
 		return
 	var s := UiStyle.ui_scale
 	var vp := get_viewport().get_visible_rect().size
+	# Phones: keep the HUD out of camera cutouts, rounded corners and the
+	# gesture bar (the map still fills the whole screen).
+	var safe := UiStyle.safe_area_rect(vp)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	_root.position = Vector2.ZERO
+	_root.position = safe.position
 	_root.scale = Vector2(s, s)
-	_root.size = vp / s
+	_root.size = safe.size / s
 	UiStyle.update_hud_fonts(get_tree())
 	_layout_player_panel.call_deferred()   # also places the target frame
 	if _chat_box:
@@ -1554,7 +1754,7 @@ func _is_landscape() -> bool:
 
 ## Screen resized. On phones / tablets a switch between portrait and landscape
 ## also resets the UI scale to the default (UiStyle.default_ui_scale():
-## UiStyle.MOBILE_UI_SCALE on phones / tablets).
+## UiStyle.mobile_ui_scale() on phones / tablets).
 func _on_viewport_size_changed() -> void:
 	apply_ui_scale()
 	if not UiStyle.is_mobile():
@@ -1616,6 +1816,22 @@ func _on_party_invite(inviter: String) -> void:
 ## PlayerPopupMenu (playerpopupmenu.js) - right click on another player.
 ## Pending "select, then click a shortcut slot" assignment: the most recent
 ## selection in the skills or inventory window. Clears it when taken.
+## What take_shortcut_pick() would give, without clearing the selection
+## (the shortcut bar lights its slots up while something is picked).
+func peek_shortcut_pick() -> Dictionary:
+	var best: Dictionary = {}
+	var best_t := -1
+	for n in ["skills", "inventory"]:
+		var w = window(n)
+		if w == null or not w.has_method("shortcut_pick"):
+			continue
+		var p: Dictionary = w.shortcut_pick()
+		if not p.is_empty() and int(w.select_time) > best_t:
+			best = p
+			best_t = int(w.select_time)
+	return best
+
+
 func take_shortcut_pick() -> Dictionary:
 	var best: Dictionary = {}
 	var best_win = null
@@ -1646,24 +1862,108 @@ func _answer_guild_invite(ok: bool) -> void:
 		world.send_guild(3, null, 1 if ok else 0)
 
 
-func show_player_menu(p) -> void:
+## Right click (or, on touch screens, a long press) on another player.
+## `at`: screen position to open at (the mouse position when not given).
+## Touch screens get a big-buttoned action sheet instead of the popup menu.
+func show_player_menu(p, at := Vector2(-1, -1)) -> void:
 	_menu_player = p
 	var data: PlayerData = world.data
 	var me: String = world.player.ename
+	var items: Array = []   # [label, id]
+	if (data.is_party_leader(me) and not data.is_party_member(p.ename)) or data.party.is_empty():
+		items.append(["Invite to party", 1])
+	if data.is_party_leader(me) and data.is_party_member(p.ename):
+		items.append(["Make party leader", 2])
+		items.append(["Kick from party", 3])
+	if data.has_guild() and data.is_guild_leader(me) and not data.is_guild_member(p.ename):
+		items.append(["Invite to guild", 5])
+	if p.level >= 20 and world.player.level >= 20 and world.map_index != 0:
+		items.append(["Stop attacking" if world.player.pvp_target == p else "Attack (PvP)", 4])
+	if at.x < 0:
+		at = get_viewport().get_mouse_position()
+	if UiStyle.is_mobile():
+		var actions: Array = []
+		for it in items:
+			var id: int = it[1]
+			actions.append([it[0], func(): _on_player_menu(id)])
+		var msg := "Whisper: type /w %s and your message in chat." % p.ename
+		show_action_sheet(p.ename, msg if actions.is_empty() else "", actions, at)
+		return
 	_player_menu.clear()
 	_player_menu.add_separator(p.ename)
-	if (data.is_party_leader(me) and not data.is_party_member(p.ename)) or data.party.is_empty():
-		_player_menu.add_item("Invite to party", 1)
-	if data.is_party_leader(me) and data.is_party_member(p.ename):
-		_player_menu.add_item("Make party leader", 2)
-		_player_menu.add_item("Kick from party", 3)
-	if data.has_guild() and data.is_guild_leader(me) and not data.is_guild_member(p.ename):
-		_player_menu.add_item("Invite to guild", 5)
-	if p.level >= 20 and world.player.level >= 20 and world.map_index != 0:
-		_player_menu.add_item("Stop attacking" if world.player.pvp_target == p else "Attack (PvP)", 4)
+	for it in items:
+		_player_menu.add_item(it[0], it[1])
 	_player_menu.reset_size()
-	_player_menu.position = Vector2i(get_viewport().get_mouse_position())
+	_player_menu.position = Vector2i(at)
 	_player_menu.popup()
+
+
+## A small panel for touch screens: a title, an optional text and big buttons
+## ([label, Callable] in `actions`), next to screen position `at`. A tap on a
+## button runs it and closes the panel; a tap anywhere else just closes it.
+## Used for long presses (item / skill / shortcut details, the player menu).
+func show_action_sheet(title: String, text: String, actions: Array, at: Vector2) -> void:
+	close_action_sheet()
+	if _root == null:
+		return
+	var catcher := Control.new()
+	catcher.name = "ActionSheet"
+	catcher.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	catcher.mouse_filter = Control.MOUSE_FILTER_STOP
+	catcher.gui_input.connect(func(e: InputEvent):
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			close_action_sheet())
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiStyle.panel())
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	catcher.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+	var t := UiStyle.label(title, 16, Color.WHITE, KOMIKA)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size = Vector2(SHEET_WIDTH, 0)
+	box.add_child(t)
+	if text != "":
+		var l := UiStyle.label(text, 13, Color(0.85, 0.85, 1))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(SHEET_WIDTH, 0)
+		box.add_child(l)
+	for a in actions:
+		var cb: Callable = a[1]
+		var b := UiStyle.button(str(a[0]), func():
+			close_action_sheet()
+			cb.call())
+		b.custom_minimum_size = Vector2(SHEET_WIDTH, SHEET_BUTTON_HEIGHT)
+		b.focus_mode = Control.FOCUS_NONE
+		box.add_child(b)
+	_root.add_child(catcher)   # on top of everything in the HUD
+	_sheet = catcher
+	# Next to the finger, kept on screen once the panel knows its size.
+	var p: Vector2 = _root.get_global_transform_with_canvas().affine_inverse() * at
+	_place_action_sheet.call_deferred(panel, p)
+
+
+func _place_action_sheet(panel: Control, p: Vector2) -> void:
+	if not is_instance_valid(panel):
+		return
+	panel.reset_size()
+	var sz := panel.size
+	var vp := ui_size()
+	var pos := p + Vector2(12, -sz.y / 2.0)
+	if pos.x + sz.x > vp.x:
+		pos.x = p.x - sz.x - 12   # left of the finger near the right edge
+	panel.position = Vector2(clampf(pos.x, 4, maxf(4, vp.x - sz.x - 4)), clampf(pos.y, 4, maxf(4, vp.y - sz.y - 4))).round()
+
+
+func close_action_sheet() -> void:
+	if _sheet and is_instance_valid(_sheet):
+		_sheet.queue_free()
+	_sheet = null
+
+
+func is_action_sheet_open() -> bool:
+	return _sheet != null and is_instance_valid(_sheet)
 
 
 func _on_player_menu(id: int) -> void:

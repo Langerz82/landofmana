@@ -16,26 +16,31 @@
 # or <https://www.gnu.org/licenses/>.
 
 extends "res://tests/npc_dialogue_test.gd"
-## The first menu button (messenger icon) opens the chat input bar; clicking
-## it again closes it. Uses real mouse clicks.
+## The menu window's first button (Chat, messenger icon) opens the chat input
+## bar; choosing it again closes it. Uses real mouse clicks.
 ## Run: godot res://tests/chat_button_test.tscn [-- --shots=DIR]
 
 
 func run() -> void:
 	check("enter world", await until(func(): return world.started and world.map_status >= 2, 15000))
 	await wait(800)
-	hud.set_menu_visible(true, false)   # the menu starts hidden on mobile; make sure it shows to click its icons
-	await wait(100)
-	var b: TextureButton = hud._menu.get_child(0)
-	check("first menu button is chat", b.tooltip_text.begins_with("Chat"), b.tooltip_text)
-	check("messenger icon", b.texture_normal != null and b.texture_normal.resource_path.ends_with("messenger.png"), str(b.texture_normal))
-	check("inventory button moved to second", (hud._menu.get_child(1) as TextureButton).tooltip_text.begins_with("Equipment"))
+	var mw = hud.window("menu")
+	check("menu window exists", mw != null)
+	var grid: Control = mw.buttons["chat"].get_parent()
+	var b: Button = grid.get_child(0)
+	check("first menu button is chat", b == mw.buttons["chat"], b.text)
+	check("messenger icon", b.icon != null and b.icon.resource_path.ends_with("messenger.png"), str(b.icon))
+	check("inventory button second", grid.get_child(1) == mw.buttons["inventory"])
 	check("chat input closed at start", not hud.is_chat_open())
 	var p: Player = world.player
 	var pos0 := Vector2i(p.x, p.y)
+	await mouse_click(hud._menu_toggle.get_global_rect().get_center())   # the Menu button
+	await wait(150)
+	check("Menu button opens the menu window", mw.visible)
 	await mouse_click(b.get_global_rect().get_center())
 	await wait(100)
 	check("click opens the chat input", hud.is_chat_open())
+	check("choosing closes the menu window", not mw.visible)
 	check("chat input has keyboard focus", hud._chat_input.has_focus())
 	check("click did not move the player", Vector2i(p.x, p.y) == pos0 and not p.is_moving_path())
 	await shot("chat_button_open")
@@ -46,9 +51,13 @@ func run() -> void:
 	check("submitting closes the input", not hud.is_chat_open())
 	check("message shows in the chat log", await until(func(): return "hello from the chat button" in hud._chat_log.get_parsed_text(), 3000))
 	# toggle
+	await mouse_click(hud._menu_toggle.get_global_rect().get_center())   # the Menu button
+	await wait(150)
 	await mouse_click(b.get_global_rect().get_center())
 	await wait(100)
 	check("click opens again", hud.is_chat_open())
+	await mouse_click(hud._menu_toggle.get_global_rect().get_center())   # the Menu button
+	await wait(150)
 	await mouse_click(b.get_global_rect().get_center())
 	await wait(100)
 	check("second click closes it", not hud.is_chat_open())

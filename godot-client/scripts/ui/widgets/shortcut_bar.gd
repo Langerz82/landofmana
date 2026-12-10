@@ -57,6 +57,7 @@ func _rebuild_box() -> void:
 			s.pressed.connect(_on_slot_pressed)
 			s.secondary.connect(func(sl: ItemSlot): actions.install_shortcut(sl.index, 0, -1))
 			s.dropped.connect(_on_dropped)
+			s.long_pressed.connect(_on_slot_long_pressed)
 			s.tooltip_text = "Shortcut %d (key %d). Select a skill, potion or weapon and click here (or drag it here); right click to clear." % [i + 1, i + 1]
 			slots.append(s)
 		# Attack button: a shortcut slot (same background) with the sword in the centre.
@@ -68,6 +69,7 @@ func _rebuild_box() -> void:
 		_attack.pressed.connect(func(_s): world.make_player_interact_next_to())
 		_attack.activated.connect(func(_s): world.make_player_interact_next_to())
 		_attack.tooltip_text = "Attack / interact (Space)"
+		_attack.long_pressed.connect(func(sl: ItemSlot): _show_sheet(sl, "Attack", "Attack, talk to or pick up what you face (Space).", []))
 	var order: Array = []
 	order.append(_attack)
 	order.append_array(slots)
@@ -133,9 +135,36 @@ func refresh() -> void:
 func _process(_d: float) -> void:
 	if actions == null:
 		return
+	# An item / skill is selected in its window: light the slots up, so a tap
+	# on one puts it there (tap-to-assign).
+	var hud = world.hud if world else null
+	var picking: bool = hud != null and hud.has_method("peek_shortcut_pick") and not hud.peek_shortcut_pick().is_empty()
 	for i in range(slots.size()):
 		var sc: Dictionary = data.shortcuts[i]
 		slots[i].set_cooldown(int(ceil(actions.cooldown_left(int(sc.type), int(sc.id)) / 1000.0)))
+		slots[i].set_highlight(picking)
+
+
+## Touch: long press on a slot shows what's on it, with Clear.
+func _on_slot_long_pressed(s: ItemSlot) -> void:
+	var sc: Dictionary = data.shortcuts[s.index]
+	var t := int(sc.type)
+	var id := int(sc.id)
+	var title := "Shortcut %d" % (s.index + 1)
+	var text := "Empty. Select a skill, potion or weapon in its window, then tap this slot to put it here."
+	var acts: Array = []
+	if (t == 1 and id > 0) or (t == 2 and id >= 0):
+		title = ItemTypes.name_of(id) if t == 1 else str(GameData.get_skill(id).get("name", "Skill"))
+		text = "Shortcut %d. Tap it to use." % (s.index + 1)
+		var i := s.index
+		acts.append(["Clear shortcut", func(): actions.install_shortcut(i, 0, -1)])
+	_show_sheet(s, title, text, acts)
+
+
+func _show_sheet(s: ItemSlot, title: String, text: String, acts: Array) -> void:
+	var hud = world.hud if world else null
+	if hud and hud.has_method("show_action_sheet"):
+		hud.show_action_sheet(title, text, acts, s.get_global_transform_with_canvas() * (s.size / 2.0))
 
 
 func _on_slot_pressed(s: ItemSlot) -> void:

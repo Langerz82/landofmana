@@ -146,6 +146,12 @@ func _place() -> void:
 	_placing = true
 	fit_content()
 	reset_size()
+	var area := sheet_area()
+	if area.has_area():   # phones: full height, centred across, clear of the shortcut bar
+		var x := position.x if _user_moved else area.position.x + (area.size.x - size.x) / 2.0
+		position = Vector2(clampf(x, area.position.x, maxf(area.position.x, area.end.x - size.x)), area.position.y).round()
+		_placing = false
+		return
 	var vp := get_parent_area_size()   # HUD units (the HUD may be scaled)
 	if not _user_moved:
 		position = ((vp - size) / 2.0).round()
@@ -160,11 +166,24 @@ func _place() -> void:
 func max_size(on_screen := true) -> Vector2:
 	if not on_screen or not is_inside_tree():
 		return MAX_SIZE
+	var area := sheet_area()
+	if area.has_area():
+		return Vector2(minf(MAX_SIZE.x, area.size.x), area.size.y)
 	var vp := get_parent_area_size()
 	var h := vp.y - BOTTOM_MARGIN
 	if h < MAX_SIZE.y * 0.6:
 		h = vp.y
 	return Vector2(minf(MAX_SIZE.x, vp.x), minf(MAX_SIZE.y, h))
+
+
+## Phones: the area windows stay inside (the screen beside the shortcut bar,
+## so items and skills can still be dragged onto it), in the parent's (HUD)
+## units. Windows are as tall as it and their normal width. An empty Rect2
+## elsewhere: windows are MAX_SIZE and centred.
+func sheet_area() -> Rect2:
+	if hud == null or not hud.has_method("window_sheet_area"):
+		return Rect2()
+	return hud.window_sheet_area()
 
 
 ## Space the frame takes around the content: panel margins, title bar, gap.
@@ -266,6 +285,10 @@ func _on_bar_input(e: InputEvent) -> void:
 		var vp := get_parent_area_size()
 		var p := _to_parent(e.global_position) - _drag_offset
 		_user_moved = true
+		var area := sheet_area()
+		if area.has_area():   # phones: slides sideways only, never over the shortcut bar
+			position.x = clampf(p.x, area.position.x, maxf(area.position.x, area.end.x - size.x))
+			return
 		position = Vector2(clampf(p.x, -size.x + 60, vp.x - 60), clampf(p.y, 0, vp.y - 30))
 
 

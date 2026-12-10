@@ -96,6 +96,31 @@ var _pointer_pos := Vector2(-1, -1)
 var _hover_next := 0
 const HOVER_REFRESH_MS := 50
 var _joy_dir := 0
+## Touch: a touch that moves less than TAP_SLOP dp and lifts within
+## TAP_MS is a tap (second-finger taps, long-press cancelling).
+const TAP_SLOP := 10.0
+const TAP_MS := 350
+## Pinch zoom: two fingers on the map. The camera follows live; the zoom is
+## applied (map redraw, server view size) and saved when the pinch ends.
+const PINCH_SAVE_STEP := 0.05
+var _map_touches := {}        # touch index -> position, for touches on the map
+var _pinching := false
+var _pinch_dist0 := 0.0
+var _pinch_zoom0 := 1.0
+var _pinch_leftover := false  # pinch over, a finger still down: ignore it
+## Touch on the map: a long press on another player opens the player menu
+## (the right click of phones).
+const LONG_PRESS_MS := 500
+var _lp_index := -1
+var _lp_pos := Vector2.ZERO
+var _lp_token := 0
+## Touch: taps with a second finger (only the first finger becomes a mouse
+## click), e.g. on a mob while the other thumb holds the joystick.
+## touch index -> [start position, start ms]
+var _finger_taps := {}
+## Touch: a tap that misses every sprite still picks the nearest mob / NPC /
+## item / node within this many dp (fingers are wider than a mouse pointer).
+const TAP_RADIUS_DP := 24.0
 var auto_potion := 0             # /autopotion <percent>
 var _acc := 0.0
 var _zone_timer := 0
@@ -1345,7 +1370,7 @@ func click(px: int, py: int) -> void:
 		return
 	if p.movement.in_progress:
 		return
-	var e = get_entity_at(px, py)
+	var e = _pick_entity_for_tap(px, py)
 	if e == p:
 		e = null
 	if e != null:
@@ -2407,6 +2432,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		for a in MOVE_ACTIONS:
 			if event.is_action(a) and event.is_pressed():
 				_key_down_at[a] = Time.get_ticks_msec()
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		_track_long_press(event)
+	if (event is InputEventScreenTouch or event is InputEventScreenDrag) and _pinch_input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if (event is InputEventScreenTouch or event is InputEventScreenDrag) and _finger_tap_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if player == null or not started or map_status < 2:
 		return
 	if event is InputEventMouseMotion:
@@ -2912,6 +2945,135 @@ func set_zoom(z: float) -> void:
 	camera.zoom = Vector2(game_scale, game_scale)
 	map_renderer.clear_all()
 	_send_screen_config()
+
+
+## Two-finger pinch on the map changes the zoom.
+## Returns true when the event was used.
+func _pinch_input(e: InputEvent) -> bool:
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			if e.index == 0:
+				# Finger 0 means no other finger was down: drop anything stale
+				# (a release lost to an app switch, say).
+				_map_touches.clear()
+				_pinching = false
+				_pinch_leftover = false
+			_map_touches[e.index] = e.position
+			if _map_touches.size() == 2 and not _pinching and camera != null:
+				var pts: Array = _map_touches.values()
+				_pinching = true
+				_pinch_dist0 = maxf(1.0, (pts[0] as Vector2).distance_to(pts[1]))
+				_pinch_zoom0 = BASE_SCALE / game_scale
+				return true
+			return _pinching or _pinch_leftover
+		var was_tracked := _map_touches.has(e.index)
+		_map_touches.erase(e.index)
+		if _pinching and _map_touches.size() < 2:
+			_pinching = false
+			_pinch_leftover = not _map_touches.is_empty()
+			var z := clampf(snappedf(BASE_SCALE / game_scale, PINCH_SAVE_STEP), ZOOM_MIN, ZOOM_MAX)
+			Config.set_setting("ui", "gamezoom", z)
+			set_zoom(z)
+			return true
+		if _pinch_leftover:
+			_pinch_leftover = not _map_touches.is_empty()
+			return was_tracked
+		return false
+	if e is InputEventScreenDrag:
+		if _map_touches.has(e.index):
+			_map_touches[e.index] = e.position
+		if _pinching and _map_touches.size() >= 2:
+			var pts: Array = _map_touches.values()
+			var d := maxf(1.0, (pts[0] as Vector2).distance_to(pts[1]))
+			# Fingers apart = closer (a lower zoom value).
+			_preview_zoom(clampf(_pinch_zoom0 * _pinch_dist0 / d, ZOOM_MIN, ZOOM_MAX))
+			return true
+		return _pinching or (_pinch_leftover and _map_touches.has(e.index))
+	return false
+
+
+## Camera-only zoom while pinching (cheap enough to do every frame).
+func _preview_zoom(z: float) -> void:
+	game_scale = BASE_SCALE / maxf(z, 0.1)
+	camera.zoom = Vector2(game_scale, game_scale)
+
+
+func _touch_slop() -> float:
+	return TAP_SLOP * UiStyle.device_pixel_ratio()
+
+
+## Watches map touches for a long press (does not use the event).
+func _track_long_press(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			_lp_index = e.index
+			_lp_pos = e.position
+			_lp_token += 1
+			var token := _lp_token
+			get_tree().create_timer(LONG_PRESS_MS / 1000.0).timeout.connect(func(): _fire_long_press(token))
+		elif e.index == _lp_index:
+			_lp_index = -1
+	elif e is InputEventScreenDrag and e.index == _lp_index and e.position.distance_to(_lp_pos) > _touch_slop():
+		_lp_index = -1
+
+
+func _fire_long_press(token: int) -> void:
+	if token != _lp_token or _lp_index < 0 or _pinching or player == null or not started or map_status < 2:
+		return
+	var wp := screen_to_world(_lp_pos)
+	var e = _pick_entity_for_tap(int(wp.x), int(wp.y))
+	if e is Player and e != player and hud:
+		_finger_taps.erase(_lp_index)
+		hud.show_player_menu(e, _lp_pos)
+	_lp_index = -1
+
+
+## Taps with a finger other than the first (no mouse click is made for
+## those): a quick touch that hardly moves clicks the map like a tap.
+func _finger_tap_input(e: InputEvent) -> bool:
+	if e is InputEventScreenTouch:
+		if e.index == 0:
+			return false   # the first finger arrives as a mouse click
+		if e.pressed:
+			_finger_taps[e.index] = [e.position, Time.get_ticks_msec()]
+			return true
+		if not _finger_taps.has(e.index):
+			return false
+		var t: Array = _finger_taps[e.index]
+		_finger_taps.erase(e.index)
+		if Time.get_ticks_msec() - int(t[1]) <= TAP_MS and player != null and started and map_status >= 2:
+			var wp := screen_to_world(e.position)
+			click(int(wp.x), int(wp.y))
+		return true
+	if e is InputEventScreenDrag and _finger_taps.has(e.index):
+		var t: Array = _finger_taps[e.index]
+		if e.position.distance_to(t[0]) > _touch_slop():
+			_finger_taps.erase(e.index)
+		return true
+	return false
+
+
+## The entity a click / tap at world pixel (px, py) means. Touch screens: if
+## the tap is on no sprite, the nearest mob / NPC / player / item / node
+## within TAP_RADIUS_DP (at most a tile) counts.
+func _pick_entity_for_tap(px: int, py: int):
+	var e = get_entity_at(px, py)
+	if (e != null and e != player) or not UiStyle.is_mobile():
+		return e
+	var r := minf(TAP_RADIUS_DP * UiStyle.device_pixel_ratio() / maxf(game_scale, 0.01), float(TS))
+	var tap := Vector2(px, py)
+	var best = null
+	var best_d := r
+	for c in entities.values():
+		if c == null or c == player or c.hidden_by_area:
+			continue
+		if not (c is Character or c is ItemEntity or (c is StaticEntity and c.type == Types.EntityType.NODE)):
+			continue
+		var d := minf(tap.distance_to(Vector2(c.x, c.y)), tap.distance_to(Vector2(c.x, c.y - (TS >> 1))))
+		if d <= best_d:
+			best_d = d
+			best = c
+	return best if best != null else e
 
 
 ## On-screen joystick direction (0 = released).

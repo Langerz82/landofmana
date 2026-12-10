@@ -40,7 +40,14 @@ const FONT_SCALE_MAX := 2.0
 ## takes about the same share of any screen (default_ui_scale()).
 const UI_SCALE_REF_SIDE := 600.0
 const DEFAULT_UI_SCALE := 1.0   # only until the screen size is known
-const MOBILE_UI_SCALE := 1.25    # UI scale on phones / tablets until the player picks one
+## Phones / tablets: UI scale until the player picks one (mobile_ui_scale()).
+const MOBILE_UI_SCALE := 1.4
+## ...but never so big that the screen's shorter side is less than this many
+## HUD units (the vertical shortcut bar and the windows must still fit).
+const MOBILE_MIN_HUD_SIDE := 420.0
+## Bumped when the mobile default changes: saved scales from older versions
+## are replaced by the new default once.
+const MOBILE_SCALE_VERSION := 3
 const TABLET_MIN_DP := 600.0      # shortest screen side (in dp / CSS px) from which a mobile device counts as a tablet
 static var ui_scale := DEFAULT_UI_SCALE   # Settings -> UI scale: size of the whole HUD (panels, windows, icons)
 const UI_SCALE_MIN := 0.5
@@ -69,6 +76,9 @@ static func load_settings() -> void:
 	panel_border = Color(str(Config.get_setting("ui", "panelborder", DEFAULT_PANEL_BORDER)))
 	panel_bg = Color(str(Config.get_setting("ui", "panelbg", DEFAULT_PANEL_BG)))
 	font_scale = clampf(float(Config.get_setting("ui", "fontscale", default_font_scale())), FONT_SCALE_MIN, FONT_SCALE_MAX)
+	if is_mobile() and int(Config.get_setting("ui", "uiscalever", 1)) < MOBILE_SCALE_VERSION:
+		Config.set_setting("ui", "uiscale", default_ui_scale())
+		Config.set_setting("ui", "uiscalever", MOBILE_SCALE_VERSION)
 	ui_scale = clampf(float(Config.get_setting("ui", "uiscale", default_ui_scale())), UI_SCALE_MIN, UI_SCALE_MAX)
 
 
@@ -81,10 +91,10 @@ static func default_font_scale() -> float:
 ## orientation changes (hud.gd): the smaller of the screen width and height
 ## divided by UI_SCALE_REF_SIDE, rounded down to a multiple of 0.05, within
 ## UI_SCALE_MIN..MAX. At 650: 1024 x 768 -> 1.15, 1920 x 1080 or a
-## 1080 x 2400 phone -> 1.65. On phones / tablets it is always MOBILE_UI_SCALE.
+## 1080 x 2400 phone -> 1.65. On phones / tablets: mobile_ui_scale().
 static func default_ui_scale() -> float:
 	if is_mobile():
-		return MOBILE_UI_SCALE
+		return mobile_ui_scale()
 	var vp := screen_size()
 	var side := minf(vp.x, vp.y)
 	if side <= 0.0:
@@ -93,6 +103,40 @@ static func default_ui_scale() -> float:
 	# to the step below through float error.
 	var s := floorf(side / UI_SCALE_REF_SIDE / 0.05 + 0.0001) * 0.05
 	return clampf(snappedf(s, 0.01), UI_SCALE_MIN, UI_SCALE_MAX)
+
+
+## Phones / tablets: MOBILE_UI_SCALE, capped so the shorter screen side
+## keeps at least MOBILE_MIN_HUD_SIDE HUD units; rounded down to 0.05.
+static func mobile_ui_scale() -> float:
+	var s := MOBILE_UI_SCALE
+	var vp := screen_size()
+	var side := minf(vp.x, vp.y)
+	if side > 0.0:
+		s = minf(s, side / MOBILE_MIN_HUD_SIDE)
+	s = floorf(s / 0.05 + 0.0001) * 0.05
+	return clampf(snappedf(s, 0.01), UI_SCALE_MIN, UI_SCALE_MAX)
+
+
+## The part of the viewport (size `vp`, in pixels) clear of camera cutouts,
+## rounded corners and the gesture bar, on Android / iOS. The whole viewport
+## elsewhere, or when the OS reports nothing useful.
+static func safe_area_rect(vp: Vector2) -> Rect2:
+	var full := Rect2(Vector2.ZERO, vp)
+	if not OS.has_feature("mobile"):
+		return full
+	var sa := Rect2(DisplayServer.get_display_safe_area())
+	var wpos := Vector2(DisplayServer.window_get_position())
+	var wsize := Vector2(DisplayServer.window_get_size())
+	if sa.size.x <= 0.0 or sa.size.y <= 0.0 or wsize.x <= 0.0 or wsize.y <= 0.0:
+		return full
+	var k := vp / wsize   # window pixels -> viewport pixels
+	var tl := (sa.position - wpos).max(Vector2.ZERO) * k
+	var br := ((wpos + wsize) - sa.end).max(Vector2.ZERO) * k
+	var r := Rect2(tl, vp - tl - br)
+	# Ignore nonsense (a safe area that leaves less than half the screen).
+	if r.size.x < vp.x * 0.5 or r.size.y < vp.y * 0.5:
+		return full
+	return r
 
 
 ## Size of the game's screen (the main window / browser canvas) in pixels.

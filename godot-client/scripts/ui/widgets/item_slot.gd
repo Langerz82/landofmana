@@ -26,8 +26,13 @@ signal activated(slot: ItemSlot)        # double click / Enter / A button
 signal secondary(slot: ItemSlot)        # right click / X button
 signal dropped(slot: ItemSlot, data: Dictionary)
 signal drag_released_outside(slot: ItemSlot)
+signal long_pressed(slot: ItemSlot)    # touch held still for LONG_PRESS_MS (phones' right click)
 
 const SIZE := 52
+## Touch: held this long without moving = long press (no tap then).
+const LONG_PRESS_MS := 500
+## Touch: moving further than this (dp) cancels the tap and the long press.
+const TOUCH_SLOP_DP := 10.0
 
 var store_type := -1      # PlayerData.Store or -1 (shortcut, skill, ...)
 var index := -1
@@ -46,6 +51,14 @@ var payload = null        # whatever the owner wants to keep here
 var icon_native := false  # draw the icon at its own size (centred) instead of 44x44
 
 var _drag_started := false
+var highlight := false    # shortcut bar: something is picked to go here
+## Touch: a tap acts when the finger lifts (not when it lands), so a long
+## press or a drag doesn't also select / use / run the slot.
+var _touch_down := false
+var _touch_start := Vector2.ZERO
+var _touch_token := 0
+var _long_fired := false
+var _tap_pending := false
 
 
 func _init() -> void:
@@ -128,13 +141,63 @@ func _draw() -> void:
 		var kp := Vector2(4, 1 + s13)
 		draw_string_outline(font, kp, key_label, HORIZONTAL_ALIGNMENT_LEFT, -1, s13, 4, Color.BLACK)
 		draw_string(font, kp, key_label, HORIZONTAL_ALIGNMENT_LEFT, -1, s13, Color(1, 0.9, 0.4))
+	if highlight and not selected:
+		var a := 0.55 + 0.45 * sin(Time.get_ticks_msec() / 160.0)
+		draw_rect(r.grow(-1), Color(1, 0.85, 0.3, a), false, 3.0)
 	if selected:
 		draw_rect(r.grow(-1), Color.WHITE, false, 3.0)
 	elif has_focus():
 		draw_rect(r.grow(-1), Color(0.3, 0.5, 1), false, 3.0)
 
 
+func _ready() -> void:
+	set_process(highlight)   # only to pulse the highlight
+
+
+func set_highlight(v: bool) -> void:
+	if v == highlight:
+		return
+	highlight = v
+	set_process(v)
+	queue_redraw()
+
+
+func _process(_d: float) -> void:
+	if highlight:
+		queue_redraw()   # pulse
+
+
 func _gui_input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			_touch_down = true
+			_touch_start = e.position
+			_long_fired = false
+			_touch_token += 1
+			var token := _touch_token
+			get_tree().create_timer(LONG_PRESS_MS / 1000.0).timeout.connect(func(): _check_long_press(token))
+		else:
+			_touch_down = false
+		return   # not accepted: scroll containers still see it
+	if e is InputEventScreenDrag:
+		if _touch_down and e.position.distance_to(_touch_start) > TOUCH_SLOP_DP * UiStyle.device_pixel_ratio():
+			_touch_down = false
+			_tap_pending = false
+		return
+	# Mouse events made from a touch: act on release (see _tap_pending).
+	if e is InputEventMouseButton and e.device == InputEvent.DEVICE_ID_EMULATION and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			if e.double_click:
+				_tap_pending = false
+				activated.emit(self)
+			else:
+				_tap_pending = true
+		elif _tap_pending:
+			_tap_pending = false
+			if not _long_fired and not _drag_started:
+				pressed.emit(self)
+		accept_event()
+		return
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			if e.double_click:
@@ -153,9 +216,19 @@ func _gui_input(e: InputEvent) -> void:
 		accept_event()
 
 
+func _check_long_press(token: int) -> void:
+	if token != _touch_token or not _touch_down or _drag_started or not is_visible_in_tree():
+		return
+	_long_fired = true
+	_tap_pending = false
+	long_pressed.emit(self)
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_FOCUS_ENTER or what == NOTIFICATION_FOCUS_EXIT:
 		queue_redraw()
+	elif what == NOTIFICATION_DRAG_BEGIN:
+		_touch_down = false   # a drag is not a long press
 	elif what == NOTIFICATION_DRAG_END and _drag_started:
 		_drag_started = false
 		if not get_viewport().gui_is_drag_successful():

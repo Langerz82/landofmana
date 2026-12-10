@@ -71,7 +71,7 @@ func run() -> void:
 	var saved = Config.get_setting("ui", "uiscale", 1.0)
 	var vp := get_viewport().get_visible_rect().size
 	check("default scale is the shorter screen side / UI_SCALE_REF_SIDE, rounded down to 0.05",
-		is_equal_approx(UiStyle.default_ui_scale(), UiStyle.MOBILE_UI_SCALE if UiStyle.is_mobile() else clampf(floorf(minf(vp.x, vp.y) / UiStyle.UI_SCALE_REF_SIDE / 0.05 + 0.0001) * 0.05, UiStyle.UI_SCALE_MIN, UiStyle.UI_SCALE_MAX)))
+		is_equal_approx(UiStyle.default_ui_scale(), UiStyle.mobile_ui_scale() if UiStyle.is_mobile() else clampf(floorf(minf(vp.x, vp.y) / UiStyle.UI_SCALE_REF_SIDE / 0.05 + 0.0001) * 0.05, UiStyle.UI_SCALE_MIN, UiStyle.UI_SCALE_MAX)))
 	# Change it through the settings window like a player.
 	var sw = hud.window("uisettings")
 	sw.open()
@@ -133,9 +133,9 @@ func run() -> void:
 		check("%.1f: window drag follows the mouse" % s, w2.position.distance_to(w.position + Vector2(-40, 30)) < 2, "%s -> %s" % [w.position, w2.position])
 		inv.close()
 		# real click on the chat menu button
-		hud.set_menu_visible(true, false)   # the menu starts hidden on mobile; make sure it shows to click its icons
-		await wait(100)
-		var cb: Control = hud._menu.get_child(0)
+		await mouse_click(hud._menu_toggle.get_global_rect().get_center())   # the Menu button
+		await wait(150)
+		var cb: Control = hud.menu_window_button("chat")
 		await mouse_click(cb.get_global_rect().get_center())
 		await wait(100)
 		check("%.1f: clicking a menu button works" % s, hud.is_chat_open())

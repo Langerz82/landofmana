@@ -24,6 +24,7 @@ extends GameWindow
 ## user://settings.cfg.
 
 var _scroll: ScrollContainer
+var _zoom: SpinBox
 var _pickers: Dictionary = {}   # setting key -> [ColorPickerButton, default]
 
 const BAR_SPEEDS := [["Instant", 0], ["Fast (250 ms)", 250], ["Normal (500 ms)", 500], ["Slow (1000 ms)", 1000]]
@@ -52,7 +53,8 @@ func _begin_rows() -> void:
 func build() -> void:
 	_begin_rows()
 	_toggle("Chat log", "ui", "chat", true, func(v): hud.set_chat_visible(v))
-	_toggle("Joystick", "ui", "joystick", false, func(v): hud.set_joystick_visible(v))
+	_toggle("Joystick", "ui", "joystick", UiStyle.is_mobile(), func(v): hud.set_joystick_visible(v))
+	_toggle("Touch buttons", "ui", "touchbuttons", UiStyle.is_mobile(), func(v): hud.set_touch_buttons_visible(v))
 	_toggle("Fullscreen", "ui", "fullscreen", false, func(v):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v else DisplayServer.WINDOW_MODE_WINDOWED))
 	# Zoom: a number field in steps of 0.1; lower = closer, higher = further.
@@ -67,10 +69,17 @@ func build() -> void:
 		Config.set_setting("ui", "gamezoom", z)
 		world.set_zoom(z))
 	_row("Zoom", zoom)
+	_zoom = zoom
 	content.add_child(UiStyle.button("UI Settings", open_ui_settings))
 	content.add_child(UiStyle.button("Sound Settings", open_sound_settings))
 	content.add_child(HSeparator.new())
 	content.add_child(UiStyle.button("Log out", func(): hud.back_to_login.emit()))
+
+
+## The zoom can also change by pinching the map: show the current one.
+func refresh() -> void:
+	if _zoom:
+		_zoom.set_value_no_signal(snappedf(float(Config.get_setting("ui", "gamezoom", World.default_zoom())), World.ZOOM_STEP))
 
 
 ## Swap this window for the UI Settings window (colours, font size, UI scale).

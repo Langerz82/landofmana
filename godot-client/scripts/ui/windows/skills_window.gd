@@ -48,6 +48,7 @@ func build() -> void:
 		s.pressed.connect(_on_pressed)
 		s.activated.connect(func(sl: ItemSlot): _use(sl.index))
 		s.secondary.connect(func(sl: ItemSlot): _use(sl.index))
+		s.long_pressed.connect(_on_long_pressed)
 		grid.add_child(s)
 		slots.append(s)
 	_detail = UiStyle.label("Select a skill. Click it again to use it, or click a shortcut slot to put it there.", 13)
@@ -94,6 +95,27 @@ func _on_pressed(s: ItemSlot) -> void:
 	var lvl := data.skill_level_of(s.index)
 	_detail.text = str(sk.get("detail", "")).replace("[l]", str(lvl)).replace("[u]", str(lvl))
 	refresh()
+
+
+## Touch: long press shows the skill's details with Use / Add to shortcut.
+func _on_long_pressed(s: ItemSlot) -> void:
+	if hud == null or data == null or data.skill_level_of(s.index) <= 0:
+		return
+	var i := s.index
+	var sk := GameData.get_skill(i)
+	var lvl := data.skill_level_of(i)
+	var text := str(sk.get("detail", "")).replace("[l]", str(lvl)).replace("[u]", str(lvl))
+	var acts: Array = [
+		["Use", func(): _use(i)],
+		["Add to shortcut", func(): _pick(s)],
+	]
+	hud.show_action_sheet("%s Lv %d" % [sk.get("name", ""), lvl], text, acts, s.get_global_transform_with_canvas() * (s.size / 2.0))
+
+
+## Select the skill (without using it), so a tap on a shortcut slot takes it.
+func _pick(s: ItemSlot) -> void:
+	if _selected != s.index:
+		_on_pressed(s)
 
 
 ## The selected skill, for "click a skill, then a shortcut slot".
