@@ -132,6 +132,7 @@ func set_title(t: String) -> void:
 
 func open() -> void:
 	visible = true
+	_user_moved = false   # every window opens centred on the screen
 	move_to_front()
 	refresh()
 	_place.call_deferred()
@@ -139,41 +140,63 @@ func open() -> void:
 	opened.emit()
 
 
-## Centre the window on screen (again whenever its size, the font size or the
-## UI scale changes), unless the player dragged it somewhere: then just keep
-## it on screen. Either way it stays above the bottom bar when there is room.
+## Centre the window (again whenever its size, the font size or the UI
+## scale changes), unless the player dragged it since it opened: then just
+## keep it inside the window area. Across: on the centre of the physical
+## screen. Down: in the middle of the window area. The window area is the
+## screen; on phones the screen minus the shortcut bar's side (sheet_area():
+## left of a vertical bar, above a horizontal one), and windows never overlap
+## the bar: where the centred spot would reach it, the window moves the least
+## needed to clear it.
 func _place() -> void:
 	_placing = true
 	fit_content()
 	reset_size()
-	var area := sheet_area()
-	if area.has_area():   # phones: full height, centred across, clear of the shortcut bar
-		var x := position.x if _user_moved else area.position.x + (area.size.x - size.x) / 2.0
-		position = Vector2(clampf(x, area.position.x, maxf(area.position.x, area.end.x - size.x)), area.position.y).round()
-		_placing = false
-		return
 	var vp := get_parent_area_size()   # HUD units (the HUD may be scaled)
+	var area := sheet_area()
+	var room := area if area.has_area() else Rect2(Vector2.ZERO, vp)
 	if not _user_moved:
-		position = ((vp - size) / 2.0).round()
-	position.x = clampf(position.x, 0, maxf(0, vp.x - size.x))
-	position.y = clampf(position.y, 0, maxf(0, vp.y - BOTTOM_MARGIN - size.y))
+		# The screen's centre in this window's parent units: the HUD is scaled
+		# and, on phones, inset from notches, so it isn't simply vp / 2.
+		var center := vp / 2.0
+		var pc := get_parent_control()
+		if pc:
+			center = pc.get_global_transform_with_canvas().affine_inverse() * (get_viewport().get_visible_rect().size / 2.0)
+		position = Vector2(center.x - size.x / 2.0, room.get_center().y - size.y / 2.0)
+		if not area.has_area():
+			position.y = center.y - size.y / 2.0
+	position.x = clampf(position.x, room.position.x, maxf(room.position.x, room.end.x - size.x))
+	position.y = clampf(position.y, room.position.y, maxf(room.position.y, room.end.y - size.y))
+	position = position.round()
 	_placing = false
 
 
-## Largest this window may be right now: MAX_SIZE, or less when the screen
-## (HUD units, so after the UI scale) is smaller -- keeping the bottom bar
-## clear when there is reasonable room. on_screen = false: just MAX_SIZE.
+## Window size as a share of the shorter side of the screen (HUD units), so
+## windows take the same share of any screen whatever the UI scale. 0.7 is
+## what MAX_SIZE was at the default desktop UI scale (shorter side / 600).
+const SCREEN_SHARE := 0.7
+## Phones: share of the shorter side of the space beside the shortcut bar
+## (sheet_area()); 1 = as tall as that space, and as wide as it is tall.
+const PHONE_SCREEN_SHARE := 1.0
+
+
+## Largest this window may be right now: a square SCREEN_SHARE of the
+## screen's shorter side (PHONE_SCREEN_SHARE of the space beside the shortcut
+## bar on phones), kept on screen and -- when there is reasonable room --
+## clear of the bottom bar. on_screen = false: just MAX_SIZE.
 func max_size(on_screen := true) -> Vector2:
 	if not on_screen or not is_inside_tree():
 		return MAX_SIZE
 	var area := sheet_area()
 	if area.has_area():
-		return Vector2(minf(MAX_SIZE.x, area.size.x), area.size.y)
+		var s := minf(area.size.x, area.size.y) * PHONE_SCREEN_SHARE
+		return Vector2(minf(s, area.size.x), minf(s, area.size.y))
 	var vp := get_parent_area_size()
+	var side := minf(vp.x, vp.y) * SCREEN_SHARE
 	var h := vp.y - BOTTOM_MARGIN
-	if h < MAX_SIZE.y * 0.6:
+	if h < side * 0.6:
 		h = vp.y
-	return Vector2(minf(MAX_SIZE.x, vp.x), minf(MAX_SIZE.y, h))
+	return Vector2(minf(side, vp.x), minf(side, h))
 
 
 ## Phones: the area windows stay inside (the screen beside the shortcut bar,

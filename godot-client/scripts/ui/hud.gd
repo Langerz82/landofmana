@@ -963,7 +963,7 @@ func window_sheet_area() -> Rect2:
 	var top := SHEET_MARGIN
 	var right := vp.x - SHEET_MARGIN
 	var bottom := vp.y - SHEET_MARGIN
-	var vertical_bar := str(Config.get_setting("ui", "shortcutstyle", UiStyle.default_shortcut_style())).begins_with("vertical")
+	var vertical_bar := UiStyle.shortcut_style().begins_with("vertical")
 	if shortcut_bar and shortcut_bar.visible:
 		var sb := shortcut_bar.get_rect()
 		if vertical_bar:
@@ -1423,7 +1423,7 @@ func _layout_touch_buttons() -> void:
 func apply_shortcut_style() -> void:
 	if shortcut_bar == null:
 		return
-	var st := str(Config.get_setting("ui", "shortcutstyle", UiStyle.default_shortcut_style()))
+	var st := UiStyle.shortcut_style()
 	shortcut_bar.set_style(st)
 	if st.begins_with("vertical"):
 		shortcut_bar.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
@@ -1469,7 +1469,7 @@ func set_menu_visible(on: bool, save := true) -> void:
 func _layout_menu() -> void:
 	if _menu_panel == null or shortcut_bar == null:
 		return
-	var vertical_bar := str(Config.get_setting("ui", "shortcutstyle", UiStyle.default_shortcut_style())).begins_with("vertical")
+	var vertical_bar := UiStyle.shortcut_style().begins_with("vertical")
 	var mp := _menu_panel
 	_menu.vertical = not vertical_bar
 	close_menu_flyout()
@@ -1571,7 +1571,7 @@ func _layout_menu_toggle() -> void:
 func _dock_bars_mobile() -> void:
 	if _menu_panel == null or shortcut_bar == null:
 		return
-	var vertical_bar := str(Config.get_setting("ui", "shortcutstyle", UiStyle.default_shortcut_style())).begins_with("vertical")
+	var vertical_bar := UiStyle.shortcut_style().begins_with("vertical")
 	var right: Control = shortcut_bar if vertical_bar else _menu_panel
 	var bottom: Control = _menu_panel if vertical_bar else shortcut_bar
 	_dock_bottom_right(bottom, BAR_MARGIN, BAR_MARGIN)

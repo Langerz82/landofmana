@@ -172,6 +172,13 @@ static func default_shortcut_style() -> String:
 	return "vertical-desc" if is_mobile() else "horizontal-asc"
 
 
+## The shortcut bar style in use: the setting (UI Settings -> Shortcuts), or
+## default_shortcut_style() until the player picks one (vertical-desc on
+## phones / tablets).
+static func shortcut_style() -> String:
+	return str(Config.get_setting("ui", "shortcutstyle", default_shortcut_style()))
+
+
 static func is_mobile() -> bool:
 	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
