@@ -429,6 +429,13 @@
     cursor: pointer;
 }
 
+/* CREATE is disabled while the character name is empty or taken
+   (appui.js updatePlayerCreateButton). */
+#player_create.disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
 #player_load.loading:after,
 #player_create.loading:after {
     content: " ";

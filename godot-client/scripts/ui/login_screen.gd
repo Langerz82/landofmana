@@ -158,6 +158,12 @@ var _player_list: ItemList
 var _new_name: LineEdit
 var _play_btn: Button
 var _create_btn: Button
+## Lower-cased character names the server answered "playerexists" for (names
+## are unique regardless of case). Create stays disabled while the name field
+## holds one of them -- see _update_create_btn.
+var _taken_names := {}
+var _create_pending := false   # a create-character request is waiting for its answer
+var _pending_name := ""        # the name sent with it
 var _ready_for_login := false
 var _panel: PanelContainer
 
@@ -617,11 +623,13 @@ func _build_players() -> void:
 	Types.filter_name_input(_new_name)
 	_new_name.max_length = 16
 	_new_name.text_submitted.connect(func(_t): _create())
+	_new_name.text_changed.connect(func(_t): _update_create_btn())
 	_create_btn = Button.new()
 	_create_btn.text = "Create character"
 	_create_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_create_btn.pressed.connect(_create)
 	_player_box.add_child(_create_btn)
+	_update_create_btn()
 	_player_box.add_child(HSeparator.new())
 	_save_btn = Button.new()
 	_save_btn.text = "Save account"
@@ -1302,6 +1310,7 @@ func _on_players(players: Array) -> void:
 		_play_btn.grab_focus()
 	if uc.is_guest:
 		_status.text += "\n" + _guest_msg("GUEST_NOTICE")
+	_update_create_btn()
 
 
 func _world_index() -> int:
@@ -1337,15 +1346,34 @@ func _show_notice(lines: Array) -> void:
 	d.popup_centered()
 
 
+## A character name can be sent: not empty and not one the server has already
+## said is taken.
+func _can_create(n: String) -> bool:
+	return n != "" and not _taken_names.has(n.to_lower())
+
+
+## Create character is disabled while a request is waiting, or the name is
+## empty or taken (until it's changed to a different one).
+func _update_create_btn() -> void:
+	if _create_btn == null:
+		return
+	_create_btn.disabled = _create_pending or not _can_create(_new_name.text.strip_edges())
+
+
 func _create() -> void:
 	var n := _new_name.text.strip_edges()
+	# Enter in the name field lands here too, whatever the button's state.
+	if _create_pending or not _can_create(n):
+		return
 	if n.length() < 2 or n.length() > 16:
 		_status.text = "Character names must be 2-16 characters."
 		return
 	if not Types.valid_name(n):
 		_status.text = GameData.tr_lang("PLAYERNAME_ALPHANUMERIC")
 		return
-	_create_btn.disabled = true
+	_create_pending = true
+	_pending_name = n
+	_update_create_btn()
 	_status.text = "Creating character..."
 	Config.set_setting("last_player", Game.username, n)
 	uc.send_create_player(_world_index(), n)
@@ -1399,7 +1427,10 @@ func _on_info(code: String) -> void:
 		_invite_answered(code)
 		return
 	_play_btn.disabled = false
-	_create_btn.disabled = false
+	if code == "playerexists" and _pending_name != "":
+		_taken_names[_pending_name.to_lower()] = true
+	_create_pending = false
+	_update_create_btn()
 	var key: String = INFO_KEYS.get(code, "")
 	var msg := GameData.tr_lang(key) if key != "" else code
 	if code == "guestlimit" and msg == key:
@@ -1452,7 +1483,8 @@ func _on_error(text: String) -> void:
 	_ready_for_login = false
 	_set_login_enabled(false)
 	_play_btn.disabled = false
-	_create_btn.disabled = false
+	_create_pending = false
+	_update_create_btn()
 	_login_box.visible = true
 	_register_box.visible = false
 	_forgot_box.visible = false

@@ -35,6 +35,7 @@ export function installAppUI(proto) {
         this.jqLblPlayerSelect.show();
         this.jqPlayerCreateForm.hide();
         this.jqPlayerWindow.removeClass('creating-more');
+        this.updatePlayerCreateButton();
     };
 
     // The create-character form. With characters already on the account, BACK (the
@@ -47,6 +48,28 @@ export function installAppUI(proto) {
         this.jqPlayerCreateForm.show();
         const hasPlayers = !!(this.user && this.user.playerSum.length > 0);
         this.jqPlayerWindow.toggleClass('creating-more', hasPlayers);
+        this.updatePlayerCreateButton();
+    };
+
+    // True when the create-character form's name can be sent: not empty and not a
+    // name the server has already said is taken (app.js takenPlayerNames).
+    proto.canCreatePlayer = function () {
+        const name = (this.jqPlayerNameInput.val() || '').trim();
+        return name !== '' && !this.takenPlayerNames.has(name.toLowerCase());
+    };
+
+    // CREATE is disabled (menu.css #player_create.disabled) while the create-character
+    // form is open and its name is empty or taken. With the form closed CREATE just
+    // opens it, so it stays enabled.
+    proto.updatePlayerCreateButton = function () {
+        if (!this.jqPlayerCreate) return;
+        // Its own display state, not :visible - the whole player window may still be
+        // hidden when this runs.
+        const formOpen = this.jqPlayerCreateForm.css('display') !== 'none';
+        this.jqPlayerCreate.toggleClass(
+            'disabled',
+            formOpen && !this.canCreatePlayer()
+        );
     };
 
     proto.getZoom = function () {

@@ -274,6 +274,12 @@ export default class App {
         this.jqPlayerSelect = $('#player_select');
         this.jqPlayerLoad = $('#player_load');
         this.jqPlayerCreate = $('#player_create');
+        // Lower-cased character names the server has answered "playerexists" for
+        // (names are unique regardless of case - userserver reservePlayerNameLock).
+        // CREATE stays disabled while the name field holds one of them
+        // (appui.js updatePlayerCreateButton).
+        this.takenPlayerNames = new Set();
+        this.pendingPlayerName = '';
         this.jqPlayerCreateForm = $('#player_create_form');
         this.jqLblPlayerSelect = $('#lbl_player_select');
 
@@ -391,6 +397,7 @@ export default class App {
             self.jqPlayerCreateForm.hide();
             self.jqPlayerLoad.hide();
             self.jqPlayerCreate.show();
+            self.updatePlayerCreateButton();
         });
 
         self.jqPlayerSelect.change(function () {
@@ -402,12 +409,19 @@ export default class App {
                 self.jqPlayerLoad.show();
                 self.jqPlayerCreateForm.hide();
             }
+            self.updatePlayerCreateButton();
+        });
+
+        // CREATE is disabled while the name is empty or one the server said is taken.
+        self.jqPlayerNameInput.on('input', function () {
+            self.updatePlayerCreateButton();
         });
 
         self.jqPlayerCreate.click(function () {
             if (self.jqPlayerLoad.hasClass('loading')) return;
 
             if (self.jqPlayerCreate.hasClass('loading')) return;
+            if (self.jqPlayerCreate.hasClass('disabled')) return;
 
             if (self.jqPlayerCreateForm.is(':visible')) self.tryPlayerAction(4);
 
@@ -598,6 +612,13 @@ export default class App {
                 // to something different (resubmitting the exact same taken name should
                 // still no-op rather than silently retry).
                 case 'invalidname':
+                    // Remember the taken name: CREATE stays disabled until the name
+                    // field holds a different one (updatePlayerCreateButton).
+                    if (data[0] === 'playerexists' && self.pendingPlayerName) {
+                        self.takenPlayerNames.add(
+                            self.pendingPlayerName.trim().toLowerCase()
+                        );
+                    }
                     // FIX: server (userserver/js/user.js handleCreatePlayer) sends
                     // "invalidname" for a rejected player name, not "invalidusername" - that
                     // code is only ever sent for the separate user-account flow. This case
@@ -623,6 +644,7 @@ export default class App {
                             self.jqPlayerCreate.removeClass('loading');
                         }
                     );
+                    self.updatePlayerCreateButton();
                     break;
 
                 case 'invalidusername':
@@ -1006,6 +1028,7 @@ export default class App {
             self.clearValidationErrors();
             self.jqPlayerNameInput.val('');
             self.showPlayerLoad();
+            self.updatePlayerCreateButton();
         });
     }
 }

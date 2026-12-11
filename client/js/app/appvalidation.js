@@ -305,6 +305,11 @@ export function installAppValidation(proto) {
     proto.tryPlayerAction = function (action) {
         if (this.starting) return; // Already loading
 
+        // Empty or already-taken name: CREATE is disabled (appui.js
+        // updatePlayerCreateButton); Enter in the name field (maininput.js) also
+        // lands here, so check again.
+        if (action === 4 && !this.canCreatePlayer()) return;
+
         if (action === 3 || action === 4) {
             this.jqPlayerLoad.addClass('loading');
             this.jqPlayerCreate.addClass('loading');
@@ -324,6 +329,7 @@ export function installAppValidation(proto) {
                 ps = this.user.playerSum[playerIndex];
             }
             if (action === 4) {
+                this.pendingPlayerName = username;
                 this.userclient.sendCreatePlayer(server, username);
                 // FIX: bare `user` referenced an undeclared identifier (ReferenceError under ES module strict mode); this.user is the User instance created in tryUserAction
                 ps = new PlayerSummary(this.user.playerSum.length, {

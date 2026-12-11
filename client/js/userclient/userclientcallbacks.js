@@ -70,6 +70,7 @@ export function installUserClientCallbacks(proto) {
             app.showPlayerCreate();
         } else {
             this.jqPlayerCreateForm.hide();
+            app.updatePlayerCreateButton();
         }
     };
 
