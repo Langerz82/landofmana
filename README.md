@@ -2,7 +2,7 @@
 formerly Retro RPG Online 2/Rogue Quest
 
 ## NEWS:
-I have used AI to fix allot of code, and converted the code into Javascript ES6 Modules. Allot of work has been done, soon I will add more features.
+I have used AI to fix a lot of code, and converted the code into JavaScript ES6 Modules. A lot of work has been done, and I will add more features soon.
 
 Land Of Mana is a free browser MMORPG inspired by Secret of Mana and classic Zelda, playable instantly with friends and powered by an open-source JavaScript engine.
 
@@ -18,13 +18,15 @@ Land Of Mana is a free browser MMORPG inspired by Secret of Mana and classic Zel
 
 **Play Now: https://www.landofmana.com/play/index.html**
 
-**GoDot Client Play Now: https://landofmana.com/play-godot/index.html**
+**Godot Client Play Now: https://landofmana.com/play-godot/index.html**
 
-**GoDot Android: https://play.google.com/store/apps/details?id=com.landofmana.godot**
+**Godot Android: https://play.google.com/store/apps/details?id=com.landofmana.godot**
 
 **Discord: https://discord.gg/NYV9aJtyK8**
 
-**Land of Mana** is a free-to-play 2D Overhead Multiplayer Online Role Playing Game (MORPG) along the style of early SNES Zelda and Secret of Mana series. The client and server code is Open Source and the media content has mixed licensing. It runs in your browser with no download required and in the Google Play Store. It was originally based off the BrowserQuest Game Engine and Asky BrowserQuest extended engine and now uses it own Game Engine that also uses PixiJS for WebGL Graphics, and HTML/JS/CSS for the various game dialogue Screens.
+**Land of Mana** is a free-to-play 2D Overhead Multiplayer Online Role Playing Game (MORPG) along the style of early SNES Zelda and Secret of Mana series. The client and server code is Open Source and the media content has mixed licensing. It runs in your browser with no download required and in the Google Play Store. It was originally based off the BrowserQuest Game Engine and Asky BrowserQuest extended engine and now uses its own Game Engine that also uses PixiJS for WebGL Graphics, and HTML/JS/CSS for the various game dialogue Screens.
+
+![Land of Mana Godot client in play](screenshots/godot-client.png)
 
 ## PLAY FREE IN YOUR BROWSER NO DOWNLOAD REQUIRED:
 * Web client: https://www.landofmana.com/play/index.html
@@ -45,13 +47,13 @@ https://play.google.com/store/apps/details?id=com.landofmana.godot
 * Auction House to sell or buy items listed by players.
 * Enchant your weapons and armor to make them more powerful.
 * Bank system to store items should your inventory get full.
-* Change your avatars appearance with gems (2,000 gems free per account, donate for more).
+* Change your avatar's appearance with gems (2,000 gems free per account, donate for more).
 * Player stat system that occurs at level 10, distribute the points how you want to make your character more unique.
 * Skill system that is still a work in progress.
 
 ## INSTRUCTIONS:
-* To Move you can can click on the Map, or use the arrow keys.
-* To Attack mouse click on the Monster or get within attack range and press Space bar.
+* To move, you can click on the map, or use the arrow keys.
+* To attack, click on the monster or get within attack range and press Space bar.
 * To cycle through targets use keys T to target the closest Character or Y to reverse target.
 * Keys 1-6 for Skill/Item Shortcuts.
 
@@ -69,8 +71,8 @@ https://play.google.com/store/apps/details?id=com.landofmana.godot
 Simply git clone this repository.
 
 ### For Web Client:
-Copy client directory to a http Server in the root directory, then to access in your browser enter http://localhost/client, for example.
-If you need to change the Servers address, in client/config/config_build.js, then enter the IP address or hostname of your server and modify as needed.
+Copy the client directory to an HTTP server in the root directory, then to access in your browser enter http://localhost/client, for example.
+If you need to change the server's address, in client/config/config_build.json, then enter the IP address or hostname of your server and modify as needed.
 If you change the IP address you might have to edit the CORS header in the client/index.html file to allow it to communicate with the server.
 
 ### For Godot Client:
@@ -80,7 +82,7 @@ You can also play the Godot client in your browser at https://landofmana.com/pla
 
 ### Shared Directory
 The client, gameserver, userserver all need to access the shared directory.
-Either copy the shared directory into all 3 other sub-directories or create a directory links with:
+Either copy the shared directory into all 3 other sub-directories or create directory links with:
 
 Windows run: **link-shared-win.bat**
 
@@ -129,7 +131,7 @@ tmux kill-session -t rro2-game
 
 
 ## Windows Instructions for Servers:
-Windows - For as a windows redis-server server download here: https://redis.io/download/
+Windows - for a Windows Redis server, download here: https://redis.io/download/
 
 ### Run User Server:
 run userserver-win.bat
@@ -171,7 +173,7 @@ npm run build
 See the [LICENSE](LICENSE) file for full details.
 
 ## FUNDING
-This game is free-to-play but the server costs and domain expenses cost real money. If you can spare few dollars I would much appreciate your donation to cover the costs. Support the project by donating here:
+This game is free-to-play but the server costs and domain expenses cost real money. If you can spare a few dollars I would much appreciate your donation to cover the costs. Support the project by donating here:
 
 **https://www.paypal.com/paypalme/Langerz82**
 
@@ -201,7 +203,7 @@ Franck Lecollinet - @whatthefranck
 Guillaume Lecollinet - @glecollinet
 https://github.com/mozilla/BrowserQuest
 
-* Substantial modifications in this version (Browserquest) by Asky:
+* Substantial modifications in this version (BrowserQuest) by Asky:
 Code is licensed under MPL 2.0. Content is licensed under CC-BY-SA 3.0.
 RedPain: yootiong@hanmail.net
 Heyyo: kinora@gmail.com
@@ -227,7 +229,7 @@ Additional Credits:
 * [Message icons created by Freepik - Flaticon](https://www.flaticon.com/free-icons/message)
 
 
-If you want to modify or extend on any code you can, I'm releasing only the code under GPL. The resources (sprites/images/fonts/audio) have various copyrights and are subject to the condition respective of the original authors. So you may need pay for licensing any content see at bottom for details if you wish to release the same content in a game.
+If you want to modify or extend on any code you can, I'm releasing only the code under GPL. The resources (sprites/images/fonts/audio) have various copyrights and are subject to the condition respective of the original authors. So you may need to pay for a license for some content if you wish to release the same content in a game; see Game Resources above for details.
 
 
 If anything needs changing let me know.
