@@ -70,6 +70,10 @@ class MapEntities {
         this.npcs = new Map();
         this.blocks = new Map();
 
+        // Tiles that moving characters are heading to: tile key -> Set of
+        // entities. See claimTile()/getTileClaim().
+        this.tileClaims = new Map();
+
         this.broadcaster = new MapBroadcaster(this);
         this.pathfindingService = new MapPathfindingService(this);
 
@@ -901,6 +905,65 @@ class MapEntities {
 
     findPath(character, x, y, ignoreList) {
         return this.pathfindingService.findPath(character, x, y, ignoreList);
+    }
+
+    // ---- Claimed tiles ----
+    // A character that starts a path claims the tile it ends on, and releases it
+    // when it stops (entitymovingpath.js). Spot pickers (getClosestSpot, mob
+    // roaming, return to spawn) skip claimed tiles, so two characters don't pick
+    // the same destination however far apart they start.
+    _tileKey(x, y) {
+        return ~~(y / G_TILESIZE) * 65536 + ~~(x / G_TILESIZE);
+    }
+
+    claimTile(entity, x, y) {
+        const key = this._tileKey(x, y);
+        if (entity.claimKey === key) return;
+        this.releaseClaim(entity);
+        let set = this.tileClaims.get(key);
+        if (!set) {
+            set = new Set();
+            this.tileClaims.set(key, set);
+        }
+        set.add(entity);
+        entity.claimKey = key;
+    }
+
+    releaseClaim(entity) {
+        const key = entity.claimKey;
+        if (key == null) return;
+        const set = this.tileClaims.get(key);
+        if (set) {
+            set.delete(entity);
+            if (set.size === 0) this.tileClaims.delete(key);
+        }
+        entity.claimKey = null;
+    }
+
+    // The entity (other than `except`) heading to the tile at pixel (x, y), or
+    // null. A claim only counts while its owner is alive and still on a path;
+    // stale ones (an owner that died or was removed mid-path) are dropped here.
+    getTileClaim(x, y, except) {
+        const key = this._tileKey(x, y);
+        const set = this.tileClaims.get(key);
+        if (!set) return null;
+        let found = null;
+        for (const e of set) {
+            const valid =
+                e.claimKey === key &&
+                !e.isDead &&
+                typeof e.isMovingPath === 'function' &&
+                e.isMovingPath() &&
+                this.entities.get(e.id) === e;
+            if (!valid) {
+                set.delete(e);
+                if (e.claimKey === key) e.claimKey = null;
+                continue;
+            }
+            if (e !== except && !found) found = e;
+        }
+        if (set.size === 0) this.tileClaims.delete(key);
+        return found;
     }
 
     spaceEntityRandomApart(dist, callback_func, entities, entity, threshold) {

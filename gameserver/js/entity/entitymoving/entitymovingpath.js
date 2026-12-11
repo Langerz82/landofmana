@@ -115,10 +115,27 @@ export function installEntityMovingPath(proto) {
         this.abort_pathing_callback = callback;
     };
 
+    // Claimed tiles (map/mapentities.js claimTile): server only.
+    proto._claimTile = function (x, y) {
+        const me = this.map && this.map.entities;
+        if (me && typeof me.claimTile === 'function') me.claimTile(this, x, y);
+    };
+
+    proto._releaseTile = function () {
+        const me = this.map && this.map.entities;
+        if (me && typeof me.releaseClaim === 'function') me.releaseClaim(this);
+    };
+
+    proto._claimPathEnd = function () {
+        const last = this.getLastMove();
+        if (last) this._claimTile(last[0], last[1]);
+    };
+
     proto.followPath = function (path) {
         if (!path) return;
         this.path = path;
         this.step = 0;
+        this._claimPathEnd();
 
         if (this.start_pathing_callback) {
             this.start_pathing_callback(path);
@@ -127,6 +144,9 @@ export function installEntityMovingPath(proto) {
 
     proto.continueTo = function (x, y) {
         this.newDestination = { x: x, y: y };
+        // The old path is kept until the next step re-paths; claim the new
+        // target now so nobody else picks it in the meantime.
+        this._claimTile(x, y);
     };
 
     /**
@@ -165,6 +185,15 @@ export function installEntityMovingPath(proto) {
         if (!this.path) return null;
         const lastPath = this.path[this.path.length - 1];
         return lastPath;
+    };
+
+    // Where this entity will end up: a redirect (continueTo()) only stores the
+    // new target in newDestination and keeps the old path until the next step
+    // re-paths, so getLastMove() alone would still report the old tile.
+    proto.getDestination = function () {
+        if (this.newDestination)
+            return [this.newDestination.x, this.newDestination.y];
+        return this.getLastMove();
     };
 
     proto.idle = function (orientation) {
@@ -222,6 +251,7 @@ export function installEntityMovingPath(proto) {
         const path = this.path;
         this.path = null;
         this.newDestination = null;
+        this._releaseTile();
 
         this.movement.stop();
 
@@ -396,6 +426,7 @@ export function installEntityMovingPath(proto) {
     proto.setPath = function (path) {
         this.path = path;
         this.step = 0;
+        this._claimPathEnd();
         this.orientation = this.getOrientationTo(path[1]);
     };
 

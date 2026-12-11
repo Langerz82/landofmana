@@ -122,11 +122,20 @@ export function installEntityMovingSpatial(proto) {
 
         const ts = G_TILESIZE;
         const tsh = ts >> 1;
+        const claims =
+            this.map &&
+            this.map.entities &&
+            typeof this.map.entities.getTileClaim === 'function'
+                ? this.map.entities
+                : null;
 
         let x, y, tx, ty;
         poss = poss.filter((p) => {
             x = p.x;
             y = p.y;
+            // Another character is already heading to this tile, from any
+            // distance (the loop below only sees those near dest).
+            if (claims && claims.getTileClaim(x, y, this)) return false;
             for (const e2 of entities) {
                 if (!e2 || this === e2) continue;
                 tx = e2.x;
@@ -136,7 +145,7 @@ export function installEntityMovingSpatial(proto) {
                     typeof e2.isMovingPath === 'function' &&
                     e2.isMovingPath()
                 ) {
-                    const tp = e2.getLastMove();
+                    const tp = e2.getDestination();
                     if (tp) {
                         tx = tp[0];
                         ty = tp[1];
@@ -170,6 +179,26 @@ export function installEntityMovingSpatial(proto) {
         });
 
         return { x: poss[0].x, y: poss[0].y };
+    };
+
+    // True when another live character stands on the tile at pixel (x, y), or
+    // has claimed it as its destination (server only).
+    proto.isSpotTaken = function (x, y) {
+        const me = this.map && this.map.entities;
+        if (
+            me &&
+            typeof me.getTileClaim === 'function' &&
+            me.getTileClaim(x, y, this)
+        )
+            return true;
+        const ts = G_TILESIZE;
+        const gx = ~~(x / ts),
+            gy = ~~(y / ts);
+        for (const e of this.getEntitiesAroundPos(x, y, 1)) {
+            if (!e || e === this || e.isDead) continue;
+            if (~~(e.x / ts) === gx && ~~(e.y / ts) === gy) return true;
+        }
+        return false;
     };
 
     proto.isColliding = function (x, y) {

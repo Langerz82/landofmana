@@ -21,7 +21,7 @@ import MobArea from '../../area/mobarea.js';
 import ItemData from '../../data/itemdata.js';
 import ItemLootData from '../../data/itemlootdata.js';
 import { ItemTypes } from '../../common.js';
-import { mobState, G_DEBUG } from '../../constants.js';
+import { mobState, G_DEBUG, G_TILESIZE } from '../../constants.js';
 import Utils from '../../utils.js';
 
 // Split out of entity/mob.js -- everything to do with a mob's spawn/death/
@@ -194,6 +194,32 @@ class MobRespawn {
                 );
             entity.returnedToSpawn();
             return;
+        }
+        // Home tile taken (someone standing there, or heading there): go to the
+        // nearest free tile within 2 tiles of it inside the mob's area instead,
+        // and make that the new home, as a roam does.
+        if (entity.isSpotTaken(entity.spawnX, entity.spawnY)) {
+            const spot = entity.getClosestSpot(
+                { x: entity.spawnX, y: entity.spawnY },
+                1,
+                2
+            );
+            if (spot) {
+                const ts = G_TILESIZE;
+                const sx = ~~(spot.x / ts) * ts + (ts >> 1);
+                const sy = ~~(spot.y / ts) * ts + (ts >> 1);
+                if (
+                    (!entity.area || entity.area.contains(sx, sy, 0)) &&
+                    !entity.map.isColliding(sx, sy)
+                ) {
+                    entity.spawnX = sx;
+                    entity.spawnY = sy;
+                }
+            }
+            if (entity.x === entity.spawnX && entity.y === entity.spawnY) {
+                entity.returnedToSpawn();
+                return;
+            }
         }
         entity.go(entity.spawnX, entity.spawnY);
         //this.returningToSpawn = true;

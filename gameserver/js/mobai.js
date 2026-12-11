@@ -420,8 +420,9 @@ class MobAI {
                 // _isRoamSpotFree() checks every nearby entity at both its current
                 // tile and its path destination, and we give up for this tick if
                 // no free spot turns up.
-                // Only what's around this mob matters: it can roam under
-                // maxDistance tiles, plus 1 tile of spacing round the spot.
+                // Who is *standing* near the spot: it is under maxDistance tiles
+                // from this mob, plus 1 tile of spacing. Destinations are
+                // checked through claimed tiles, which don't need a search.
                 const nearby = this.map.entities.getEntitiesAround(
                     mob,
                     maxDistance + 1
@@ -441,18 +442,24 @@ class MobAI {
         }
     }
 
-    // True when no other live entity stands on, or is walking to, a tile within
-    // `spacing` tiles of pos.
+    // True when no other live entity stands on, or has claimed as its
+    // destination, a tile within `spacing` tiles of pos.
     _isRoamSpotFree(mob, pos, entities, spacing = 1) {
-        const range = spacing * G_TILESIZE;
-        const near = (x, y) =>
-            Math.abs(x - pos.x) <= range && Math.abs(y - pos.y) <= range;
+        const ts = G_TILESIZE;
+        const range = spacing * ts;
         for (const e of entities) {
             if (!e || e === mob || e.isDead) continue;
-            if (near(e.x, e.y)) return false;
-            if (typeof e.isMovingPath === 'function' && e.isMovingPath()) {
-                const dest = e.getLastMove();
-                if (dest && near(dest[0], dest[1])) return false;
+            if (
+                Math.abs(e.x - pos.x) <= range &&
+                Math.abs(e.y - pos.y) <= range
+            )
+                return false;
+        }
+        const me = this.map.entities;
+        for (let dy = -spacing; dy <= spacing; dy++) {
+            for (let dx = -spacing; dx <= spacing; dx++) {
+                if (me.getTileClaim(pos.x + dx * ts, pos.y + dy * ts, mob))
+                    return false;
             }
         }
         return true;
