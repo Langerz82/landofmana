@@ -32,8 +32,7 @@ class BanManager {
             const banTime = this.userBans[username];
             if (banTime < now) continue;
 
-            const rec = username + ',' + banTime;
-            data.push(rec);
+            data.push({ username, banTime });
         }
         return data;
     }
@@ -41,17 +40,12 @@ class BanManager {
     loadBans(msg) {
         const now = Date.now();
 
+        // Each record: { username, banTime }.
         for (const rec of msg) {
-            const ban = rec.split(',');
-            // FIX: `ban[1]` is a string from split() -- `now > ban[1]` and
-            // `this.userBans[ban[0]] = ban[1]` happened to still work via
-            // JS's numeric-string coercion on `<`/`>` and isUserBanned()'s
-            // `> Date.now()` check, but banuser() (below) stores a real
-            // number for the same map. Parsing here keeps the stored type
-            // consistent between both code paths.
-            const banTime = parseInt(ban[1], 10);
+            if (!rec || typeof rec !== 'object') continue;
+            const banTime = parseInt(rec.banTime, 10);
             if (now > banTime) continue;
-            this.userBans[ban[0]] = banTime;
+            this.userBans[rec.username] = banTime;
         }
 
         // Bans are userserver-wide: this list may include bans just issued
@@ -125,7 +119,7 @@ class BanManager {
         // gameserver's memory until shutdown); the userserver stores it in
         // the shared ban list and pushes it to every gameserver.
         if (this.world.userHandler) {
-            this.world.userHandler.sendBansData([username + ',' + banTime]);
+            this.world.userHandler.sendBansData([{ username, banTime }]);
         } else {
             console.warn(
                 'banuser: userHandler not set -- ban will sync on next save.'

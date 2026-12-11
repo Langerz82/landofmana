@@ -267,21 +267,8 @@ class WorldHandler {
             console.warn('handleSavePlayerLooks: world is not set.');
             return;
         }
-        // NOTE (checked, not changed): `msg` here is always a single-element
-        // array wrapping the full looks CSV string (see world/looks.js's
-        // `this.prices.join(",")` on the sending side, and format.js's
-        // WU_SAVE_PLAYER_LOOKS special case, which validates `message[0]` as
-        // that CSV string). redis.js's saveLooks(worldKey, looks, callback)
-        // calls `looks.join(",")` on its second argument -- i.e. it requires
-        // an ARRAY, not a raw string (strings have no .join method). Passing
-        // `msg` (the array) is correct: Array.prototype.join on a
-        // single-element array just stringifies that one element with no
-        // separator, so `[csvString].join(",")` reconstructs `csvString`
-        // exactly. An earlier pass here "fixed" this to `msg[0]` (the bare
-        // string) on the theory that unwrapping it was clearer -- that's
-        // wrong: `msg[0].join is not a function` throws on every save,
-        // confirmed with a quick check. Reverted; `msg` is the correct call.
-        DBLogic.saveLooks(this.world.key, msg, function (key, data) {
+        // msg[0]: the prices, an array of numbers (format.js checks it).
+        DBLogic.saveLooks(this.world.key, msg[0], function (key, data) {
             self.SAVED_LOOKS = true;
         });
     }
@@ -522,7 +509,7 @@ class WorldHandler {
 
             DBLogic.saveQuests(
                 playerName,
-                JSON.stringify(data[2]),
+                data[2], // array of quest objects
                 function (playerName) {
                     checkPlayerSaved(playerName);
                 }
@@ -652,53 +639,46 @@ class WorldHandler {
 
     handleCreatePlayerInfo(playername) {
         console.info('handleCreatePlayerInfo');
-        const data = [
-            playername, // name
-            '0,0,0,0', // map
-            '2,2,2,2,2,0', // stats
-            '0,0,0,0,0,0,0,0,0,0', // exps
-            // REFACTOR: gold_0/gold_1 are two flat elements now, not a CSV
-            // string and not a nested [gold0, gold1] array either -- this array
-            // is sent straight to the gameserver as the initial in-memory
-            // player data for a brand-new player (see createPlayerToWorld()
-            // below and gameserver's userhandler.js handleLoadPlayerInfo(),
-            // which expects gold_0/gold_1 at these two flat positions). A
-            // hardcoded "0,0" string here would have been silently misread as
-            // per-character array access (db_player.gold[0]/[1] on a string) on
-            // the gameserver side -- only happened to still work by coincidence
-            // because both digits are "0".
-            0, // gold_0
-            0, // gold_1
-            '0,0,0,0,0,0,0', // skills
-            '0,0', // pStats
-            '77,0,151,50', // sprites
-            '0,0', // colors
+        // Same object shape DatabaseLogic.loadPlayerInfo() hands back for an
+        // existing character (see database/redis/storageformat.js).
+        return {
+            name: playername,
+            map: { mapIndex: 0, x: 0, y: 0, orientation: 0 },
+            stats: { attack: 2, defense: 2, health: 2, energy: 2, luck: 2, free: 0 },
+            exps: {
+                base: 0, attack: 0, defense: 0, move: 0, sword: 0,
+                bow: 0, hammer: 0, axe: 0, logging: 0, mining: 0
+            },
+            gold: 0,
+            bankGold: 0,
+            skills: [0, 0, 0, 0, 0, 0, 0],
+            pStats: { pvpKills: 0, pvpDeaths: 0 },
+            sprites: { armor: 77, weapon: 0, archerArmor: 151, archerWeapon: 50 },
+            colors: [0, 0],
             // Shortcut 1 (slot 0): the starter flasks (type 1 = item, id =
             // item kind), see handleCreatePlayerInventory(). Shortcut 2
             // (slot 1): Deadly Attack (type 2 = skill, id = skill index).
-            JSON.stringify({
+            shortcuts: {
                 0: [0, 1, STARTER_FLASK_KIND],
                 1: [1, 2, STARTER_SKILL]
-            }), // shortcuts
-            '{}' // completeQuests
-        ];
-
-        return data;
+            },
+            completeQuests: {}
+        };
     }
 
     handleCreatePlayerQuests(playername) {
         console.info('handleCreatePlayerQuests');
-        return '[]';
+        return [];
     }
 
     handleCreatePlayerAchievements(playername) {
         console.info('handleCreatePlayerAchievements');
-        return '[]';
+        return [];
     }
 
     handleCreatePlayerItems(playername) {
         console.info('handleCreatePlayerItems');
-        return '[]';
+        return [];
     }
 
     // A brand-new character's inventory: STARTER_FLASK_COUNT small health
@@ -707,9 +687,16 @@ class WorldHandler {
     // handleLoadPlayerItems()); consumables have no durability.
     handleCreatePlayerInventory(playername) {
         console.info('handleCreatePlayerInventory');
-        return JSON.stringify([
-            [0, STARTER_FLASK_KIND, STARTER_FLASK_COUNT, 0, 0, 0]
-        ]);
+        return [
+            {
+                slot: 0,
+                kind: STARTER_FLASK_KIND,
+                count: STARTER_FLASK_COUNT,
+                durability: 0,
+                durabilityMax: 0,
+                experience: 0
+            }
+        ];
     }
 
     createPlayerToWorld(user, username, playername) {
@@ -821,10 +808,9 @@ class WorldHandler {
             console.warn('sendLooksToWorld - no world set.');
             return;
         }
+        // db_data: the prices, an array of numbers.
         DBLogic.loadLooks(this.world.key, function (key, db_data) {
-            let data = db_data.split(',');
-            data = Utils.ArrayParseInt(data);
-            self.sendMessage(new UserMessages.LoadPlayerLooks(data));
+            self.sendMessage(new UserMessages.LoadPlayerLooks(db_data));
         });
     }
 

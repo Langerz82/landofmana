@@ -40,6 +40,37 @@ import {
     initXpLevelMigration,
     xpLevelMigrationMethods
 } from './xplevelmigration.js';
+// JSON storage format: the game data handed in and out of this file is
+// plain objects/arrays (the same JSON the gameserver sends), stored with
+// JSON.stringify(). Reads also accept data saved in the old comma-joined
+// formats (storageformat.js), and formatmigration.js converts existing data.
+import {
+    PLAYER_FIELD_CODECS,
+    shortcutsCodec,
+    completeQuestsCodec,
+    nameListCodec,
+    ipListCodec,
+    itemsCodec,
+    appearancesCodec,
+    userLooksFromStored,
+    userRecordFromStored,
+    appearancesField,
+    legacyLooksField,
+    auctionCodec,
+    auctionsKey,
+    legacyAuctionsKey,
+    pricesCodec,
+    expsCodec,
+    pStatsCodec
+} from './storageformat.js';
+
+// p:<name> field -> object, and back.
+const readPlayerField = (field, raw) => PLAYER_FIELD_CODECS[field].read(raw);
+const writePlayerField = (field, value) => PLAYER_FIELD_CODECS[field].write(value);
+import {
+    initFormatMigration,
+    formatMigrationMethods
+} from './formatmigration.js';
 
 let client;
 
@@ -170,17 +201,26 @@ const scanKeys = function (pattern, callback) {
 const BANS_KEY = 'us:userbans';
 
 
-// ["username,banTime", ...] -> [username, banTime, ...] for HSET,
-// dropping malformed or already-expired records.
+// [{ username, banTime }, ...] -> [username, banTime, ...] for HSET,
+// dropping malformed or already-expired records. Also takes the old
+// "username,banTime" strings (migration.js migrateLegacyBans()).
 const parseBanRecords = function (records) {
     const now = Date.now();
     const args = [];
     for (const rec of Array.isArray(records) ? records : []) {
-        if (typeof rec !== 'string') continue;
-        const idx = rec.lastIndexOf(',');
-        if (idx <= 0) continue;
-        const username = rec.substring(0, idx);
-        const banTime = parseInt(rec.substring(idx + 1), 10);
+        let username, banTime;
+        if (rec && typeof rec === 'object') {
+            username = rec.username;
+            banTime = parseInt(rec.banTime, 10);
+        } else if (typeof rec === 'string') {
+            const idx = rec.lastIndexOf(',');
+            if (idx <= 0) continue;
+            username = rec.substring(0, idx);
+            banTime = parseInt(rec.substring(idx + 1), 10);
+        } else {
+            continue;
+        }
+        if (typeof username !== 'string' || username === '') continue;
         if (!(banTime > now)) continue;
         args.push(username, String(banTime));
     }
@@ -218,6 +258,7 @@ class DatabaseHandler {
         // The manual "xplevels" console command (main.js) -- see
         // xplevelmigration.js.
         initXpLevelMigration({ client });
+        initFormatMigration({ client });
 
         // Renames s:auction-*/l:looks-* to gs:auction-*/gs:looks-* (see
         // migrateKeyPrefixes(), migration.js). removeOldValues() deletes
@@ -415,6 +456,10 @@ class DatabaseHandler {
                     });
                 })
         );
+        // Converts every record to the readable storage format
+        // (formatmigration.js). Runs last, once every migration above has
+        // finished, so none of them is still working on a value while it is
+        // being converted -- they all read and write both formats anyway.
         this.migrationReady = Promise.all([
             goldMigration,
             bankMigration,
@@ -426,7 +471,18 @@ class DatabaseHandler {
             looksMigration,
             keyPrefixMigration,
             playerNameCleanup
-        ]);
+        ]).then(
+            () =>
+                new Promise((resolve, reject) => {
+                    this.migrateToReadableFormat((err) => {
+                        if (err) {
+                            reject(err);
+                        } else {
+                            resolve();
+                        }
+                    });
+                })
+        );
     }
 
 
@@ -541,7 +597,8 @@ class DatabaseHandler {
             .multi()
             .sadd('usr', username)
             .hset(uKey, 'gems', data[0])
-            .hset(uKey, 'looks_b64', data[1])
+            .hset(uKey, appearancesField, appearancesCodec.encode(data[1]))
+            .hdel(uKey, legacyLooksField)
             .hset(uKey, 'bank_gold', data[2])
             .exec((err, replies) => {
                 if (callback) {
@@ -579,12 +636,13 @@ class DatabaseHandler {
             .hset(uKey, 'banDuration', data[3])
             .hset(uKey, 'lastLoginTime', data[4])
             .hset(uKey, 'membership', data[5])
-            .hset(uKey, 'players', data[6])
+            // players / ipAddresses: arrays; bank: item list.
+            .hset(uKey, 'players', nameListCodec.write(data[6] || []))
             .hset(uKey, 'gems', data[7])
-            .hset(uKey, 'looks_b64', data[8])
-            .hset(uKey, 'ipAddresses', data[9])
+            .hset(uKey, appearancesField, appearancesCodec.encode(data[8]))
+            .hset(uKey, 'ipAddresses', ipListCodec.write(data[9] || []))
             .hset(uKey, 'bank_gold', data[10])
-            .hset(uKey, 'bank', data[11])
+            .hset(uKey, 'bank', itemsCodec.write(data[11] || []))
             .hset(uKey, 'email', data[12] || '')
             // 1 for a guest account (PLAY AS GUEST), 0 otherwise -- see
             // DatabaseLogic.upgradeGuest(), which clears it.
@@ -675,7 +733,9 @@ class DatabaseHandler {
                     return;
                 }
 
-                const [data] = raw;
+                // players/ipAddresses as arrays, bank as an item list,
+                // "looks_b64" as base64 (see userRecordFromStored()).
+                const data = userRecordFromStored(raw[0]);
                 console.info('replies: ' + data);
                 console.info(JSON.stringify(data));
                 if (data === null || !(typeof data === 'object')) {
@@ -688,18 +748,19 @@ class DatabaseHandler {
             });
     }
 
+    // callback(username, names) -- names is an array ([] if none).
     getUserPlayerNames(username, callback) {
         const uKey = 'u:' + username;
         client.hget(uKey, 'players', (err, reply) => {
             if (callback) {
-                callback(username, reply);
+                callback(username, nameListCodec.toArray(reply));
             }
         });
     }
 
-    setUserPlayerNames(username, csv, callback) {
+    setUserPlayerNames(username, names, callback) {
         const uKey = 'u:' + username;
-        client.hset(uKey, 'players', csv, (err) => {
+        client.hset(uKey, 'players', nameListCodec.write(names), (err) => {
             if (callback) {
                 callback(username, !err, err);
             }
@@ -710,15 +771,20 @@ class DatabaseHandler {
         const pKey = 'p:' + playerName;
         const keyArray = ['name', 'map', 'exps', 'colors', 'sprites'];
         hgetarray(pKey, keyArray, (err, reply) => {
+            // [name, map, exps, colors, sprites] -- objects/arrays.
+            if (Array.isArray(reply)) {
+                reply = reply.map((v, i) => (i === 0 ? v : readPlayerField(keyArray[i], v)));
+            }
             if (callback) {
                 callback(playerName, err, reply);
             }
         });
     }
 
-    setUserIpAddresses(username, value, callback) {
+    // `addresses` is an array of IP address strings.
+    setUserIpAddresses(username, addresses, callback) {
         const uKey = 'u:' + username;
-        client.hset(uKey, 'ipAddresses', value, (err) => {
+        client.hset(uKey, 'ipAddresses', ipListCodec.write(addresses), (err) => {
             if (callback) {
                 callback(username, !err, err);
             }
@@ -855,17 +921,22 @@ class DatabaseHandler {
         client
             .multi()
             .hget(uKey, 'gems')
-            .hget(uKey, 'looks_b64')
+            .hget(uKey, appearancesField)
             // ADMIN: account-level admin flag ("1" = admin, missing/"0" =
             // regular player). Set with the userserver console command
             // `setadmin <username> [1|0]`, or straight from redis-cli with
             // `HSET u:<username> admin 1`. Read on every player load and
             // forwarded to the gameserver as the 5th userInfo element.
             .hget(uKey, 'admin')
-            .exec((err, data) => {
-                if (data === null || !(typeof data === 'object')) {
+            .hget(uKey, legacyLooksField)
+            .exec((err, raw) => {
+                if (raw === null || !(typeof raw === 'object')) {
                     return;
                 }
+
+                // [gems, looks (base64, wire format), admin] -- "looks_b64"
+                // is only read for an account not converted yet.
+                const data = [raw[0], userLooksFromStored(raw[1], raw[3]), raw[2]];
 
                 if (callback) {
                     callback(username, data);
@@ -873,91 +944,19 @@ class DatabaseHandler {
             });
     }
 
-    // FIX: used to also repair a malformed "gold" field inline -- that repair
-    // decision moved out to DatabaseLogic.loadPlayerInfo() (database/databaselogic.js)
-    // and has since been removed there entirely (there's no remaining path
-    // that can put a negative/malformed value into gold_0/gold_1 in the
-    // first place -- see the FIX comment on DatabaseLogic.loadPlayerInfo() for
-    // the full reasoning). This just hands back the raw hget results.
+    // One character's saved record, as the JSON object the gameserver loads:
+    // { name, map, stats, exps, gold, bankGold, skills, pStats, sprites,
+    //   colors, shortcuts, completeQuests, goldOffline }.
     //
-    // REFACTOR: "gold" used to be a single Redis hash field packing both
-    // currency types into one CSV string ("100,50"), which is why modifyGold()
-    // below needed a full Lua script instead of a plain atomic HINCRBY --
-    // HINCRBY can't target "just type 1" inside a packed string. Storage is
-    // now two separate integer fields, gold_0/gold_1, each of which HINCRBY
-    // can update natively and atomically with no scripting at all.
+    // gold is p:<name> "gold_0"; bankGold is the account's shared gold
+    // (u:<username> "bank_gold"), which is why `username` is needed too.
+    // Both come back as the raw stored strings -- DatabaseLogic.loadPlayerInfo()
+    // turns them into numbers.
     //
-    // REFACTOR: gold_1 (data[5]) is account-level now, shared across every
-    // character on the account, the same way bank moved to the account
-    // level. `username` is needed here (in addition to `playerName`) purely
-    // to read that shared field. Kept naming this local var/array position
-    // `gold1` throughout this file, matching the WU_SAVE_PLAYER_DATA wire
-    // format's data[5] -- only the underlying Redis field name changed (see
-    // the REFACTOR comment below), not this in-memory/wire concept.
-    //
-    // FIX: this used to also fall back to this character's own legacy
-    // p:<playerName> "gold_1" field whenever the account had no merged
-    // "gold_1" yet (an account not yet reached by migrateGold1ToUser()'s
-    // one-time startup pass, or one that pass had left aborted over the
-    // gold cap -- see its old FIX comment). That fallback is gone now that
-    // every account is guaranteed a shared field from the moment it's
-    // created (saveUserInfo() above seeds it, and migrateGold1ToUser()
-    // backfills it for every pre-existing account on the next startup,
-    // clamping rather than aborting -- see that function's FIX comment) --
-    // so u:<username> is now always the right (and only) place to read
-    // gold_1 from, and a second hget plus a JS-side fallback would just be
-    // dead weight on every single login.
-    //
-    // REFACTOR: reads "bank_gold" here now, not "gold_1" --
-    // renameGold1ToBankGold() (migration.js) renames the account-level field
-    // as its own dedicated one-time migration, chained immediately after
-    // migrateGold1ToUser() finishes producing it (see that function's
-    // comment for the full rename rationale). By the time any player can
-    // reach this call, main.js has already awaited migrationReady (which
-    // now includes renameGold1ToBankGold()), so "bank_gold" is guaranteed
-    // to already be the account's current field -- there's never a "gold_1
-    // hasn't been renamed yet" case left to handle here.
-    //
-    // gold_0/gold_1 are handed back completely unparsed here -- whatever's
-    // actually stored, string or null. Parsing them into real ints is a
-    // data-manipulation decision, so it happens in
-    // DatabaseLogic.loadPlayerInfo() (database/databaselogic.js), not here -- matching
-    // this file's "primitives only" convention (see the REFACTOR comment at
-    // the top of this file). The WU_SAVE_PLAYER_DATA wire format and
-    // gameserver's userhandler.js/player.js read gold_0/gold_1 as two flat
-    // elements now (not a combined string, and not a nested array either), so
-    // the shape handed back here -- gold_0/gold_1 as two separate positions in
-    // the same 12-element record as before -- already matches the wire format
-    // 1:1; DatabaseLogic.loadPlayerInfo() only needs to convert the two raw
-    // strings to numbers, no reshaping, even though gold_1's underlying Redis
-    // key/field is now sometimes different from the rest of this record.
-    //
-    // Migration: this used to also detect-and-repair a still-legacy player
-    // right here on read (split the packed "gold" field and persist gold_0/
-    // gold_1 the first time that player loaded). That per-load fallback is
-    // gone now -- migrateGoldFields() (migration.js) runs a one-time
-    // full-keyspace pass at every server startup, and main.js blocks
-    // accepting any new connection until it finishes (see migrationComplete
-    // in main.js). By the time any player can log in and reach this
-    // function, gold_0 is guaranteed to already exist on p:<playerName> and
-    // gold_1 (as "bank_gold") on u:<username> (see the REFACTOR/FIX comments
-    // above), so there's nothing left to detect or repair here.
-    //
-    // FIX: also reads "goldoffline" (addPlayerGoldOffline(), below) here, in
-    // the same multi/exec as the rest of this record, and atomically clears
-    // it in that same multi (the hdel is unconditional and a no-op if
-    // nothing was staged) -- handed back raw as a 13th array element rather
-    // than folded into gold_0 here. Reading and clearing together, in one
-    // multi, is what actually matters at this primitives layer: it closes
-    // the race takeGoldOffline()/addGoldOffline() used to exist to close (a
-    // concurrent addPlayerGoldOffline() HINCRBY landing in the gap between a
-    // separate "read" and a separate "clear" would get silently wiped out by
-    // that clear, never folded in). What to *do* with that raw amount --
-    // adding it to gold_0 and persisting the credit -- is a data-manipulation
-    // decision, so it's left to DatabaseLogic.loadPlayerInfo() (database/databaselogic.js)
-    // to make, matching this file's "primitives only" convention (see the
-    // REFACTOR comment at the top of this file, and the one further up this
-    // function for gold_0/gold_1 themselves).
+    // goldOffline is whatever addPlayerGoldOffline() staged; it is read and
+    // cleared in the same MULTI, so a credit landing at the same moment is
+    // never lost. DatabaseLogic.loadPlayerInfo() folds it into gold and
+    // removes it before the record goes to the gameserver.
     loadPlayerInfo(username, playerName, callback) {
         const pKey = 'p:' + playerName;
         const uKey = 'u:' + username;
@@ -1001,26 +1000,26 @@ class DatabaseHandler {
                     completeQuests
                 ] = raw;
 
-                // Same 12-element shape as before (matches the WU_SAVE_PLAYER_DATA
-                // wire format 1:1 -- see the REFACTOR comment above), plus the raw
-                // "goldoffline" value appended as a 13th element purely for
-                // DatabaseLogic.loadPlayerInfo() to consume; that caller trims it
-                // back off before this ever reaches the wire (see its own comment).
-                const result = [
+                // The player record as the object the gameserver loads
+                // (gameserver user/userhandler.js handleLoadPlayerInfo()).
+                // gold/bankGold/goldOffline are the raw stored strings;
+                // DatabaseLogic.loadPlayerInfo() turns them into numbers,
+                // folds goldOffline into gold and removes it.
+                const result = {
                     name,
-                    map,
-                    stats,
-                    exps,
-                    gold0,
-                    bank_gold,
-                    skills,
-                    pStats,
-                    sprites,
-                    colors,
-                    shortcuts,
-                    completeQuests,
+                    map: readPlayerField('map', map),
+                    stats: readPlayerField('stats', stats),
+                    exps: readPlayerField('exps', exps),
+                    gold: gold0,
+                    bankGold: bank_gold,
+                    skills: readPlayerField('skills', skills),
+                    pStats: readPlayerField('pStats', pStats),
+                    sprites: readPlayerField('sprites', sprites),
+                    colors: readPlayerField('colors', colors),
+                    shortcuts: shortcutsCodec.read(shortcuts),
+                    completeQuests: completeQuestsCodec.read(completeQuests),
                     goldOffline
-                ];
+                };
 
                 if (callback) {
                     callback(playerName, result);
@@ -1028,46 +1027,26 @@ class DatabaseHandler {
             });
     }
 
-    // REFACTOR: expects gold_0 as a flat element -- data[4] -- matching the
-    // WU_SAVE_PLAYER_DATA wire format (not a combined "100,50" string, and
-    // not a nested array either -- see gameserver's worldhandler.js and
-    // userserver/js/format.js's gold check). Since the wire shape and this
-    // function's expected shape are identical, DatabaseLogic.savePlayerInfo()
-    // (database/databaselogic.js) -- the only caller (see worldhandler.js, which calls
-    // DBLogic.savePlayerInfo() rather than this method directly) -- is a
-    // pure passthrough with no parsing or reshaping of its own. The legacy
-    // "gold" field is intentionally left untouched (not written) going
-    // forward now that gold_0 is the source of truth for this record.
-    //
-    // REFACTOR: no longer takes `username` or writes "bank_gold" -- gold_1/
-    // bank_gold (the account-level shared gold) used to be data[5] here,
-    // written to u:<username>, but that made this per-character save also
-    // reach into account-level state, and needed `username` (in addition to
-    // `playerName`) purely to build that one key. It's since moved entirely
-    // to savePlayerUserInfo() (above), which now optionally writes
-    // "bank_gold" from its own 3rd data element -- see that method's FIX
-    // comment, and worldhandler.js's (gameserver) loadPlayerDataUserInfo(),
-    // which is what actually supplies it. Every field from skills onward
-    // shifts one index earlier (data[6]->data[5] etc.) to fill the gap left
-    // by gold_1's removal -- see the matching REFACTOR comment on
-    // userserver/js/format.js's message[1][1] length check.
-    savePlayerInfo(playerName, data, callback) {
+    // `info` is the player object from WU_SAVE_PLAYER_DATA:
+    // { name, map, stats, exps, gold, skills, pStats, sprites, colors,
+    //   shortcuts, completeQuests } (format.js checks its shape).
+    savePlayerInfo(playerName, info, callback) {
         const pKey = 'p:' + playerName;
 
         client
             .multi()
-            .sadd('player', data[0])
-            .hset(pKey, 'name', data[0])
-            .hset(pKey, 'map', data[1])
-            .hset(pKey, 'stats', data[2])
-            .hset(pKey, 'exps', data[3])
-            .hset(pKey, 'gold_0', data[4])
-            .hset(pKey, 'skills', data[5])
-            .hset(pKey, 'pStats', data[6])
-            .hset(pKey, 'sprites', data[7])
-            .hset(pKey, 'colors', data[8])
-            .hset(pKey, 'shortcuts', data[9])
-            .hset(pKey, 'completeQuests', data[10])
+            .sadd('player', info.name)
+            .hset(pKey, 'name', info.name)
+            .hset(pKey, 'map', writePlayerField('map', info.map))
+            .hset(pKey, 'stats', writePlayerField('stats', info.stats))
+            .hset(pKey, 'exps', writePlayerField('exps', info.exps))
+            .hset(pKey, 'gold_0', info.gold)
+            .hset(pKey, 'skills', writePlayerField('skills', info.skills))
+            .hset(pKey, 'pStats', writePlayerField('pStats', info.pStats))
+            .hset(pKey, 'sprites', writePlayerField('sprites', info.sprites))
+            .hset(pKey, 'colors', writePlayerField('colors', info.colors))
+            .hset(pKey, 'shortcuts', shortcutsCodec.write(info.shortcuts))
+            .hset(pKey, 'completeQuests', completeQuestsCodec.write(info.completeQuests))
             .exec((err2, replies) => {
                 if (err2) {
                     console.warn(err2);
@@ -1256,7 +1235,7 @@ class DatabaseHandler {
             }
             callback({
                 username: String(reply[0]),
-                ipAddresses: reply[1] ? String(reply[1]) : '',
+                ipAddresses: ipListCodec.toArray(reply[1]),
                 guest: String(reply[2]) === '1'
             });
         });
@@ -1501,7 +1480,7 @@ class DatabaseHandler {
                 data = '[]';
             }
             if (callback) {
-                callback(playerName, data);
+                callback(playerName, readPlayerField(storeType, data));
             }
         });
     }
@@ -1511,7 +1490,7 @@ class DatabaseHandler {
         console.info('saveItems: ' + data);
         console.info('pKey: ' + pKey);
         console.info('storeType: ' + storeType);
-        client.hset(pKey, storeType, data, (err, replies) => {
+        client.hset(pKey, storeType, writePlayerField(storeType, data), (err, replies) => {
             if (err || !data || data === '') {
                 console.warn(err);
                 console.warn(JSON.stringify(replies));
@@ -1565,7 +1544,7 @@ class DatabaseHandler {
                 // Migrated -- the shared account-level bank is the source of
                 // truth for this account.
                 if (callback) {
-                    callback(username, data);
+                    callback(username, itemsCodec.read(data));
                 }
                 return;
             }
@@ -1586,7 +1565,7 @@ class DatabaseHandler {
                     );
                 }
                 if (callback) {
-                    callback(username, legacyData || '[]');
+                    callback(username, itemsCodec.read(legacyData));
                 }
             });
         });
@@ -1607,7 +1586,7 @@ class DatabaseHandler {
             const key = existing != null ? uKey : 'p:' + playerName;
 
             console.info('saveUserBank: ' + data);
-            client.hset(key, 'bank', data, (err2, replies) => {
+            client.hset(key, 'bank', itemsCodec.write(data), (err2, replies) => {
                 if (err2 || !data || data === '') {
                     console.warn(err2);
                     console.warn(JSON.stringify(replies));
@@ -1631,7 +1610,7 @@ class DatabaseHandler {
     saveQuests(playerName, data, callback) {
         const pKey = 'p:' + playerName;
 
-        client.hset(pKey, 'newquests', data, (err, replies) => {
+        client.hset(pKey, 'newquests', writePlayerField('newquests', data), (err, replies) => {
             if (err || !data || data === '') {
                 console.warn(err);
                 console.warn(JSON.stringify(replies));
@@ -1668,7 +1647,7 @@ class DatabaseHandler {
             console.info(pKey);
             console.info('getItems - data=' + data);
             if (callback) {
-                callback(playerName, data);
+                callback(playerName, readPlayerField('newquests', data));
             }
         });
     }
@@ -1678,7 +1657,7 @@ class DatabaseHandler {
     saveAchievements(playerName, data, callback) {
         console.info('saveAchievement');
         const pKey = 'p:' + playerName;
-        client.hset(pKey, 'achievements', data, (err, replies) => {
+        client.hset(pKey, 'achievements', writePlayerField('achievements', data), (err, replies) => {
             if (err) {
                 console.warn(err);
                 console.warn(JSON.stringify(replies));
@@ -1708,8 +1687,8 @@ class DatabaseHandler {
             if (err || !data || data === '') {
                 console.warn(err);
                 console.warn(JSON.stringify(data));
-                data = '[]';
             }
+            data = readPlayerField('achievements', data);
             if (callback) {
                 callback(playerName, data);
             }
@@ -1718,32 +1697,41 @@ class DatabaseHandler {
     // ACHIEVEMENTS - END.
 
     // AUCTION DATABASE CALLS.
+    // gs:auctions-<world> holds the world's whole auction list as one JSON
+    // array (see storageformat.js). It replaces the old gs:auction-<world>
+    // set of comma-joined records, which is still read if the new key isn't
+    // there yet. callback(worldKey, auctions) -- an array of
+    // { seller, price, item: { kind, count, durability, durabilityMax,
+    // experience } }.
     loadAuctions(worldKey, callback) {
-        const key = 'gs:auction-' + worldKey;
-        client.smembers(key, (err, reply) => {
-            if (err || reply === null || !(typeof reply === 'object')) {
-                console.warn('loadAuctions - err: ' + JSON.stringify(err));
-                console.warn('loadAuctions - data: ' + JSON.stringify(reply));
+        client.get(auctionsKey(worldKey), (err, raw) => {
+            if (!err && typeof raw === 'string') {
+                if (callback) {
+                    callback(worldKey, auctionCodec.read(raw));
+                }
                 return;
             }
-            if (callback) {
-                callback(worldKey, reply);
-            }
-            return;
+            const key = legacyAuctionsKey(worldKey);
+            client.smembers(key, (err2, reply) => {
+                if (err2 || reply === null || !(typeof reply === 'object')) {
+                    console.warn('loadAuctions - err: ' + JSON.stringify(err || err2));
+                    console.warn('loadAuctions - data: ' + JSON.stringify(reply));
+                    return;
+                }
+                if (callback) {
+                    callback(worldKey, reply.map((rec) => auctionCodec.fromCsv(rec)));
+                }
+            });
         });
     }
 
     saveAuctions(worldKey, data, callback) {
         console.info('redis - saveAuctions: ' + JSON.stringify(data));
-        const key = 'gs:auction-' + worldKey;
-        client.del(key);
-        const multi = client.multi();
-        const exec = data.length > 0;
-        for (let i = 0; i < data.length; ++i) {
-            multi.sadd(key, data[i]);
-        }
-        if (exec) {
-            multi.exec((err, reply) => {
+        client
+            .multi()
+            .set(auctionsKey(worldKey), auctionCodec.write(data))
+            .del(legacyAuctionsKey(worldKey))
+            .exec((err, reply) => {
                 if (err) {
                     console.error(
                         'redis - saveAuctions: ' + JSON.stringify(err)
@@ -1754,11 +1742,12 @@ class DatabaseHandler {
                     callback(worldKey, reply);
                 }
             });
-        }
     }
     // END AUCTION DB CALLS.
 
     // START LOOKS DB CALLS.
+    // gs:looks-<world> "prices": JSON array of prices by appearance index
+    // (was comma-joined). callback(worldKey, prices) -- an array of numbers.
     loadLooks(worldKey, callback) {
         const key = 'gs:looks-' + worldKey;
         client.hget(key, 'prices', (err, reply) => {
@@ -1768,9 +1757,8 @@ class DatabaseHandler {
                 return;
             }
             if (reply) {
-                //data = data.split(",");
                 if (callback) {
-                    callback(worldKey, reply);
+                    callback(worldKey, pricesCodec.read(reply));
                 }
             }
         });
@@ -1780,7 +1768,7 @@ class DatabaseHandler {
         console.info('redis - saveLooks: ' /*+JSON.stringify(looks)*/);
         const key = 'gs:looks-' + worldKey;
         client.del(key);
-        client.hset(key, 'prices', looks.join(','), (err, reply) => {
+        client.hset(key, 'prices', pricesCodec.write(looks), (err, reply) => {
             if (err) {
                 console.error('redis - saveLooks:' + JSON.stringify(err));
                 return;
@@ -1859,10 +1847,11 @@ class DatabaseHandler {
                     for (let i = 0; i < batch.length; ++i) {
                         const exps = replies[i * 2];
                         if (exps === null || typeof exps === 'undefined') continue; // no record
-                        const pStats = String(replies[i * 2 + 1] || '').split(',');
+                        const expList = expsCodec.toArray(exps) || [];
+                        const pStats = pStatsCodec.toArray(replies[i * 2 + 1]) || [];
                         rows.push([
                             batch[i],
-                            toInt(String(exps).split(',')[0]),
+                            toInt(expList[0]),
                             toInt(pStats[0]),
                             toInt(pStats[1])
                         ]);
@@ -1897,7 +1886,7 @@ class DatabaseHandler {
                     console.warn('loadBans - err: ' + JSON.stringify(err));
                     return;
                 }
-                // Returns "username,banTime" records (the format the
+                // Returns { username, banTime } records (the format the
                 // gameserver's BanManager expects). Expired fields are
                 // HDEL'd here.
                 const now = Date.now();
@@ -1909,7 +1898,7 @@ class DatabaseHandler {
                         expired.push(username);
                         continue;
                     }
-                    data.push(username + ',' + banTime);
+                    data.push({ username, banTime });
                 }
                 if (expired.length > 0) client.hdel(key, expired);
                 if (callback) callback(data);
@@ -1946,5 +1935,6 @@ class DatabaseHandler {
 // directly on this class.
 Object.assign(DatabaseHandler.prototype, migrationMethods);
 Object.assign(DatabaseHandler.prototype, xpLevelMigrationMethods);
+Object.assign(DatabaseHandler.prototype, formatMigrationMethods);
 
 export default DatabaseHandler;

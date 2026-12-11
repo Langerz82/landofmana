@@ -33,12 +33,15 @@ class AuctionRecord {
         this.item = item;
     }
 
+    // { seller, price, item: { kind, count, durability, durabilityMax,
+    // experience } } -- the JSON the userserver saves.
     save() {
-        return (
-            [this.playerName, this.price].join(',') +
-            ',' +
-            this.item.toArrayNoSlot().join(',')
-        );
+        const [kind, count, durability, durabilityMax, experience] = this.item.toArrayNoSlot();
+        return {
+            seller: this.playerName,
+            price: this.price,
+            item: { kind, count, durability, durabilityMax, experience }
+        };
     }
 
     toArray() {
@@ -79,17 +82,20 @@ class Auction {
         if (data.length === 0) return;
 
         const auctions = [];
+        // Each record: { seller, price, item: { kind, count, durability,
+        // durabilityMax, experience } } (see save()).
         for (const rec of data) {
-            const sData = rec.split(',');
+            if (!rec || typeof rec !== 'object' || !rec.item) continue;
+            const item = rec.item;
             const record = new AuctionRecord(
-                sData[0],
-                parseInt(sData[1]),
+                rec.seller,
+                parseInt(rec.price),
                 new ItemRoom([
-                    parseInt(sData[2]),
-                    parseInt(sData[3]),
-                    parseInt(sData[4]),
-                    parseInt(sData[5]),
-                    parseInt(sData[6])
+                    parseInt(item.kind),
+                    parseInt(item.count),
+                    parseInt(item.durability),
+                    parseInt(item.durabilityMax),
+                    parseInt(item.experience)
                 ])
             );
             auctions.push(record);

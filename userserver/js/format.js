@@ -45,9 +45,10 @@
 // This file now uses Zod (https://zod.dev) to describe every message shape,
 // with the same field-builder helpers as gameserver/js/format.js
 // (numberField, stringField, etc.) so the two files read the same way, plus
-// a few userserver-specific helpers (recordField, parseCsvFields,
-// parseCsvChunks) for the CSV-string and dynamic-key-object shapes that only
-// show up in player-save data.
+// a few userserver-specific helpers (recordField, namedObject) for the
+// dynamic-key and named-field object shapes that only show up in
+// player-save data. Game data is JSON end to end -- the shapes match what
+// the userserver stores (database/redis/storageformat.js).
 //
 // REQUIRES: `npm install zod` in this project (userserver). I don't have
 // access to package.json from here to install it myself -- please run that
@@ -269,14 +270,6 @@ const stringField = (min, max) => z.string().min(min).max(max);
 const optionalStringField = (min, max) =>
     z.union([z.null(), stringField(min, max)]);
 
-// A handful of player-save fields arrive as a comma-separated string of
-// numbers rather than real JSON numbers (see parseCsvFields below), so
-// unlike numberField() this one legitimately needs to coerce a string like
-// "1500" into 1500 before range-checking it. z.coerce.number() still rejects
-// non-numeric strings ("abc" fails), so this doesn't reintroduce the old
-// isNumber(Number(x)) bug.
-const csvNumberField = (min, max) => z.coerce.number().min(min).max(max);
-
 // 'array' (homogeneous): every element of the array must match `element`,
 // and the array itself must have between min and max items.
 const arrayField = (element, min, max) => z.array(element).min(min).max(max);
@@ -313,70 +306,112 @@ const recordField = (valueSchema, maxKeys) =>
         })
     );
 
-// Splits a CSV string into exactly `schemas.length` fields and validates
-// each one positionally. Returns { success, data|error }. This replaces
-// checkFormatCSV, keeping its "wrong field count fails immediately" check
-// (the one part of the old code that already enforced length correctly).
-const parseCsvFields = (csv, schemas) => {
-    if (typeof csv !== 'string') {
-        return { success: false, error: 'not a string' };
-    }
-    const parts = csv.split(',');
-    if (parts.length !== schemas.length) {
-        return {
-            success: false,
-            error: `expected ${schemas.length} fields, got ${parts.length}`
-        };
-    }
-    const data = [];
-    for (let i = 0; i < schemas.length; i += 1) {
-        const res = schemas[i].safeParse(parts[i]);
-        if (!res.success) {
-            return {
-                success: false,
-                error: `field ${i}: ${res.error.issues.map((iss) => iss.message).join('; ')}`
-            };
-        }
-        data.push(res.data);
-    }
-    return { success: true, data };
-};
+// An object with exactly these named fields, each with its own schema
+// (e.g. stats { attack, defense, ... }). Unknown keys are rejected.
+const namedObject = (names, schemaFor) =>
+    z.strictObject(Object.fromEntries(names.map((name, i) => [name, schemaFor(name, i)])));
 
-// Splits a comma-separated list into chunks of `size` and validates each
-// chunk against `tupleSchema`. Used for the achievements CSV field, which is
-// a flat, repeating list of (index, rank, count) triples.
-//
-// FIX: the old code only ever validated the *first* triple -- its array
-// format's inner descriptor list had 3 entries, which the checker's
-// homogeneous-vs-tuple-shaped nesting rules mishandled, so the checker
-// effectively treated the whole flat array as one 3-field record instead of
-// a repeating sequence of them, and every triple after the first went
-// unchecked. This validates every chunk.
-const parseCsvChunks = (csv, size, tupleSchema) => {
-    if (typeof csv !== 'string') {
-        return { success: false, error: 'not a string' };
-    }
-    const parts = csv.split(',');
-    if (parts.length % size !== 0) {
-        return {
-            success: false,
-            error: `length ${parts.length} not a multiple of ${size}`
-        };
-    }
-    const chunks = [];
-    for (let i = 0; i < parts.length; i += size) {
-        const chunk = parts.slice(i, i + size).map(Number);
-        const res = tupleSchema.safeParse(chunk);
-        if (!res.success) {
-            return {
-                success: false,
-                error: `chunk ${i / size}: ${res.error.issues.map((iss) => iss.message).join('; ')}`
-            };
-        }
-        chunks.push(res.data);
-    }
-    return { success: true, data: chunks };
-};
+// One inventory/bank/equipment item.
+const itemObject = (slots) =>
+    z.strictObject({
+        slot: numberField(0, slots),
+        kind: numberField(0, itemKindMax),
+        count: numberField(0, itemNumberMax), // stack number / magic number
+        durability: numberField(0, itemDurabilityMax),
+        durabilityMax: numberField(0, itemDurabilityMax),
+        experience: numberField(0, itemExperienceMax)
+    });
+
+// One quest, with up to two quest objects.
+const questObjectSchema = z.strictObject({
+    type: numberField(0, questObjectTypeMax),
+    kind: numberField(0, questObjectKindMax),
+    count: numberField(0, questObjectCountMax),
+    chance: numberField(0, questObjectChanceMax),
+    minLevel: numberField(0, questObjectLevelMax),
+    maxLevel: numberField(0, questObjectLevelMax)
+});
+const questSchema = z.strictObject({
+    id: numberField(0, questIdMax),
+    type: numberField(0, questTypeMax),
+    npcQuestId: numberField(0, questNpcIdMax),
+    count: numberField(0, questCountMax),
+    status: numberField(0, questStatusMax),
+    data1: numberField(0, playerXpMax),
+    data2: numberField(0, playerXpMax),
+    object: questObjectSchema.optional(),
+    object2: questObjectSchema.optional()
+});
+
+// The player record in WU_SAVE_PLAYER_DATA (message[1][1]).
+const playerInfoSchema = z.strictObject({
+    name: stringField(playerNameLenMin, playerNameLenMax),
+    map: z.strictObject({
+        mapIndex: numberField(0, mapsCountMax),
+        x: numberField(0, mapCoordsMax),
+        y: numberField(0, mapCoordsMax),
+        orientation: numberField(0, orientationsMax)
+    }),
+    stats: namedObject(
+        ['attack', 'defense', 'health', 'energy', 'luck', 'free'],
+        (name) => numberField(0, name === 'free' ? playerStatFreePointsMax : playerStatPointsMax)
+    ),
+    exps: namedObject(
+        ['base', 'attack', 'defense', 'move', 'sword', 'bow', 'hammer', 'axe', 'logging', 'mining'],
+        () => numberField(0, playerXpMax)
+    ),
+    gold: numberField(0, playerGoldMax),
+    skills: arrayField(numberField(0, playerSkillXpMax), 0, 100),
+    pStats: namedObject(['pvpKills', 'pvpDeaths'], () => numberField(0, playerPVPStatsMax)),
+    sprites: namedObject(
+        ['armor', 'weapon', 'archerArmor', 'archerWeapon'],
+        () => numberField(0, playerSpritesMax)
+    ),
+    // colors[0] has always been allowed as short text as well as a number.
+    colors: tupleField([
+        z.union([
+            stringField(0, playerColorsMaxLen),
+            z.number().refine((n) => String(n).length <= playerColorsMaxLen, 'too long')
+        ]),
+        numberField(0, playerColorsMaxLen)
+    ]),
+    shortcuts: recordField(
+        tupleField([
+            numberField(0, shortcutIndexMax),
+            numberField(0, shortcutTypeMax),
+            numberField(0, shortcutTypeIdMax)
+        ]),
+        shortcutIndexMax
+    ),
+    completeQuests: recordField(
+        z.object({
+            npcid: numberField(0, questNpcIdMax).nullable().optional()
+        }),
+        questCountMax
+    )
+});
+
+const achievementsSchema = arrayField(
+    z.strictObject({
+        index: numberField(0, achievementIndexMax),
+        rank: numberField(0, achievementRankMax),
+        count: numberField(0, achievementCountMax)
+    }),
+    0,
+    achievementIndexMax
+);
+
+const auctionSchema = z.strictObject({
+    seller: stringField(0, playerNameLenMax),
+    price: numberField(0, itemPriceMax),
+    item: z.strictObject({
+        kind: numberField(0, itemKindMax),
+        count: numberField(0, itemNumberMax),
+        durability: numberField(0, itemDurabilityMax),
+        durabilityMax: numberField(0, itemDurabilityMax),
+        experience: numberField(0, itemExperienceMax)
+    })
+});
 
 class FormatChecker {
     constructor() {
@@ -503,69 +538,25 @@ class FormatChecker {
             stringField(serverAddressLenMin, serverAddressLenMax),
             numberField(serverPortMin, serverPortMax)
         ]);
-        // WU_SAVE_PLAYER_LOOKS's *message* format isn't used through the normal
-        // this.formats[type] dispatch -- check() special-cases this type below
-        // because the payload arrives as a CSV string that has to be split
-        // before it can be validated. Kept here only so `this.formats[type]`
-        // resolves to something, matching what check() expects.
-        this.formats[Types.UserMessages.WU_SAVE_PLAYER_LOOKS] = arrayField(
-            csvNumberField(0, playerLooksTotalCost),
-            0,
-            playerLooksTotal
-        );
-        // WU_SAVE_USER_BANS's *message* format isn't used through the normal
-        // this.formats[type] dispatch -- check() special-cases this type below
-        // (same reason/pattern as WU_SAVE_PLAYER_AUCTIONS) because each entry
-        // arrives as a CSV string, not a [username, banTime] tuple. See the FIX
-        // note at that special case for the traced proof.
+        // [prices]: the appearance prices, by appearance index.
+        this.formats[Types.UserMessages.WU_SAVE_PLAYER_LOOKS] = tupleField([
+            arrayField(numberField(0, playerLooksTotalCost), 0, playerLooksTotal)
+        ]);
+        // WU_SAVE_USER_BANS is checked in check() below.
         this.formats[Types.UserMessages.WU_ADD_PLAYER_GOLD] = tupleField([
             stringField(playerNameLenMin, playerNameLenMax),
             numberField(0, playerGoldMax)
         ]);
     }
 
-    // Replaces checkPlayerItems: parses a JSON-string list of inventory/bank/
-    // equipment items and validates it as an array of fixed-shape item
-    // tuples.
-    //
-    // FIX: the old format here (['array',0,slots,[6 number descriptors]]) had
-    // the same missing-nesting-level bug as completeQuests below -- the
-    // 6-descriptor list described one item's shape, but needed its own
-    // single-element wrapping list to be read as "apply to every element"
-    // rather than as 6 positional message fields. Expressed correctly from
-    // scratch here as an array of 6-tuples.
-    checkPlayerItems(msg, type) {
-        let arr = null;
-        try {
-            if (typeof msg !== 'string') {
-                console.info('fnItems: items data not a string.');
-                return false;
-            }
-            arr = JSON.parse(msg);
-        } catch (err) {
-            console.info('fnItems: items data JSON parse failed.');
-            return false;
-        }
-
-        if (!arr) {
-            console.info('fnItems: items data no data.');
-        }
-
+    // A list of inventory (type 0), bank (1) or equipment (2) items.
+    checkPlayerItems(items, type) {
         const slots = getItemSlots(type);
-        const itemTuple = tupleField([
-            numberField(0, slots), // slot index
-            numberField(0, itemKindMax), // kind
-            numberField(0, itemNumberMax), // stack number / magic number
-            numberField(0, itemDurabilityMax),
-            numberField(0, itemDurabilityMax),
-            numberField(0, itemExperienceMax)
-        ]);
-        const schema = arrayField(itemTuple, 0, slots);
-        const res = schema.safeParse(arr);
+        const res = arrayField(itemObject(slots), 0, slots).safeParse(items);
         if (!res.success) {
-            console.info('fnItems: item array not correct format.');
+            console.info('fnItems: item list not correct format.');
             console.info(describeZodError(res.error));
-            console.info(JSON.stringify(arr));
+            console.info(JSON.stringify(items));
             return false;
         }
         return true;
@@ -659,373 +650,33 @@ class FormatChecker {
                 }
             }
 
-            // message[1][1]: the main player-data record, exactly 11 fields.
-            //
-            // REFACTOR: was 12 fields, with msg[5] = gold_1 (the account's
-            // shared gold, "bank_gold" in Redis). That's gone now -- gold_1/
-            // bank_gold moved entirely to message[1][0] (see the 5th tuple
-            // field above, and redis.js's savePlayerUserInfo()) since it's
-            // account-level, not per-character, and this record was the
-            // only place still routing it through DBH.savePlayerInfo()'s
-            // per-character `data`/`uKey` plumbing. Every field from skills
-            // xp onward shifts one index earlier (msg[6]->msg[5] etc.) to
-            // fill the gap; gold_0 (still per-character) stays at msg[4].
-            msg = message[1][1];
-            if (!Array.isArray(msg)) {
-                console.info('message 1-1 not an array.');
-                return false;
-            }
-            if (msg.length !== 11) {
-                console.info('message 1-1 not length 11.');
-                return false;
-            }
-
-            // msg[0]: NOTE -- the original code never validated this field either
-            // (it jumps straight to msg[1] below). Left unvalidated here too
-            // rather than guessing at a constraint that might reject legitimate
-            // existing saves; worth following up on to find out what this field
-            // actually is and give it a real schema.
-
-            // map data
-            res = parseCsvFields(msg[1], [
-                csvNumberField(0, mapsCountMax),
-                csvNumberField(0, mapCoordsMax),
-                csvNumberField(0, mapCoordsMax),
-                csvNumberField(0, orientationsMax)
-            ]);
+            // [1]: the player record, [2]: quests, [3]: achievements,
+            // [4]/[5]/[6]: inventory/bank/equipment -- all JSON objects and
+            // arrays (gameserver user/worldhandler.js savePlayer()).
+            res = playerInfoSchema.safeParse(message[1][1]);
             if (!res.success) {
-                console.info('map data failed: ' + res.error);
+                console.info('player data failed: ' + describeZodError(res.error));
                 return false;
             }
 
-            // stats data
-            res = parseCsvFields(msg[2], [
-                csvNumberField(0, playerStatPointsMax),
-                csvNumberField(0, playerStatPointsMax),
-                csvNumberField(0, playerStatPointsMax),
-                csvNumberField(0, playerStatPointsMax),
-                csvNumberField(0, playerStatPointsMax),
-                csvNumberField(0, playerStatFreePointsMax)
-            ]);
+            res = arrayField(questSchema, 0, questCountMax).safeParse(message[1][2]);
             if (!res.success) {
-                console.info('stats data failed: ' + res.error);
+                console.info('quests format failed: ' + describeZodError(res.error));
                 return false;
             }
 
-            // exps data
-            res = parseCsvFields(
-                msg[3],
-                Array.from({ length: 10 }, () => csvNumberField(0, playerXpMax))
-            );
+            res = achievementsSchema.safeParse(message[1][3]);
             if (!res.success) {
-                console.info('exps data failed: ' + res.error);
+                console.info('achievements format failed: ' + describeZodError(res.error));
                 return false;
             }
 
-            // gold data: one real number field now (msg[4]=gold_0) -- not a CSV
-            // string, and not a nested array. worldhandler.js (gameserver)
-            // sends player.items.gold[0] as a flat top-level element, matching
-            // every other field in this record and matching redis.js's raw
-            // gold_0 storage field 1:1 -- see the REFACTOR comment on
-            // DatabaseLogic.loadPlayerInfo()/savePlayerInfo() (database/databaselogic.js)
-            // for the full trail.
-            //
-            // REFACTOR: gold_1/bank_gold used to also be validated here as
-            // msg[5] -- removed along with that field (see the REFACTOR
-            // comment on the length check above); it now travels in
-            // message[1][0] instead.
-            res = numberField(0, playerGoldMax).safeParse(msg[4]);
-            if (!res.success) {
-                console.info(
-                    'gold_0 data failed: ' + describeZodError(res.error)
-                );
-                return false;
-            }
-
-            // skills xp data: CSV of per-skill XP values. worldhandler.js's
-            // loadPlayerDataInfo builds this with
-            // `for (i < player.skills.length) skillexps[i] = player.skills[i].skillXP`,
-            // and player.skills.length mirrors SkillData.Skills.length (see
-            // player.js: `for (i < SkillData.Skills.length) db_player.skills[i] = 0`
-            // and skillhandler.js's setSkills) -- a count loaded at runtime from
-            // data/shared/data/skills2.json, not a fixed constant. That data file
-            // isn't reachable from this sandbox, so its exact length can't be
-            // confirmed, but playerSkillMax=50 (the bound already used for skill
-            // IDs in gameserver/js/format.js's CW_SKILL/CW_ATTACK) strongly implies
-            // the roster isn't just 7. Hardcoding "exactly 7 fields" here
-            // (Array.from({length:7}...)) would reject every real save the moment
-            // the roster size differs from 7, so this validates every CSV field
-            // against the XP bound without asserting a fixed count.
-            if (typeof msg[5] !== 'string') {
-                console.info('skills xp data not a string.');
-                return false;
-            }
-            {
-                const skillXpField = csvNumberField(0, playerSkillXpMax);
-                const skillParts = msg[5].split(',');
-                const bad = skillParts.find(
-                    (part) => !skillXpField.safeParse(part).success
-                );
-                if (bad !== undefined) {
-                    console.info('skills xp data failed.');
+            const stores = ['inventory', 'bank', 'equipment'];
+            for (let type = 0; type < 3; type++) {
+                if (!this.checkPlayerItems(message[1][4 + type], type)) {
+                    console.info(stores[type] + ' data msg1-' + (4 + type) + ' format failed.');
                     return false;
                 }
-            }
-
-            // pvp stats data
-            res = parseCsvFields(msg[6], [
-                csvNumberField(0, playerPVPStatsMax),
-                csvNumberField(0, playerPVPStatsMax)
-            ]);
-            if (!res.success) {
-                console.info('pvp stats data failed: ' + res.error);
-                return false;
-            }
-
-            // sprites data
-            res = parseCsvFields(
-                msg[7],
-                Array.from({ length: 4 }, () =>
-                    csvNumberField(0, playerSpritesMax)
-                )
-            );
-            if (!res.success) {
-                console.info('sprites data failed: ' + res.error);
-                return false;
-            }
-
-            // colors data (mixed string + CSV number)
-            res = parseCsvFields(msg[8], [
-                stringField(0, playerColorsMaxLen),
-                csvNumberField(0, playerColorsMaxLen)
-            ]);
-            if (!res.success) {
-                console.info('colors data failed: ' + res.error);
-                return false;
-            }
-
-            // shortcuts data: JSON object keyed by shortcut index.
-            data = msg[9];
-            if (typeof data !== 'string') {
-                console.info('shortcuts data not a string.');
-                return false;
-            }
-            try {
-                obj = JSON.parse(data);
-            } catch {
-                console.info('shortcuts data, json parse invalid.');
-                return false;
-            }
-            if (typeof obj !== 'object' || obj === null) {
-                console.info('shortcuts data, data not object.');
-                return false;
-            }
-            {
-                const shortcutSchema = recordField(
-                    tupleField([
-                        numberField(0, shortcutIndexMax),
-                        numberField(0, shortcutTypeMax),
-                        numberField(0, shortcutTypeIdMax)
-                    ]),
-                    shortcutIndexMax
-                );
-                res = shortcutSchema.safeParse(obj);
-                if (!res.success) {
-                    console.info('shortcuts data, shortcut format failed.');
-                    console.info(describeZodError(res.error));
-                    console.info(JSON.stringify(obj));
-                    return false;
-                }
-            }
-
-            // completeQuests data: JSON object keyed by quest id (the key IS the
-            // quest id -- see PlayerQuests.completeQuest() in
-            // gameserver/entity/components/playerquests.js:
-            //   this.completeQuests[quest.id] = {"npcid": quest.npcQuestId};
-            // and worldhandler.js's savePlayerData(), which sends
-            // JSON.stringify(player.quests.completeQuests) as this field. So each
-            // value is a single-property OBJECT `{npcid}`, not a [npcId, questId]
-            // array pair.
-            //
-            // THIS IS THE REPORTED BUG, TWICE OVER. The old DSL's fmt guessed at
-            // an ['array',2,2,[...]] pair shape here and never validated it
-            // correctly regardless (its 'object' recursion was broken). My first
-            // Zod pass fixed the recursion but kept that same wrong tuple-pair
-            // guess, so it still failed against the real `{npcid}` object shape.
-            // z.record() of z.object({npcid}) below matches what's actually sent.
-            // Note quest.npcQuestId can be `undefined` (quests with no associated
-            // NPC), and JSON.stringify() drops undefined object properties
-            // entirely, so a value can legitimately be `{}` with no npcid key at
-            // all -- npcid must be optional, not just nullable.
-            data = msg[10];
-            if (typeof data !== 'string') {
-                console.info('complete quests data not a string.');
-                return false;
-            }
-            try {
-                arr = JSON.parse(data);
-            } catch {
-                console.info(
-                    'complete quests JSON parse error :' + JSON.stringify(data)
-                );
-                return false;
-            }
-            if (typeof arr !== 'object' || arr === null) {
-                console.info('complete quests is not an object.');
-                return false;
-            }
-            {
-                const completeQuestsSchema = recordField(
-                    z.object({
-                        npcid: numberField(0, questNpcIdMax)
-                            .nullable()
-                            .optional()
-                    }),
-                    questCountMax
-                );
-                res = completeQuestsSchema.safeParse(arr);
-                if (!res.success) {
-                    console.info('complete quests format failed.');
-                    console.info(describeZodError(res.error));
-                    console.info(JSON.stringify(arr));
-                    return false;
-                }
-            }
-
-            // quests data: array of up to 99 quest records. Each record is a CSV
-            // STRING (not a raw array!) with 7 base fields, optionally followed by
-            // one or two 6-field "reward object" blocks (13 or 19 fields total).
-            //
-            // FIX (real bug -- traced end to end, see chat): I originally modeled
-            // each `rec` as a plain [id,type,...] array of numbers, matching the
-            // old DSL's descriptor. That descriptor was wrong on two counts:
-            //   1. gameserver's worldhandler.js builds this array with
-            //      `quests.push(quest.toArray().join(','))` -- every record is a
-            //      CSV string, exactly like the map/stats/exps/etc. fields above.
-            //      userserver's own worldhandler.js persists it as-is via
-            //      `DBH.saveQuests(playerName, JSON.stringify(data[2]), ...)`, and
-            //      gameserver's userhandler.js reads it back with
-            //      `dataJSON[i].split(',')` before reconstructing a Quest -- so
-            //      "array of CSV strings" is the real, DB-persisted, load-bearing
-            //      format across three separate places, not a mistake to "fix" on
-            //      the sending side.
-            //   2. data1/data2 are declared numeric in Quest.toArray()
-            //      (`parseInt(this.data1, 10)`), and playerquests.js accumulates
-            //      XP into `quest.data1` as a number -- they were never strings.
-            // Also keeps the old code's 13-vs-19-field fix (two distinct field
-            // sets so both reward blocks actually get validated).
-            arr = message[1][2];
-            if (!Array.isArray(arr)) {
-                console.info('quests is not an array.');
-                return false;
-            }
-            if (arr.length > 99) {
-                console.info('quests is over 99.');
-                return false;
-            }
-
-            const questBaseFields = () => [
-                csvNumberField(0, questIdMax), // id
-                csvNumberField(0, questTypeMax), // type
-                csvNumberField(0, questNpcIdMax), // npcQuestId
-                csvNumberField(0, questCountMax), // count
-                csvNumberField(0, questStatusMax), // status
-                // data1/data2: numeric quest progress data (e.g. playerquests.js
-                // accumulates mob-kill XP into quest.data1), not the string the old
-                // DSL assumed. There's no dedicated "max accumulated quest XP"
-                // constant in this codebase; playerXpMax (a player's total XP cap)
-                // is a generously large, self-documenting upper bound for a
-                // per-quest XP accumulator that must stay well under it.
-                csvNumberField(0, playerXpMax), // data1
-                csvNumberField(0, playerXpMax) // data2
-            ];
-            const questRewardFields = () => [
-                csvNumberField(0, questObjectTypeMax), // object type
-                csvNumberField(0, questObjectKindMax), // object kind
-                csvNumberField(0, questObjectCountMax), // object count
-                csvNumberField(0, questObjectChanceMax), // object chance
-                csvNumberField(0, questObjectLevelMax), // object level min
-                csvNumberField(0, questObjectLevelMax) // object level max
-            ];
-
-            for (const rec of arr) {
-                if (typeof rec !== 'string') {
-                    console.info(
-                        'quests format failed: record is not a string.'
-                    );
-                    console.info(JSON.stringify(rec));
-                    return false;
-                }
-                const fieldCount = rec.split(',').length;
-                const schemaFields =
-                    fieldCount === 13
-                        ? [...questBaseFields(), ...questRewardFields()]
-                        : fieldCount === 19
-                          ? [
-                                ...questBaseFields(),
-                                ...questRewardFields(),
-                                ...questRewardFields()
-                            ]
-                          : questBaseFields();
-                res = parseCsvFields(rec, schemaFields);
-                if (!res.success) {
-                    console.info('quests format failed.');
-                    console.info(res.error);
-                    console.info(JSON.stringify(rec));
-                    return false;
-                }
-            }
-
-            // achievements data: CSV string, flat list of (index, rank, count)
-            // triples. See parseCsvChunks' comment for the "only checked the
-            // first triple" bug this fixes.
-            data = message[1][3];
-            if (data) {
-                if (typeof data !== 'string') {
-                    console.info('message arr1-3 is not a string.');
-                    return false;
-                }
-                const achievementTuple = tupleField([
-                    numberField(0, achievementIndexMax),
-                    numberField(0, achievementRankMax),
-                    numberField(0, achievementCountMax)
-                ]);
-                res = parseCsvChunks(data, 3, achievementTuple);
-                if (!res.success) {
-                    console.info(
-                        'message arr1-3 checkFormat failed: ' + res.error
-                    );
-                    return false;
-                }
-                if (res.data.length > achievementIndexMax) {
-                    console.info('message arr1-3 too many achievements.');
-                    return false;
-                }
-            }
-
-            // inventory / bank / equipment data
-            data = message[1][4];
-            if (data && !this.checkPlayerItems(data, 0)) {
-                console.info(
-                    'inventory data msg1-4 format failed. ' +
-                        JSON.stringify(data)
-                );
-                return false;
-            }
-            data = message[1][5];
-            if (data && !this.checkPlayerItems(data, 1)) {
-                console.info(
-                    'bank data msg1-5 format failed. ' + JSON.stringify(data)
-                );
-                return false;
-            }
-            data = message[1][6];
-            if (data && !this.checkPlayerItems(data, 2)) {
-                console.info(
-                    'equipment data msg1-6 format failed. ' +
-                        JSON.stringify(data)
-                );
-                return false;
             }
 
             data = parseInt(message[2]);
@@ -1039,16 +690,7 @@ class FormatChecker {
 
         if (type === Types.UserMessages.WU_SAVE_PLAYER_AUCTIONS) {
             console.info('WU_SAVE_PLAYER_AUCTIONS');
-            // FIX (real bug -- confirmed against gametypes.js: 504 ==
-            // WU_SAVE_PLAYER_AUCTIONS): this modeled each entry as a raw
-            // [playerName, price, ...] tuple, matching the old DSL's guess. But
-            // AuctionRecord.save() (gameserver/world/auction.js) returns
-            // `[playerName,price].join(',') + ',' + item.toArrayNoSlot().join(',')`
-            // -- a single comma-joined STRING per auction -- and Auction.load()
-            // reads it back with `rec.split(",")` before reconstructing an
-            // AuctionRecord. So `message` is an array of CSV strings, exactly
-            // like the quests array (see that fix's comment for the full
-            // save/persist/load trail); it's not a raw-tuple array.
+            // `message` is the world's whole auction list.
             if (!Array.isArray(message)) {
                 console.error(
                     'WU_SAVE_PLAYER_AUCTIONS: message is not an array.'
@@ -1059,20 +701,13 @@ class FormatChecker {
                 console.error('WU_SAVE_PLAYER_AUCTIONS: too many entries.');
                 return false;
             }
-            const auctionFields = [
-                stringField(0, playerNameLenMax), // playerName
-                csvNumberField(0, itemPriceMax), // sell price
-                csvNumberField(0, itemKindMax), // item kind
-                csvNumberField(0, itemNumberMax), // count/magic number
-                csvNumberField(0, itemDurabilityMax), // itemDurability
-                csvNumberField(0, itemDurabilityMax), // itemDurabilityMax
-                csvNumberField(0, itemExperienceMax) // itemExperience
-            ];
+            // Each entry: { seller, price, item: { kind, count, durability,
+            // durabilityMax, experience } }.
             for (const rec of message) {
-                const res = parseCsvFields(rec, auctionFields);
+                const res = auctionSchema.safeParse(rec);
                 if (!res.success) {
                     console.error(
-                        `WU_SAVE_PLAYER_AUCTIONS format failed: ${res.error}`
+                        `WU_SAVE_PLAYER_AUCTIONS format failed: ${describeZodError(res.error)}`
                     );
                     console.warn('record=' + JSON.stringify(rec));
                     return false;
@@ -1083,17 +718,7 @@ class FormatChecker {
 
         if (type === Types.UserMessages.WU_SAVE_USER_BANS) {
             console.info('WU_SAVE_USER_BANS');
-            // FIX (real bug -- same CSV-string pattern as WU_SAVE_PLAYER_AUCTIONS
-            // and the quests array): this modeled each entry as a raw
-            // [username, banTime] tuple, matching what looked like the obvious
-            // shape. But gameserver's world/banmanager.js builds each entry with
-            // `const rec = username+","+banTime; data.push(rec);` -- a single
-            // comma-joined STRING per ban -- and userserver's own worldhandler.js
-            // (handleSaveUserBans) passes msg[0] straight through to
-            // DBH.saveBans() without ever destructuring it into [username,
-            // banTime] pairs, confirming it's stored/expected as an array of CSV
-            // strings, not tuples. Every real ban-save message would have failed
-            // this validation under the old tuple-array schema.
+            // message[0]: the bans to save.
             const arr = message[0];
             if (!Array.isArray(arr)) {
                 console.error('WU_SAVE_USER_BANS: message[0] is not an array.');
@@ -1103,15 +728,16 @@ class FormatChecker {
                 console.error('WU_SAVE_USER_BANS: too many entries.');
                 return false;
             }
-            const banFields = [
-                stringField(usernameLenMin, usernameLenMax),
-                csvNumberField(banDateMin, banDateMax)
-            ];
+            // Each entry: { username, banTime }.
+            const banSchema = z.strictObject({
+                username: stringField(usernameLenMin, usernameLenMax),
+                banTime: numberField(banDateMin, banDateMax)
+            });
             for (const rec of arr) {
-                const res = parseCsvFields(rec, banFields);
+                const res = banSchema.safeParse(rec);
                 if (!res.success) {
                     console.error(
-                        `WU_SAVE_USER_BANS format failed: ${res.error}`
+                        `WU_SAVE_USER_BANS format failed: ${describeZodError(res.error)}`
                     );
                     console.warn('record=' + JSON.stringify(rec));
                     return false;
@@ -1154,24 +780,6 @@ class FormatChecker {
                 return false;
             }
             return true;
-        }
-
-        if (type === Types.UserMessages.WU_SAVE_PLAYER_LOOKS) {
-            console.info('WU_SAVE_PLAYER_LOOKS');
-            const csv = message[0];
-            if (typeof csv !== 'string') {
-                console.info('message is not a string.');
-                return false;
-            }
-            const arr = csv.split(',');
-            const res = this.formats[type].safeParse(arr);
-            if (!res.success) {
-                console.error(
-                    `WU_SAVE_PLAYER_LOOKS format failed: ${describeZodError(res.error)}`
-                );
-                console.warn('message=' + JSON.stringify(arr));
-            }
-            return res.success;
         }
 
         if (this.formats[type]) {

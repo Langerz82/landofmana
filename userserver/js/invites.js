@@ -175,7 +175,7 @@ export function redeemInvite(newName, rawCode, ip) {
                 console.info('Invite ' + code + ': inviter ' + inviter + ' no longer exists');
                 return;
             }
-            const knownIps = info.ipAddresses.split(',').map((s) => s.trim()).filter(Boolean);
+            const knownIps = info.ipAddresses.map((s) => s.trim()).filter(Boolean);
             if (ip && knownIps.includes(ip)) {
                 console.info('Invite ' + code + ': ' + newName + ' joined from inviter ' + inviter + "'s own IP - no reward");
                 DBH.addUserNotice(

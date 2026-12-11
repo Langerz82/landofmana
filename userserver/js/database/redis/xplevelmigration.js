@@ -71,6 +71,16 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+// Saved values can be in the old or the readable storage format; both are
+// read, and writes use the readable one (storageformat.js).
+import {
+    statsCodec,
+    expsCodec,
+    itemsCodec,
+    nameListCodec,
+    toNamed,
+    STAT_FIELDS
+} from './storageformat.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -134,22 +144,20 @@ function getItemRequirements() {
     return itemReqCache;
 }
 
-const parseCsvInts = (csv) => {
-    if (typeof csv !== 'string' || csv === '') return null;
-    const out = csv.split(',').map((v) => parseInt(v, 10));
+// Saved stats/exps (JSON object, or old comma-joined text) -> array of ints,
+// or null when missing/invalid.
+const parseInts = (codec, raw) => {
+    const values = codec.toArray(raw);
+    if (!values || values.length === 0) return null;
+    const out = values.map((v) => parseInt(v, 10));
     return out.some((v) => Number.isNaN(v)) ? null : out;
 };
 
 const parseItems = (json) => {
     if (typeof json !== 'string' || json === '') return [];
-    try {
-        const parsed = JSON.parse(json);
-        return Array.isArray(parsed)
-            ? parsed.filter((it) => Array.isArray(it) && it.length > 0)
-            : [];
-    } catch (e) {
-        return null; // invalid -- caller leaves this store alone
-    }
+    const rows = itemsCodec.toRows(json);
+    if (rows === null) return null; // invalid -- caller leaves this store alone
+    return rows.filter((it) => Array.isArray(it) && it.length > 0);
 };
 
 const requiredStatTotal = (lvl) => (lvl < 10 ? lvl * 10 : 90 + 5 * (lvl - 9));
@@ -196,10 +204,7 @@ async function runXpLevelPass(mode, isOnline) {
             const [playersCsv, accountBankJson] = await execMulti(
                 client.multi().hget(uKey, 'players').hget(uKey, 'bank')
             );
-            const names =
-                typeof playersCsv === 'string' && playersCsv !== ''
-                    ? playersCsv.split(',').filter((n) => n !== '')
-                    : [];
+            const names = nameListCodec.toArray(playersCsv).filter((n) => n !== '');
             if (names.length === 0) continue;
 
             const reads = client.multi();
@@ -227,11 +232,10 @@ async function runXpLevelPass(mode, isOnline) {
             names.forEach((name, idx) => {
                 acct.players++;
                 const pKey = 'p:' + name;
-                const [statsCsv, expsCsv, equipJson, invJson, pBankJson] =
+                const [statsRaw, expsRaw, equipJson, invJson, pBankJson] =
                     raw.slice(idx * 5, idx * 5 + 5);
-
-                const exps = parseCsvInts(expsCsv);
-                const stats = parseCsvInts(statsCsv);
+                const exps = parseInts(expsCodec, expsRaw);
+                const stats = parseInts(statsCodec, statsRaw);
                 if (!exps || !stats || stats.length !== 6) {
                     acct.skippedBadData++;
                     lines.push('  ' + name + ': skipped (missing/invalid stats or exps)');
@@ -246,9 +250,9 @@ async function runXpLevelPass(mode, isOnline) {
                 if (fixed) {
                     acct.statsFixed++;
                     notes.push(
-                        'stats reset ' + statsCsv + ' -> ' + fixed.stats.join(',')
+                        'stats reset ' + stats.join(',') + ' -> ' + fixed.stats.join(',')
                     );
-                    writes.push({ pKey, field: 'stats', value: fixed.stats.join(','), original: statsCsv });
+                    writes.push({ pKey, field: 'stats', value: statsCodec.write(toNamed(STAT_FIELDS, fixed.stats)), original: statsRaw });
                 }
 
                 // 2. equipment above the new level
@@ -300,9 +304,9 @@ async function runXpLevelPass(mode, isOnline) {
                         }
                     }
 
-                    if (equipChanged) writes.push({ pKey, field: 'equipment', value: JSON.stringify(equip), original: equipJson });
-                    if (invChanged) writes.push({ pKey, field: 'inventory', value: JSON.stringify(inventory), original: invJson });
-                    if (ownBankChanged) writes.push({ pKey, field: 'bank', value: JSON.stringify(ownBank), original: pBankJson });
+                    if (equipChanged) writes.push({ pKey, field: 'equipment', value: itemsCodec.fromRows(equip), original: equipJson });
+                    if (invChanged) writes.push({ pKey, field: 'inventory', value: itemsCodec.fromRows(inventory), original: invJson });
+                    if (ownBankChanged) writes.push({ pKey, field: 'bank', value: itemsCodec.fromRows(ownBank), original: pBankJson });
                 }
 
                 if (notes.length > 0) {
@@ -311,7 +315,7 @@ async function runXpLevelPass(mode, isOnline) {
             });
 
             if (sharedBankChanged) {
-                writes.push({ pKey: uKey, field: 'bank', value: JSON.stringify(sharedBank), original: accountBankJson });
+                writes.push({ pKey: uKey, field: 'bank', value: itemsCodec.fromRows(sharedBank), original: accountBankJson });
             }
 
             const merge = (keys) => {
@@ -426,7 +430,7 @@ function undoXpLevels(isOnline, callback) {
         for (const uKey of await scanKeys('u:*')) {
             const csv = await redisCall(client.hget, uKey, 'players');
             if (typeof csv === 'string') {
-                for (const n of csv.split(',')) if (n) owner['p:' + n] = uKey.slice(2);
+                for (const n of nameListCodec.toArray(csv)) if (n) owner['p:' + n] = uKey.slice(2);
             }
         }
 

@@ -237,89 +237,81 @@ class WorldHandler {
         if (callback) callback(user.name, data);
     }
 
+    // The player record sent in WU_SAVE_PLAYER_DATA -- plain JSON with named
+    // fields, stored by the userserver as it is (userserver
+    // database/redis/storageformat.js describes every field).
+    //
+    // gold is this character's own gold (gold[0]). The account's shared gold
+    // (gold[1], "bank_gold") goes in loadPlayerDataUserInfo() above instead,
+    // since it's account-level.
     loadPlayerDataInfo(player, callback) {
-        const stats = [
-            player.stats.attack,
-            player.stats.defense,
-            player.stats.health,
-            player.stats.energy,
-            player.stats.luck,
-            player.stats.free
-        ];
-
-        const exps = [
-            Utils.NaN2Zero(player.stats.exp.base),
-            Utils.NaN2Zero(player.stats.exp.attack),
-            Utils.NaN2Zero(player.stats.exp.defense),
-            Utils.NaN2Zero(player.stats.exp.move),
-            Utils.NaN2Zero(player.stats.exp.sword),
-            Utils.NaN2Zero(player.stats.exp.bow),
-            Utils.NaN2Zero(player.stats.exp.hammer),
-            Utils.NaN2Zero(player.stats.exp.axe),
-            Utils.NaN2Zero(player.stats.exp.logging),
-            Utils.NaN2Zero(player.stats.exp.mining)
-        ];
+        const num = (v) => Utils.NaN2Zero(Number(v));
+        const exp = player.stats.exp;
 
         // the map's base index and the full-map position (map/mapgroup.js), so a save still names
         // the same spot after the map is split differently
-        const map = toSavedPosition(player.map, player.x, player.y).concat(player.orientation);
+        const pos = toSavedPosition(player.map, player.x, player.y);
 
-        const skillexps = [];
-        for (let i = 0; i < player.skills.length; ++i)
-            skillexps[i] = player.skills[i].skillXP;
-
-        //var completeQuests = (Object.keys(player.completeQuests).length > 0) ? JSON.stringify(player.completeQuests) : 0;
-
-        const hexLooks = Utils.BinArrayToBase64(player.user.looks);
-
-        const data = [
-            player.name,
-            map.join(','),
-            stats.join(','),
-            exps.join(','),
-            // REFACTOR: gold_0 as a flat element now, instead of one joined
-            // CSV string or a nested array -- matches every other field in
-            // this record (flat values, no nesting) and matches redis.js's
-            // gold_0 storage field 1:1, so userserver's AccountLogic no
-            // longer needs to reshape this record at all (see
-            // AccountLogic.savePlayerInfo() in userserver/js/accountlogic.js
-            // for the full trail).
-            //
-            // REFACTOR: gold[1] (the account's shared gold, "bank_gold" in
-            // Redis) used to also be sent here, right after gold[0] --
-            // removed: it's account-level, not per-character, and this
-            // record only ever fed userserver's per-character
-            // DBH.savePlayerInfo(). It's sent once from
-            // loadPlayerDataUserInfo() (above) instead, alongside gems/looks,
-            // which is what userserver's DBH.savePlayerUserInfo() now writes
-            // "bank_gold" from -- see that method's FIX comment (redis.js).
-            // Every field below shifts one index earlier to fill the gap.
-            player.items.gold[0],
-            skillexps.join(','),
-            player.pStats.join(','),
-            player.sprites.join(','),
-            player.colors.join(','),
-            JSON.stringify(player.shortcuts),
-            JSON.stringify(player.quests.completeQuests)
-        ];
+        const data = {
+            name: player.name,
+            map: {
+                mapIndex: num(pos[0]),
+                x: num(pos[1]),
+                y: num(pos[2]),
+                orientation: num(player.orientation)
+            },
+            stats: {
+                attack: num(player.stats.attack),
+                defense: num(player.stats.defense),
+                health: num(player.stats.health),
+                energy: num(player.stats.energy),
+                luck: num(player.stats.luck),
+                free: num(player.stats.free)
+            },
+            exps: {
+                base: num(exp.base),
+                attack: num(exp.attack),
+                defense: num(exp.defense),
+                move: num(exp.move),
+                sword: num(exp.sword),
+                bow: num(exp.bow),
+                hammer: num(exp.hammer),
+                axe: num(exp.axe),
+                logging: num(exp.logging),
+                mining: num(exp.mining)
+            },
+            gold: player.items.gold[0],
+            skills: player.skills.map((skill) => num(skill.skillXP)),
+            pStats: {
+                pvpKills: num(player.pStats[0]),
+                pvpDeaths: num(player.pStats[1])
+            },
+            sprites: {
+                armor: num(player.sprites[0]),
+                weapon: num(player.sprites[1]),
+                archerArmor: num(player.sprites[2]),
+                archerWeapon: num(player.sprites[3])
+            },
+            colors: player.colors.slice(0, 2),
+            shortcuts: player.shortcuts,
+            completeQuests: player.quests.completeQuests
+        };
 
         if (callback) callback(player.name, data);
     }
 
-    // NOTE: this sends `quests` as a real JS array of comma-joined strings,
-    // while userhandler.js's handleLoadPlayerQuests (load side) does
-    // JSON.parse(msg) on the way back in -- looks mismatched in isolation,
-    // but it isn't: userserver/js/worldhandler.js's handleSavePlayerData
-    // explicitly does `JSON.stringify(data[2])` before persisting this array
-    // to Redis, and hands the same JSON string back unchanged on load. So
-    // the array shape here is exactly what the userserver expects to
-    // JSON.stringify, and JSON.parse on the other end is the correct inverse
-    // of that -- confirmed by reading through userserver's worldhandler.js
-    // and redis.js.
+    // The player's open quests, as objects:
+    // { id, type, npcQuestId, count, status, data1, data2, object?, object2? }
+    // (each quest object: { type, kind, count, chance, minLevel, maxLevel }).
     loadPlayerDataQuests(player, callback) {
+        const questObject = (obj) => {
+            const [type, kind, count, chance, minLevel, maxLevel] = obj.toArray(obj).map(
+                (v) => Utils.NaN2Zero(parseInt(v, 10))
+            );
+            return { type, kind, count, chance, minLevel, maxLevel };
+        };
+
         const quests = [];
-        //if (!player.quests.quests)
-        //player.quests = [];
         for (const quest of player.quests.quests) {
             if (
                 !quest ||
@@ -327,28 +319,38 @@ class WorldHandler {
                 _.isEmpty(quest)
             )
                 continue;
-            quests.push(quest.toArray().join(','));
+            const [id, type, npcQuestId, count, status, data1, data2] = quest
+                .toArray()
+                .slice(0, 7)
+                .map((v) => Utils.NaN2Zero(v));
+            const rec = { id, type, npcQuestId, count, status, data1, data2 };
+            if (quest.object) rec.object = questObject(quest.object);
+            if (quest.object2) rec.object2 = questObject(quest.object2);
+            quests.push(rec);
         }
 
         if (callback) callback(player.name, quests);
     }
 
+    // [{ index, rank, count }, ...]
     loadPlayerDataAchievements(player, callback) {
-        let data = '';
-        for (const achievement of player.achievements) {
-            data += achievement.toRedis(achievement).join(',') + ',';
-        }
-        data = data.slice(0, -1);
+        const data = player.achievements.map((achievement) => {
+            const [index, rank, count] = achievement
+                .toRedis(achievement)
+                .map((v) => Utils.NaN2Zero(Number(v)));
+            return { index, rank, count };
+        });
 
         if (callback) callback(player.name, data);
     }
 
+    // [{ slot, kind, count, durability, durabilityMax, experience }, ...]
     loadPlayerDataItems(player, type, callback) {
         if (callback)
             callback(
                 player.name,
                 type,
-                player.items.itemStore[type].toStringJSON()
+                player.items.itemStore[type].toItemList()
             );
     }
 

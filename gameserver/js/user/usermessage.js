@@ -73,8 +73,9 @@ UserMessages.SavePlayerLooks = class SavePlayerLooks extends Message {
         super();
         this.data = data;
     }
+    // [type, prices] -- prices is an array of numbers.
     serialize() {
-        return [Types.UserMessages.WU_SAVE_PLAYER_LOOKS].concat(this.data);
+        return [Types.UserMessages.WU_SAVE_PLAYER_LOOKS, this.data];
     }
 };
 

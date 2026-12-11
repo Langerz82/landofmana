@@ -305,11 +305,11 @@ async function main(config) {
         // and silently refusing every connection forever is worse than a
         // loud crash at startup.
         console.info(
-            "Running startup gold-field migration (legacy 'gold' -> gold_0/gold_1)..."
+            'Running startup data migrations (ending with the readable storage format)...'
         );
         await global.DBH.migrationReady;
         console.info(
-            'Gold field migration complete -- now accepting connections.'
+            'Startup data migrations complete -- now accepting connections.'
         );
     } catch (err) {
         console.error(
@@ -810,6 +810,64 @@ function xpLevels(args) {
     }
 }
 
+// Readable storage format (database/redis/formatmigration.js). The forward
+// conversion runs on its own at startup; this is for checking it and for
+// rolling back to a build from before it.
+let storageFormatBusy = false;
+function storageFormat(args) {
+    if (!global.DBH) {
+        console.error('storageformat: database not ready yet.');
+        return;
+    }
+    if (storageFormatBusy) {
+        console.info('storageformat: already running, wait for it to finish.');
+        return;
+    }
+    const sub = (args[0] || 'status').toLowerCase();
+    const opt = (args[1] || '').toLowerCase();
+    const onlineCount = worldHandlers.reduce(
+        (n, wh) => n + (wh.loggedInUsers ? wh.loggedInUsers.size : 0),
+        0
+    );
+    const done = () => {
+        storageFormatBusy = false;
+    };
+
+    switch (sub) {
+        case 'status':
+            storageFormatBusy = true;
+            global.DBH.storageFormatStatus(done);
+            break;
+        case 'run':
+            storageFormatBusy = true;
+            global.DBH.migrateToReadableFormat(done);
+            break;
+        case 'down':
+            if (opt !== 'confirm') {
+                console.info(
+                    'storageformat: "down" converts all saved data back to the old format, ' +
+                        'for going back to a build from before the readable format. ' +
+                        'Stop this server straight after -- it saves in the readable format again. ' +
+                        'Type "storageformat down confirm" to go ahead.'
+                );
+                return;
+            }
+            if (onlineCount > 0) {
+                console.info(
+                    'storageformat: ' + onlineCount +
+                        ' player(s) are logged in -- their next save would be in the readable format again. ' +
+                        'Run it with no one online.'
+                );
+                return;
+            }
+            storageFormatBusy = true;
+            global.DBH.migrateToLegacyFormat(done);
+            break;
+        default:
+            console.info('usage: storageformat [status|run|down confirm]');
+    }
+}
+
 function getInput(cmd) {
     const args = cmd.split(' ');
     const cmdarg = args[0];
@@ -835,6 +893,9 @@ function getInput(cmd) {
             break;
         case 'xplevels':
             xpLevels(args);
+            break;
+        case 'storageformat':
+            storageFormat(args);
             break;
         case 'replay': {
             // reject.log has a ready `replay <packet>` line for every

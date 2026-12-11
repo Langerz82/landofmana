@@ -55,6 +55,31 @@ import { G_DEBUG } from '../constants.js';
 // actually dereferences nested structure before any of its own handlers run.
 // How long a login token stays valid if the client never connects to this
 // server to use it.
+// The userserver sends saved game data as JSON objects with named fields
+// (userserver database/redis/storageformat.js). The loaders below still
+// work with positional arrays, so this turns { a, b, c } into [a, b, c] in
+// the given order, stopping at the first missing name -- a record saved
+// before a field existed (e.g. only 4 exps) keeps its shorter length, which
+// playerpersistence.js already handles.
+const fieldsOf = (obj, names) => {
+    const out = [];
+    if (!obj || typeof obj !== 'object') return out;
+    for (const name of names) {
+        if (!Object.prototype.hasOwnProperty.call(obj, name)) break;
+        out.push(obj[name]);
+    }
+    return out;
+};
+
+const MAP_FIELDS = ['mapIndex', 'x', 'y', 'orientation'];
+const STAT_FIELDS = ['attack', 'defense', 'health', 'energy', 'luck', 'free'];
+const EXP_FIELDS = ['base', 'attack', 'defense', 'move', 'sword', 'bow', 'hammer', 'axe', 'logging', 'mining'];
+const PSTAT_FIELDS = ['pvpKills', 'pvpDeaths'];
+const SPRITE_FIELDS = ['armor', 'weapon', 'archerArmor', 'archerWeapon'];
+const QUEST_FIELDS = ['id', 'type', 'npcQuestId', 'count', 'status', 'data1', 'data2'];
+const QUEST_OBJECT_FIELDS = ['type', 'kind', 'count', 'chance', 'minLevel', 'maxLevel'];
+const ITEM_FIELDS = ['slot', 'kind', 'count', 'durability', 'durabilityMax', 'experience'];
+
 const LOGIN_HASH_TTL_MS = 5 * 60 * 1000;
 
 function isValidUserMessage(action, message) {
@@ -388,121 +413,58 @@ class UserHandler {
             console.info('handleLoadPlayerInfo: ' + JSON.stringify(msg));
         const player = this.player;
         //console.info(msg.toString());
+        // msg: the player object (userserver DatabaseLogic.loadPlayerInfo()).
+        const info = msg || {};
         const data_player = {
-            name: msg[0],
-            map: msg[1].split(','),
-            stats: msg[2].split(','),
-            exps: msg[3].split(','),
-            // REFACTOR: userserver now sends gold_0/gold_1 as two flat
-            // elements (msg[4], msg[5]) instead of a CSV string or a nested
-            // [gold0, gold1] array -- see the REFACTOR comment on
-            // AccountLogic.loadPlayerInfo()/savePlayerInfo()
-            // (userserver/js/accountlogic.js) for the full trail. Wrapped
-            // into a small array here purely for fillPlayerInfo()'s
-            // convenience (player.js reads db_player.gold[0]/[1]); nothing
-            // left to split. Every field below is shifted one index later
-            // than before to make room for the extra top-level element.
-            gold: [msg[4], msg[5]],
-            skills: msg[6].split(','),
-            pStats: msg[7].split(','),
-            sprites: msg[8].split(','),
-            colors: msg[9].split(','),
-            shortcuts: msg[10],
-            completeQuests: msg[11]
+            name: info.name,
+            map: fieldsOf(info.map, MAP_FIELDS),
+            stats: fieldsOf(info.stats, STAT_FIELDS),
+            exps: fieldsOf(info.exps, EXP_FIELDS),
+            // [own gold, account's shared bank gold] -- playerpersistence.js
+            // reads db_player.gold[0]/[1].
+            gold: [info.gold, info.bankGold],
+            skills: Array.isArray(info.skills) ? info.skills.slice() : [],
+            pStats: fieldsOf(info.pStats, PSTAT_FIELDS),
+            sprites: fieldsOf(info.sprites, SPRITE_FIELDS),
+            colors: Array.isArray(info.colors) ? info.colors.slice() : [],
+            shortcuts: info.shortcuts || {},
+            completeQuests: info.completeQuests || {}
         };
 
         if (G_DEBUG)
             console.info(
                 'shortcuts: ' + JSON.stringify(data_player.shortcuts)
             );
-        // PERF: was unconditional -- missed in an earlier pass over this
-        // file's other JSON.stringify logging. Gated behind G_DEBUG like
-        // the shortcuts log right above it.
         if (G_DEBUG)
             console.info(
                 'completeQuests: ' + JSON.stringify(data_player.completeQuests)
             );
 
-        // FIX: both JSON.parse calls below used to run unguarded -- unlike
-        // handleLoadPlayerQuests()/handleLoadPlayerItems() further down in
-        // this same file, which already wrap their equivalent parse in
-        // try/catch specifically because a malformed/corrupted payload
-        // (userserver bug, bad Redis record, version mismatch after a
-        // partial deploy) would otherwise throw synchronously inside this
-        // connection's message listener. Matching that same pattern here:
-        // on failure, log and leave the field as its raw (unparsed) value
-        // rather than crash the whole load.
-        if (data_player.shortcuts) {
-            try {
-                data_player.shortcuts = JSON.parse(data_player.shortcuts);
-            } catch (err) {
-                console.warn(
-                    'handleLoadPlayerInfo: failed to parse shortcuts: ' +
-                        err.stack
-                );
-            }
-        }
-
-        if (data_player.completeQuests) {
-            try {
-                data_player.completeQuests = JSON.parse(
-                    data_player.completeQuests
-                );
-            } catch (err) {
-                console.warn(
-                    'handleLoadPlayerInfo: failed to parse completeQuests: ' +
-                        err.stack
-                );
-            }
-        }
-
         player.fillPlayerInfo(data_player);
     }
 
-    // NOTE: `dataJSON` was a bare (undeclared) assignment in the original
-    // CommonJS source, which created an implicit global there; declared with
-    // `var` here since ES modules are always strict mode and forbid implicit
-    // globals.
-    //
-    // NOTE: `msg` here looks like it should be the raw JS array
-    // loadPlayerDataQuests() built on the save side (worldhandler.js:
-    // `quests.push(quest.toArray().join(','))`), which would make this
-    // JSON.parse(msg) look wrong -- but it's correct. Confirmed by reading
-    // userserver/js/worldhandler.js's handleSavePlayerData(), which does
-    // `DBH.saveQuests(playerName, JSON.stringify(data[2]), ...)` before
-    // persisting to Redis, and userserver/js/redis.js's loadQuests() returns
-    // that same JSON string back verbatim via `hget`. So by the time this
-    // handler sees `msg`, it really is a JSON-encoded string (an array of
-    // comma-joined quest-field strings), and JSON.parse + the per-record
-    // .split(',') below is the correct way to unpack it.
+    // msg: array of quest objects { id, type, npcQuestId, count, status,
+    // data1, data2, object?, object2? } (userserver loadQuests()).
     handleLoadPlayerQuests(msg) {
         if (G_DEBUG)
             console.info('handleLoadPlayerQuests: ' + JSON.stringify(msg));
         const player = this.player;
 
-        // PERF: duplicate of the JSON.stringify log right above (same
-        // `msg`) -- also gated behind G_DEBUG.
-        if (G_DEBUG) console.info('msg=' + msg);
-        try {
-            const dataJSON = JSON.parse(msg);
-            for (let i = 0; i < dataJSON.length; i++) {
-                const questData = dataJSON[i].split(',');
-                if (questData) {
-                    // PERF: runs once per saved quest in this loop.
-                    if (G_DEBUG) console.info(JSON.stringify(questData));
-                    const quest = new Quest(questData.splice(0, 7));
-                    if (questData.length > 0)
-                        quest.object = getQuestObject(questData.splice(0, 6));
-                    if (questData.length > 0)
-                        quest.object2 = getQuestObject(questData.splice(0, 6));
-                    quest.data = QuestData.Data.hasOwnProperty(quest.id)
-                        ? QuestData.Data[quest.id]
-                        : null;
-                    player.quests.quests.push(quest);
-                }
+        for (const rec of Array.isArray(msg) ? msg : []) {
+            try {
+                if (!rec || typeof rec !== 'object') continue;
+                const quest = new Quest(fieldsOf(rec, QUEST_FIELDS));
+                if (rec.object)
+                    quest.object = getQuestObject(fieldsOf(rec.object, QUEST_OBJECT_FIELDS));
+                if (rec.object2)
+                    quest.object2 = getQuestObject(fieldsOf(rec.object2, QUEST_OBJECT_FIELDS));
+                quest.data = QuestData.Data.hasOwnProperty(quest.id)
+                    ? QuestData.Data[quest.id]
+                    : null;
+                player.quests.quests.push(quest);
+            } catch (err) {
+                console.warn(err.stack);
             }
-        } catch (err) {
-            console.warn(err.stack);
         }
     }
 
@@ -513,11 +475,14 @@ class UserHandler {
             );
         const player = this.player;
 
+        // msg: array of { index, rank, count }.
         const achievements = getInitAchievements();
-        const rec = msg.split(',');
-        const len = ~~(rec.length / 3);
-        for (let i = 0; i < len; ++i) {
-            const achievement = getSavedAchievement(rec.splice(0, 3));
+        const saved = (Array.isArray(msg) ? msg : []).filter(
+            (a) => a && typeof a === 'object'
+        );
+        const len = saved.length;
+        for (const a of saved) {
+            const achievement = getSavedAchievement([a.index, a.rank, a.count]);
             player.achievements.push(achievement);
         }
         for (let i = len; i < achievements.length; ++i) {
@@ -525,47 +490,26 @@ class UserHandler {
         }
     }
 
-    // NOTE: `dataJSON` was a bare (undeclared) assignment in the original
-    // CommonJS source, which created an implicit global there; declared with
-    // `var` here since ES modules are always strict mode and forbid implicit
-    // globals.
     handleLoadPlayerItems(type, msg) {
         if (G_DEBUG)
             console.info('handleLoadPlayerItems: ' + JSON.stringify(msg));
         const player = this.player;
         const items = [];
 
-        // PERF: was unconditional -- missed in an earlier pass over this
-        // file's logging.
-        if (G_DEBUG) console.info('getItems - data=' + msg);
-        // FIX: this JSON.parse(msg) used to run unguarded, unlike the
-        // near-identical handleLoadPlayerQuests() above (which wraps the
-        // same parse-then-loop shape in try/catch and logs a warning on
-        // failure). A malformed/corrupted item payload from the userserver
-        // threw synchronously here, inside the connection's message
-        // handler -- caught only by main.js's process-wide
-        // uncaughtException handler, leaving the player session half
-        // loaded with no clean recovery path. Matching the quests handler's
-        // pattern: on failure, log and fall back to an empty item list
-        // (items stays []) so the inventory/bank/equipment store below is
-        // still constructed, just empty, instead of crashing.
-        try {
-            const dataJSON = JSON.parse(msg);
-            for (const itemData of dataJSON) {
-                if (itemData) {
-                    const item = new ItemRoom([
-                        parseInt(itemData[1]),
-                        parseInt(itemData[2]),
-                        parseInt(itemData[3]),
-                        parseInt(itemData[4]),
-                        parseInt(itemData[5])
-                    ]);
-                    item.slot = parseInt(itemData[0]);
-                    items.push(item);
-                }
-            }
-        } catch (err) {
-            console.warn(err.stack);
+        // msg: array of { slot, kind, count, durability, durabilityMax,
+        // experience }.
+        for (const rec of Array.isArray(msg) ? msg : []) {
+            if (!rec || typeof rec !== 'object') continue;
+            const itemData = fieldsOf(rec, ITEM_FIELDS);
+            const item = new ItemRoom([
+                parseInt(itemData[1]),
+                parseInt(itemData[2]),
+                parseInt(itemData[3]),
+                parseInt(itemData[4]),
+                parseInt(itemData[5])
+            ]);
+            item.slot = parseInt(itemData[0]);
+            items.push(item);
         }
         let storeType = null;
         if (type === 0) {

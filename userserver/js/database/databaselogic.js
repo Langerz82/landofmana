@@ -48,6 +48,7 @@
 // by main.js (users), not a circular import back to this file.
 
 import { redeemInvite } from '../invites.js';
+import { SPRITE_FIELDS } from './redis/storageformat.js';
 
 // Gems cap -- matches redis.js's gemsMax (see that constant's comment for
 // why gems has no format.js wire-level equivalent to source this from, the
@@ -161,12 +162,13 @@ class DatabaseLogic {
             '',
             curTime,
             0,
-            '',
+            [], // players
             user.gems,
             Utils.BinArrayToBase64(user.looks),
-            user.connection._connection.remoteAddress,
+            [user.connection._connection.remoteAddress], // ipAddresses
             0,
-            '[]',
+            [], // bank
+
             // Optional e-mail from the create-account window ('' if none) --
             // saved as the u:<username> "email" field (redis.js saveUserInfo).
             user.email || '',
@@ -281,9 +283,7 @@ class DatabaseLogic {
                     console.error('USER CHECK USER SUCCESS');
                     // FIX: threw for an account with no characters
                     // (`players` unset).
-                    const playerNames = String(data.players || '')
-                        .split(',')
-                        .filter(Boolean);
+                    const playerNames = (data.players || []).filter(Boolean);
                     for (let i = 0; i < playerNames.length; ++i) {
                         this.dbh.deletePlayerRecord(playerNames[i]);
                     }
@@ -354,15 +354,10 @@ class DatabaseLogic {
                     // overwrote the IP history with just the current IP on every login.
                     // Also `toString(...)` was called as a bare function rather than
                     // String(data.ipAddresses)/data.ipAddresses.toString().
-                    if (!data.ipAddresses) {
-                        this.dbh.setUserIpAddresses(user.name, ipAddress);
-                    } else {
-                        if (!String(data.ipAddresses).includes(ipAddress)) {
-                            this.dbh.setUserIpAddresses(
-                                user.name,
-                                data.ipAddresses + ',' + ipAddress
-                            );
-                        }
+                    // data.ipAddresses is an array (redis.js loadUserInfo()).
+                    const known = data.ipAddresses || [];
+                    if (!known.includes(ipAddress)) {
+                        this.dbh.setUserIpAddresses(user.name, known.concat(ipAddress));
                     }
                     this.dbh.setUserLastLoginTime(
                         user.name,
@@ -468,22 +463,17 @@ class DatabaseLogic {
     // True if playerName is in this account's saved player list.
     userOwnsPlayer(username, playerName, callback) {
         this.dbh.getUserPlayerNames(username, (username, reply) => {
-            const owned = reply ? String(reply).split(',') : [];
-            callback(owned.includes(playerName));
+            callback(reply.includes(playerName));
         });
     }
 
     createPlayerNameInUser(username, playerName, callback) {
         // Create Player Name in User account.
         this.dbh.getUserPlayerNames(username, (username, reply) => {
-            let db_players = [];
-            if (reply) {
-                db_players = reply.split(',');
-            }
-
+            const db_players = reply.slice();
             if (!db_players.includes(playerName)) {
                 db_players.push(playerName);
-                this.dbh.setUserPlayerNames(username, db_players.join(','));
+                this.dbh.setUserPlayerNames(username, db_players);
             }
             if (callback) {
                 callback();
@@ -493,12 +483,12 @@ class DatabaseLogic {
 
     sendPlayers(user) {
         this.dbh.getUserPlayerNames(user.name, (username, reply) => {
-            console.info('players_reply:' + reply);
-            if (reply === null || reply === '') {
+            console.info('players_reply:' + JSON.stringify(reply));
+            if (reply.length === 0) {
                 user.sendPlayers();
                 return;
             }
-            const playerNames = reply.split(',');
+            const playerNames = reply;
             const db_players = [];
             let count = 0;
             for (let i = 0; i < playerNames.length; ++i) {
@@ -515,12 +505,18 @@ class DatabaseLogic {
                         }
 
                         console.info('reply:' + JSON.stringify(reply));
+                        // reply: [name, map, exps, colors, sprites] as JSON
+                        // (redis.js getPlayerSummaryFields()). The client's
+                        // player list still gets the same text values as
+                        // before.
+                        const [name, map, exps, colors, sprites] = reply;
+                        const text = (v) => (v === null || v === undefined ? '' : String(v));
                         const db_player = {
-                            name: reply[0],
-                            map: reply[1].split(',')[0], // MapIndex.
-                            exp: reply[2].split(',')[0], // Base XP.
-                            colors: reply[3].split(','),
-                            sprites: reply[4].split(',')
+                            name: name,
+                            map: text(map && map.mapIndex),
+                            exp: text(exps && exps.base),
+                            colors: (colors || []).map(text),
+                            sprites: SPRITE_FIELDS.filter((k) => sprites && k in sprites).map((k) => text(sprites[k]))
                         };
                         db_players.push(db_player);
                         if (++count === playerNames.length) {
@@ -657,52 +653,25 @@ class DatabaseLogic {
     // negative value just fails the format check above and the whole save is
     // rejected; it never makes it into Redis as a silently-corrupted value.)
     //
-    // REFACTOR: gold_0/gold_1 are two flat elements (indices 4,5) all the way
-    // through now -- the WU_SAVE_PLAYER_DATA wire format (gameserver's
-    // worldhandler.js), this record, and redis.js's raw storage shape are all
-    // exactly the same 12-element layout (name, map, stats, exps, gold_0,
-    // gold_1, skills, pStats, sprites, colors, shortcuts, completeQuests), so
-    // there's no reshaping left to do for those two -- just turning gold_0/
-    // gold_1 from Redis's raw hget strings into real numbers (Redis has no
-    // numeric type -- everything comes back as a string or null), which is
-    // why this function still exists rather than being a bare passthrough to
-    // this.dbh.loadPlayerInfo().
-    //
-    // REFACTOR: `username` is now required (in addition to `playerName`) --
-    // redis.js's loadPlayerInfo() needs it to read gold_1 (data[5]) from the
-    // shared account-level field (u:<username> "bank_gold" -- renamed from
-    // "gold_1" by redis.js's renameGold1ToBankGold(); see its comment for
-    // the full rationale), now that it's account-level the same way bank
-    // did -- see the REFACTOR/FIX comments on redis.js's loadPlayerInfo()
-    // for the full rationale, including why that's unconditionally the
-    // only place it's read from now.
-    //
-    // FIX: redis.js's loadPlayerInfo() now hands back a 13th raw element --
-    // whatever was staged in "goldoffline" (addPlayerGoldOffline(), redis.js),
-    // already atomically read-and-cleared there so nothing can double-count
-    // or get lost to a concurrent credit (see that function's FIX comment).
-    // Deciding what that amount *means* -- add it to gold_0 -- is a data
-    // manipulation decision, so it happens here rather than in redis.js
-    // (matching this codebase's "primitives in redis.js, decisions in
-    // DatabaseLogic" convention). `data` is trimmed back to the original
-    // 12-element shape before going any further: this record still needs to
-    // match the WU_SAVE_PLAYER_DATA wire format 1:1 once worldhandler.js
-    // forwards it to the gameserver, and "goldoffline" has no place on that
-    // wire. The credit itself is persisted immediately via modifyGold()'s
-    // atomic HINCRBY -- fired without waiting on its callback, same as
-    // addPlayerGoldOffline()'s own call sites -- rather than left to whenever
-    // this session's next save happens to write gold_0 back out; that keeps
-    // the credit durable in Redis right away instead of only living in this
-    // in-memory `data` until some later save commits it.
+    // The player record (redis.js loadPlayerInfo()) is a JSON object; this
+    // turns gold/bankGold from Redis's stored strings into numbers, and folds
+    // in any "goldOffline" credit staged by addPlayerGoldOffline(). That
+    // credit is persisted straight away with modifyGold()'s atomic HINCRBY,
+    // and goldOffline is dropped from the record before it goes to the
+    // gameserver.
     loadPlayerInfo(username, playerName, callback) {
+        // JSON: `raw` is the player object (redis.js loadPlayerInfo()); the
+        // gold fields come back as stored strings and "goldOffline" is
+        // folded into gold and dropped before this goes to the gameserver.
         this.dbh.loadPlayerInfo(username, playerName, (playername, raw) => {
-            const data = raw.slice(0, 12);
-            data[4] = parseInt(raw[4], 10) || 0;
-            data[5] = parseInt(raw[5], 10) || 0;
+            const data = Object.assign({}, raw);
+            delete data.goldOffline;
+            data.gold = parseInt(raw.gold, 10) || 0;
+            data.bankGold = parseInt(raw.bankGold, 10) || 0;
 
-            const offlineGold = parseInt(raw[12], 10) || 0;
+            const offlineGold = parseInt(raw.goldOffline, 10) || 0;
             if (offlineGold !== 0) {
-                data[4] += offlineGold;
+                data.gold += offlineGold;
                 this.dbh.modifyGold(playername, offlineGold, 0, () => {});
             }
 
@@ -717,7 +686,7 @@ class DatabaseLogic {
             // correction lands, and that value is what worldhandler.js
             // forwards straight onto the WU_SAVE_PLAYER_DATA wire as this
             // session's starting gold_0 (see the REFACTOR comment above).
-            data[4] = Math.max(0, Math.min(data[4], playerGoldMax));
+            data.gold = Math.max(0, Math.min(data.gold, playerGoldMax));
 
             if (callback) {
                 callback(playername, data);
@@ -733,24 +702,8 @@ class DatabaseLogic {
     // class-level comment above -- the whole point of injecting `dbh` is that
     // this class never touches a raw client/global directly).
     //
-    // REFACTOR: `data` arrives here in the WU_SAVE_PLAYER_DATA wire shape the
-    // gameserver builds (gameserver/js/user/worldhandler.js) -- gold_0 is a
-    // flat element (data[4]) now, matching every other field in this record
-    // and matching redis.js's raw storage shape 1:1, so there's no reshaping
-    // left to do here either -- this is now a plain passthrough to
-    // this.dbh.savePlayerInfo(). worldhandler.js still calls this method
-    // (not DBH.savePlayerInfo() directly), keeping the same call path in case
-    // this ever needs real business logic again, the way loadPlayerInfo()
-    // above still does.
-    //
-    // REFACTOR: `username` used to be required here too (in addition to
-    // `playerName`) -- redis.js's savePlayerInfo() needed it to know which
-    // account's shared u:<username> "bank_gold" field data[5] belonged in.
-    // That's gone now: bank_gold moved entirely to
-    // DBH.savePlayerUserInfo()/DatabaseLogic doesn't touch it at all here
-    // anymore -- see redis.js's savePlayerInfo() REFACTOR comment -- so this
-    // is back to just `playerName`, matching every other per-character save
-    // in this class.
+    // `data` is the player object from WU_SAVE_PLAYER_DATA (format.js has
+    // checked its shape), passed straight through to redis.js.
     savePlayerInfo(playerName, data, callback) {
         this.dbh.savePlayerInfo(playerName, data, callback);
     }

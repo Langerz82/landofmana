@@ -72,6 +72,17 @@
 // (it's also the "xplevels" console command) and gets the shared client
 // from redis.js via initXpLevelMigration().
 import { xpLevelMigrationMethods } from './xplevelmigration.js';
+// Every value these migrations read may be in either the old format or the
+// readable one (storageformat.js), and what they write is in the readable
+// one -- formatmigration.js leaves already-readable values alone.
+import {
+    nameListCodec,
+    itemsCodec,
+    appearancesCodec,
+    appearancesField,
+    legacyLooksField,
+    auctionCodec
+} from './storageformat.js';
 
 let client;
 
@@ -633,10 +644,7 @@ function migrateGold1ToUser(callback) {
                         return;
                     }
 
-                    const playerNames =
-                        typeof playersCsv === 'string' && playersCsv !== ''
-                            ? playersCsv.split(',')
-                            : [];
+                    const playerNames = nameListCodec.toArray(playersCsv);
 
                     if (playerNames.length === 0) {
                         // No characters at all yet -- nothing to combine, just seed a
@@ -1075,10 +1083,7 @@ function migrateBankToUser(callback) {
                         return;
                     }
 
-                    const playerNames =
-                        typeof playersCsv === 'string' && playersCsv !== ''
-                            ? playersCsv.split(',')
-                            : [];
+                    const playerNames = nameListCodec.toArray(playersCsv);
 
                     if (playerNames.length === 0) {
                         // No characters at all yet -- nothing to merge, just seed an
@@ -1161,7 +1166,7 @@ function migrateBankToUser(callback) {
                         client.hset(
                             uKey,
                             'bank',
-                            JSON.stringify(merged),
+                            itemsCodec.fromRows(merged),
                             (err) => {
                                 if (err) {
                                     console.error(
@@ -1234,24 +1239,14 @@ function migrateBankToUser(callback) {
                                     );
                                 }
 
-                                let items = [];
-                                if (
-                                    typeof bankJson === 'string' &&
-                                    bankJson !== ''
-                                ) {
-                                    try {
-                                        const parsed = JSON.parse(bankJson);
-                                        if (Array.isArray(parsed)) {
-                                            items = parsed;
-                                        }
-                                    } catch (parseErr) {
-                                        console.warn(
-                                            'migrateBankToUser: p:' +
-                                                playerName +
-                                                "'s bank JSON was invalid, treating as empty: " +
-                                                parseErr.message
-                                        );
-                                    }
+                                let items = itemsCodec.toRows(bankJson);
+                                if (items === null) {
+                                    console.warn(
+                                        'migrateBankToUser: p:' +
+                                            playerName +
+                                            "'s bank JSON was invalid, treating as empty."
+                                    );
+                                    items = [];
                                 }
                                 perPlayerBanks[i] = items;
 
@@ -1341,6 +1336,7 @@ function migrateLooksToBase64(callback) {
                 .multi()
                 .hget(uKey, 'looks2')
                 .hget(uKey, 'looks_b64')
+                .hget(uKey, appearancesField)
                 .exec((err, raw) => {
                     if (err) {
                         console.error(
@@ -1354,7 +1350,9 @@ function migrateLooksToBase64(callback) {
                         return;
                     }
 
-                    const [looks2, existingLooksB64] = raw;
+                    const [looks2, looksB64Field, appearances] = raw;
+                    const existingLooksB64 =
+                        looksB64Field != null ? looksB64Field : appearances;
 
                     if (looks2 == null) {
                         // Nothing to convert -- already migrated (no
@@ -1402,9 +1400,12 @@ function migrateLooksToBase64(callback) {
                         return;
                     }
 
+                    // Written straight to the readable "appearances" field
+                    // (storageformat.js), which replaces "looks_b64".
                     client
                         .multi()
-                        .hset(uKey, 'looks_b64', looksB64)
+                        .hset(uKey, appearancesField, appearancesCodec.encode(looksB64))
+                        .hdel(uKey, legacyLooksField)
                         .hdel(uKey, 'looks2')
                         .exec((err2) => {
                             if (err2) {
@@ -1516,6 +1517,7 @@ function resetLegacyLooksToDefault(callback) {
                 .hget(uKey, 'looks')
                 .hget(uKey, 'looks2')
                 .hget(uKey, 'looks_b64')
+                .hget(uKey, appearancesField)
                 .exec((err, raw) => {
                     if (err) {
                         console.error(
@@ -1529,7 +1531,7 @@ function resetLegacyLooksToDefault(callback) {
                         return;
                     }
 
-                    const [legacyLooks, looks2, looksB64] = raw;
+                    const [legacyLooks, looks2, looksB64, appearances] = raw;
 
                     // Nothing to do: neither legacy field present.
                     if (legacyLooks == null && looks2 == null) {
@@ -1550,7 +1552,7 @@ function resetLegacyLooksToDefault(callback) {
                     // have a current "looks_b64" value -- an already-current
                     // account just gets its stray legacy field(s) cleaned up,
                     // not its real appearance overwritten.
-                    const needsDefault = looksB64 == null;
+                    const needsDefault = looksB64 == null && appearances == null;
                     if (needsDefault) {
                         const len = AppearanceData.Data.length;
                         const bits = new Uint8Array(len);
@@ -1558,7 +1560,11 @@ function resetLegacyLooksToDefault(callback) {
                         bits[50] = 1;
                         bits[77] = 1;
                         bits[151] = 1;
-                        multi.hset(uKey, 'looks_b64', Utils.BinArrayToBase64(bits));
+                        multi.hset(
+                            uKey,
+                            appearancesField,
+                            appearancesCodec.encode(Utils.BinArrayToBase64(bits))
+                        );
                     }
 
                     multi.exec((err2) => {
@@ -1928,18 +1934,12 @@ function migrateInventorySize(callback) {
 
     const parseItems = (json, label) => {
         if (typeof json !== 'string' || json === '') return [];
-        try {
-            const parsed = JSON.parse(json);
-            if (Array.isArray(parsed)) {
-                return parsed.filter((it) => Array.isArray(it) && it.length > 0);
-            }
-        } catch (parseErr) {
-            console.warn(
-                'migrateInventorySize: ' + label + ' JSON was invalid, treating as empty: ' +
-                    parseErr.message
-            );
+        const rows = itemsCodec.toRows(json);
+        if (rows === null) {
+            console.warn('migrateInventorySize: ' + label + ' JSON was invalid, treating as empty.');
+            return [];
         }
-        return [];
+        return rows.filter((it) => Array.isArray(it) && it.length > 0);
     };
 
     const bySlot = (a, b) => a[0] - b[0];
@@ -2026,10 +2026,9 @@ function migrateInventorySize(callback) {
                         }
 
                         const [accountBankJson, playersCsv] = raw;
-                        const playerNames =
-                            typeof playersCsv === 'string' && playersCsv !== ''
-                                ? playersCsv.split(',').filter((n) => n !== '')
-                                : [];
+                        const playerNames = nameListCodec
+                            .toArray(playersCsv)
+                            .filter((n) => n !== '');
                         if (playerNames.length === 0) {
                             checkDone();
                             return;
@@ -2132,11 +2131,11 @@ function migrateInventorySize(callback) {
                                 }
 
                                 kept.sort(bySlot);
-                                writes.hset(pKey, 'inventory', JSON.stringify(kept));
+                                writes.hset(pKey, 'inventory', itemsCodec.fromRows(kept));
                                 writeCount++;
 
                                 if (stillParked.length > 0) {
-                                    writes.hset(pKey, overflowField, JSON.stringify(stillParked));
+                                    writes.hset(pKey, overflowField, itemsCodec.fromRows(stillParked));
                                     writeCount++;
                                     console.warn(
                                         'migrateInventorySize: ' + pKey + ' -- ' + stillParked.length +
@@ -2154,7 +2153,7 @@ function migrateInventorySize(callback) {
                                         sharedBankChanged = true;
                                     } else {
                                         bank.sort(bySlot);
-                                        writes.hset(pKey, 'bank', JSON.stringify(bank));
+                                        writes.hset(pKey, 'bank', itemsCodec.fromRows(bank));
                                         writeCount++;
                                     }
                                 }
@@ -2173,7 +2172,7 @@ function migrateInventorySize(callback) {
 
                             if (sharedBankChanged) {
                                 sharedBank.sort(bySlot);
-                                writes.hset(uKey, 'bank', JSON.stringify(sharedBank));
+                                writes.hset(uKey, 'bank', itemsCodec.fromRows(sharedBank));
                                 writeCount++;
                             }
 
@@ -2341,6 +2340,21 @@ function renameInCsv(csv, renames) {
 }
 
 // Appends one line to u:<username> "notices" (a JSON array of strings).
+// Same as renameInCsv() for a JSON list of names: { names, found }.
+function renameInList(names, renames) {
+    const found = [];
+    const out = names.map((name) => {
+        for (const [oldName, newName] of renames) {
+            if (name === oldName) {
+                found.push([oldName, newName]);
+                return newName;
+            }
+        }
+        return name;
+    });
+    return { names: out, found };
+}
+
 function addNotice(username, text, callback) {
     const uKey = 'u:' + username;
     client.hget(uKey, 'notices', (err, raw) => {
@@ -2524,12 +2538,17 @@ function sanitizePlayerNames(callback) {
                                 next();
                                 return;
                             }
-                            const result = renameInCsv(csv, list);
+                            // JSON list (or old comma-joined text, kept as such).
+                            const wasJson = nameListCodec.isStored(csv);
+                            const result = wasJson
+                                ? renameInList(nameListCodec.toArray(csv), list)
+                                : renameInCsv(csv, list);
                             if (result.found.length === 0) {
                                 next();
                                 return;
                             }
-                            client.hset(uKey, 'players', result.csv, (err6) => {
+                            const saved = wasJson ? nameListCodec.write(result.names) : result.csv;
+                            client.hset(uKey, 'players', saved, (err6) => {
                                 if (err6) failed = err6;
                                 eachSeries(
                                     result.found,
@@ -2554,7 +2573,44 @@ function sanitizePlayerNames(callback) {
         };
 
         // 3) auction records: "sellerName,price,item..." strings in a set
+        // Renames the seller in every auction list: the readable
+        // gs:auctions-<world> JSON lists and any old gs:auction-<world> sets.
         const fixAuctions = (list) => {
+            const renameSeller = (seller) => {
+                for (const [oldName, newName] of list) {
+                    if (seller === oldName) return newName;
+                }
+                return null;
+            };
+            client.scanKeys('gs:auctions-*', (err11, jsonKeys) => {
+                eachSeries(
+                    err11 ? [] : jsonKeys || [],
+                    (key, next) => {
+                        client.get(key, (err12, raw) => {
+                            const auctions = err12 ? [] : auctionCodec.read(raw);
+                            let changes = 0;
+                            for (const a of auctions) {
+                                const newName = renameSeller(a.seller);
+                                if (newName === null) continue;
+                                a.seller = newName;
+                                changes++;
+                            }
+                            if (changes === 0) {
+                                next();
+                                return;
+                            }
+                            client.set(key, auctionCodec.write(auctions), (err13) => {
+                                if (err13) failed = err13;
+                                next();
+                            });
+                        });
+                    },
+                    () => fixLegacyAuctions(list)
+                );
+            });
+        };
+
+        const fixLegacyAuctions = (list) => {
             client.scanKeys('gs:auction-*', (err8, keys) => {
                 eachSeries(
                     err8 ? [] : keys || [],
@@ -2628,4 +2684,4 @@ export const migrationMethods = {
 };
 
 // For tests / console use.
-export { stripName, planRenames, renameInCsv };
+export { stripName, planRenames, renameInCsv, renameInList };

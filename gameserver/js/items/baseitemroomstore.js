@@ -365,24 +365,16 @@ class BaseItemRoomStore {
         return itemString;
     }
 
-    // NOTE: a stale comment here used to claim `item.toArray()` returns only
-    // [kind,count,durability,durabilityMax,experience] (BaseItem.toArray(),
-    // 5 fields, no slot) and needed the room index `i` prepended to match
-    // userhandler.js's handleLoadPlayerItems (which reads itemData[0] as the
-    // slot). That's wrong: every item actually held in `rooms` is an
-    // ItemRoom (items/itemroom.js), whose own toArray() override already
-    // does `[this.slot].concat(super.toArray())` -- 6 fields, slot first --
-    // and setItem() above always keeps item.slot in sync with the room index
-    // it's stored under. Prepending `i` on top of that (as a since-reverted
-    // change here briefly did) double-counted the slot, corrupting the save
-    // format instead of fixing it. `item.toArray()` alone is correct as-is.
-    toStringJSON() {
+    // Every item in the store as plain JSON objects -- the shape the
+    // userserver saves (WU_SAVE_PLAYER_DATA).
+    toItemList() {
         const items = [];
         for (const item of this.rooms) {
             if (!item) continue;
-            items.push(item.toArray());
+            const [slot, kind, count, durability, durabilityMax, experience] = item.toArray();
+            items.push({ slot, kind, count, durability, durabilityMax, experience });
         }
-        return JSON.stringify(items);
+        return items;
     }
 }
 
