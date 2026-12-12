@@ -176,6 +176,10 @@ class LootManager {
                 target.x,
                 target.y
             );
+            // FIX: the item was added to the map but its spawn was never sent,
+            // so nobody nearby could see (or click) what a killed player
+            // dropped until they walked away and back.
+            target.map.entities.sendNeighbours(target, item2.spawn());
         }
         target.items.inventory.takeOutItems(itemIndex, count);
         return item2;

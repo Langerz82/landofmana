@@ -175,7 +175,38 @@ setInterval(() => {
     for (const [ip, times] of guestsByIp) {
         if (!times.some((t) => now - t < GUEST_WINDOW_MS)) guestsByIp.delete(ip);
     }
+    for (const [ip, times] of accountsByIp) {
+        if (!times.some((t) => now - t < GUEST_WINDOW_MS)) accountsByIp.delete(ip);
+    }
 }, 5 * 60 * 1000).unref();
+
+// SECURITY: full accounts had no per-address limit (guests did). Each new
+// account is a bcrypt hash (deliberately slow, on this single process) and
+// 2,000 free gems, so a script could farm gems or load the CPU just by
+// reconnecting. "max_accounts_per_ip_per_hour" in config.json, default 10
+// (kept above the guest default because schools and families share one
+// address).
+const accountsByIp = new Map(); // ip -> [creation times]
+function allowAccountFrom(ip) {
+    const v =
+        typeof MainConfig !== 'undefined' && MainConfig
+            ? MainConfig.max_accounts_per_ip_per_hour
+            : undefined;
+    const limit = typeof v === 'number' ? v : 10;
+    const now = Date.now();
+    const times = (accountsByIp.get(ip) || []).filter(
+        (t) => now - t < GUEST_WINDOW_MS
+    );
+    accountsByIp.set(ip, times);
+    return times.length < limit;
+}
+// Counted only once an account really exists, so retrying taken names does
+// not use up the allowance.
+export function recordAccountFrom(ip) {
+    const times = accountsByIp.get(ip) || [];
+    times.push(Date.now());
+    accountsByIp.set(ip, times);
+}
 
 // FIX: nothing limited how many characters one account could create.
 // Matches format.js's maxPlayersPerUser (CU_LOGIN_PLAYER's index bound).
@@ -470,6 +501,12 @@ class User {
                     Types.UserMessages.UC_ERROR,
                     'invalidusername'
                 ]);
+                return;
+            }
+
+            if (!allowAccountFrom(self.remoteIp())) {
+                console.info('handleCreateUser: account limit reached for ' + self.remoteIp());
+                self.connection.send([Types.UserMessages.UC_ERROR, 'accountlimit']);
                 return;
             }
 

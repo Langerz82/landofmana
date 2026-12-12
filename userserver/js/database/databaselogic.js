@@ -48,6 +48,7 @@
 // by main.js (users), not a circular import back to this file.
 
 import { redeemInvite } from '../invites.js';
+import { recordAccountFrom } from '../user.js';
 import { SPRITE_FIELDS } from './redis/storageformat.js';
 
 // Gems cap -- matches redis.js's gemsMax (see that constant's comment for
@@ -121,6 +122,7 @@ class DatabaseLogic {
                 const data = this.createUserValues(user);
 
                 this.dbh.saveUserInfo(user.name, data, (username, data) => {
+                    if (!user.isGuest) recordAccountFrom(user.remoteIp());
                     user.hasLoggedIn = true;
                     users.set(user.name, user);
 

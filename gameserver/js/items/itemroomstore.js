@@ -80,8 +80,23 @@ class ItemRoomStore extends BaseItemRoomStore {
         const craft = ItemTypes.isCraftItem(kind);
 
         if (consume || loot || craft) {
+            // FIX: topping up a stack whose overflow needs a free slot, when
+            // there is none, threw the overflow away -- e.g. picking up 50
+            // arrows onto a stack of 90 with a full bag kept 10 and deleted
+            // 40, and the item was still removed from the ground. Skip such a
+            // stack; if nothing fits, the pick-up / purchase fails as "full"
+            // and the item stays where it was.
+            const hasEmpty = this.getEmptyIndex() >= 0;
             for (let i = 0; i < this.rooms.length; i++) {
-                if (this.combineItem(item, this.rooms[i])) return i;
+                const room = this.rooms[i];
+                if (
+                    !hasEmpty &&
+                    room &&
+                    room.itemKind === item.itemKind &&
+                    item.itemNumber > this.maxStack - room.itemNumber
+                )
+                    continue;
+                if (this.combineItem(item, room)) return i;
             }
         }
         const i = this._putItem(item);

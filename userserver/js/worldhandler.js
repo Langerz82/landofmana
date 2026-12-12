@@ -43,6 +43,7 @@ const STARTER_FLASK_COUNT = 10;
 // ...and Deadly Attack (shared/data/skills2.json index 2) on shortcut 2, so
 // the guide's skills lesson (Guide Aria, map1) can point straight at it.
 const STARTER_SKILL = 2;
+const LOGOUT_SAVE_WAIT_MS = 30 * 1000;
 
 // FIX: added for handleGameServerInfo()'s shared-secret comparison below --
 // plain `===` on a password/secret string short-circuits on the first
@@ -107,6 +108,9 @@ class WorldHandler {
         // the `user` object itself, so concurrent logins can no longer
         // clobber each other.
         this.pendingLogins = new Map();
+        // username -> fallback timer, while a logged-out player's last save
+        // is still being written (see handlePlayerLoggedIn).
+        this.pendingLogouts = new Map();
 
         this.block = false;
         this.listener = function (message) {
@@ -320,6 +324,8 @@ class WorldHandler {
 
     release() {
         console.info('worldHandler released.');
+        for (const timer of this.pendingLogouts.values()) clearTimeout(timer);
+        this.pendingLogouts.clear();
         for (const tmp of this.loggedInUsers) {
             console.info('releasing user: ' + tmp);
         }
@@ -341,10 +347,36 @@ class WorldHandler {
         const playerName = msg[2];
 
         if (status === 1) {
+            this.clearPendingLogout(username);
             this.loggedInUsers.set(username, users.get(username));
+        } else if (this.playerSaveData.hasOwnProperty(playerName)) {
+            // FIX: the gameserver sends the logout save and then this logout
+            // notice. Freeing the account here, while that save's writes were
+            // still going to Redis (the bank write waits for a read first),
+            // let a very quick re-login load the old data -- anything traded
+            // or dropped just before logging out came back. Keep the account
+            // marked as in game until the save finishes (handleSavePlayerData
+            // frees it), with a time limit in case the save never arrives.
+            this.clearPendingLogout(username);
+            const timer = setTimeout(() => {
+                this.pendingLogouts.delete(username);
+                console.warn(
+                    'handlePlayerLoggedIn: logout save for ' + playerName +
+                        ' did not finish in time -- freeing ' + username + ' anyway.'
+                );
+                this.loggedInUsers.delete(username);
+            }, LOGOUT_SAVE_WAIT_MS);
+            if (timer.unref) timer.unref();
+            this.pendingLogouts.set(username, timer);
         } else {
             this.loggedInUsers.delete(username);
         }
+    }
+
+    clearPendingLogout(username) {
+        const timer = this.pendingLogouts.get(username);
+        if (timer) clearTimeout(timer);
+        this.pendingLogouts.delete(username);
     }
 
     handleGameServerInfo(msg) {
@@ -481,6 +513,10 @@ class WorldHandler {
                         if (!update) {
                             delete self.playerSaveData[playerName];
                             users.delete(username);
+                            if (self.pendingLogouts.has(username)) {
+                                self.clearPendingLogout(username);
+                                self.loggedInUsers.delete(username);
+                            }
                         }
                     }
                     if (Object.keys(self.playerSaveData).length === 0) {

@@ -277,6 +277,14 @@ class WorldActionHandler {
             x = Utils.roundTo(x, G_TILESIZE);
             y = Utils.roundTo(y, G_TILESIZE);
 
+            // FIX: the drop spot was never checked against where the player
+            // is, so a held block could be put down anywhere on the map
+            // (skipping block puzzles). Keep it within two tiles.
+            if (
+                Math.abs(x - p.x) > G_TILESIZE * 2 ||
+                Math.abs(y - p.y) > G_TILESIZE * 2
+            )
+                return;
             if (p.map.isColliding(x, y)) return;
 
             block.setPosition(x, y);

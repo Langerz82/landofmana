@@ -196,6 +196,12 @@ class ItemActionHandler {
         if (!(itemData.type === 'armorarcher' || itemData.type === 'armor'))
             return;
 
+        // FIX: buying a look the account already owns took the gems again
+        // (and raised the price for everyone) for nothing.
+        if (this.player.user.looks[appearanceIndex] === 1) {
+            this.world.looks.sendLooks(this.player);
+            return;
+        }
         const price = this.world.looks.prices[appearanceIndex];
         if (price !== priceClient) {
             this.ph.sendPlayer(

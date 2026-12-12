@@ -240,7 +240,20 @@ class CombatHandler {
                     const damageObjAOE = this.calcDamageAOE(sEntity, null, 0);
                     for (const target of skillEffect.targets) {
                         if (target === tEntity) continue;
-                        else fnDamage(sEntity, target, damageObjAOE);
+                        // FIX: the area targets were picked when the skill
+                        // was cast and were hit again on every later swing
+                        // for the effect's whole duration, without the checks
+                        // a normal hit gets -- a target that had died, left
+                        // the map, gone invincible or (for players) left the
+                        // PvP map still took damage.
+                        if (
+                            !target ||
+                            target.isDead ||
+                            target.map !== sEntity.map ||
+                            !this.canAttackTarget(sEntity, target, true)
+                        )
+                            continue;
+                        fnDamage(sEntity, target, damageObjAOE);
                     }
                 }
             }
@@ -255,7 +268,7 @@ class CombatHandler {
 
     // Target rules shared by plain attacks (handleHitEntity) and skills
     // (skillactionhandler.js) -- skills used to skip all of these.
-    canAttackTarget(sEntity, tEntity) {
+    canAttackTarget(sEntity, tEntity, quiet) {
         // ADMIN: admins can't attack anything (mobs or players). Also
         // covers targeted skills, which call this same check.
         if (sEntity.isAdmin) return false;
@@ -293,6 +306,7 @@ class CombatHandler {
         if (tEntity.aiState === mobState.RETURNING) return false;
 
         if (tEntity.invincible) {
+            if (quiet) return false;
             this.ph.sendPlayer(
                 new Messages.Notify('CHAT', 'COMBAT_TARGETINVINCIBLE')
             );
@@ -336,11 +350,15 @@ class CombatHandler {
 
         if (tEntity instanceof Mob) tEntity.aggroPlayer(sEntity);
 
+        const wasDead = !!tEntity.isDead;
         this.world.handleDamage(tEntity, sEntity, -dmg, crit);
         if (sEntity instanceof Player) sEntity.weaponDamage += dmg;
 
         if (tEntity instanceof Player) {
-            if (tEntity.isDead) {
+            // FIX: only the hit that kills counts. Hitting a player who was
+            // already dead (an area attack still holding them as a target)
+            // added a PvP kill and announced the kill again on every swing.
+            if (tEntity.isDead && !wasDead) {
                 if (sEntity === this.player)
                     this.player.map.entities.sendBroadcast(
                         new Messages.Notify('CHAT', 'COMBAT_PLAYERKILLED', [

@@ -370,6 +370,11 @@ class PartyHandler {
                 );
             }
         }
+        // FIX: the last member was told the party ended but kept it as
+        // player.party -- a one-person party that still gave the 15% party
+        // exp bonus (getExpBonus counts the player themself) for the rest of
+        // the session. Take them out of it too.
+        party.removeName(remainingName);
         if (this.world && this.world.party) this.world.party.removeParty(party);
         else {
             console.warn('no world or no world party.');
