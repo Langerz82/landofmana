@@ -44,7 +44,7 @@ UserMessages.WorldReady = class extends Message {
             Types.UserMessages.UC_WORLD_READY,
             this.user.name,
             this.user.playerName,
-            this.user.hash,
+            this.user.sessionHash,
             this.protocol,
             this.address,
             this.port

@@ -292,6 +292,9 @@ class User {
         this.usernameTries = 0;
 
         this.lastPacketTime = Date.now();
+        // SECURITY: true while a login / account-create attempt is waiting on
+        // bcrypt or Redis. See canStartAuth().
+        this.authPending = false;
 
         this.listener = function (message) {
             if (isDebug()) console.info('recv[0]=' + message);
@@ -379,6 +382,25 @@ class User {
         this.connection.listen(this.listener);
     }
 
+    // SECURITY: the login / create handlers set this.name from the packet
+    // straight away, and every account action (change password, update
+    // e-mail, make login token, create player...) trusts this.name once
+    // loadedUser is set. Without this guard a logged-in client could send
+    // CU_LOGIN_USER or CU_CREATE_USER again with someone else's name (wrong
+    // password, or a name that is taken) -- the attempt failed, but this.name
+    // stayed switched while loadedUser stayed true, so the next
+    // CU_CHANGE_PASSWORD / CU_MAKE_LOGIN_TOKEN acted on the other account.
+    // Two quick login packets (right password for one account, any password
+    // for another) had the same effect through the async callbacks. Allow
+    // one attempt at a time, and none once this connection is logged in.
+    canStartAuth() {
+        return !this.loadedUser && !this.hasLoggedIn && !this.authPending;
+    }
+
+    endAuthAttempt() {
+        this.authPending = false;
+    }
+
     onClose() {
         console.info('onClose - called');
         clearTimeout(this.disconnectTimeout);
@@ -403,6 +425,7 @@ class User {
 
     handleCreateUser(message) {
         const self = this;
+        if (!this.canStartAuth()) return;
         let name = Utils.sanitize(message[0]);
         let hash = Utils.sanitize(message[1]);
         hash = Utils.btoa(hash);
@@ -458,11 +481,13 @@ class User {
             // bcrypt.hash (not hashSync) since bcrypt is deliberately slow and
             // this server is single-process -- a sync call would stall every
             // other connection on this server for the duration of the hash.
+            self.authPending = true;
             bcrypt.hash(decrypt, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
                 if (err) {
                     console.error(
                         'handleCreateUser - bcrypt.hash failed: ' + err.message
                     );
+                    self.endAuthAttempt();
                     self.connection.send([
                         Types.UserMessages.UC_ERROR,
                         'servererror'
@@ -490,7 +515,7 @@ class User {
     // A taken name (astronomically unlikely) is answered with 'userexists' like
     // a registration, and the client retries with another name.
     handleCreateGuest(message) {
-        if (this.loadedUser || this.hasLoggedIn) return;
+        if (!this.canStartAuth()) return;
 
         const name = Utils.sanitize(message[0]).trim().toLowerCase();
         if (!GUEST_NAME_RE.test(name)) {
@@ -517,9 +542,11 @@ class User {
         this.name = name;
         this.email = '';
         this.isGuest = true;
+        this.authPending = true;
         bcrypt.hash(decrypt, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
             if (err) {
                 console.error('handleCreateGuest - bcrypt.hash failed: ' + err.message);
+                this.endAuthAttempt();
                 this.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
                 return;
             }
@@ -656,6 +683,7 @@ class User {
     // UC_ERROR itself (with however many attempts remain as the 3rd element) and only closes
     // the connection once attempts are exhausted.
     handleUsernameTaken() {
+        this.endAuthAttempt();
         const configuredMaxUsernameAttempts =
             typeof MainConfig !== 'undefined' && MainConfig
                 ? MainConfig.max_username_attempts
@@ -687,6 +715,7 @@ class User {
     }
 
     handleLoginUser(message) {
+        if (!this.canStartAuth()) return;
         let name = Utils.sanitize(message[0]);
         let hash = Utils.sanitize(message[1]);
         hash = Utils.btoa(hash);
@@ -736,7 +765,7 @@ class User {
 
             this.hash = hash;
             this.loggedInDate = Date.now();
-
+            this.authPending = true;
             DBLogic.loadUser(this);
         } catch (e) {
             console.info('message=' + e.message);
@@ -750,7 +779,7 @@ class User {
     // account is answered 'invalidtoken' (and counts as a failed login), and
     // the client falls back to the login form.
     handleLoginToken(message) {
-        if (this.loadedUser || this.hasLoggedIn) return;
+        if (!this.canStartAuth()) return;
         const name = Utils.sanitize(message[0]).substr(0, 16).trim().toLowerCase();
         const token = String(message[1]);
         if (!Utils.checkInputName(name) || !LOGIN_TOKEN_RE.test(token)) {
@@ -768,8 +797,10 @@ class User {
             this.connection.close('Too many failed logins: ' + this.name);
             return;
         }
+        this.authPending = true;
         DBH.useLoginToken(name, tokenHash(token), LOGIN_TOKEN_TTL, (ok) => {
             if (!ok) {
+                this.endAuthAttempt();
                 recordLoginFailure(loginKey(this));
                 console.info('Token login refused: ' + name);
                 this.connection.send([Types.UserMessages.UC_ERROR, 'invalidtoken']);
@@ -1011,6 +1042,7 @@ class User {
     checkUser(db_user, skip_logged_in = false, callback) {
         const curTime = Date.now();
         const done = (result) => {
+            this.endAuthAttempt();
             if (callback) callback(result);
         };
 
@@ -1341,6 +1373,15 @@ class User {
 
         if (this.players.length >= MAX_PLAYERS_PER_USER) {
             this.connection.send([Types.UserMessages.UC_ERROR, 'maxplayers']);
+            return;
+        }
+
+        // FIX: the world was only checked inside the createPlayer callback,
+        // after the name had already been reserved and the player record
+        // written -- a bad world index left a character that was never added
+        // to the account, and its name could not be used again.
+        if (!worldHandler) {
+            this.connection.send([Types.UserMessages.UC_ERROR, 'noworldhandler']);
             return;
         }
 

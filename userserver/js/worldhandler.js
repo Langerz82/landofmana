@@ -448,10 +448,20 @@ class WorldHandler {
             const username = data[0].shift();
             const hash = data[0].shift();
 
+            // FIX: count this save's 7 writes in its own variable. The count
+            // used to live in this.playerSaveData[playerName], which is reset
+            // to 0 above by every save. When two saves of one player overlap
+            // (the 10-minute autosave still writing when the logout save
+            // arrives), the reset mixed both saves' callbacks: the count hit 7
+            // on the wrong save (often the autosave, which skips the cleanup)
+            // and then ran past 7 and never matched again. The logout cleanup
+            // never ran, so the account stayed in `users` ("already logged in"
+            // until a restart) and SAVED_PLAYERS never went true, making
+            // shutdown wait for its 60 s timeout.
+            let writesLeft = 7;
             const checkPlayerSaved = function (playerName) {
                 try {
-                    self.playerSaveData[playerName]++;
-                    if (self.playerSaveData[playerName] === 7) {
+                    if (--writesLeft === 0) {
                         DBLogic.createPlayerNameInUser(username, playerName);
                         // REFACTOR: this used to also fire DBLogic.transferOfflineGold()
                         // here, per player, as soon as their own save had completed --
@@ -705,6 +715,15 @@ class WorldHandler {
 
         this.block = true;
         user.playerName = playername;
+        // SECURITY: one-time key the client hands to the gameserver
+        // (CW_LOGIN_PLAYER) to claim this loaded player. It used to be
+        // user.hash -- the AES-encrypted password blob for a password login,
+        // and '' for a "remember me" token login. The gameserver keeps loaded
+        // players in a map keyed by it for 5 minutes and accepts an empty
+        // string, so anyone sending CW_LOGIN_PLAYER with '' in that window
+        // took over a token-login player. A fresh random value per load
+        // fixes that and stops sending password-derived data around.
+        user.sessionHash = crypto.randomBytes(32).toString('hex');
         // FIX: was `this.user = user` -- see the `pendingLogins` comment in
         // the constructor for why stashing this on the shared instance
         // corrupted concurrent logins.
@@ -750,7 +769,7 @@ class WorldHandler {
             // overwritten by the time this async DB callback fires. Using the
             // closure-captured `user` makes this immune to that race.
             // Little bit of a workaround to marshal user data across.
-            data.unshift(user.hash);
+            data.unshift(user.sessionHash);
             data.unshift(username);
 
             checkLoadDataFull(0, data);
@@ -895,6 +914,15 @@ class WorldHandler {
         const self = this;
 
         user.playerName = playername;
+        // SECURITY: one-time key the client hands to the gameserver
+        // (CW_LOGIN_PLAYER) to claim this loaded player. It used to be
+        // user.hash -- the AES-encrypted password blob for a password login,
+        // and '' for a "remember me" token login. The gameserver keeps loaded
+        // players in a map keyed by it for 5 minutes and accepts an empty
+        // string, so anyone sending CW_LOGIN_PLAYER with '' in that window
+        // took over a token-login player. A fresh random value per load
+        // fixes that and stops sending password-derived data around.
+        user.sessionHash = crypto.randomBytes(32).toString('hex');
         // FIX: was `this.user = user` -- see the `pendingLogins` comment in
         // the constructor. This is the exact race from the reported bug:
         // Player A calls sendPlayerToWorld(), its DB load starts (async);
@@ -939,7 +967,7 @@ class WorldHandler {
             // function. `user` is this call's own closure parameter and can't
             // be clobbered by a concurrent login the way `self.user` could.
             // Little bit of a workaround to marshal user data across.
-            db_data.unshift(user.hash);
+            db_data.unshift(user.sessionHash);
             db_data.unshift(username);
             checkLoadDataFull(0, db_data);
 

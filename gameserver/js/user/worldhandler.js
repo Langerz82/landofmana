@@ -129,7 +129,15 @@ class WorldHandler {
         // process. Using the real Map API and deleting the entry the moment
         // it's consumed here (whether or not the login ultimately succeeds
         // past the checks below) closes both the leak and the replay.
-        if (hashes.has(playerHash)) {
+        // SECURITY: never match an empty key (the userserver used to send ''
+        // for "remember me" logins, so any client could claim those players),
+        // and the key must belong to the player the client names.
+        if (
+            typeof playerHash === 'string' &&
+            playerHash.length >= 32 &&
+            hashes.has(playerHash) &&
+            hashes.get(playerHash).name === playerName
+        ) {
             player = hashes.get(playerHash);
             hashes.delete(playerHash);
         }

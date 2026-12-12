@@ -323,6 +323,17 @@ class UserHandler {
         // with the .delete() added in worldhandler.js's handleLoginPlayer)
         // lets the one-time login hash actually get cleaned up once it's
         // been consumed.
+        if (typeof player.hash !== 'string' || player.hash.length < 32) {
+            // SECURITY: an empty or short key would let any client claim this
+            // player (see worldhandler.js handleLoginPlayer). Needs a
+            // userserver that sends a random per-login key.
+            console.error(
+                'handleLoadPlayerData: refusing ' + playerName +
+                    ' -- the userserver sent no usable login key. Update the userserver.'
+            );
+            this.player = null;
+            return;
+        }
         hashes.set(player.hash, player);
         // FIX (16): the token was only removed when the client connected
         // here; a client that loaded but never connected leaked the whole

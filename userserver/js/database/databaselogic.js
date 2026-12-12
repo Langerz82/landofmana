@@ -309,6 +309,7 @@ class DatabaseLogic {
     loadUser(user) {
         this.dbh.ExistsUsername(user.name, (name, res) => {
             if (!res) {
+                user.endAuthAttempt();
                 user.connection.send([
                     Types.UserMessages.UC_ERROR,
                     'invalidlogin'
