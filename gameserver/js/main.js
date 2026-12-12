@@ -315,6 +315,23 @@ function main(config) {
     // FIX: also assign the exported `MainConfig` binding (see declaration
     // above), not just `global.MainConfig` -- previously only the global
     // was kept in sync.
+    // SECURITY: "user_password" is the secret the gameserver uses to prove
+    // itself to the userserver. The value in the repo's config.json is public,
+    // so take the real one from the LOM_USER_PASSWORD environment variable
+    // when set (or from a config_local.json, which is git-ignored), and warn
+    // loudly while the public default is still in use. Both servers must use
+    // the same value.
+    if (process.env.LOM_USER_PASSWORD) {
+        config.user_password = process.env.LOM_USER_PASSWORD;
+    }
+    if (!config.user_password || config.user_password === 'thisisatest') {
+        console.warn(
+            '*** WARNING: "user_password" is ' +
+                (config.user_password ? 'still the public default "thisisatest"' : 'empty') +
+                '. Set LOM_USER_PASSWORD (or user_password in config_local.json) ' +
+                'to the same long random value on the userserver and every gameserver. ***'
+        );
+    }
     MainConfig = config;
     global.MainConfig = config;
 

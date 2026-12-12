@@ -1385,6 +1385,13 @@ class User {
             return;
         }
 
+        // FIX: players.length only grows when the database answers, so several
+        // create packets sent at once all passed the MAX_PLAYERS_PER_USER
+        // check. One create at a time; after a successful one this connection
+        // is on its way into the world, so it stays blocked.
+        if (this.createPlayerPending) return;
+        this.createPlayerPending = true;
+
         const db_player = {
             name: tmpPlayer.name,
             map: 0,
@@ -1431,6 +1438,7 @@ class User {
                         playername
                     );
                 } else {
+                    self.createPlayerPending = false;
                     self.connection.send([
                         Types.UserMessages.UC_ERROR,
                         'playerexists'

@@ -214,6 +214,7 @@ class ShopHandler {
                 }
             }
             this.world.auction.remove(auctionIndex);
+            this.world.auction.persist(p, auctionPlayer);
             this.world.auction.list(this.player, type);
         }
     }
@@ -255,6 +256,7 @@ class ShopHandler {
                 new Messages.Notify('SHOP', 'SHOP_REMOVED', [itemName])
             );
             this.world.auction.remove(auctionIndex);
+            this.world.auction.persist(p);
             this.world.auction.list(this.player, type);
         }
     }

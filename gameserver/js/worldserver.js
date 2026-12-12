@@ -107,7 +107,7 @@ class World {
 
         //self.products = JSON.parse(JSON.stringify(Products));
 
-        self.auction = new Auction();
+        self.auction = new Auction(self);
         self.looks = new Looks();
         self.leaderboard = new Leaderboard();
 

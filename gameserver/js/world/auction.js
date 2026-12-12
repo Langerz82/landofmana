@@ -52,8 +52,23 @@ class AuctionRecord {
 }
 
 class Auction {
-    constructor() {
+    constructor(world = null) {
         this.auctions = [];
+        this.world = world;
+    }
+
+    // FIX: listings used to reach the database only with the 10-minute world
+    // save or at shutdown, while the players involved were saved on logout.
+    // A crash in between could hand a bought item back to the auction (and
+    // pay the seller again on the next sale) or lose a newly listed item.
+    // Save the players who changed and the whole list straight away; both go
+    // to the userserver in order on the same link, so Redis applies them
+    // together.
+    persist(...players) {
+        for (const p of players) {
+            if (p && typeof p.save === 'function') p.save(true);
+        }
+        if (this.world) this.save(this.world);
     }
 
     // NOTE: `auctions` was a bare (undeclared) assignment in the original
@@ -78,6 +93,9 @@ class Auction {
             console.warn('auction - load: no data supplied, skipping.');
             return;
         }
+        // Saved listings have arrived (possibly none), so saving can no
+        // longer wipe them -- see save().
+        this.loaded = true;
 
         if (data.length === 0) return;
 
@@ -104,7 +122,14 @@ class Auction {
     }
 
     save(world) {
-        console.info('auction - save: ' + JSON.stringify(this.auctions));
+        // SAFETY: until the userserver has sent the saved listings this list
+        // is just the empty starting one, and saving it would erase them.
+        // Nothing can have changed yet, so there is nothing to save.
+        if (!this.loaded) {
+            console.warn('auction - save: listings not loaded yet, not saving.');
+            return true;
+        }
+        console.info('auction - save: ' + this.auctions.length + ' slot(s)');
 
         const data = [];
         for (const auction of this.auctions) {
@@ -153,6 +178,7 @@ class Auction {
         const auction = new AuctionRecord(player.name, price, item);
         this.auctions.push(auction);
         player.items.inventory.setItem(invIndex, null);
+        this.persist(player);
         player.sendPlayer(new Messages.Notify('AUCTION', 'AUCTION_ADDED'));
         return true;
     }

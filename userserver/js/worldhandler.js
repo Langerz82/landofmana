@@ -238,11 +238,11 @@ class WorldHandler {
             console.warn('handleSavePlayerAuctions: world is not set.');
             return;
         }
-        if (Array.isArray(msg) && msg.length === 0) {
-            self.SAVED_AUCTIONS = true;
-            return;
-        }
-
+        // FIX: an empty list used to be skipped, so once the last listing was
+        // bought or removed the old list stayed in Redis and came back on the
+        // next start -- the items were duplicated. The gameserver now refuses
+        // to save before it has loaded the listings (auction.js save()), so
+        // an empty list here really means "no listings".
         DBLogic.saveAuctions(this.world.key, msg, function (key, data) {
             self.SAVED_AUCTIONS = true;
         });
