@@ -2,6 +2,9 @@
 formerly Retro RPG Online 2/Rogue Quest
 
 ## NEWS:
+IMPORTANT SECURITY FLAW FIX NEEDED FOR OLDER VERSIONS:
+See Issue for details: https://github.com/Langerz82/landofmana/issues/29
+
 I have used AI to fix a lot of code, and converted the code into JavaScript ES6 Modules. A lot of work has been done, and I will add more features soon.
 
 Land Of Mana is a free browser MMORPG inspired by Secret of Mana and classic Zelda, playable instantly with friends and powered by an open-source JavaScript engine.
