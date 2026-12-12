@@ -159,7 +159,10 @@ const Types = {
         UW_LEADERBOARD: 608,
         // userserver -> gameserver: this world's saved guilds, sent once the
         // gameserver has authenticated; [json] ('' when none saved yet)
-        UW_LOAD_GUILDS: 609
+        UW_LOAD_GUILDS: 609,
+        // userserver -> gameserver: characters deleted with their account, so
+        // their guild places can be freed; [[playerName, ...]]
+        UW_PLAYERS_DELETED: 610
     },
 
     Messages: {

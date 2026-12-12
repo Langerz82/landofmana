@@ -183,16 +183,14 @@ setInterval(() => {
 // SECURITY: full accounts had no per-address limit (guests did). Each new
 // account is a bcrypt hash (deliberately slow, on this single process) and
 // 2,000 free gems, so a script could farm gems or load the CPU just by
-// reconnecting. "max_accounts_per_ip_per_hour" in config.json, default 10
-// (kept above the guest default because schools and families share one
-// address).
+// reconnecting. "max_accounts_per_ip_per_hour" in config.json, default 5.
 const accountsByIp = new Map(); // ip -> [creation times]
 function allowAccountFrom(ip) {
     const v =
         typeof MainConfig !== 'undefined' && MainConfig
             ? MainConfig.max_accounts_per_ip_per_hour
             : undefined;
-    const limit = typeof v === 'number' ? v : 10;
+    const limit = typeof v === 'number' ? v : 5;
     const now = Date.now();
     const times = (accountsByIp.get(ip) || []).filter(
         (t) => now - t < GUEST_WINDOW_MS

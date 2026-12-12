@@ -291,6 +291,14 @@ class DatabaseLogic {
                     }
                     this.dbh.deleteUserRecord(user.name);
                     this.dbh.unreserveUsername(user.name);
+                    // Free the deleted characters' guild places (and any
+                    // leadership) straight away on every online world.
+                    if (playerNames.length > 0) {
+                        for (const wh of worldHandlers) {
+                            if (wh.world && wh.game_server)
+                                wh.send([Types.UserMessages.UW_PLAYERS_DELETED, playerNames]);
+                        }
+                    }
                     user.connection.send([
                         Types.UserMessages.UC_ERROR,
                         'removed_user_ok'

@@ -22,6 +22,7 @@ import crypto from 'crypto';
 import { checkWithReason, logRejectedPacket } from './rejectlog.js';
 import UserMessages from './usermessage.js';
 import Leaderboard from './leaderboard.js';
+import { rewardInviteIfDue } from './invites.js';
 // FIX: this file used `Types.UserMessages.*` (in the `listener` below) and
 // `Utils.ArrayParseInt` (in sendLooksToWorld) with no import for either --
 // same missing-import pattern just fixed in format.js, and for the same
@@ -480,6 +481,10 @@ class WorldHandler {
             const username = data[0].shift();
             const hash = data[0].shift();
 
+            const info = data[1] || {};
+            const baseExp = Number(info.exps && info.exps.base) || 0;
+            rewardInviteIfDue(username, Types.getLevel(baseExp));
+
             // FIX: count this save's 7 writes in its own variable. The count
             // used to live in this.playerSaveData[playerName], which is reset
             // to 0 above by every save. When two saves of one player overlap
@@ -708,7 +713,11 @@ class WorldHandler {
                 0: [0, 1, STARTER_FLASK_KIND],
                 1: [1, 2, STARTER_SKILL]
             },
-            completeQuests: {}
+            completeQuests: {},
+            // Tells the gameserver this character is brand new, so it can
+            // drop a guild place left by a deleted character of the same name
+            // (guildmanager.js dropStaleMembership). Not saved.
+            created: 1
         };
     }
 

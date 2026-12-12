@@ -140,7 +140,10 @@ class GuildManager {
         console.info('guilds - loaded ' + this.guilds.size + ' guild(s).');
 
         // Anyone already online gets their guild now.
-        for (const player of this.world.players || []) this.sendMembersTo(player);
+        for (const player of this.world.players || []) {
+            this.dropStaleMembership(player);
+            this.sendMembersTo(player);
+        }
     }
 
     serialize() {
@@ -250,8 +253,39 @@ class GuildManager {
 
     // ---- login / logout ----------------------------------------------
 
+    // FIX: guilds remember members by character name. When an account was
+    // deleted its characters stayed in their guilds, and a new character
+    // given one of those names later stepped into the old place -- even as
+    // guild leader. A brand-new character can't really be in a guild, so drop
+    // any place found under its name. (removeDeletedPlayers() below also
+    // frees the places as soon as an account is deleted, when this world is
+    // online at the time.)
+    dropStaleMembership(player) {
+        if (!player || !player.isNewCharacter) return;
+        player.isNewCharacter = false;
+        const guild = this.getGuildOf(player.name);
+        if (!guild) return;
+        console.info(
+            'guilds - new character ' + player.name + ' had an old place in guild ' +
+                guild.name + ' (a deleted character of the same name) -- removed.'
+        );
+        this.removeMember(guild, player.name);
+    }
+
+    removeDeletedPlayers(names) {
+        if (!this.loaded || !Array.isArray(names)) return;
+        for (const name of names) {
+            if (typeof name !== 'string' || !name) continue;
+            const guild = this.getGuildOf(name);
+            if (!guild) continue;
+            console.info('guilds - removing deleted character ' + name + ' from ' + guild.name);
+            this.removeMember(guild, name);
+        }
+    }
+
     onPlayerLogin(player) {
         if (!this.loaded) return; // load() sends it once the list arrives
+        this.dropStaleMembership(player);
         const guild = this.getGuildOf(player.name);
         if (!guild) {
             this.sendMembersTo(player);

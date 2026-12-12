@@ -397,6 +397,22 @@ class PlayerItems {
         // `duration` to this item's own cooldown right before calling it is
         // enough to gate this attempt against the correct value -- no other
         // change needed.
+        // FIX: drinking a potion that could do nothing (health potion at full
+        // health, energy potion at full energy) still used up the potion and
+        // started the cooldown. Ignore it instead -- checked before the
+        // cooldown timer, which restarts whenever it is tested.
+        const healthMod =
+            itemData.typemod === 'health' || itemData.typemod === 'healthpercent';
+        const energyMod = itemData.typemod === 'energy';
+        if (
+            (healthMod && entity.hasFullHealth()) ||
+            (energyMod && entity.hasFullEnergy())
+        ) {
+            entity.sendPlayer(
+                new Messages.Notify('CHAT', healthMod ? 'HEALTH_FULL' : 'ENERGY_FULL')
+            );
+            return;
+        }
         this.consumeTime.duration = itemData.cooldown * 1000;
         if (!this.consumeTime.isOver()) return;
 

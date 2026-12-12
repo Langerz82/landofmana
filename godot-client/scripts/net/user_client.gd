@@ -323,7 +323,7 @@ func _on_error(data: Array) -> void:
 			error.emit("Your username was changed. Please type your password to log in.")
 		return
 	match code:
-		"guestlimit", "guestupgraded", "upgradefail", \
+		"guestlimit", "accountlimit", "guestupgraded", "upgradefail", \
 		"full", "noserver", "invalidlogin", "userexists", "playerexists", \
 		"loggedin", "invalidusername", "invalidname", "ban", "passwordChanged", "timeout", \
 		"invalidemail", "passwordfail", "passwordreset", "resetwait", "mailunavailable", \

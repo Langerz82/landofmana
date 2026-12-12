@@ -72,6 +72,10 @@ const cfgNumber = (key, fallback, min) => {
 
 export const invitesPerHour = () => cfgNumber('invites_per_hour', 5, 1);
 export const inviteRewardGems = () => cfgNumber('invite_reward_gems', 1000, 0);
+// Level a character on the invited account must reach before the inviter is
+// paid ("invite_reward_level" in config.json). The client text in
+// shared/data/lang.json (INVITE_INFO) says level 10 -- change both together.
+export const inviteRewardLevel = () => cfgNumber('invite_reward_level', 10, 1);
 const inviteExpireDays = () => cfgNumber('invite_expire_days', 14, 1);
 
 const serverName = () => cfg().server_name || 'Land of Mana';
@@ -184,16 +188,52 @@ export function redeemInvite(newName, rawCode, ip) {
                 );
                 return;
             }
-            const gems = inviteRewardGems();
-            if (gems > 0) DBH.addUserGemsOffline(inviter, gems);
-            DBH.addInviteJoined(inviter);
-            DBH.addUserNotice(
-                inviter,
-                'Your friend ' + newName + ' joined from your invite! ' + gems + ' gems have been added to your account.'
-            );
-            console.info('Invite ' + code + ': ' + newName + ' joined, ' + inviter + ' credited ' + gems + ' gems');
+            // FIX: the gems used to be paid the moment the account was
+            // created, so throwaway accounts made from other connections
+            // (a VPN, mobile data) farmed them. Remember who invited this
+            // account; rewardInviteIfDue() pays once one of its characters
+            // reaches inviteRewardLevel().
+            DBH.setUserFields(newName, { invitedBy: inviter }, (ok) => {
+                if (!ok) {
+                    console.warn('Invite ' + code + ': could not record ' + inviter + ' as inviter of ' + newName);
+                    return;
+                }
+                inviteChecked.delete(newName);
+                const gems = inviteRewardGems();
+                DBH.addUserNotice(
+                    inviter,
+                    'Your friend ' + newName + ' joined from your invite! You will get ' + gems +
+                        ' gems when their character reaches level ' + inviteRewardLevel() + '.'
+                );
+                console.info('Invite ' + code + ': ' + newName + ' joined, reward to ' + inviter + ' waits for level ' + inviteRewardLevel());
+            });
         });
     });
 }
 
-export default { createInvite, redeemInvite, normalizeInviteCode, inviteLink };
+// Accounts already looked at since this server started, at or above the
+// reward level -- so a high-level player's every save doesn't ask Redis.
+const inviteChecked = new Set();
+
+// Called with each saved character's level (worldhandler.js
+// handleSavePlayerData). Pays the inviter once, when a character on an
+// invited account first reaches the reward level.
+export function rewardInviteIfDue(username, level) {
+    if (!username || !(level >= inviteRewardLevel())) return;
+    if (inviteChecked.has(username)) return;
+    inviteChecked.add(username);
+    DBH.takeInviteReward(username, (inviter) => {
+        if (!inviter) return;
+        const gems = inviteRewardGems();
+        if (gems > 0) DBH.addUserGemsOffline(inviter, gems);
+        DBH.addInviteJoined(inviter);
+        DBH.addUserNotice(
+            inviter,
+            'Your friend ' + username + ' reached level ' + inviteRewardLevel() + '! ' + gems +
+                ' gems have been added to your account.'
+        );
+        console.info('Invite reward: ' + username + ' reached the level, ' + inviter + ' credited ' + gems + ' gems');
+    });
+}
+
+export default { createInvite, redeemInvite, rewardInviteIfDue, normalizeInviteCode, inviteLink };

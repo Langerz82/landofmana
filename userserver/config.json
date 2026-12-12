@@ -24,6 +24,7 @@
   "world_id": 1,
   "max_username_attempts": 5,
   "max_password_attempts": 3,
+  "max_accounts_per_ip_per_hour": 5,
   "production": "heroku",
   "database": "redis",
   "version":134,

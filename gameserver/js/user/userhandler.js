@@ -104,6 +104,12 @@ function isValidUserMessage(action, message) {
         case Types.UserMessages.UW_WORLD_SAVE:
         case Types.UserMessages.UW_WORLD_CLOSE:
             return true; // no payload fields are read for either.
+        case Types.UserMessages.UW_PLAYERS_DELETED:
+            return (
+                Array.isArray(message) &&
+                message.length === 1 &&
+                Array.isArray(message[0])
+            );
         case Types.UserMessages.UW_LOAD_GUILDS:
             // [json] -- '' when nothing saved yet; parsed in GuildManager.load().
             return (
@@ -192,6 +198,10 @@ class UserHandler {
                         return;
                     case Types.UserMessages.UW_LOAD_GUILDS:
                         if (self.world.guilds) self.world.guilds.load(message[0]);
+                        return;
+                    case Types.UserMessages.UW_PLAYERS_DELETED:
+                        if (self.world.guilds)
+                            self.world.guilds.removeDeletedPlayers(message[0]);
                         return;
                 }
             } catch (err) {
@@ -452,6 +462,9 @@ class UserHandler {
             );
 
         player.fillPlayerInfo(data_player);
+        // Set by the userserver only for a character that was just created
+        // (worldhandler.js handleCreatePlayerInfo); never saved back.
+        player.isNewCharacter = info.created === 1;
     }
 
     // msg: array of quest objects { id, type, npcQuestId, count, status,

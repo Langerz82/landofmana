@@ -1265,6 +1265,24 @@ class DatabaseHandler {
         client.hincrby('u:' + username, 'invites_joined', 1);
     }
 
+    // Reads and clears "invitedBy" in one step, so the inviter is paid once
+    // even if two saves race. callback(inviterName | null).
+    takeInviteReward(username, callback) {
+        const uKey = 'u:' + username;
+        client
+            .multi()
+            .hget(uKey, 'invitedBy')
+            .hdel(uKey, 'invitedBy')
+            .exec((err, replies) => {
+                if (err || !Array.isArray(replies)) {
+                    console.warn('redis.takeInviteReward: ' + JSON.stringify(err));
+                    callback(null);
+                    return;
+                }
+                callback(replies[0] ? String(replies[0]) : null);
+            });
+    }
+
     // INVITES - END.
 
     // REMEMBER-ME TOKENS. ltok:<sha256 of token> -> username, expiring after

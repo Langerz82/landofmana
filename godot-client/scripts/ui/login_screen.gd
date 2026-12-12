@@ -57,6 +57,7 @@ const INFO_KEYS := {
 	"noserver": "NOSERVER",
 	"passwordChanged": "PASSWORD_CHANGED",
 	"guestlimit": "GUEST_LIMIT",
+	"accountlimit": "ACCOUNT_LIMIT",
 	"upgradefail": "GUEST_UPGRADE_FAILED",
 }
 
@@ -1435,6 +1436,8 @@ func _on_info(code: String) -> void:
 	var msg := GameData.tr_lang(key) if key != "" else code
 	if code == "guestlimit" and msg == key:
 		msg = "Too many guest accounts from this connection. Please register instead."
+	if code == "accountlimit" and msg == key:
+		msg = "Too many new accounts from this connection. Please try again later."
 	if code == "upgradefail" and msg == key:
 		msg = "Your account could not be saved. Please try again."
 	if msg == key:

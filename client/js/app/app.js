@@ -463,6 +463,12 @@ export default class App {
             }
 
             switch (data[0]) {
+                case 'accountlimit':
+                    // userserver/js/user.js handleCreateUser: too many new accounts
+                    // from this IP address this hour.
+                    self.addValidationError(null, lang.data['ACCOUNT_LIMIT']);
+                    break;
+
                 case 'guestlimit':
                     // userserver/js/user.js handleCreateGuest: too many new guests from this
                     // IP address. The made-up name was never used - forget it.
