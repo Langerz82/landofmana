@@ -21,6 +21,7 @@
 
 import { nameListCodec, auctionCodec } from '../storageformat.js';
 import { client, bans } from './deps.js';
+import { catchCallbackErrors, keepCallbackErrors } from '../redisclient.js';
 
 // ---------------------------------------------------------------------------
 // NAME CLEANUP (runs on every start, part of migrationReady)
@@ -160,9 +161,11 @@ export function addNotice(username, text, callback) {
 
 // Runs fn(item, next) for each item in turn, then done().
 export function eachSeries(items, fn, done, onError) {
+    // done() runs with the caller's error handler, not the last item's.
+    const outer = keepCallbackErrors();
     const step = (i) => {
         if (i >= items.length) {
-            done();
+            outer(done);
             return;
         }
         // An exception (or rejected promise) from one item is reported and
@@ -181,14 +184,25 @@ export function eachSeries(items, fn, done, onError) {
             if (onError) onError(err);
             next();
         };
-        let ret;
-        try {
-            ret = fn(items[i], next);
-        } catch (err) {
+        // ...including one thrown in a Redis callback down this item's
+        // chain (catchCallbackErrors(), redisclient.js).
+        const failOnce = (err) => {
+            if (moved) {
+                console.error('name cleanup: error after ' + JSON.stringify(items[i]) + ' finished: ' + ((err && err.stack) || err));
+                return;
+            }
             fail(err);
-            return;
-        }
-        if (ret && typeof ret.then === 'function') ret.catch(fail);
+        };
+        catchCallbackErrors(failOnce, () => {
+            let ret;
+            try {
+                ret = fn(items[i], next);
+            } catch (err) {
+                failOnce(err);
+                return;
+            }
+            if (ret && typeof ret.then === 'function') ret.catch(failOnce);
+        });
     };
     step(0);
 }

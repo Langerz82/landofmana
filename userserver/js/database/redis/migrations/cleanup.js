@@ -20,7 +20,6 @@
 // insertMissingPlayerKeys (startup, only with config remove_old_values: 1),
 // createPlayerKeys.
 
-import { fire } from '../redisclient.js';
 import { client } from './deps.js';
 import { migrateLegacyBans } from './bans.js';
 
@@ -54,7 +53,7 @@ export function replaceSkills() {
                     if (err || !data) return;
                     const count = data.split(',').length;
                     if (count !== 7) {
-                        fire(client.hset(key, 'skills', '0,0,0,0,0,0,0'));
+                        client.hset(key, 'skills', '0,0,0,0,0,0,0');
                     }
                 });
             }
@@ -63,9 +62,9 @@ export function replaceSkills() {
 }
 
 export function removeOldValues() {
-    fire(client.del('b:bans'));
-    fire(client.del('s:auction'));
-    fire(client.del('l:looks'));
+    client.del('b:bans');
+    client.del('s:auction');
+    client.del('l:looks');
 
     // FIX: the old per-world ban sets (b:bans-*) used to be deleted here,
     // at startup -- but they're only moved into us:userbans by
@@ -78,7 +77,7 @@ export function removeOldValues() {
         if (err) return console.log(err);
 
         for (const key of keys) {
-            fire(client.del(key));
+            client.del(key);
         }
     });
 
@@ -86,7 +85,7 @@ export function removeOldValues() {
         if (err) return console.log(err);
 
         for (const key of keys) {
-            fire(client.del(key));
+            client.del(key);
         }
     });
 
@@ -101,7 +100,7 @@ export function removeOldValues() {
             // startup with remove_old_values on wiped them. Only the old
             // "completeQuests2" field goes now.
             if (key.startsWith('p:')) {
-                fire(client.hdel(key, 'completeQuests2'));
+                client.hdel(key, 'completeQuests2');
             }
         }
     });
@@ -116,7 +115,7 @@ export function insertMissingPlayerKeys() {
             for (let pName of keys) {
                 pName = pName.substr(2);
                 if (!reply.includes(pName)) {
-                    fire(client.sadd('player', pName));
+                    client.sadd('player', pName);
                 }
             }
         });
@@ -130,7 +129,7 @@ export function createPlayerKeys() {
             console.info('rec=' + rec);
             const playerName = rec.substr(2);
             if (playerName.length > 0) {
-                fire(client.sadd('player', playerName));
+                client.sadd('player', playerName);
             }
         }
     });

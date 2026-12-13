@@ -47,6 +47,7 @@
 // the console commands call them as DBH.wipeAllQuests(...) etc.
 
 import { client } from './deps.js';
+import { catchCallbackErrors } from '../redisclient.js';
 import {
     replaceSkills,
     removeOldValues,
@@ -119,11 +120,21 @@ export function startMigrations(dbh, config) {
     const step = (name) =>
         new Promise((resolve, reject) => {
             running.add(name);
-            const ret = dbh[name]((err) => {
+            // An exception in one of this migration's Redis callbacks (not
+            // already handled per account) fails this step instead of
+            // crashing the server.
+            const failStep = (err) => {
+                console.error('Startup migration ' + name + ' failed: ' + ((err && err.stack) || err));
                 running.delete(name);
-                if (err) reject(err);
-                else resolve();
-            });
+                reject(err);
+            };
+            const ret = catchCallbackErrors(failStep, () =>
+                dbh[name]((err) => {
+                    running.delete(name);
+                    if (err) reject(err);
+                    else resolve();
+                })
+            );
             // An exception inside the (async) migration itself would
             // otherwise never reach the callback above.
             if (ret && typeof ret.then === 'function') {

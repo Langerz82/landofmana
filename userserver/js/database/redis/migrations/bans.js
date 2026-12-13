@@ -18,7 +18,6 @@
 
 // Legacy ban records -> the current ban format (on first ban load).
 
-import { fire } from '../redisclient.js';
 import { client, bans } from './deps.js';
 
 // One-time fold of the old per-gameserver ban sets (b:bans-<worldKey>)
@@ -53,7 +52,7 @@ export function migrateLegacyBans(callback) {
                         console.warn('migrateLegacyBans ' + oldKey + ': ' + err3);
                     } else {
                         console.info('migrateLegacyBans: merged ' + oldKey);
-                        fire(client.del(oldKey));
+                        client.del(oldKey);
                     }
                     done();
                 };

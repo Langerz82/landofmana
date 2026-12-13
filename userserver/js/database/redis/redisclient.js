@@ -25,7 +25,9 @@
 //   client.multi().hget(k, 'a').hdel(k, 'b').exec((err, replies) => { ... });
 //
 // Every method also returns a promise when no callback is passed (await
-// client.get(key)), for code written with async/await.
+// client.get(key)), for code written with async/await. A command sent with
+// no callback and never awaited is fine too (client.del(key);) -- its
+// failure is logged, as node-redis 3 did.
 //
 //   - methods are lowercase and take the same arguments as before
 //     (client.hset(key, field, value), client.scan(cursor, 'MATCH', p)),
@@ -48,11 +50,15 @@
 //
 // to(promise) -> [err, value] gives async code the same error-first shape:
 // `const [err, reply] = await to(client.hget(k, f)); if (err) ...`.
-// fire(promise) starts a command nobody waits for (and logs a failure) --
-// a call with no callback returns a promise, and a failure nobody handles
-// would otherwise be an unhandled rejection.
+//
+// catchCallbackErrors(handler, fn): an exception thrown by a Redis callback
+// for a command started (directly or down a callback chain) inside fn goes
+// to handler(err) instead of crashing the process. The migrations use it
+// per account (deps.js forEachLimit) so one bad record is logged and
+// skipped.
 
 import { createClient } from 'redis';
+import { AsyncLocalStorage } from 'async_hooks';
 
 // Every command the data code uses. Add a name here to use a new one.
 const COMMANDS = [
@@ -119,19 +125,39 @@ const TRANSFORMS = {
 const transform = (name, reply) =>
     TRANSFORMS[name] ? TRANSFORMS[name](reply) : reply;
 
-// Starts a command without waiting for it; a failure is logged the way
-// node-redis 3 reported an error for a command sent without a callback.
-export function fire(promise) {
-    promise.catch((err) => console.error('Redis error: ' + err));
+// The handler for exceptions thrown by callbacks (catchCallbackErrors()).
+// Async context follows the command: the handler in force where a command
+// was sent is the one used for its callback, and so on down the chain.
+const callbackErrors = new AsyncLocalStorage();
+
+export function catchCallbackErrors(handler, fn) {
+    return callbackErrors.run(handler, fn);
+}
+
+// Returns run(fn, ...args), which calls fn with the handler in force now --
+// for a loop helper's final done(), which is called from inside the last
+// item's callback but belongs to the code that started the loop.
+export function keepCallbackErrors() {
+    return AsyncLocalStorage.snapshot();
 }
 
 // callback(err, reply) once `promise` settles (err null on success). Called
 // outside the promise, so an exception thrown in the callback is not turned
-// into a rejection, as with node-redis 3.
+// into a rejection: it goes to the catchCallbackErrors() handler in force,
+// or (with none) is thrown, as with node-redis 3.
 export function withCallback(promise, callback) {
+    const call = (err, reply) => {
+        try {
+            callback(err, reply);
+        } catch (e) {
+            const handler = callbackErrors.getStore();
+            if (!handler) throw e;
+            handler(e);
+        }
+    };
     promise.then(
-        (reply) => process.nextTick(callback, null, reply),
-        (err) => process.nextTick(callback, err || new Error('redis command failed'))
+        (reply) => process.nextTick(call, null, reply),
+        (err) => process.nextTick(call, err || new Error('redis command failed'))
     );
 }
 
@@ -141,14 +167,24 @@ const splitCallback = (args) =>
         ? [args.slice(0, -1), args[args.length - 1]]
         : [args, null];
 
-// Runs `promise`, handing it to `callback` if there is one; otherwise
-// returns it.
+// Runs `promise`, handing it to `callback` if there is one. Otherwise it
+// is returned, with its failure logged -- so a command sent without a
+// callback and never awaited is not an unhandled rejection. (Code that does
+// await it still gets the rejection.)
+const HANDLED = Symbol('handled by to()');
 const settle = (promise, callback) => {
-    if (!callback) return promise;
+    if (!callback) {
+        promise.catch((err) => {
+            if (!promise[HANDLED]) console.error('Redis error: ' + err);
+        });
+        return promise;
+    }
     withCallback(promise, callback);
 };
 
 export function to(promise) {
+    // to() hands the error to its caller, so settle() doesn't log it.
+    promise[HANDLED] = true;
     return promise.then(
         (value) => [null, value],
         (err) => [err || new Error('redis command failed'), undefined]
@@ -281,9 +317,9 @@ export class RedisClient {
         if (Array.isArray(key)) {
             const m = this.multi();
             for (const k of key) m.hget(hash, k);
-            p = m.exec();
+            p = m._exec();
         } else {
-            p = this.hget(hash, key);
+            p = this.command('hget', [hash, key]);
         }
         return settle(p, callback);
     }
@@ -300,7 +336,7 @@ export class RedisClient {
         let cursor = '0';
         let found = [];
         do {
-            const reply = await this.scan(cursor, 'MATCH', pattern, 'COUNT', 1000);
+            const reply = await this.command('scan', [cursor, 'MATCH', pattern, 'COUNT', 1000]);
             cursor = String(reply[0]);
             found = found.concat(reply[1]);
         } while (cursor !== '0');

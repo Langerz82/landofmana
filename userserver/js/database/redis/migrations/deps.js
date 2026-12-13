@@ -21,6 +21,8 @@
 // helpers. Set once by initMigrations(), called from the DatabaseHandler
 // constructor (redis.js); the other files import these live bindings.
 
+import { catchCallbackErrors, keepCallbackErrors } from '../redisclient.js';
+
 export let client;
 
 // Gold cap migrateGold1ToUser() below clamps combined per-account gold_1
@@ -50,15 +52,18 @@ export function initMigrations(deps) {
 // forEachLimit(items, (item, next) => { ...; next(); }, onError, [limit,]
 // done): runs the function for every item, at most `limit` (default 20) at
 // a time, and calls done() once every item has called next(). An exception
-// thrown while starting an item is passed to onError(item, err) and that
-// item counts as finished, so the rest carry on. (The old loops started
-// every account at once; this keeps at most `limit` going.)
+// in an item -- while starting it, or in any Redis callback down its chain
+// (catchCallbackErrors(), redisclient.js) -- is passed to onError(item,
+// err) and that item counts as finished, so the rest carry on. (The old
+// loops started every account at once; this keeps at most `limit` going.)
 export function forEachLimit(items, fn, onError, limit, done) {
     if (typeof limit === 'function') {
         done = limit;
         limit = 20;
     }
     limit = limit || 20;
+    // done() runs with the caller's error handler, not the last item's.
+    const outer = keepCallbackErrors();
     if (items.length === 0) {
         if (done) done();
         return;
@@ -79,17 +84,27 @@ export function forEachLimit(items, fn, onError, limit, done) {
                 running--;
                 finished++;
                 if (finished === items.length) {
-                    if (done) done();
+                    if (done) outer(done);
                 } else if (!starting) {
                     start();
                 }
             };
-            try {
-                fn(item, next);
-            } catch (err) {
+            const fail = (err) => {
+                if (called) {
+                    // after the item had finished: just report it
+                    console.error('forEachLimit: error after an item finished: ' + ((err && err.stack) || err));
+                    return;
+                }
                 onError(item, err);
                 next();
-            }
+            };
+            catchCallbackErrors(fail, () => {
+                try {
+                    fn(item, next);
+                } catch (err) {
+                    fail(err);
+                }
+            });
         }
         starting = false;
     };

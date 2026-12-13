@@ -18,7 +18,6 @@
 
 // s:auction-*/l:looks-* -> gs:auction-*/gs:looks-* key renames. Startup.
 
-import { to } from '../redisclient.js';
 import { client, bans } from './deps.js';
 
 // One-time rename of the per-world auction/looks keys to the gameserver
@@ -50,7 +49,7 @@ export function migrateKeyPrefixes(callback) {
     // Single key, no scan needed. "ERR no such key" just means there's no
     // b:userbans to move -- the normal case.
     const oldBansKey = 'b:userbans';
-    to(client.renamenx(oldBansKey, bans.BANS_KEY)).then(([err, reply]) => {
+    client.renamenx(oldBansKey, bans.BANS_KEY, (err, reply) => {
         if (err) {
             if (/no such key/i.test(String(err))) return done(null);
             console.error(
@@ -70,7 +69,7 @@ export function migrateKeyPrefixes(callback) {
     });
 
     for (const [oldPrefix, newPrefix] of renames) {
-        to(client.scanKeys(oldPrefix + '*')).then(([err, keys]) => {
+        client.scanKeys(oldPrefix + '*', (err, keys) => {
             if (err) {
                 console.error('migrateKeyPrefixes: scan ' + oldPrefix + '* failed: ' + err);
                 return done(err);
@@ -81,7 +80,7 @@ export function migrateKeyPrefixes(callback) {
             let scanError = null;
             for (const oldKey of keys) {
                 const newKey = newPrefix + oldKey.substring(oldPrefix.length);
-                to(client.renamenx(oldKey, newKey)).then(([err2, reply]) => {
+                client.renamenx(oldKey, newKey, (err2, reply) => {
                     if (err2) {
                         console.error(
                             'migrateKeyPrefixes: ' + oldKey + ' -> ' + newKey + ' failed: ' + err2

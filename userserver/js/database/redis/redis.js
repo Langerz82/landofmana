@@ -22,7 +22,7 @@
 // file's account/player business logic -- including password hashing --
 // moved out to database/databaselogic.js's DatabaseLogic class (see the REFACTOR
 // comment below); this file's own job is now just plain Redis reads/writes.
-import { RedisClient, fire } from './redisclient.js';
+import { RedisClient } from './redisclient.js';
 
 // Data migrations (startup and console) live in migrations/ -- see
 // migrations/index.js. Their methods are mixed onto DatabaseHandler.prototype
@@ -406,7 +406,7 @@ class DatabaseHandler {
         const uKey = 'u:' + username;
         // One HSET for both, so a failure can't leave a new hash with the
         // old salt.
-        fire(client.hset(uKey, 'hash', hash, 'salt', salt));
+        client.hset(uKey, 'hash', hash, 'salt', salt);
     }
 
     // ADMIN: sets (flag truthy) or clears (flag falsy) the account-level
@@ -734,7 +734,7 @@ class DatabaseHandler {
         const pKey = 'p:' + playerName;
         const uKey = 'u:' + username;
 
-        fire(client.hdel(pKey, 'skillSlots'));
+        client.hdel(pKey, 'skillSlots');
 
         client
             .multi()
@@ -984,7 +984,7 @@ class DatabaseHandler {
 
     // Gives back a slot taken by reserveInviteSlot (the invite couldn't be saved).
     releaseInviteSlot(username, member) {
-        fire(client.zrem('invlog:' + username, member));
+        client.zrem('invlog:' + username, member);
     }
 
     // Saves an invite as inv:<code> { inviter, email, created }, expiring after
@@ -1060,7 +1060,7 @@ class DatabaseHandler {
 
     // Counts friends who joined from this account's invites (u:<name> "invites_joined").
     addInviteJoined(username) {
-        fire(client.hincrby('u:' + username, 'invites_joined', 1));
+        client.hincrby('u:' + username, 'invites_joined', 1);
     }
 
     // Reads and clears "invitedBy" in one step, so the inviter is paid once
@@ -1728,7 +1728,7 @@ class DatabaseHandler {
                     }
                     data.push({ username, banTime });
                 }
-                if (expired.length > 0) fire(client.hdel(key, expired));
+                if (expired.length > 0) client.hdel(key, expired);
                 if (callback) callback(data);
             });
         });
