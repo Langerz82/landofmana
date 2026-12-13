@@ -20,6 +20,7 @@
 // insertMissingPlayerKeys (startup, only with config remove_old_values: 1),
 // createPlayerKeys.
 
+import { to, fire } from '../redisclient.js';
 import { client } from './deps.js';
 
 // FIX: `let j` was redeclared to 0 at the top of every outer-loop
@@ -40,105 +41,87 @@ import { client } from './deps.js';
 // migration exists to repair. Still unused (see the commented-out
 // call site in the constructor above) -- left disabled; this just
 // corrects the bug for whenever it's actually needed again.
-export function replaceSkills() {
-    client.scanKeys('p:*', (err, keys) => {
-        if (err) return console.log(err);
+export async function replaceSkills() {
+    const [err, keys] = await to(client.scanKeys('p:*'));
+    if (err) return console.log(err);
 
-        for (let i = 0, len = keys.length; i < len; i++) {
-            const key = keys[i];
-            console.info(key);
-            if (key.startsWith('p:')) {
-                client.hget(key, 'skills', (err, data) => {
-                    if (err || !data) return;
-                    const count = data.split(',').length;
-                    if (count !== 7) {
-                        client.hset(key, 'skills', '0,0,0,0,0,0,0');
-                    }
-                });
-            }
-        }
-    });
-}
-
-export function removeOldValues() {
-    client.del('b:bans');
-    client.del('s:auction');
-    client.del('l:looks');
-
-    client.scanKeys('b:bans-*', (err, keys) => {
-        if (err) return console.log(err);
-
-        for (const key of keys) {
-            client.del(key);
-        }
-    });
-
-    client.scanKeys('s:auction-*', (err, keys) => {
-        if (err) return console.log(err);
-
-        for (const key of keys) {
-            client.del(key);
-        }
-    });
-
-    client.scanKeys('l:looks-*', (err, keys) => {
-        if (err) return console.log(err);
-
-        for (const key of keys) {
-            client.del(key);
-        }
-    });
-
-    client.scanKeys('p:*', (err, keys) => {
-        if (err) return console.log(err);
-
-        for (let i = 0, len = keys.length; i < len; i++) {
-            const key = keys[i];
-            console.info(key);
-            if (key.startsWith('p:')) {
-                // 'newquests'/'newquests2' used to be wiped here too, but
-                // that made them a manual, config-gated, *repeatable* wipe
-                // (this whole function only runs when an admin opts in via
-                // remove_old_values, with no memory of ever having run
-                // before) -- fine for the other one-off keys above, but
-                // wrong for 'newquests': it's the live saveQuests()/
-                // loadQuests() field, so wiping it on every opted-in
-                // restart would also erase perfectly valid quests saved
-                // after the very first wipe. That's now handled by
-                // purgeStaleNewQuests() instead (see below and the
-                // constructor), which runs unconditionally but only ever
-                // actually purges once, self-disabling via the
-                // 'migrations:newquests_purged' flag.
-                client.hdel(key, 'completeQuests');
-                client.hdel(key, 'completeQuests2');
-            }
-        }
-    });
-}
-
-export function insertMissingPlayerKeys() {
-    client.scanKeys('p:*', (err, keys) => {
-        if (err) return console.log(err);
-
-        client.smembers('player', (err, reply) => {
-            for (let pName of keys) {
-                pName = pName.substr(2);
-                if (!reply.includes(pName)) {
-                    client.sadd('player', pName);
+    for (let i = 0, len = keys.length; i < len; i++) {
+        const key = keys[i];
+        console.info(key);
+        if (key.startsWith('p:')) {
+            to(client.hget(key, 'skills')).then(([err, data]) => {
+                if (err || !data) return;
+                const count = data.split(',').length;
+                if (count !== 7) {
+                    fire(client.hset(key, 'skills', '0,0,0,0,0,0,0'));
                 }
-            }
-        });
-    });
+            });
+        }
+    }
 }
 
-export function createPlayerKeys() {
-    client.scanKeys('p:*', (err, arr) => {
-        for (const rec of arr) {
-            console.info('rec=' + rec);
-            const playerName = rec.substr(2);
-            if (playerName.length > 0) {
-                client.sadd('player', playerName);
-            }
+export async function removeOldValues() {
+    fire(client.del('b:bans'));
+    fire(client.del('s:auction'));
+    fire(client.del('l:looks'));
+
+    to(client.scanKeys('b:bans-*')).then(([err, keys]) => {
+        if (err) return console.log(err);
+
+        for (const key of keys) {
+            fire(client.del(key));
         }
     });
+
+    to(client.scanKeys('s:auction-*')).then(([err, keys]) => {
+        if (err) return console.log(err);
+
+        for (const key of keys) {
+            fire(client.del(key));
+        }
+    });
+
+    to(client.scanKeys('l:looks-*')).then(([err, keys]) => {
+        if (err) return console.log(err);
+
+        for (const key of keys) {
+            fire(client.del(key));
+        }
+    });
+
+    const [err2, keys2] = await to(client.scanKeys('p:*'));
+    if (err2) return console.log(err2);
+
+    for (let i = 0, len = keys2.length; i < len; i++) {
+        const key = keys2[i];
+        console.info(key);
+        if (key.startsWith('p:')) {
+            fire(client.hdel(key, 'completeQuests'));
+            fire(client.hdel(key, 'completeQuests2'));
+        }
+    }
+}
+
+export async function insertMissingPlayerKeys() {
+    const [err, keys] = await to(client.scanKeys('p:*'));
+    if (err) return console.log(err);
+
+    const [, reply] = await to(client.smembers('player'));
+    for (let pName of keys) {
+        pName = pName.substr(2);
+        if (!reply.includes(pName)) {
+            fire(client.sadd('player', pName));
+        }
+    }
+}
+
+export async function createPlayerKeys() {
+    const [, arr] = await to(client.scanKeys('p:*'));
+    for (const rec of arr) {
+        console.info('rec=' + rec);
+        const playerName = rec.substr(2);
+        if (playerName.length > 0) {
+            fire(client.sadd('player', playerName));
+        }
+    }
 }

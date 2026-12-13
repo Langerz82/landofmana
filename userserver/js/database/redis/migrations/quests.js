@@ -20,6 +20,7 @@
 // gated, at startup), wipeAllNewQuests and wipeAllQuests (console commands,
 // and the startup wipe armed by migrations:wipe_quests_entityids).
 
+import { to } from '../redisclient.js';
 import { client } from './deps.js';
 
 // One-time (run-once-ever, never re-run) startup migration. The
@@ -50,78 +51,76 @@ import { client } from './deps.js';
 //
 // `callback(err)` fires once every player has been checked (or
 // immediately, if the flag shows this already ran).
-export function purgeStaleNewQuests(callback) {
+export async function purgeStaleNewQuests(callback) {
     const flagKey = 'migrations:newquests_purged';
 
-    client.get(flagKey, (err, already) => {
-        if (err) {
-            console.error(
-                'purgeStaleNewQuests: flag read failed: ' +
-                    JSON.stringify(err)
-            );
-            if (callback) callback(err);
-            return;
-        }
+    const [err, already] = await to(client.get(flagKey));
+    if (err) {
+        console.error(
+            'purgeStaleNewQuests: flag read failed: ' +
+                JSON.stringify(err)
+        );
+        if (callback) callback(err);
+        return;
+    }
 
-        if (already) {
-            console.info('purgeStaleNewQuests: already run, skipping.');
-            if (callback) callback(null);
-            return;
-        }
+    if (already) {
+        console.info('purgeStaleNewQuests: already run, skipping.');
+        if (callback) callback(null);
+        return;
+    }
 
-        client.scanKeys('p:*', (err2, keys) => {
-            if (err2) {
-                if (callback) callback(err2);
-                return;
-            }
+    const [err2, keys] = await to(client.scanKeys('p:*'));
+    if (err2) {
+        if (callback) callback(err2);
+        return;
+    }
 
-            if (keys.length === 0) {
-                console.info(
-                    'purgeStaleNewQuests: no players found, nothing to purge.'
-                );
-                client.set(flagKey, '1', (err3) => {
-                    if (callback) callback(err3 || null);
-                });
-                return;
-            }
-
-            let remaining = keys.length;
-            let firstError = null;
-
-            const checkDone = () => {
-                remaining--;
-                if (remaining === 0) {
-                    console.info(
-                        'purgeStaleNewQuests: complete -- cleared stale newquests for ' +
-                            keys.length +
-                            ' player(s).'
-                    );
-                    client.set(flagKey, '1', (err4) => {
-                        if (callback) callback(firstError || err4 || null);
-                    });
-                }
-            };
-
-            for (const pKey of keys) {
-                client
-                    .multi()
-                    .hdel(pKey, 'newquests')
-                    .hdel(pKey, 'newquests2')
-                    .exec((err5) => {
-                        if (err5) {
-                            console.error(
-                                'purgeStaleNewQuests: hdel failed for ' +
-                                    pKey +
-                                    ': ' +
-                                    JSON.stringify(err5)
-                            );
-                            firstError = firstError || err5;
-                        }
-                        checkDone();
-                    });
-            }
+    if (keys.length === 0) {
+        console.info(
+            'purgeStaleNewQuests: no players found, nothing to purge.'
+        );
+        to(client.set(flagKey, '1')).then(([err3]) => {
+            if (callback) callback(err3 || null);
         });
-    });
+        return;
+    }
+
+    let remaining = keys.length;
+    let firstError = null;
+
+    const checkDone = () => {
+        remaining--;
+        if (remaining === 0) {
+            console.info(
+                'purgeStaleNewQuests: complete -- cleared stale newquests for ' +
+                    keys.length +
+                    ' player(s).'
+            );
+            to(client.set(flagKey, '1')).then(([err4]) => {
+                if (callback) callback(firstError || err4 || null);
+            });
+        }
+    };
+
+    for (const pKey of keys) {
+        to(client
+            .multi()
+            .hdel(pKey, 'newquests')
+            .hdel(pKey, 'newquests2')
+            .exec()).then(([err5]) => {
+                if (err5) {
+                    console.error(
+                        'purgeStaleNewQuests: hdel failed for ' +
+                            pKey +
+                            ': ' +
+                            JSON.stringify(err5)
+                    );
+                    firstError = firstError || err5;
+                }
+                checkDone();
+            });
+    }
 }
 
 // ONE-OFF, MANUAL, ADMIN-TRIGGERED, REPEATABLE -- unlike purgeStaleNewQuests()
@@ -153,55 +152,54 @@ export function purgeStaleNewQuests(callback) {
 // `callback(err)` fires once every player has been checked -- err is the
 // first error encountered, if any (every player is still attempted even if
 // an earlier one fails).
-export function wipeAllNewQuests(callback) {
-    client.scanKeys('p:*', (err, keys) => {
-        if (err) {
-            if (callback) callback(err);
-            return;
-        }
+export async function wipeAllNewQuests(callback) {
+    const [err, keys] = await to(client.scanKeys('p:*'));
+    if (err) {
+        if (callback) callback(err);
+        return;
+    }
 
-        if (keys.length === 0) {
+    if (keys.length === 0) {
+        console.info(
+            'wipeAllNewQuests: no players found, nothing to wipe.'
+        );
+        if (callback) callback(null);
+        return;
+    }
+
+    let remaining = keys.length;
+    let firstError = null;
+
+    const checkDone = () => {
+        remaining--;
+        if (remaining === 0) {
             console.info(
-                'wipeAllNewQuests: no players found, nothing to wipe.'
+                'wipeAllNewQuests: complete -- wiped newquests for ' +
+                    keys.length +
+                    ' player(s).'
             );
-            if (callback) callback(null);
-            return;
+            if (callback) callback(firstError);
         }
+    };
 
-        let remaining = keys.length;
-        let firstError = null;
-
-        const checkDone = () => {
-            remaining--;
-            if (remaining === 0) {
-                console.info(
-                    'wipeAllNewQuests: complete -- wiped newquests for ' +
-                        keys.length +
-                        ' player(s).'
-                );
-                if (callback) callback(firstError);
-            }
-        };
-
-        for (const pKey of keys) {
-            client
-                .multi()
-                .hdel(pKey, 'newquests')
-                .hdel(pKey, 'newquests2')
-                .exec((err2) => {
-                    if (err2) {
-                        console.error(
-                            'wipeAllNewQuests: hdel failed for ' +
-                                pKey +
-                                ': ' +
-                                JSON.stringify(err2)
-                        );
-                        firstError = firstError || err2;
-                    }
-                    checkDone();
-                });
-        }
-    });
+    for (const pKey of keys) {
+        to(client
+            .multi()
+            .hdel(pKey, 'newquests')
+            .hdel(pKey, 'newquests2')
+            .exec()).then(([err2]) => {
+                if (err2) {
+                    console.error(
+                        'wipeAllNewQuests: hdel failed for ' +
+                            pKey +
+                            ': ' +
+                            JSON.stringify(err2)
+                    );
+                    firstError = firstError || err2;
+                }
+                checkDone();
+            });
+    }
 }
 
 // ONE-OFF, MANUAL, ADMIN-TRIGGERED, REPEATABLE -- the "wipequests" console
@@ -212,54 +210,53 @@ export function wipeAllNewQuests(callback) {
 // with no 'completeQuests' field loads with none (playerpersistence.js), so
 // deleting it is the same as an empty list. Same scan/multi-hdel shape and
 // `callback(err)` contract as wipeAllNewQuests().
-export function wipeAllQuests(callback) {
-    client.scanKeys('p:*', (err, keys) => {
-        if (err) {
-            if (callback) callback(err);
-            return;
+export async function wipeAllQuests(callback) {
+    const [err, keys] = await to(client.scanKeys('p:*'));
+    if (err) {
+        if (callback) callback(err);
+        return;
+    }
+
+    if (keys.length === 0) {
+        console.info('wipeAllQuests: no players found, nothing to wipe.');
+        if (callback) callback(null);
+        return;
+    }
+
+    let remaining = keys.length;
+    let firstError = null;
+
+    const checkDone = () => {
+        remaining--;
+        if (remaining === 0) {
+            console.info(
+                'wipeAllQuests: complete -- wiped in-progress and completed quests for ' +
+                    keys.length +
+                    ' player(s).'
+            );
+            if (callback) callback(firstError);
         }
+    };
 
-        if (keys.length === 0) {
-            console.info('wipeAllQuests: no players found, nothing to wipe.');
-            if (callback) callback(null);
-            return;
-        }
-
-        let remaining = keys.length;
-        let firstError = null;
-
-        const checkDone = () => {
-            remaining--;
-            if (remaining === 0) {
-                console.info(
-                    'wipeAllQuests: complete -- wiped in-progress and completed quests for ' +
-                        keys.length +
-                        ' player(s).'
-                );
-                if (callback) callback(firstError);
-            }
-        };
-
-        for (const pKey of keys) {
-            client
-                .multi()
-                .hdel(pKey, 'newquests')
-                .hdel(pKey, 'newquests2')
-                .hdel(pKey, 'completeQuests')
-                .exec((err2) => {
-                    if (err2) {
-                        console.error(
-                            'wipeAllQuests: hdel failed for ' +
-                                pKey +
-                                ': ' +
-                                JSON.stringify(err2)
-                        );
-                        firstError = firstError || err2;
-                    }
-                    checkDone();
-                });
-        }
-    });
+    for (const pKey of keys) {
+        to(client
+            .multi()
+            .hdel(pKey, 'newquests')
+            .hdel(pKey, 'newquests2')
+            .hdel(pKey, 'completeQuests')
+            .exec()).then(([err2]) => {
+                if (err2) {
+                    console.error(
+                        'wipeAllQuests: hdel failed for ' +
+                            pKey +
+                            ': ' +
+                            JSON.stringify(err2)
+                    );
+                    firstError = firstError || err2;
+                }
+                checkDone();
+            });
+    }
 }
 
 // RUN ONCE, AT STARTUP -- the automatic, one-off version of wipeAllQuests()
@@ -270,34 +267,32 @@ export function wipeAllQuests(callback) {
 // records that it ran. It runs from migrationReady (redis.js), before any
 // gameserver can connect, so no one is online to save old quests back. After
 // that a wipe only happens when an operator types "wipequests" (main.js).
-export function wipeQuestsOnce(callback) {
+export async function wipeQuestsOnce(callback) {
     const flagKey = 'migrations:quests_wiped_questid';
-    client.get(flagKey, (err, already) => {
-        if (err) {
-            console.error(
-                'wipeQuestsOnce: flag read failed: ' + JSON.stringify(err)
-            );
-            if (callback) callback(err);
-            return;
-        }
-        if (already) {
-            console.info('wipeQuestsOnce: already run, skipping.');
-            if (callback) callback(null);
-            return;
-        }
-        console.info(
-            'wipeQuestsOnce: quest ids changed -- wiping every player\'s quests (once).'
+    const [err, already] = await to(client.get(flagKey));
+    if (err) {
+        console.error(
+            'wipeQuestsOnce: flag read failed: ' + JSON.stringify(err)
         );
-        wipeAllQuests((err2) => {
-            // Only mark it done if every player was wiped, so a failure is
-            // retried at the next start.
-            if (err2) {
-                if (callback) callback(err2);
-                return;
-            }
-            client.set(flagKey, '1', (err3) => {
-                if (callback) callback(err3 || null);
-            });
-        });
+        if (callback) callback(err);
+        return;
+    }
+    if (already) {
+        console.info('wipeQuestsOnce: already run, skipping.');
+        if (callback) callback(null);
+        return;
+    }
+    console.info(
+        'wipeQuestsOnce: quest ids changed -- wiping every player\'s quests (once).'
+    );
+    wipeAllQuests(async err2 => {
+        // Only mark it done if every player was wiped, so a failure is
+        // retried at the next start.
+        if (err2) {
+            if (callback) callback(err2);
+            return;
+        }
+        const [err3] = await to(client.set(flagKey, '1'));
+        if (callback) callback(err3 || null);
     });
 }

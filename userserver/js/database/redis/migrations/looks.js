@@ -25,6 +25,7 @@ import {
     legacyLooksField
 } from '../storageformat.js';
 import { Utils, AppearanceData } from '../../../common.js';
+import { to } from '../redisclient.js';
 import { client } from './deps.js';
 
 // One-time (idempotent, re-run-safe) migration: converts every user's
@@ -63,134 +64,131 @@ import { client } from './deps.js';
 //
 // `callback(err)` fires once every user has been checked (err is null on
 // success).
-export function migrateLooksToBase64(callback) {
-    client.scanKeys('u:*', (err, userKeys) => {
-        if (err) {
-            if (callback) callback(err);
-            return;
-        }
+export async function migrateLooksToBase64(callback) {
+    const [err, userKeys] = await to(client.scanKeys('u:*'));
+    if (err) {
+        if (callback) callback(err);
+        return;
+    }
 
-        if (userKeys.length === 0) {
+    if (userKeys.length === 0) {
+        console.info(
+            'migrateLooksToBase64: no users found, nothing to migrate.'
+        );
+        if (callback) callback(null);
+        return;
+    }
+
+    let remaining = userKeys.length;
+    let migratedCount = 0;
+    let firstError = null;
+
+    const checkDone = () => {
+        remaining--;
+        if (remaining === 0) {
             console.info(
-                'migrateLooksToBase64: no users found, nothing to migrate.'
+                'migrateLooksToBase64: complete -- migrated ' +
+                    migratedCount +
+                    ' of ' +
+                    userKeys.length +
+                    ' user(s).'
             );
-            if (callback) callback(null);
-            return;
+            if (callback) callback(firstError);
         }
+    };
 
-        let remaining = userKeys.length;
-        let migratedCount = 0;
-        let firstError = null;
-
-        const checkDone = () => {
-            remaining--;
-            if (remaining === 0) {
-                console.info(
-                    'migrateLooksToBase64: complete -- migrated ' +
-                        migratedCount +
-                        ' of ' +
-                        userKeys.length +
-                        ' user(s).'
+    for (const uKey of userKeys) {
+        to(client
+            .multi()
+            .hget(uKey, 'looks2')
+            .hget(uKey, 'looks_b64')
+            .hget(uKey, appearancesField)
+            .exec()).then(async ([err, raw]) => {
+            if (err) {
+                console.error(
+                    'migrateLooksToBase64: read failed for ' +
+                        uKey +
+                        ': ' +
+                        JSON.stringify(err)
                 );
-                if (callback) callback(firstError);
+                firstError = firstError || err;
+                checkDone();
+                return;
             }
-        };
 
-        for (const uKey of userKeys) {
-            client
+            const [looks2, looksB64Field, appearances] = raw;
+            const existingLooksB64 =
+                looksB64Field != null ? looksB64Field : appearances;
+
+            if (looks2 == null) {
+                // Nothing to convert -- already migrated (no
+                // "looks2" left), or a brand-new/never-saved account
+                // with no appearance data at all yet.
+                checkDone();
+                return;
+            }
+
+            // Defensive: shouldn't normally happen (an account is
+            // either still on "looks2" or already migrated to
+            // "looks_b64", never both), but if it does, don't
+            // silently discard whichever value loses -- log it so it
+            // can be investigated, then proceed with "looks2" (the
+            // field this migration exists to consume) as the source
+            // of truth, same as renameGold1ToBankGold() above does
+            // for its own equivalent case.
+            if (existingLooksB64 != null) {
+                console.warn(
+                    'migrateLooksToBase64: ' +
+                        uKey +
+                        ' has both a "looks2" and an existing ' +
+                        '"looks_b64" -- overwriting "looks_b64" with ' +
+                        'the re-encoded "looks2" value and deleting ' +
+                        '"looks2".'
+                );
+            }
+
+            let looksB64;
+            try {
+                const bits = Utils.LegacyBase64ToBinArray(
+                    looks2,
+                    AppearanceData.Data.length
+                );
+                looksB64 = Utils.BinArrayToBase64(bits);
+            } catch (decodeErr) {
+                console.error(
+                    'migrateLooksToBase64: failed to decode "looks2" for ' +
+                        uKey +
+                        ', leaving it unmigrated: ' +
+                        decodeErr.message
+                );
+                firstError = firstError || decodeErr;
+                checkDone();
+                return;
+            }
+
+            const [err2] = await to(client
                 .multi()
-                .hget(uKey, 'looks2')
-                .hget(uKey, 'looks_b64')
-                .hget(uKey, appearancesField)
-                .exec((err, raw) => {
-                    if (err) {
-                        console.error(
-                            'migrateLooksToBase64: read failed for ' +
-                                uKey +
-                                ': ' +
-                                JSON.stringify(err)
-                        );
-                        firstError = firstError || err;
-                        checkDone();
-                        return;
-                    }
+                .hset(uKey, appearancesField, appearancesCodec.encode(looksB64))
+                .hdel(uKey, legacyLooksField)
+                .hdel(uKey, 'looks2')
+                .exec());
 
-                    const [looks2, looksB64Field, appearances] = raw;
-                    const existingLooksB64 =
-                        looksB64Field != null ? looksB64Field : appearances;
+            if (err2) {
+                console.error(
+                    'migrateLooksToBase64: write failed for ' +
+                        uKey +
+                        ': ' +
+                        JSON.stringify(err2)
+                );
+                firstError = firstError || err2;
+                checkDone();
+                return;
+            }
 
-                    if (looks2 == null) {
-                        // Nothing to convert -- already migrated (no
-                        // "looks2" left), or a brand-new/never-saved account
-                        // with no appearance data at all yet.
-                        checkDone();
-                        return;
-                    }
-
-                    // Defensive: shouldn't normally happen (an account is
-                    // either still on "looks2" or already migrated to
-                    // "looks_b64", never both), but if it does, don't
-                    // silently discard whichever value loses -- log it so it
-                    // can be investigated, then proceed with "looks2" (the
-                    // field this migration exists to consume) as the source
-                    // of truth, same as renameGold1ToBankGold() above does
-                    // for its own equivalent case.
-                    if (existingLooksB64 != null) {
-                        console.warn(
-                            'migrateLooksToBase64: ' +
-                                uKey +
-                                ' has both a "looks2" and an existing ' +
-                                '"looks_b64" -- overwriting "looks_b64" with ' +
-                                'the re-encoded "looks2" value and deleting ' +
-                                '"looks2".'
-                        );
-                    }
-
-                    let looksB64;
-                    try {
-                        const bits = Utils.LegacyBase64ToBinArray(
-                            looks2,
-                            AppearanceData.Data.length
-                        );
-                        looksB64 = Utils.BinArrayToBase64(bits);
-                    } catch (decodeErr) {
-                        console.error(
-                            'migrateLooksToBase64: failed to decode "looks2" for ' +
-                                uKey +
-                                ', leaving it unmigrated: ' +
-                                decodeErr.message
-                        );
-                        firstError = firstError || decodeErr;
-                        checkDone();
-                        return;
-                    }
-
-                    // Written straight to the readable "appearances" field
-                    // (storageformat.js), which replaces "looks_b64".
-                    client
-                        .multi()
-                        .hset(uKey, appearancesField, appearancesCodec.encode(looksB64))
-                        .hdel(uKey, legacyLooksField)
-                        .hdel(uKey, 'looks2')
-                        .exec((err2) => {
-                            if (err2) {
-                                console.error(
-                                    'migrateLooksToBase64: write failed for ' +
-                                        uKey +
-                                        ': ' +
-                                        JSON.stringify(err2)
-                                );
-                                firstError = firstError || err2;
-                                checkDone();
-                                return;
-                            }
-
-                            migratedCount++;
-                            checkDone();
-                        });
-                });
-        }
-    });
+            migratedCount++;
+            checkDone();
+        });
+    }
 }
 
 // ONE-TIME, MANUAL, ADMIN-TRIGGERED -- unlike every migration above, this is
@@ -240,119 +238,117 @@ export function migrateLooksToBase64(callback) {
 //
 // `callback(err)` fires once every user has been checked (err is null on
 // success).
-export function resetLegacyLooksToDefault(callback) {
-    client.scanKeys('u:*', (err, userKeys) => {
-        if (err) {
-            if (callback) callback(err);
-            return;
-        }
+export async function resetLegacyLooksToDefault(callback) {
+    const [err, userKeys] = await to(client.scanKeys('u:*'));
+    if (err) {
+        if (callback) callback(err);
+        return;
+    }
 
-        if (userKeys.length === 0) {
+    if (userKeys.length === 0) {
+        console.info(
+            'resetLegacyLooksToDefault: no users found, nothing to reset.'
+        );
+        if (callback) callback(null);
+        return;
+    }
+
+    let remaining = userKeys.length;
+    let resetCount = 0;
+    let cleanedCount = 0;
+    let firstError = null;
+
+    const checkDone = () => {
+        remaining--;
+        if (remaining === 0) {
             console.info(
-                'resetLegacyLooksToDefault: no users found, nothing to reset.'
+                'resetLegacyLooksToDefault: complete -- reset ' +
+                    resetCount +
+                    ' of ' +
+                    userKeys.length +
+                    ' user(s) to the default appearance, and cleaned up ' +
+                    cleanedCount +
+                    ' already-migrated account(s) with a stray legacy field.'
             );
-            if (callback) callback(null);
-            return;
+            if (callback) callback(firstError);
         }
+    };
 
-        let remaining = userKeys.length;
-        let resetCount = 0;
-        let cleanedCount = 0;
-        let firstError = null;
-
-        const checkDone = () => {
-            remaining--;
-            if (remaining === 0) {
-                console.info(
-                    'resetLegacyLooksToDefault: complete -- reset ' +
-                        resetCount +
-                        ' of ' +
-                        userKeys.length +
-                        ' user(s) to the default appearance, and cleaned up ' +
-                        cleanedCount +
-                        ' already-migrated account(s) with a stray legacy field.'
+    for (const uKey of userKeys) {
+        to(client
+            .multi()
+            .hget(uKey, 'looks')
+            .hget(uKey, 'looks2')
+            .hget(uKey, 'looks_b64')
+            .hget(uKey, appearancesField)
+            .exec()).then(async ([err, raw]) => {
+            if (err) {
+                console.error(
+                    'resetLegacyLooksToDefault: read failed for ' +
+                        uKey +
+                        ': ' +
+                        JSON.stringify(err)
                 );
-                if (callback) callback(firstError);
+                firstError = firstError || err;
+                checkDone();
+                return;
             }
-        };
 
-        for (const uKey of userKeys) {
-            client
+            const [legacyLooks, looks2, looksB64, appearances] = raw;
+
+            // Nothing to do: neither legacy field present.
+            if (legacyLooks == null && looks2 == null) {
+                checkDone();
+                return;
+            }
+
+            // Always clear out both legacy fields wherever found
+            // (hdel on an absent field is a no-op) -- see the
+            // function comment above for why this doesn't try to
+            // decode/preserve either one.
+            const multi = client
                 .multi()
-                .hget(uKey, 'looks')
-                .hget(uKey, 'looks2')
-                .hget(uKey, 'looks_b64')
-                .hget(uKey, appearancesField)
-                .exec((err, raw) => {
-                    if (err) {
-                        console.error(
-                            'resetLegacyLooksToDefault: read failed for ' +
-                                uKey +
-                                ': ' +
-                                JSON.stringify(err)
-                        );
-                        firstError = firstError || err;
-                        checkDone();
-                        return;
-                    }
+                .hdel(uKey, 'looks')
+                .hdel(uKey, 'looks2');
 
-                    const [legacyLooks, looks2, looksB64, appearances] = raw;
+            // Only seed a default if this account doesn't already
+            // have a current "looks_b64" value -- an already-current
+            // account just gets its stray legacy field(s) cleaned up,
+            // not its real appearance overwritten.
+            const needsDefault = looksB64 == null && appearances == null;
+            if (needsDefault) {
+                const len = AppearanceData.Data.length;
+                const bits = new Uint8Array(len);
+                bits[0] = 1;
+                bits[50] = 1;
+                bits[77] = 1;
+                bits[151] = 1;
+                multi.hset(
+                    uKey,
+                    appearancesField,
+                    appearancesCodec.encode(Utils.BinArrayToBase64(bits))
+                );
+            }
 
-                    // Nothing to do: neither legacy field present.
-                    if (legacyLooks == null && looks2 == null) {
-                        checkDone();
-                        return;
-                    }
+            const [err2] = await to(multi.exec());
+            if (err2) {
+                console.error(
+                    'resetLegacyLooksToDefault: write failed for ' +
+                        uKey +
+                        ': ' +
+                        JSON.stringify(err2)
+                );
+                firstError = firstError || err2;
+                checkDone();
+                return;
+            }
 
-                    // Always clear out both legacy fields wherever found
-                    // (hdel on an absent field is a no-op) -- see the
-                    // function comment above for why this doesn't try to
-                    // decode/preserve either one.
-                    const multi = client
-                        .multi()
-                        .hdel(uKey, 'looks')
-                        .hdel(uKey, 'looks2');
-
-                    // Only seed a default if this account doesn't already
-                    // have a current "looks_b64" value -- an already-current
-                    // account just gets its stray legacy field(s) cleaned up,
-                    // not its real appearance overwritten.
-                    const needsDefault = looksB64 == null && appearances == null;
-                    if (needsDefault) {
-                        const len = AppearanceData.Data.length;
-                        const bits = new Uint8Array(len);
-                        bits[0] = 1;
-                        bits[50] = 1;
-                        bits[77] = 1;
-                        bits[151] = 1;
-                        multi.hset(
-                            uKey,
-                            appearancesField,
-                            appearancesCodec.encode(Utils.BinArrayToBase64(bits))
-                        );
-                    }
-
-                    multi.exec((err2) => {
-                        if (err2) {
-                            console.error(
-                                'resetLegacyLooksToDefault: write failed for ' +
-                                    uKey +
-                                    ': ' +
-                                    JSON.stringify(err2)
-                            );
-                            firstError = firstError || err2;
-                            checkDone();
-                            return;
-                        }
-
-                        if (needsDefault) {
-                            resetCount++;
-                        } else {
-                            cleanedCount++;
-                        }
-                        checkDone();
-                    });
-                });
-        }
-    });
+            if (needsDefault) {
+                resetCount++;
+            } else {
+                cleanedCount++;
+            }
+            checkDone();
+        });
+    }
 }

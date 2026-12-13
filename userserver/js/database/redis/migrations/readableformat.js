@@ -74,28 +74,13 @@ export function initFormatMigration(deps) {
 
 // ---------------------------------------------------------------- helpers
 
-const redisCall = (fn, ...args) =>
-    new Promise((resolve, reject) => {
-        fn.call(client, ...args, (err, res) => (err ? reject(err) : resolve(res)));
-    });
-
-const execMulti = (multi) =>
-    new Promise((resolve, reject) => {
-        multi.exec((err, res) => (err ? reject(err) : resolve(res)));
-    });
-
-const scanKeys = (pattern) =>
-    new Promise((resolve, reject) => {
-        client.scanKeys(pattern, (err, keys) => (err ? reject(err) : resolve(keys)));
-    });
-
 const errText = (e) => (e && e.message ? e.message : JSON.stringify(e));
 
 // Values in the hash fields of every key matching `pattern`, converted by
 // `convert(key, values) -> { set: {field: value}, del: [field] }`, in
 // batches of BATCH keys (one read MULTI, then one MULTI per changed key).
 async function convertHashes(pattern, fields, convert, apply, totals) {
-    const keys = await scanKeys(pattern);
+    const keys = await client.scanKeys(pattern);
     totals.records += keys.length;
     for (let start = 0; start < keys.length; start += BATCH) {
         const batch = keys.slice(start, start + BATCH);
@@ -103,7 +88,7 @@ async function convertHashes(pattern, fields, convert, apply, totals) {
         for (const key of batch) {
             for (const field of fields) reads.hget(key, field);
         }
-        const raw = await execMulti(reads);
+        const raw = await reads.exec();
 
         for (let k = 0; k < batch.length; k++) {
             const key = batch[k];
@@ -123,7 +108,7 @@ async function convertHashes(pattern, fields, convert, apply, totals) {
             for (const field of setFields) m.hset(key, field, change.set[field]);
             for (const field of change.del) m.hdel(key, field);
             try {
-                await execMulti(m);
+                await m.exec();
             } catch (e) {
                 totals.errors++;
                 console.error(LOG + ': ' + key + ' failed: ' + errText(e));
@@ -187,18 +172,18 @@ function convertUser(toReadable) {
 // gs:auction-<world> sets <-> gs:auctions-<world> JSON strings.
 async function convertAuctions(toReadable, apply, totals) {
     const prefix = toReadable ? 'gs:auction-' : 'gs:auctions-';
-    const keys = await scanKeys(prefix + '*');
+    const keys = await client.scanKeys(prefix + '*');
     for (const key of keys) {
         const worldKey = key.slice(prefix.length);
         try {
-            const type = await redisCall(client.type, key);
+            const type = await client.type(key);
             if (toReadable && type !== 'set') continue;
             if (!toReadable && type !== 'string') continue;
             totals.records++;
 
             if (toReadable) {
                 const newKey = auctionsKey(worldKey);
-                if (await redisCall(client.exists, newKey)) {
+                if (await client.exists(newKey)) {
                     // Already saved in the new format since; the set is out
                     // of date. Left in place rather than deleted.
                     console.warn(
@@ -207,19 +192,19 @@ async function convertAuctions(toReadable, apply, totals) {
                     );
                     continue;
                 }
-                const records = await redisCall(client.smembers, key);
+                const records = await client.smembers(key);
                 totals.changedRecords++;
                 totals.changedValues += records.length;
                 if (!apply) continue;
-                await execMulti(
+                await (
                     client
                         .multi()
                         .set(newKey, auctionCodec.write(records.map((r) => auctionCodec.fromCsv(r))))
                         .del(key)
-                );
+                ).exec();
             } else {
                 const records = auctionCodec
-                    .read(await redisCall(client.get, key))
+                    .read(await client.get(key))
                     .map((a) => auctionCodec.toCsv(a));
                 const oldKey = legacyAuctionsKey(worldKey);
                 totals.changedRecords++;
@@ -228,7 +213,7 @@ async function convertAuctions(toReadable, apply, totals) {
                 const m = client.multi().del(oldKey);
                 for (const rec of records) m.sadd(oldKey, rec);
                 m.del(key);
-                await execMulti(m);
+                await m.exec();
             }
         } catch (e) {
             totals.errors++;
@@ -278,7 +263,7 @@ async function runPass(toReadable, apply) {
 // callback(err)
 function migrateToReadableFormat(callback) {
     (async () => {
-        const current = await redisCall(client.get, STORAGE_FORMAT_KEY);
+        const current = await client.get(STORAGE_FORMAT_KEY);
         if (current === String(STORAGE_FORMAT_VERSION)) {
             console.info(LOG + ': data is already in the readable format, nothing to do.');
             return;
@@ -289,7 +274,7 @@ function migrateToReadableFormat(callback) {
         if (errors > 0) {
             throw new Error(errors + ' record(s) could not be converted -- see the log above');
         }
-        await redisCall(client.set, STORAGE_FORMAT_KEY, String(STORAGE_FORMAT_VERSION));
+        await client.set(STORAGE_FORMAT_KEY, String(STORAGE_FORMAT_VERSION));
         console.info(LOG + ': done -- ' + STORAGE_FORMAT_KEY + ' = ' + STORAGE_FORMAT_VERSION + '.');
     })().then(
         () => callback && callback(null),
@@ -303,7 +288,7 @@ function migrateToReadableFormat(callback) {
 // callback(err) -- logs what is still in the old format.
 function storageFormatStatus(callback) {
     (async () => {
-        const current = await redisCall(client.get, STORAGE_FORMAT_KEY);
+        const current = await client.get(STORAGE_FORMAT_KEY);
         console.info(LOG + ': ' + STORAGE_FORMAT_KEY + ' = ' + (current === null ? 'not set' : current) + '.');
         const { report } = await runPass(true, false);
         console.info(LOG + ': still in the old format -- ' + report.join('; ') + '.');
@@ -324,7 +309,7 @@ function migrateToLegacyFormat(callback) {
         console.info(LOG + ': ' + report.join('; ') + '.');
         // Marks the data as old-format, so the next start of this version
         // converts it forward again.
-        await redisCall(client.set, STORAGE_FORMAT_KEY, '1');
+        await client.set(STORAGE_FORMAT_KEY, '1');
         if (errors > 0) {
             throw new Error(errors + ' record(s) could not be converted back -- see the log above');
         }

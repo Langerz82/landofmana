@@ -22,7 +22,7 @@
 // file's account/player business logic -- including password hashing --
 // moved out to database/databaselogic.js's DatabaseLogic class (see the REFACTOR
 // comment below); this file's own job is now just plain Redis reads/writes.
-import redis from 'redis';
+import { RedisClient, to, fire } from './redisclient.js';
 
 // Data migrations (startup and console) live in migrations/ -- see
 // migrations/index.js. Their methods are mixed onto DatabaseHandler.prototype
@@ -88,68 +88,8 @@ const playerGoldMax = 999999999;
 // persisted "gems" balance into range after every increment.
 const gemsMax = 999999999;
 
-const hgetarray = function (hash, key, callback) {
-    if (Array.isArray(key)) {
-        const m = client.multi();
-        for (let i = 0; i < key.length; ++i) {
-            m.hget(hash, key[i]);
-        }
-        m.exec(callback);
-    } else {
-        client.hget(hash, key, callback);
-    }
-};
-
-// FIX: replaces every `client.keys(pattern, callback)` call in this file.
-// KEYS walks the entire keyspace in one blocking pass before returning
-// anything -- Redis is single-threaded, so every other command (every other
-// player's login/save/gameplay action touching Redis) queues up and waits
-// for the whole scan to finish. That's fine at small key counts (sub-second,
-// unnoticeable) but becomes a real, growing pause on every server restart as
-// the player base grows -- several call sites below already carried FIX/
-// NOTE comments flagging exactly this and describing SCAN as the proper
-// fix. SCAN does the same "find keys matching this pattern" job
-// incrementally: fetch a batch + cursor, repeat until the cursor comes back
-// to '0', with each individual call cheap enough not to block other clients.
-// Same `(err, keys)` callback signature as `client.keys()` -- a drop-in
-// replacement, no call site needed to change its own logic, just swap which
-// method it calls.
-//
-// No consistency guarantee across the full walk (a key added/removed
-// mid-scan may or may not be included) -- irrelevant for every caller here,
-// which are one-time startup migrations/maintenance passes over
-// already-existing keys, not reads that need a point-in-time snapshot.
-const scanKeys = function (pattern, callback) {
-    let cursor = '0';
-    let found = [];
-
-    const scanOnce = function () {
-        client.scan(
-            cursor,
-            'MATCH',
-            pattern,
-            'COUNT',
-            1000,
-            (err, reply) => {
-                if (err) {
-                    callback(err);
-                    return;
-                }
-
-                cursor = reply[0];
-                found = found.concat(reply[1]);
-
-                if (cursor === '0') {
-                    callback(null, found);
-                } else {
-                    scanOnce();
-                }
-            }
-        );
-    };
-
-    scanOnce();
-};
+// hgetarray() and scanKeys() are methods of the client now
+// (redisclient.js).
 
 // TODO Array parseInt where appropriate.
 
@@ -222,21 +162,13 @@ const parseBanRecords = function (records) {
 class DatabaseHandler {
     constructor(config) {
         // You may now connect a client to the Redis server bound to port 6379.
-        client = redis.createClient(config.redis_port, config.redis_host, {
-            socket_nodelay: true
-        });
-        client.auth(config.redis_password);
-        client.on('error', (err) => {
-            console.error('Redis error: ' + err);
-        });
-        // client.connect(); // v4
-
-        client.hgetarray = hgetarray;
-        client.scanKeys = scanKeys;
+        // node-redis 6 behind the v3-shaped wrapper in redisclient.js.
+        // Commands wait for the connection, so nothing below has to.
+        client = new RedisClient(config);
         this.ready = true;
 
-        // Hands the migrations (migrations/deps.js) the shared `client` (with hgetarray/scanKeys
-        // already attached above) and playerGoldMax, so
+        // Hands the migrations (migrations/deps.js) the shared `client` and
+        // playerGoldMax, so
         // replaceSkills()/removeOldValues()/purgeStaleNewQuests()/
         // insertMissingPlayerKeys()/createPlayerKeys()/migrateGoldFields()/
         // migrateGold1ToUser()/renameGold1ToBankGold()/migrateBankToUser()
@@ -293,24 +225,22 @@ class DatabaseHandler {
     // case-insensitive SMEMBERS scan below -- kept exactly as it was, as
     // the defense-in-depth check it already served as, just no longer
     // paid on every call.
-    isNameInSet(setName, name, callback) {
+    async isNameInSet(setName, name, callback) {
         const nameLower = name.toLowerCase();
 
-        client.sismember(setName, name, (err, exact) => {
-            if (!err && exact) {
-                if (callback) {
-                    callback(name, true);
-                }
-                return;
+        const [err, exact] = await to(client.sismember(setName, name));
+        if (!err && exact) {
+            if (callback) {
+                callback(name, true);
             }
+            return;
+        }
 
-            client.smembers(setName, (err2, reply) => {
-                reply = (reply || []).map((rec) => rec.toLowerCase());
-                if (callback) {
-                    callback(name, reply.includes(nameLower));
-                }
-            });
-        });
+        let [, reply] = await to(client.smembers(setName));
+        reply = (reply || []).map((rec) => rec.toLowerCase());
+        if (callback) {
+            callback(name, reply.includes(nameLower));
+        }
     }
 
     // FIX: extracted straight out of createUser() (formerly in this file, now
@@ -321,20 +251,18 @@ class DatabaseHandler {
     // makes it safe as a "reserve this name" operation under concurrent
     // requests; a non-atomic check-then-write in a separate logic layer would
     // reintroduce that race.
-    reserveUsername(name, callback) {
-        client.sadd('usr', name, (err, added) => {
-            if (callback) {
-                callback(name, !err && !!added, err);
-            }
-        });
+    async reserveUsername(name, callback) {
+        const [err, added] = await to(client.sadd('usr', name));
+        if (callback) {
+            callback(name, !err && !!added, err);
+        }
     }
 
-    unreserveUsername(name, callback) {
-        client.srem('usr', name, (err, removed) => {
-            if (callback) {
-                callback(name, !err, err);
-            }
-        });
+    async unreserveUsername(name, callback) {
+        const [err] = await to(client.srem('usr', name));
+        if (callback) {
+            callback(name, !err, err);
+        }
     }
 
     // FIX: data[2] = bank_gold, written to the shared u:<username>
@@ -364,20 +292,21 @@ class DatabaseHandler {
     // migrations/looks.js's migrateLooksToBase64() converts every pre-existing
     // "looks2" value to "looks_b64" once, at startup, before any player can
     // reach this method.
-    savePlayerUserInfo(username, playerName, data, callback) {
+    async savePlayerUserInfo(username, playerName, data, callback) {
         const uKey = 'u:' + username;
-        client
+
+        await to(client
             .multi()
             .sadd('usr', username)
             .hset(uKey, 'gems', data[0])
             .hset(uKey, appearancesField, appearancesCodec.encode(data[1]))
             .hdel(uKey, legacyLooksField)
             .hset(uKey, 'bank_gold', data[2])
-            .exec((err, replies) => {
-                if (callback) {
-                    callback(username, playerName, data);
-                }
-            });
+            .exec());
+
+        if (callback) {
+            callback(username, playerName, data);
+        }
     }
 
     // FIX: seeds "bank_gold" at 0 here now, on every brand-new account --
@@ -396,10 +325,10 @@ class DatabaseHandler {
     // brand-new account has no legacy data to migrate through; it can go
     // straight to the field's current name. See renameGold1ToBankGold()'s
     // comment (migrations/) for the full rename rationale.
-    saveUserInfo(username, data, callback) {
+    async saveUserInfo(username, data, callback) {
         const uKey = 'u:' + username;
 
-        client
+        await to(client
             .multi()
             .sadd('usr', username)
             .hset(uKey, 'username', username)
@@ -420,11 +349,11 @@ class DatabaseHandler {
             // 1 for a guest account (PLAY AS GUEST), 0 otherwise -- see
             // DatabaseLogic.upgradeGuest(), which clears it.
             .hset(uKey, 'guest', data[13] ? 1 : 0)
-            .exec((err, replies) => {
-                if (callback) {
-                    callback(username, data);
-                }
-            });
+            .exec());
+
+        if (callback) {
+            callback(username, data);
+        }
     }
 
     // FIX: only ever saved `hash`, never `salt`. checkUser() (user/loginhandler.js) verifies
@@ -436,47 +365,42 @@ class DatabaseHandler {
     // the two stay consistent.
     savePassword(username, hash, salt) {
         const uKey = 'u:' + username;
-        client.hset(uKey, 'hash', hash);
-        client.hset(uKey, 'salt', salt);
+        fire(client.hset(uKey, 'hash', hash));
+        fire(client.hset(uKey, 'salt', salt));
     }
 
     // ADMIN: sets (flag truthy) or clears (flag falsy) the account-level
     // "admin" field read by loadPlayerUserInfo() above. Only touches an
     // account that already exists, so a typo'd username can't create a
     // stray u:<name> hash holding nothing but an admin flag.
-    setUserAdmin(username, flag, callback) {
+    async setUserAdmin(username, flag, callback) {
         const uKey = 'u:' + username;
-        client.exists(uKey, (err, exists) => {
-            if (err || !exists) {
-                if (callback) callback(username, false, err);
-                return;
-            }
-            const done = (err2) => {
-                if (callback) callback(username, !err2, err2);
-            };
-            if (flag) client.hset(uKey, 'admin', '1', done);
-            else client.hdel(uKey, 'admin', done);
-        });
+        const [err, exists2] = await to(client.exists(uKey));
+        if (err || !exists2) {
+            if (callback) callback(username, false, err);
+            return;
+        }
+        const done = (err2) => {
+            if (callback) callback(username, !err2, err2);
+        };
+        if (flag) to(client.hset(uKey, 'admin', '1')).then(([e, r]) => done(e, r));
+        else to(client.hdel(uKey, 'admin')).then(([e, r]) => done(e, r));
     }
 
-    deleteUserRecord(username, callback) {
+    async deleteUserRecord(username, callback) {
         const uKey = 'u:' + username;
-        client.del(uKey, (err) => {
-            if (callback) {
-                callback(username, !err, err);
-            }
-        });
+        const [err] = await to(client.del(uKey));
+        if (callback) {
+            callback(username, !err, err);
+        }
     }
 
-    deletePlayerRecord(playerName, callback) {
+    async deletePlayerRecord(playerName, callback) {
         const pKey = 'p:' + playerName;
-        // FIX: only the p: record was deleted -- the name stayed in the
-        // `player` set, so it stayed "taken" forever.
-        client.multi().del(pKey).srem('player', playerName).exec((err) => {
-            if (callback) {
-                callback(playerName, !err, err);
-            }
-        });
+        const [err] = await to(client.multi().del(pKey).srem('player', playerName).exec());
+        if (callback) {
+            callback(playerName, !err, err);
+        }
     }
 
     // FIX: also atomically clears "gemsoffline" (addUserGemsOffline(),
@@ -494,159 +418,147 @@ class DatabaseHandler {
     // DatabaseLogic.loadUserData() (database/databaselogic.js) to make, matching this
     // file's "primitives only" convention (see the REFACTOR comment at the
     // top of this file).
-    loadUserInfo(username, callback) {
+    async loadUserInfo(username, callback) {
         const uKey = 'u:' + username;
 
-        client
+        const [, raw] = await to(client
             .multi()
             .hgetall(uKey)
             .hdel(uKey, 'gemsoffline')
-            .exec((err, raw) => {
-                if (raw === null || !(typeof raw === 'object')) {
-                    return;
-                }
+            .exec());
 
-                // players/ipAddresses as arrays, bank as an item list,
-                // "looks_b64" as base64 (see userRecordFromStored()).
-                const data = userRecordFromStored(raw[0]);
-                console.info('replies: ' + data);
-                console.info(JSON.stringify(data));
-                if (data === null || !(typeof data === 'object')) {
-                    return;
-                }
+        if (raw === null || !(typeof raw === 'object')) {
+            return;
+        }
 
-                if (callback) {
-                    callback(username, data);
-                }
-            });
+        // players/ipAddresses as arrays, bank as an item list,
+        // "looks_b64" as base64 (see userRecordFromStored()).
+        const data = userRecordFromStored(raw[0]);
+        console.info('replies: ' + data);
+        console.info(JSON.stringify(data));
+        if (data === null || !(typeof data === 'object')) {
+            return;
+        }
+
+        if (callback) {
+            callback(username, data);
+        }
     }
 
     // callback(username, names) -- names is an array ([] if none).
-    getUserPlayerNames(username, callback) {
+    async getUserPlayerNames(username, callback) {
         const uKey = 'u:' + username;
-        client.hget(uKey, 'players', (err, reply) => {
-            if (callback) {
-                callback(username, nameListCodec.toArray(reply));
-            }
-        });
+        const [, reply] = await to(client.hget(uKey, 'players'));
+        if (callback) {
+            callback(username, nameListCodec.toArray(reply));
+        }
     }
 
-    setUserPlayerNames(username, names, callback) {
+    async setUserPlayerNames(username, names, callback) {
         const uKey = 'u:' + username;
-        client.hset(uKey, 'players', nameListCodec.write(names), (err) => {
-            if (callback) {
-                callback(username, !err, err);
-            }
-        });
+        const [err] = await to(client.hset(uKey, 'players', nameListCodec.write(names)));
+        if (callback) {
+            callback(username, !err, err);
+        }
     }
 
-    getPlayerSummaryFields(playerName, callback) {
+    async getPlayerSummaryFields(playerName, callback) {
         const pKey = 'p:' + playerName;
         const keyArray = ['name', 'map', 'exps', 'colors', 'sprites'];
-        hgetarray(pKey, keyArray, (err, reply) => {
-            // [name, map, exps, colors, sprites] -- objects/arrays.
-            if (Array.isArray(reply)) {
-                reply = reply.map((v, i) => (i === 0 ? v : readPlayerField(keyArray[i], v)));
-            }
-            if (callback) {
-                callback(playerName, err, reply);
-            }
-        });
+        let [err, reply] = await to(client.hgetarray(pKey, keyArray));
+        // [name, map, exps, colors, sprites] -- objects/arrays.
+        if (Array.isArray(reply)) {
+            reply = reply.map((v, i) => (i === 0 ? v : readPlayerField(keyArray[i], v)));
+        }
+        if (callback) {
+            callback(playerName, err, reply);
+        }
     }
 
     // `addresses` is an array of IP address strings.
-    setUserIpAddresses(username, addresses, callback) {
+    async setUserIpAddresses(username, addresses, callback) {
         const uKey = 'u:' + username;
-        client.hset(uKey, 'ipAddresses', ipListCodec.write(addresses), (err) => {
-            if (callback) {
-                callback(username, !err, err);
-            }
-        });
+        const [err] = await to(client.hset(uKey, 'ipAddresses', ipListCodec.write(addresses)));
+        if (callback) {
+            callback(username, !err, err);
+        }
     }
 
     // Settings window: the account's e-mail ('' clears it).
-    setUserEmail(username, email, callback) {
+    async setUserEmail(username, email, callback) {
         const uKey = 'u:' + username;
-        client.hset(uKey, 'email', email, (err) => {
-            if (callback) {
-                callback(username, !err, err);
-            }
-        });
+        const [err] = await to(client.hset(uKey, 'email', email));
+        if (callback) {
+            callback(username, !err, err);
+        }
     }
 
     // Guest upgrade (DatabaseLogic.upgradeGuest): moves the whole u:<oldName>
     // record to u:<newName>. RENAMENX refuses if u:<newName> already exists, so
     // this can never overwrite another account. callback(ok, err).
-    renameUserRecord(oldName, newName, callback) {
-        client.renamenx('u:' + oldName, 'u:' + newName, (err, renamed) => {
-            if (callback) {
-                callback(!err && renamed === 1, err);
-            }
-        });
+    async renameUserRecord(oldName, newName, callback) {
+        const [err, renamed] = await to(client.renamenx('u:' + oldName, 'u:' + newName));
+        if (callback) {
+            callback(!err && renamed === 1, err);
+        }
     }
 
     // Accounts renamed by the name cleanup that still need their e-mail
     // (migrations/names.js RENAME_EMAIL_QUEUE; sent by renamenotices.js).
-    loadRenameEmailQueue(callback) {
-        client.smembers(RENAME_EMAIL_QUEUE, (err, names) => {
-            callback(err ? [] : names || []);
-        });
+    async loadRenameEmailQueue(callback) {
+        const [err, names] = await to(client.smembers(RENAME_EMAIL_QUEUE));
+        callback(err ? [] : names || []);
     }
 
-    removeFromRenameEmailQueue(username, callback) {
-        client.srem(RENAME_EMAIL_QUEUE, username, () => {
-            if (callback) callback();
-        });
+    async removeFromRenameEmailQueue(username, callback) {
+        await to(client.srem(RENAME_EMAIL_QUEUE, username));
+        if (callback) callback();
     }
 
     // callback(email, notices): the account's e-mail ('' if none) and its
     // pending notices (array of strings).
-    loadUserEmailAndNotices(username, callback) {
-        hgetarray('u:' + username, ['email', 'notices'], (err, reply) => {
-            if (err || !Array.isArray(reply)) {
-                callback('', []);
-                return;
-            }
-            let notices = [];
-            try {
-                const parsed = reply[1] ? JSON.parse(reply[1]) : [];
-                if (Array.isArray(parsed)) notices = parsed.map(String);
-            } catch (e) {
-                notices = [];
-            }
-            callback(reply[0] ? String(reply[0]) : '', notices);
-        });
+    async loadUserEmailAndNotices(username, callback) {
+        const [err, reply] = await to(client.hgetarray('u:' + username, ['email', 'notices']));
+        if (err || !Array.isArray(reply)) {
+            callback('', []);
+            return;
+        }
+        let notices = [];
+        try {
+            const parsed = reply[1] ? JSON.parse(reply[1]) : [];
+            if (Array.isArray(parsed)) notices = parsed.map(String);
+        } catch (e) {
+            notices = [];
+        }
+        callback(reply[0] ? String(reply[0]) : '', notices);
     }
 
     // Deletes fields of u:<username> (e.g. "notices", "legacy_name").
-    clearUserFields(username, fields, callback) {
-        client.hdel('u:' + username, fields, (err) => {
-            if (callback) callback(!err, err);
-        });
+    async clearUserFields(username, fields, callback) {
+        const [err] = await to(client.hdel('u:' + username, fields));
+        if (callback) callback(!err, err);
     }
 
     // Sets several fields of u:<username> at once (fields: { name: value }).
     // callback(ok, err).
-    setUserFields(username, fields, callback) {
+    async setUserFields(username, fields, callback) {
         const uKey = 'u:' + username;
         const multi = client.multi();
         for (const [field, value] of Object.entries(fields)) {
             multi.hset(uKey, field, value);
         }
-        multi.exec((err) => {
-            if (callback) {
-                callback(!err, err);
-            }
-        });
+        const [err] = await to(multi.exec());
+        if (callback) {
+            callback(!err, err);
+        }
     }
 
-    setUserLastLoginTime(username, value, callback) {
+    async setUserLastLoginTime(username, value, callback) {
         const uKey = 'u:' + username;
-        client.hset(uKey, 'lastLoginTime', value, (err) => {
-            if (callback) {
-                callback(username, !err, err);
-            }
-        });
+        const [err] = await to(client.hset(uKey, 'lastLoginTime', value));
+        if (callback) {
+            callback(username, !err, err);
+        }
     }
 
     // FIX: extracted straight out of createPlayer() (formerly in this file,
@@ -658,20 +570,12 @@ class DatabaseHandler {
     // window between checking a name is free and that player's data actually
     // being saved; a non-atomic check-then-write in a separate logic layer
     // would reintroduce that race.
-    reservePlayerNameLock(name, ttlSeconds, callback) {
+    async reservePlayerNameLock(name, ttlSeconds, callback) {
         const nameLower = name.toLowerCase();
-        client.set(
-            'player_pending:' + nameLower,
-            '1',
-            'NX',
-            'EX',
-            ttlSeconds,
-            (err, lockRes) => {
-                if (callback) {
-                    callback(name, !err && !!lockRes, err);
-                }
-            }
-        );
+        const [err, lockRes] = await to(client.set('player_pending:' + nameLower, '1', 'NX', 'EX', ttlSeconds));
+        if (callback) {
+            callback(name, !err && !!lockRes, err);
+        }
     }
 
     // FIX: used to take the full `user` object (reading user.name/user.looks
@@ -688,10 +592,10 @@ class DatabaseHandler {
     // awaited migrationReady (which now includes migrateLooksToBase64()),
     // so "looks_b64" is guaranteed to already hold whatever appearance data
     // this account has.
-    loadPlayerUserInfo(username, callback) {
+    async loadPlayerUserInfo(username, callback) {
         const uKey = 'u:' + username;
 
-        client
+        const [, raw] = await to(client
             .multi()
             .hget(uKey, 'gems')
             .hget(uKey, appearancesField)
@@ -702,19 +606,19 @@ class DatabaseHandler {
             // forwarded to the gameserver as the 5th userInfo element.
             .hget(uKey, 'admin')
             .hget(uKey, legacyLooksField)
-            .exec((err, raw) => {
-                if (raw === null || !(typeof raw === 'object')) {
-                    return;
-                }
+            .exec());
 
-                // [gems, looks (base64, wire format), admin] -- "looks_b64"
-                // is only read for an account not converted yet.
-                const data = [raw[0], userLooksFromStored(raw[1], raw[3]), raw[2]];
+        if (raw === null || !(typeof raw === 'object')) {
+            return;
+        }
 
-                if (callback) {
-                    callback(username, data);
-                }
-            });
+        // [gems, looks (base64, wire format), admin] -- "looks_b64"
+        // is only read for an account not converted yet.
+        const data = [raw[0], userLooksFromStored(raw[1], raw[3]), raw[2]];
+
+        if (callback) {
+            callback(username, data);
+        }
     }
 
     // One character's saved record, as the JSON object the gameserver loads:
@@ -730,12 +634,13 @@ class DatabaseHandler {
     // cleared in the same MULTI, so a credit landing at the same moment is
     // never lost. DatabaseLogic.loadPlayerInfo() folds it into gold and
     // removes it before the record goes to the gameserver.
-    loadPlayerInfo(username, playerName, callback) {
+    async loadPlayerInfo(username, playerName, callback) {
         const pKey = 'p:' + playerName;
         const uKey = 'u:' + username;
 
-        client.hdel(pKey, 'skillSlots');
-        client
+        fire(client.hdel(pKey, 'skillSlots'));
+
+        const [, raw] = await to(client
             .multi()
             .hget(pKey, 'name')
             .hget(pKey, 'map')
@@ -751,62 +656,62 @@ class DatabaseHandler {
             .hget(pKey, 'colors')
             .hget(pKey, 'shortcuts')
             .hget(pKey, 'completeQuests')
-            .exec((err, raw) => {
-                if (raw === null || !(typeof raw === 'object')) {
-                    return;
-                }
+            .exec());
 
-                const [
-                    name,
-                    map,
-                    stats,
-                    exps,
-                    gold0,
-                    bank_gold,
-                    goldOffline,
-                    ,
-                    /* hdel("goldoffline") reply, unused */ skills,
-                    pStats,
-                    sprites,
-                    colors,
-                    shortcuts,
-                    completeQuests
-                ] = raw;
+        if (raw === null || !(typeof raw === 'object')) {
+            return;
+        }
 
-                // The player record as the object the gameserver loads
-                // (gameserver user/userhandler.js handleLoadPlayerInfo()).
-                // gold/bankGold/goldOffline are the raw stored strings;
-                // DatabaseLogic.loadPlayerInfo() turns them into numbers,
-                // folds goldOffline into gold and removes it.
-                const result = {
-                    name,
-                    map: readPlayerField('map', map),
-                    stats: readPlayerField('stats', stats),
-                    exps: readPlayerField('exps', exps),
-                    gold: gold0,
-                    bankGold: bank_gold,
-                    skills: readPlayerField('skills', skills),
-                    pStats: readPlayerField('pStats', pStats),
-                    sprites: readPlayerField('sprites', sprites),
-                    colors: readPlayerField('colors', colors),
-                    shortcuts: shortcutsCodec.read(shortcuts),
-                    completeQuests: completeQuestsCodec.read(completeQuests),
-                    goldOffline
-                };
+        const [
+            name,
+            map,
+            stats,
+            exps,
+            gold0,
+            bank_gold,
+            goldOffline,
+            ,
+            /* hdel("goldoffline") reply, unused */ skills,
+            pStats,
+            sprites,
+            colors,
+            shortcuts,
+            completeQuests
+        ] = raw;
 
-                if (callback) {
-                    callback(playerName, result);
-                }
-            });
+        // The player record as the object the gameserver loads
+        // (gameserver user/userhandler.js handleLoadPlayerInfo()).
+        // gold/bankGold/goldOffline are the raw stored strings;
+        // DatabaseLogic.loadPlayerInfo() turns them into numbers,
+        // folds goldOffline into gold and removes it.
+        const result = {
+            name,
+            map: readPlayerField('map', map),
+            stats: readPlayerField('stats', stats),
+            exps: readPlayerField('exps', exps),
+            gold: gold0,
+            bankGold: bank_gold,
+            skills: readPlayerField('skills', skills),
+            pStats: readPlayerField('pStats', pStats),
+            sprites: readPlayerField('sprites', sprites),
+            colors: readPlayerField('colors', colors),
+            shortcuts: shortcutsCodec.read(shortcuts),
+            completeQuests: completeQuestsCodec.read(completeQuests),
+            goldOffline
+        };
+
+        if (callback) {
+            callback(playerName, result);
+        }
     }
 
     // `info` is the player object from WU_SAVE_PLAYER_DATA:
     // { name, map, stats, exps, gold, skills, pStats, sprites, colors,
     //   shortcuts, completeQuests } (format.js checks its shape).
-    savePlayerInfo(playerName, info, callback) {
+    async savePlayerInfo(playerName, info, callback) {
         const pKey = 'p:' + playerName;
 
-        client
+        const [err2, replies] = await to(client
             .multi()
             .sadd('player', info.name)
             .hset(pKey, 'name', info.name)
@@ -820,17 +725,17 @@ class DatabaseHandler {
             .hset(pKey, 'colors', writePlayerField('colors', info.colors))
             .hset(pKey, 'shortcuts', shortcutsCodec.write(info.shortcuts))
             .hset(pKey, 'completeQuests', completeQuestsCodec.write(info.completeQuests))
-            .exec((err2, replies) => {
-                if (err2) {
-                    console.warn(err2);
-                    console.warn(JSON.stringify(replies));
-                    return;
-                }
+            .exec());
 
-                if (callback) {
-                    callback(playerName);
-                }
-            });
+        if (err2) {
+            console.warn(err2);
+            console.warn(JSON.stringify(replies));
+            return;
+        }
+
+        if (callback) {
+            callback(playerName);
+        }
     }
 
     // FIX: was hget -> compute new value in JS -> hset, a classic
@@ -881,20 +786,19 @@ class DatabaseHandler {
     // which covers the actual gold_0 balance regardless of whether the
     // delta folded into it was negative, so clamping this intermediate
     // delta too would be redundant.
-    addPlayerGoldOffline(playerName, goldAmount) {
+    async addPlayerGoldOffline(playerName, goldAmount) {
         console.info('redis.addPlayerGoldOffline: playerName:' + playerName);
         console.info('goldAmount:' + goldAmount);
 
         const pKey = 'p:' + playerName;
-        client.hincrby(pKey, 'goldoffline', goldAmount, (err) => {
-            if (err) {
-                console.warn(
-                    'redis.addPlayerGoldOffline: save error, ' +
-                        JSON.stringify(err)
-                );
-                return;
-            }
-        });
+        const [err] = await to(client.hincrby(pKey, 'goldoffline', goldAmount));
+        if (err) {
+            console.warn(
+                'redis.addPlayerGoldOffline: save error, ' +
+                    JSON.stringify(err)
+            );
+            return;
+        }
     }
 
     // Lets admins credit gems to an account that isn't necessarily online
@@ -918,20 +822,19 @@ class DatabaseHandler {
     // into [0, gemsMax] happens once, at the point that balance is really
     // written -- modifyGems() below -- rather than being (redundantly, and
     // incorrectly) enforced on this intermediate delta too.
-    addUserGemsOffline(userName, amount) {
+    async addUserGemsOffline(userName, amount) {
         console.info('redis.addUserGemsOffline: userName:' + userName);
         console.info('amount:' + amount);
 
         const uKey = 'u:' + userName;
-        client.hincrby(uKey, 'gemsoffline', amount, (err) => {
-            if (err) {
-                console.warn(
-                    'redis.addUserGemsOffline: save error, ' +
-                        JSON.stringify(err)
-                );
-                return;
-            }
-        });
+        const [err] = await to(client.hincrby(uKey, 'gemsoffline', amount));
+        if (err) {
+            console.warn(
+                'redis.addUserGemsOffline: save error, ' +
+                    JSON.stringify(err)
+            );
+            return;
+        }
     }
 
     // INVITES - BEGIN. Primitives for the invite-a-friend feature; the rules
@@ -942,7 +845,7 @@ class DatabaseHandler {
     // remain, records this send (member = the invite code) -- all in one Lua
     // script so two sends at once can't both squeeze past the limit.
     // callback(allowed, countInWindow, oldestTimeInWindow).
-    reserveInviteSlot(username, now, windowMs, limit, member, callback) {
+    async reserveInviteSlot(username, now, windowMs, limit, member, callback) {
         const script =
             "redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', tonumber(ARGV[1]) - tonumber(ARGV[2])) " +
             "local n = redis.call('ZCARD', KEYS[1]) " +
@@ -953,71 +856,66 @@ class DatabaseHandler {
             "redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4]) " +
             "redis.call('PEXPIRE', KEYS[1], ARGV[2]) " +
             "return {1, n + 1, '0'}";
-        client.eval(
-            script, 1, 'invlog:' + username, now, windowMs, limit, member,
-            (err, reply) => {
-                if (err || !Array.isArray(reply)) {
-                    console.warn('redis.reserveInviteSlot: ' + JSON.stringify(err));
-                    callback(false, -1, 0);
-                    return;
-                }
-                callback(Number(reply[0]) === 1, Number(reply[1]), Number(reply[2]) || 0);
-            }
-        );
+        const [err, reply] = await to(client.eval(script, 1, 'invlog:' + username, now, windowMs, limit, member));
+        if (err || !Array.isArray(reply)) {
+            console.warn('redis.reserveInviteSlot: ' + JSON.stringify(err));
+            callback(false, -1, 0);
+            return;
+        }
+        callback(Number(reply[0]) === 1, Number(reply[1]), Number(reply[2]) || 0);
     }
 
     // Gives back a slot taken by reserveInviteSlot (the invite couldn't be saved).
     releaseInviteSlot(username, member) {
-        client.zrem('invlog:' + username, member);
+        fire(client.zrem('invlog:' + username, member));
     }
 
     // Saves an invite as inv:<code> { inviter, email, created }, expiring after
     // ttlSeconds. callback(ok).
-    saveInvite(code, fields, ttlSeconds, callback) {
+    async saveInvite(code, fields, ttlSeconds, callback) {
         const key = 'inv:' + code;
         const multi = client.multi();
         for (const [field, value] of Object.entries(fields)) {
             multi.hset(key, field, value);
         }
         multi.expire(key, ttlSeconds);
-        multi.exec((err) => callback(!err));
+        const [err] = await to(multi.exec());
+        callback(!err);
     }
 
     // Reads and deletes inv:<code> in one MULTI, so an invite can only ever be
     // used once even if two new accounts try it at the same moment.
     // callback(fields | null).
-    takeInvite(code, callback) {
+    async takeInvite(code, callback) {
         const key = 'inv:' + code;
-        client.multi().hgetall(key).del(key).exec((err, replies) => {
-            if (err || !Array.isArray(replies)) {
-                callback(null);
-                return;
-            }
-            const data = replies[0];
-            callback(data && typeof data === 'object' && data.inviter ? data : null);
-        });
+        const [err, replies] = await to(client.multi().hgetall(key).del(key).exec());
+        if (err || !Array.isArray(replies)) {
+            callback(null);
+            return;
+        }
+        const data = replies[0];
+        callback(data && typeof data === 'object' && data.inviter ? data : null);
     }
 
     // The inviter's account fields the invite reward needs. callback(fields |
     // null) -- null when the account no longer exists.
-    loadInviterInfo(username, callback) {
-        hgetarray('u:' + username, ['username', 'ipAddresses', 'guest'], (err, reply) => {
-            if (err || !Array.isArray(reply) || !reply[0]) {
-                callback(null);
-                return;
-            }
-            callback({
-                username: String(reply[0]),
-                ipAddresses: ipListCodec.toArray(reply[1]),
-                guest: String(reply[2]) === '1'
-            });
+    async loadInviterInfo(username, callback) {
+        const [err, reply] = await to(client.hgetarray('u:' + username, ['username', 'ipAddresses', 'guest']));
+        if (err || !Array.isArray(reply) || !reply[0]) {
+            callback(null);
+            return;
+        }
+        callback({
+            username: String(reply[0]),
+            ipAddresses: ipListCodec.toArray(reply[1]),
+            guest: String(reply[2]) === '1'
         });
     }
 
     // Appends one line to the u:<username> "notices" JSON array (shown once at
     // the next login -- user/loginhandler.js sendNotices). Done in Lua so it can't lose a
     // notice added at the same moment by something else.
-    addUserNotice(username, text) {
+    async addUserNotice(username, text) {
         const script =
             "local raw = redis.call('HGET', KEYS[1], 'notices') " +
             "local list = {} " +
@@ -1028,32 +926,32 @@ class DatabaseHandler {
             "table.insert(list, ARGV[1]) " +
             "redis.call('HSET', KEYS[1], 'notices', cjson.encode(list)) " +
             "return #list";
-        client.eval(script, 1, 'u:' + username, text, (err) => {
-            if (err) console.warn('redis.addUserNotice: ' + JSON.stringify(err));
-        });
+        const [err] = await to(client.eval(script, 1, 'u:' + username, text));
+        if (err) console.warn('redis.addUserNotice: ' + JSON.stringify(err));
     }
 
     // Counts friends who joined from this account's invites (u:<name> "invites_joined").
     addInviteJoined(username) {
-        client.hincrby('u:' + username, 'invites_joined', 1);
+        fire(client.hincrby('u:' + username, 'invites_joined', 1));
     }
 
     // Reads and clears "invitedBy" in one step, so the inviter is paid once
     // even if two saves race. callback(inviterName | null).
-    takeInviteReward(username, callback) {
+    async takeInviteReward(username, callback) {
         const uKey = 'u:' + username;
-        client
+
+        const [err, replies] = await to(client
             .multi()
             .hget(uKey, 'invitedBy')
             .hdel(uKey, 'invitedBy')
-            .exec((err, replies) => {
-                if (err || !Array.isArray(replies)) {
-                    console.warn('redis.takeInviteReward: ' + JSON.stringify(err));
-                    callback(null);
-                    return;
-                }
-                callback(replies[0] ? String(replies[0]) : null);
-            });
+            .exec());
+
+        if (err || !Array.isArray(replies)) {
+            console.warn('redis.takeInviteReward: ' + JSON.stringify(err));
+            callback(null);
+            return;
+        }
+        callback(replies[0] ? String(replies[0]) : null);
     }
 
     // INVITES - END.
@@ -1062,36 +960,41 @@ class DatabaseHandler {
     // ttlSeconds; ltoks:<username> is the set of that account's token keys, so
     // they can all be revoked at once (password change/reset). Only the token's
     // hash is stored, so the database alone can't be used to log in.
-    saveLoginToken(username, tokenHash, ttlSeconds, callback) {
-        client
+    async saveLoginToken(username, tokenHash, ttlSeconds, callback) {
+        const [err] = await to(client
             .multi()
             .set('ltok:' + tokenHash, username, 'EX', ttlSeconds)
             .sadd('ltoks:' + username, tokenHash)
             .expire('ltoks:' + username, ttlSeconds)
-            .exec((err) => callback(!err));
+            .exec());
+
+        callback(!err);
     }
 
     // callback(ok): the token belongs to `username` (and is renewed for
     // another ttlSeconds).
-    useLoginToken(username, tokenHash, ttlSeconds, callback) {
+    async useLoginToken(username, tokenHash, ttlSeconds, callback) {
         const key = 'ltok:' + tokenHash;
-        client.get(key, (err, owner) => {
-            if (err || owner !== username) {
-                callback(false);
-                return;
-            }
-            client.multi().expire(key, ttlSeconds).expire('ltoks:' + username, ttlSeconds).exec(() => callback(true));
-        });
+        const [err, owner] = await to(client.get(key));
+        if (err || owner !== username) {
+            callback(false);
+            return;
+        }
+
+        await to(
+            client.multi().expire(key, ttlSeconds).expire('ltoks:' + username, ttlSeconds).exec()
+        );
+
+        callback(true);
     }
 
-    revokeLoginTokens(username) {
+    async revokeLoginTokens(username) {
         const setKey = 'ltoks:' + username;
-        client.smembers(setKey, (err, hashes) => {
-            const multi = client.multi();
-            for (const h of hashes || []) multi.del('ltok:' + h);
-            multi.del(setKey);
-            multi.exec(() => {});
-        });
+        const [, hashes] = await to(client.smembers(setKey));
+        const multi = client.multi();
+        for (const h of hashes || []) multi.del('ltok:' + h);
+        multi.del(setKey);
+        await to(multi.exec());
     }
 
 
@@ -1132,7 +1035,7 @@ class DatabaseHandler {
     // corrected with a follow-up hset. Same narrow concurrent-reader window
     // as modifyGems()/addPlayerGoldOffline() accept, for the same reason
     // (no clamped-increment primitive in Redis).
-    modifyGold(playerName, golddiff, type, callback) {
+    async modifyGold(playerName, golddiff, type, callback) {
         console.info('redis.modifyGold: playerName:' + playerName);
         console.info('golddiff:' + golddiff);
         console.info('type:' + type);
@@ -1142,43 +1045,42 @@ class DatabaseHandler {
         const pKey = 'p:' + playerName;
         const field = 'gold_' + type;
 
-        client.hincrby(pKey, field, golddiff, (err, total) => {
-            if (err) {
-                console.warn(
-                    'redis.modifyGold: save gold error ' + JSON.stringify(err)
-                );
-                if (callback) {
-                    callback(playerName, golddiff, type);
-                }
-                return;
-            }
-
-            // NOTE: unlike the old Lua version's `if not data ... return nil`
-            // check, HINCRBY on a field that doesn't exist yet simply creates it
-            // starting from 0 rather than reporting "no record" -- gold_0/gold_1
-            // are always created by savePlayerInfo()/loadPlayerInfo()'s migration
-            // path before a real player ever reaches this call, so this is a
-            // behavior improvement (self-heals a missing field instead of
-            // silently no-op'ing the update) rather than a loss of a check that
-            // was actually relied on.
-            console.info('modifyGold.gold: ' + JSON.stringify(total));
-
-            if (total < 0 || total > playerGoldMax) {
-                const clamped = Math.max(0, Math.min(total, playerGoldMax));
-                client.hset(pKey, field, clamped, (err) => {
-                    if (err) {
-                        console.warn(
-                            'redis.modifyGold: clamp error ' +
-                                JSON.stringify(err)
-                        );
-                    }
-                });
-            }
-
+        const [err, total] = await to(client.hincrby(pKey, field, golddiff));
+        if (err) {
+            console.warn(
+                'redis.modifyGold: save gold error ' + JSON.stringify(err)
+            );
             if (callback) {
                 callback(playerName, golddiff, type);
             }
-        });
+            return;
+        }
+
+        // NOTE: unlike the old Lua version's `if not data ... return nil`
+        // check, HINCRBY on a field that doesn't exist yet simply creates it
+        // starting from 0 rather than reporting "no record" -- gold_0/gold_1
+        // are always created by savePlayerInfo()/loadPlayerInfo()'s migration
+        // path before a real player ever reaches this call, so this is a
+        // behavior improvement (self-heals a missing field instead of
+        // silently no-op'ing the update) rather than a loss of a check that
+        // was actually relied on.
+        console.info('modifyGold.gold: ' + JSON.stringify(total));
+
+        if (total < 0 || total > playerGoldMax) {
+            const clamped = Math.max(0, Math.min(total, playerGoldMax));
+            to(client.hset(pKey, field, clamped)).then(([err]) => {
+                if (err) {
+                    console.warn(
+                        'redis.modifyGold: clamp error ' +
+                            JSON.stringify(err)
+                    );
+                }
+            });
+        }
+
+        if (callback) {
+            callback(playerName, golddiff, type);
+        }
     }
 
     // FIX: was hget -> compute new value in JS -> hset, the same
@@ -1204,30 +1106,29 @@ class DatabaseHandler {
     // an out-of-range value is briefly visible to a concurrent reader --
     // same tradeoff/window addPlayerGoldOffline()'s floor clamp already
     // accepts.
-    modifyGems(username, diff) {
+    async modifyGems(username, diff) {
         const uKey = 'u:' + username;
         diff = parseInt(diff, 10) || 0;
 
-        client.hincrby(uKey, 'gems', diff, (err, total) => {
-            if (err) {
-                console.warn(
-                    'redis.modifyGems: save error ' + JSON.stringify(err)
-                );
-                return;
-            }
+        const [err, total] = await to(client.hincrby(uKey, 'gems', diff));
+        if (err) {
+            console.warn(
+                'redis.modifyGems: save error ' + JSON.stringify(err)
+            );
+            return;
+        }
 
-            if (total < 0 || total > gemsMax) {
-                const clamped = Math.max(0, Math.min(total, gemsMax));
-                client.hset(uKey, 'gems', clamped, (err) => {
-                    if (err) {
-                        console.warn(
-                            'redis.modifyGems: clamp error ' +
-                                JSON.stringify(err)
-                        );
-                    }
-                });
-            }
-        });
+        if (total < 0 || total > gemsMax) {
+            const clamped = Math.max(0, Math.min(total, gemsMax));
+            to(client.hset(uKey, 'gems', clamped)).then(([err]) => {
+                if (err) {
+                    console.warn(
+                        'redis.modifyGems: clamp error ' +
+                            JSON.stringify(err)
+                    );
+                }
+            });
+        }
     }
 
     // ITEMS - BEGIN. New item store functions.
@@ -1261,37 +1162,35 @@ class DatabaseHandler {
     // forever waiting for its count of 7 -- the same class of bug already
     // fixed for loadQuests()/loadUserBank() elsewhere in this file. Now
     // defaults to an empty item list and always calls back instead.
-    loadItems(playerName, type, storeType, callback) {
+    async loadItems(playerName, type, storeType, callback) {
         const pKey = 'p:' + playerName;
 
-        client.hget(pKey, storeType, (err, data) => {
-            if (err || !data || data === '') {
-                console.warn(err);
-                console.warn(JSON.stringify(data));
-                data = '[]';
-            }
-            if (callback) {
-                callback(playerName, readPlayerField(storeType, data));
-            }
-        });
+        let [err, data] = await to(client.hget(pKey, storeType));
+        if (err || !data || data === '') {
+            console.warn(err);
+            console.warn(JSON.stringify(data));
+            data = '[]';
+        }
+        if (callback) {
+            callback(playerName, readPlayerField(storeType, data));
+        }
     }
 
-    saveItems(playerName, type, storeType, data, callback) {
+    async saveItems(playerName, type, storeType, data, callback) {
         const pKey = 'p:' + playerName;
         console.info('saveItems: ' + data);
         console.info('pKey: ' + pKey);
         console.info('storeType: ' + storeType);
-        client.hset(pKey, storeType, writePlayerField(storeType, data), (err, replies) => {
-            if (err || !data || data === '') {
-                console.warn(err);
-                console.warn(JSON.stringify(replies));
-                console.warn(JSON.stringify(data));
-                return;
-            }
-            if (callback) {
-                callback(playerName);
-            }
-        });
+        const [err, replies] = await to(client.hset(pKey, storeType, writePlayerField(storeType, data)));
+        if (err || !data || data === '') {
+            console.warn(err);
+            console.warn(JSON.stringify(replies));
+            console.warn(JSON.stringify(data));
+            return;
+        }
+        if (callback) {
+            callback(playerName);
+        }
     }
 
     // BANK -- account-level (u:<username> "bank" field) for accounts
@@ -1323,72 +1222,64 @@ class DatabaseHandler {
     // defensive convention loadItems()/loadAchievements() (see their own FIX
     // comments) were brought in line with after the same missing-field/hang
     // bug turned out to affect them too.
-    loadUserBank(username, playerName, callback) {
+    async loadUserBank(username, playerName, callback) {
         const uKey = 'u:' + username;
 
-        client.hget(uKey, 'bank', (err, data) => {
-            if (err) {
-                console.warn('redis.loadUserBank: ' + JSON.stringify(err));
-            }
+        const [err, data] = await to(client.hget(uKey, 'bank'));
+        if (err) {
+            console.warn('redis.loadUserBank: ' + JSON.stringify(err));
+        }
 
-            if (data != null) {
-                // Migrated -- the shared account-level bank is the source of
-                // truth for this account.
-                if (callback) {
-                    callback(username, itemsCodec.read(data));
-                }
-                return;
+        if (data != null) {
+            // Migrated -- the shared account-level bank is the source of
+            // truth for this account.
+            if (callback) {
+                callback(username, itemsCodec.read(data));
             }
+            return;
+        }
 
-            // No account-level bank yet: either this account hasn't been
-            // migrated (migrateBankToUser() runs at every startup, so in
-            // practice this means it just aborted the merge for this account --
-            // see the FIX comment on mergeAndWrite() below), or this is a
-            // brand-new account with no characters at all yet. Either way, this
-            // character's own pre-existing p:<playerName> "bank" field is the
-            // right place to read from, so nothing appears to have vanished.
-            const pKey = 'p:' + playerName;
-            client.hget(pKey, 'bank', (err2, legacyData) => {
-                if (err2) {
-                    console.warn(
-                        'redis.loadUserBank (legacy fallback): ' +
-                            JSON.stringify(err2)
-                    );
-                }
-                if (callback) {
-                    callback(username, itemsCodec.read(legacyData));
-                }
-            });
-        });
+        // No account-level bank yet: either this account hasn't been
+        // migrated (migrateBankToUser() runs at every startup, so in
+        // practice this means it just aborted the merge for this account --
+        // see the FIX comment on mergeAndWrite() below), or this is a
+        // brand-new account with no characters at all yet. Either way, this
+        // character's own pre-existing p:<playerName> "bank" field is the
+        // right place to read from, so nothing appears to have vanished.
+        const pKey = 'p:' + playerName;
+        const [err2, legacyData] = await to(client.hget(pKey, 'bank'));
+        if (err2) {
+            console.warn(
+                'redis.loadUserBank (legacy fallback): ' +
+                    JSON.stringify(err2)
+            );
+        }
+        if (callback) {
+            callback(username, itemsCodec.read(legacyData));
+        }
     }
 
-    saveUserBank(username, playerName, data, callback) {
+    async saveUserBank(username, playerName, data, callback) {
         const uKey = 'u:' + username;
 
-        // Save wherever the matching loadUserBank() call would read from, so
-        // the two stay consistent for an account migrateBankToUser() left on
-        // the legacy per-character scheme -- see the comment above
-        // loadUserBank() for why that can happen.
-        client.hget(uKey, 'bank', (err, existing) => {
-            if (err) {
-                console.warn('redis.saveUserBank: ' + JSON.stringify(err));
-            }
+        const [err, existing] = await to(client.hget(uKey, 'bank'));
+        if (err) {
+            console.warn('redis.saveUserBank: ' + JSON.stringify(err));
+        }
 
-            const key = existing != null ? uKey : 'p:' + playerName;
+        const key = existing != null ? uKey : 'p:' + playerName;
 
-            console.info('saveUserBank: ' + data);
-            client.hset(key, 'bank', itemsCodec.write(data), (err2, replies) => {
-                if (err2 || !data || data === '') {
-                    console.warn(err2);
-                    console.warn(JSON.stringify(replies));
-                    console.warn(JSON.stringify(data));
-                    return;
-                }
-                if (callback) {
-                    callback(username);
-                }
-            });
-        });
+        console.info('saveUserBank: ' + data);
+        const [err2, replies] = await to(client.hset(key, 'bank', itemsCodec.write(data)));
+        if (err2 || !data || data === '') {
+            console.warn(err2);
+            console.warn(JSON.stringify(replies));
+            console.warn(JSON.stringify(data));
+            return;
+        }
+        if (callback) {
+            callback(username);
+        }
     }
 
 
@@ -1398,67 +1289,64 @@ class DatabaseHandler {
     // TODO - Just do new save rather than appending to key "quests".
 
     // example {id: id, type: 2, npcId: this.id, objectId: topEntity.kind, count: mobCount, repeat: repeat}
-    saveQuests(playerName, data, callback) {
+    async saveQuests(playerName, data, callback) {
         const pKey = 'p:' + playerName;
 
-        client.hset(pKey, 'newquests', writePlayerField('newquests', data), (err, replies) => {
-            if (err || !data || data === '') {
-                console.warn(err);
-                console.warn(JSON.stringify(replies));
-                console.warn(JSON.stringify(data));
-                return;
-            }
-            if (callback) {
-                callback(playerName);
-            }
-        });
+        const [err, replies] = await to(client.hset(pKey, 'newquests', writePlayerField('newquests', data)));
+        if (err || !data || data === '') {
+            console.warn(err);
+            console.warn(JSON.stringify(replies));
+            console.warn(JSON.stringify(data));
+            return;
+        }
+        if (callback) {
+            callback(playerName);
+        }
     }
 
-    loadQuests(playerName, callback) {
+    async loadQuests(playerName, callback) {
         console.info('loadQuest');
         const pKey = 'p:' + playerName;
 
-        client.hget(pKey, 'newquests', (err, data) => {
-            if (err || !data || data === '') {
-                console.warn(err);
-                console.warn(JSON.stringify(data));
-                // FIX: was `data = []` -- a real array, not a JSON string.
-                // This value goes straight over the wire to the gameserver's
-                // handleLoadPlayerQuests() (userhandler.js), which does
-                // `JSON.parse(msg)`. JSON.parse coerces a non-string argument
-                // via ToString first, so JSON.parse([]) becomes
-                // JSON.parse("") -- "Unexpected end of JSON input" on every
-                // login for any player with no "newquests" field (e.g. every
-                // player after purgeStaleNewQuests() wipes it). saveQuests()
-                // always stores a JSON string, and the brand-new-player path
-                // (handleCreatePlayerQuests() in worldhandler.js) already
-                // returns the string '[]' -- match that shape here too.
-                data = '[]';
-            }
-            console.info(pKey);
-            console.info('getItems - data=' + data);
-            if (callback) {
-                callback(playerName, readPlayerField('newquests', data));
-            }
-        });
+        let [err, data] = await to(client.hget(pKey, 'newquests'));
+        if (err || !data || data === '') {
+            console.warn(err);
+            console.warn(JSON.stringify(data));
+            // FIX: was `data = []` -- a real array, not a JSON string.
+            // This value goes straight over the wire to the gameserver's
+            // handleLoadPlayerQuests() (userhandler.js), which does
+            // `JSON.parse(msg)`. JSON.parse coerces a non-string argument
+            // via ToString first, so JSON.parse([]) becomes
+            // JSON.parse("") -- "Unexpected end of JSON input" on every
+            // login for any player with no "newquests" field (e.g. every
+            // player after purgeStaleNewQuests() wipes it). saveQuests()
+            // always stores a JSON string, and the brand-new-player path
+            // (handleCreatePlayerQuests() in worldhandler.js) already
+            // returns the string '[]' -- match that shape here too.
+            data = '[]';
+        }
+        console.info(pKey);
+        console.info('getItems - data=' + data);
+        if (callback) {
+            callback(playerName, readPlayerField('newquests', data));
+        }
     }
     // QUESTS - END.
 
     // ACHIEVEMENTS - START.
-    saveAchievements(playerName, data, callback) {
+    async saveAchievements(playerName, data, callback) {
         console.info('saveAchievement');
         const pKey = 'p:' + playerName;
-        client.hset(pKey, 'achievements', writePlayerField('achievements', data), (err, replies) => {
-            if (err) {
-                console.warn(err);
-                console.warn(JSON.stringify(replies));
-                console.warn(JSON.stringify(data));
-                return;
-            }
-            if (callback) {
-                callback(playerName);
-            }
-        });
+        const [err, replies] = await to(client.hset(pKey, 'achievements', writePlayerField('achievements', data)));
+        if (err) {
+            console.warn(err);
+            console.warn(JSON.stringify(replies));
+            console.warn(JSON.stringify(data));
+            return;
+        }
+        if (callback) {
+            callback(playerName);
+        }
     }
 
     // FIX: used to silently `return` without invoking `callback` at all on
@@ -1471,19 +1359,18 @@ class DatabaseHandler {
     // same class of bug already fixed for loadQuests()/loadUserBank()/
     // loadItems() elsewhere in this file. Now defaults to an empty
     // achievements list and always calls back instead.
-    loadAchievements(playerName, callback) {
+    async loadAchievements(playerName, callback) {
         console.info('loadAchievement');
         const pKey = 'p:' + playerName;
-        client.hget(pKey, 'achievements', (err, data) => {
-            if (err || !data || data === '') {
-                console.warn(err);
-                console.warn(JSON.stringify(data));
-            }
-            data = readPlayerField('achievements', data);
-            if (callback) {
-                callback(playerName, data);
-            }
-        });
+        let [err, data] = await to(client.hget(pKey, 'achievements'));
+        if (err || !data || data === '') {
+            console.warn(err);
+            console.warn(JSON.stringify(data));
+        }
+        data = readPlayerField('achievements', data);
+        if (callback) {
+            callback(playerName, data);
+        }
     }
     // ACHIEVEMENTS - END.
 
@@ -1494,80 +1381,77 @@ class DatabaseHandler {
     // there yet. callback(worldKey, auctions) -- an array of
     // { seller, price, item: { kind, count, durability, durabilityMax,
     // experience } }.
-    loadAuctions(worldKey, callback) {
-        client.get(auctionsKey(worldKey), (err, raw) => {
-            if (!err && typeof raw === 'string') {
-                if (callback) {
-                    callback(worldKey, auctionCodec.read(raw));
-                }
-                return;
+    async loadAuctions(worldKey, callback) {
+        const [err, raw] = await to(client.get(auctionsKey(worldKey)));
+        if (!err && typeof raw === 'string') {
+            if (callback) {
+                callback(worldKey, auctionCodec.read(raw));
             }
-            const key = legacyAuctionsKey(worldKey);
-            client.smembers(key, (err2, reply) => {
-                if (err2 || reply === null || !(typeof reply === 'object')) {
-                    console.warn('loadAuctions - err: ' + JSON.stringify(err || err2));
-                    console.warn('loadAuctions - data: ' + JSON.stringify(reply));
-                    return;
-                }
-                if (callback) {
-                    callback(worldKey, reply.map((rec) => auctionCodec.fromCsv(rec)));
-                }
-            });
-        });
+            return;
+        }
+        const key = legacyAuctionsKey(worldKey);
+        const [err2, reply] = await to(client.smembers(key));
+        if (err2 || reply === null || !(typeof reply === 'object')) {
+            console.warn('loadAuctions - err: ' + JSON.stringify(err || err2));
+            console.warn('loadAuctions - data: ' + JSON.stringify(reply));
+            return;
+        }
+        if (callback) {
+            callback(worldKey, reply.map((rec) => auctionCodec.fromCsv(rec)));
+        }
     }
 
-    saveAuctions(worldKey, data, callback) {
+    async saveAuctions(worldKey, data, callback) {
         console.info('redis - saveAuctions: ' + JSON.stringify(data));
-        client
+
+        const [err, reply] = await to(client
             .multi()
             .set(auctionsKey(worldKey), auctionCodec.write(data))
             .del(legacyAuctionsKey(worldKey))
-            .exec((err, reply) => {
-                if (err) {
-                    console.error(
-                        'redis - saveAuctions: ' + JSON.stringify(err)
-                    );
-                    return;
-                }
-                if (callback) {
-                    callback(worldKey, reply);
-                }
-            });
+            .exec());
+
+        if (err) {
+            console.error(
+                'redis - saveAuctions: ' + JSON.stringify(err)
+            );
+            return;
+        }
+        if (callback) {
+            callback(worldKey, reply);
+        }
     }
     // END AUCTION DB CALLS.
 
     // START LOOKS DB CALLS.
     // gs:looks-<world> "prices": JSON array of prices by appearance index
     // (was comma-joined). callback(worldKey, prices) -- an array of numbers.
-    loadLooks(worldKey, callback) {
+    async loadLooks(worldKey, callback) {
         const key = 'gs:looks-' + worldKey;
-        client.hget(key, 'prices', (err, reply) => {
-            if (err || !reply || reply === '') {
-                console.warn(err);
-                console.warn(JSON.stringify(reply));
-                return;
+        const [err, reply] = await to(client.hget(key, 'prices'));
+        if (err || !reply || reply === '') {
+            console.warn(err);
+            console.warn(JSON.stringify(reply));
+            return;
+        }
+        if (reply) {
+            if (callback) {
+                callback(worldKey, pricesCodec.read(reply));
             }
-            if (reply) {
-                if (callback) {
-                    callback(worldKey, pricesCodec.read(reply));
-                }
-            }
-        });
+        }
     }
 
-    saveLooks(worldKey, looks, callback) {
+    async saveLooks(worldKey, looks, callback) {
         console.info('redis - saveLooks: ' /*+JSON.stringify(looks)*/);
         const key = 'gs:looks-' + worldKey;
-        client.del(key);
-        client.hset(key, 'prices', pricesCodec.write(looks), (err, reply) => {
-            if (err) {
-                console.error('redis - saveLooks:' + JSON.stringify(err));
-                return;
-            }
-            if (callback) {
-                callback(worldKey, reply);
-            }
-        });
+        fire(client.del(key));
+        const [err, reply] = await to(client.hset(key, 'prices', pricesCodec.write(looks)));
+        if (err) {
+            console.error('redis - saveLooks:' + JSON.stringify(err));
+            return;
+        }
+        if (callback) {
+            callback(worldKey, reply);
+        }
     }
     // END LOOKS DB CALLS.
 
@@ -1576,25 +1460,23 @@ class DatabaseHandler {
     // builds (gameserver/js/world/guildmanager.js), under gs:guilds-<world>
     // next to that world's auctions and looks. callback(worldKey, json),
     // json is '' when the world has no saved guilds yet.
-    loadGuilds(worldKey, callback) {
+    async loadGuilds(worldKey, callback) {
         const key = 'gs:guilds-' + worldKey;
-        client.get(key, (err, reply) => {
-            if (err) {
-                console.warn('loadGuilds - err: ' + JSON.stringify(err));
-            }
-            if (callback) callback(worldKey, typeof reply === 'string' ? reply : '');
-        });
+        const [err, reply] = await to(client.get(key));
+        if (err) {
+            console.warn('loadGuilds - err: ' + JSON.stringify(err));
+        }
+        if (callback) callback(worldKey, typeof reply === 'string' ? reply : '');
     }
 
-    saveGuilds(worldKey, json, callback) {
+    async saveGuilds(worldKey, json, callback) {
         const key = 'gs:guilds-' + worldKey;
-        client.set(key, json, (err, reply) => {
-            if (err) {
-                console.error('redis - saveGuilds: ' + JSON.stringify(err));
-                return;
-            }
-            if (callback) callback(worldKey, reply);
-        });
+        const [err, reply] = await to(client.set(key, json));
+        if (err) {
+            console.error('redis - saveGuilds: ' + JSON.stringify(err));
+            return;
+        }
+        if (callback) callback(worldKey, reply);
     }
     // END GUILD DB CALLS.
 
@@ -1605,53 +1487,51 @@ class DatabaseHandler {
     // "player" set (every player record; deletePlayerRecord() SREMs from it).
     // The hash reads go out in batches so one huge MULTI doesn't hold Redis
     // for the whole player base at once. On an error, callback(null).
-    loadLeaderboardData(callback) {
+    async loadLeaderboardData(callback) {
         const BATCH = 500;
-        client.smembers('player', (err, names) => {
-            if (err || !Array.isArray(names)) {
-                console.warn('loadLeaderboardData - smembers: ' + JSON.stringify(err));
+        const [err, names] = await to(client.smembers('player'));
+        if (err || !Array.isArray(names)) {
+            console.warn('loadLeaderboardData - smembers: ' + JSON.stringify(err));
+            if (callback) callback(null);
+            return;
+        }
+        const rows = [];
+        const toInt = (v) => {
+            const n = parseInt(v, 10);
+            return Number.isFinite(n) && n > 0 ? n : 0;
+        };
+        const next = async start => {
+            if (start >= names.length) {
+                if (callback) callback(rows);
+                return;
+            }
+            const batch = names.slice(start, start + BATCH);
+            const m = client.multi();
+            for (const name of batch) {
+                m.hget('p:' + name, 'exps');
+                m.hget('p:' + name, 'pStats');
+            }
+            const [err2, replies] = await to(m.exec());
+            if (err2 || !Array.isArray(replies)) {
+                console.warn('loadLeaderboardData - exec: ' + JSON.stringify(err2));
                 if (callback) callback(null);
                 return;
             }
-            const rows = [];
-            const toInt = (v) => {
-                const n = parseInt(v, 10);
-                return Number.isFinite(n) && n > 0 ? n : 0;
-            };
-            const next = (start) => {
-                if (start >= names.length) {
-                    if (callback) callback(rows);
-                    return;
-                }
-                const batch = names.slice(start, start + BATCH);
-                const m = client.multi();
-                for (const name of batch) {
-                    m.hget('p:' + name, 'exps');
-                    m.hget('p:' + name, 'pStats');
-                }
-                m.exec((err2, replies) => {
-                    if (err2 || !Array.isArray(replies)) {
-                        console.warn('loadLeaderboardData - exec: ' + JSON.stringify(err2));
-                        if (callback) callback(null);
-                        return;
-                    }
-                    for (let i = 0; i < batch.length; ++i) {
-                        const exps = replies[i * 2];
-                        if (exps === null || typeof exps === 'undefined') continue; // no record
-                        const expList = expsCodec.toArray(exps) || [];
-                        const pStats = pStatsCodec.toArray(replies[i * 2 + 1]) || [];
-                        rows.push([
-                            batch[i],
-                            toInt(expList[0]),
-                            toInt(pStats[0]),
-                            toInt(pStats[1])
-                        ]);
-                    }
-                    next(start + BATCH);
-                });
-            };
-            next(0);
-        });
+            for (let i = 0; i < batch.length; ++i) {
+                const exps = replies[i * 2];
+                if (exps === null || typeof exps === 'undefined') continue; // no record
+                const expList = expsCodec.toArray(exps) || [];
+                const pStats = pStatsCodec.toArray(replies[i * 2 + 1]) || [];
+                rows.push([
+                    batch[i],
+                    toInt(expList[0]),
+                    toInt(pStats[0]),
+                    toInt(pStats[1])
+                ]);
+            }
+            next(start + BATCH);
+        };
+        next(0);
     }
     // END LEADERBOARD.
 
@@ -1671,46 +1551,44 @@ class DatabaseHandler {
     // Expired bans are pruned on load.
     loadBans(callback) {
         const key = BANS_KEY;
-        this.migrateLegacyBans(() => {
-            client.hgetall(key, (err, reply) => {
-                if (err) {
-                    console.warn('loadBans - err: ' + JSON.stringify(err));
-                    return;
+        this.migrateLegacyBans(async () => {
+            const [err, reply] = await to(client.hgetall(key));
+            if (err) {
+                console.warn('loadBans - err: ' + JSON.stringify(err));
+                return;
+            }
+            // Returns { username, banTime } records (the format the
+            // gameserver's BanManager expects). Expired fields are
+            // HDEL'd here.
+            const now = Date.now();
+            const data = [];
+            const expired = [];
+            for (const username in reply || {}) {
+                const banTime = parseInt(reply[username], 10);
+                if (!(banTime > now)) {
+                    expired.push(username);
+                    continue;
                 }
-                // Returns { username, banTime } records (the format the
-                // gameserver's BanManager expects). Expired fields are
-                // HDEL'd here.
-                const now = Date.now();
-                const data = [];
-                const expired = [];
-                for (const username in reply || {}) {
-                    const banTime = parseInt(reply[username], 10);
-                    if (!(banTime > now)) {
-                        expired.push(username);
-                        continue;
-                    }
-                    data.push({ username, banTime });
-                }
-                if (expired.length > 0) client.hdel(key, expired);
-                if (callback) callback(data);
-            });
+                data.push({ username, banTime });
+            }
+            if (expired.length > 0) fire(client.hdel(key, expired));
+            if (callback) callback(data);
         });
     }
 
-    saveBans(data, callback) {
+    async saveBans(data, callback) {
         console.info('redis - saveBans: ' /*+JSON.stringify(data)*/);
         const args = parseBanRecords(data);
         if (args.length === 0) {
             if (callback) callback(0);
             return;
         }
-        client.hset(BANS_KEY, ...args, (err, reply) => {
-            if (err) {
-                console.error('redis - saveBans: ' + JSON.stringify(err));
-                return;
-            }
-            if (callback) callback(reply);
-        });
+        const [err, reply] = await to(client.hset(BANS_KEY, ...args));
+        if (err) {
+            console.error('redis - saveBans: ' + JSON.stringify(err));
+            return;
+        }
+        if (callback) callback(reply);
     }
     // END BANNED USERS
 }

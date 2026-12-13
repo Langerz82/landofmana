@@ -408,6 +408,12 @@ async function main(config) {
     process.on('uncaughtException', (e) => {
         console.error('uncaughtException: ' + e.stack);
     });
+    // The database code (database/redis/) is async: an error thrown inside
+    // it rejects a promise nobody waits on. Log it like an uncaught
+    // exception instead of letting Node stop the server.
+    process.on('unhandledRejection', (e) => {
+        console.error('unhandledRejection: ' + ((e && e.stack) || e));
+    });
 
     // Socket.io events
     server._ioServer.on('connection', () => {

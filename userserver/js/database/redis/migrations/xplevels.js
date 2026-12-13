@@ -82,6 +82,7 @@ import {
     STAT_FIELDS
 } from '../storageformat.js';
 import { Types } from '../../../common.js';
+import { to } from '../redisclient.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -100,21 +101,6 @@ export function initXpLevelMigration(deps) {
 }
 
 // ---------------------------------------------------------------- helpers
-
-const redisCall = (fn, ...args) =>
-    new Promise((resolve, reject) => {
-        fn.call(client, ...args, (err, res) => (err ? reject(err) : resolve(res)));
-    });
-
-const execMulti = (multi) =>
-    new Promise((resolve, reject) => {
-        multi.exec((err, res) => (err ? reject(err) : resolve(res)));
-    });
-
-const scanKeys = (pattern) =>
-    new Promise((resolve, reject) => {
-        client.scanKeys(pattern, (err, keys) => (err ? reject(err) : resolve(keys)));
-    });
 
 // Item level requirements, built the same way gameserver/js/data/itemdata.js
 // does: armour uses `level` (falling back to `modifier`), weapons use
@@ -191,7 +177,7 @@ function takeFreeSlot(items, max) {
 async function runXpLevelPass(mode, isOnline) {
     const apply = mode === 'run';
     const reqs = getItemRequirements();
-    const userKeys = await scanKeys('u:*');
+    const userKeys = await client.scanKeys('u:*');
 
     const totals = {
         accounts: userKeys.length, players: 0,
@@ -202,9 +188,9 @@ async function runXpLevelPass(mode, isOnline) {
     for (const uKey of userKeys) {
         const username = uKey.slice(2);
         try {
-            const [playersCsv, accountBankJson] = await execMulti(
+            const [playersCsv, accountBankJson] = await (
                 client.multi().hget(uKey, 'players').hget(uKey, 'bank')
-            );
+            ).exec();
             const names = nameListCodec.toArray(playersCsv).filter((n) => n !== '');
             if (names.length === 0) continue;
 
@@ -215,7 +201,7 @@ async function runXpLevelPass(mode, isOnline) {
                     .hget(pKey, 'equipment').hget(pKey, 'inventory')
                     .hget(pKey, 'bank');
             }
-            const raw = await execMulti(reads);
+            const raw = await reads.exec();
 
             const hasSharedBank = accountBankJson != null;
             const sharedBank = hasSharedBank ? parseItems(accountBankJson) : null;
@@ -354,7 +340,7 @@ async function runXpLevelPass(mode, isOnline) {
                 m.hsetnx(BACKUP_KEY, key, JSON.stringify(backups[key]));
             }
             for (const w of writes) m.hset(w.pKey, w.field, w.value);
-            await execMulti(m);
+            await m.exec();
         } catch (e) {
             totals.errors++;
             console.error(LOG + ': ' + uKey + ' failed: ' + (e && e.message ? e.message : JSON.stringify(e)));
@@ -363,7 +349,7 @@ async function runXpLevelPass(mode, isOnline) {
 
     // Only record the curve as migrated once every account was handled.
     if (apply && totals.errors === 0 && totals.skippedOnline === 0) {
-        await redisCall(client.set, CURVE_KEY, JSON.stringify(Types.expForLevel));
+        await client.set(CURVE_KEY, JSON.stringify(Types.expForLevel));
     }
     return totals;
 }
@@ -389,7 +375,7 @@ function printTotals(mode, t) {
 // --------------------------------------------------- public entry points
 
 async function curveStatus() {
-    const saved = await redisCall(client.get, CURVE_KEY);
+    const saved = await client.get(CURVE_KEY);
     const now = JSON.stringify(Types.expForLevel);
     if (!saved) return 'no previous xplevels run recorded';
     return saved === now
@@ -419,7 +405,7 @@ function migrateXpLevels(mode, isOnline, callback) {
 function undoXpLevels(isOnline, callback) {
     const online = typeof isOnline === 'function' ? isOnline : () => false;
     (async () => {
-        const backup = await redisCall(client.hgetall, BACKUP_KEY);
+        const backup = await client.hgetall(BACKUP_KEY);
         const keys = backup ? Object.keys(backup) : [];
         if (keys.length === 0) {
             console.info(LOG + ': no backup found, nothing to undo.');
@@ -428,8 +414,8 @@ function undoXpLevels(isOnline, callback) {
 
         // Map p:<name> -> owning username, to skip online accounts.
         const owner = {};
-        for (const uKey of await scanKeys('u:*')) {
-            const csv = await redisCall(client.hget, uKey, 'players');
+        for (const uKey of await client.scanKeys('u:*')) {
+            const csv = await client.hget(uKey, 'players');
             if (typeof csv === 'string') {
                 for (const n of nameListCodec.toArray(csv)) if (n) owner['p:' + n] = uKey.slice(2);
             }
@@ -457,14 +443,14 @@ function undoXpLevels(isOnline, callback) {
                 else m.hset(key, field, value);
             }
             m.hdel(BACKUP_KEY, key);
-            await execMulti(m);
+            await m.exec();
             restored++;
             console.info(LOG + ': restored ' + key + ' (' + Object.keys(fields).join(', ') + ')');
         }
         if (leftOver.length > 0) {
             console.info(LOG + ': ' + leftOver.length + ' key(s) not restored (online or invalid): ' + leftOver.join(', '));
         } else {
-            await redisCall(client.del, CURVE_KEY);
+            await client.del(CURVE_KEY);
         }
         console.info(LOG + ': undo complete -- restored ' + restored + ' key(s).');
         return restored;
@@ -477,11 +463,10 @@ function undoXpLevels(isOnline, callback) {
     );
 }
 
-function clearXpLevelsBackup(callback) {
-    client.del(BACKUP_KEY, (err, n) => {
-        if (!err) console.info(LOG + ': backup ' + (n ? 'deleted.' : 'was already empty.'));
-        if (callback) callback(err || null);
-    });
+async function clearXpLevelsBackup(callback) {
+    const [err, n] = await to(client.del(BACKUP_KEY));
+    if (!err) console.info(LOG + ': backup ' + (n ? 'deleted.' : 'was already empty.'));
+    if (callback) callback(err || null);
 }
 
 // The once-at-startup switch (see xplevels.js xpLevelsOnStartup()).
@@ -489,11 +474,12 @@ const STARTUP_KEY = 'migrations:xplevels_on_startup';
 
 // callback(err, value) -- value is the raw key: null, 'true' or 'false'.
 function getXpLevelsStartup(callback) {
-    client.get(STARTUP_KEY, callback);
+    to(client.get(STARTUP_KEY)).then(([e, r]) => callback(e, r));
 }
 
-function setXpLevelsStartup(enabled, callback) {
-    client.set(STARTUP_KEY, enabled ? 'true' : 'false', (err) => callback && callback(err || null));
+async function setXpLevelsStartup(enabled, callback) {
+    const [err] = await to(client.set(STARTUP_KEY, enabled ? 'true' : 'false'));
+    callback && callback(err || null);
 }
 
 export const xpLevelMigrationMethods = {
@@ -516,33 +502,31 @@ export const xpLevelMigrationMethods = {
 // inventory/bank, and before any gameserver can connect -- so no one is
 // online to save old stats back. A failed run leaves the key as it was, so
 // it is retried at the next start. `callback(err)`.
-export function xpLevelsOnStartup(callback) {
+export async function xpLevelsOnStartup(callback) {
     const key = 'migrations:xplevels_on_startup';
-    client.get(key, (err, value) => {
-        if (err) {
-            console.error('xpLevelsOnStartup: flag read failed: ' + JSON.stringify(err));
-            if (callback) callback(err);
+    const [err, value] = await to(client.get(key));
+    if (err) {
+        console.error('xpLevelsOnStartup: flag read failed: ' + JSON.stringify(err));
+        if (callback) callback(err);
+        return;
+    }
+    if (value === 'false') {
+        console.info(key + ' is false: xplevels migration skipped.');
+        if (callback) callback(null);
+        return;
+    }
+    console.info(
+        key + ' is ' + (value === null ? 'not set' : value) +
+            ': running "xplevels run" (once).'
+    );
+    xpLevelMigrationMethods.migrateXpLevels('run', () => false, async err2 => {
+        // Only disarm it if every account was migrated, so a failure
+        // is retried at the next start.
+        if (err2) {
+            if (callback) callback(err2);
             return;
         }
-        if (value === 'false') {
-            console.info(key + ' is false: xplevels migration skipped.');
-            if (callback) callback(null);
-            return;
-        }
-        console.info(
-            key + ' is ' + (value === null ? 'not set' : value) +
-                ': running "xplevels run" (once).'
-        );
-        xpLevelMigrationMethods.migrateXpLevels('run', () => false, (err2) => {
-            // Only disarm it if every account was migrated, so a failure
-            // is retried at the next start.
-            if (err2) {
-                if (callback) callback(err2);
-                return;
-            }
-            client.set(key, 'false', (err3) => {
-                if (callback) callback(err3 || null);
-            });
-        });
+        const [err3] = await to(client.set(key, 'false'));
+        if (callback) callback(err3 || null);
     });
 }
