@@ -222,7 +222,9 @@ export async function migrateGold1ToUser(callback) {
             // Already combined (gold_1) or already renamed (bank_gold).
             if (existingGold1 != null || existingBankGold != null) return;
 
-            const playerNames = nameListCodec.toArray(playersCsv);
+            // Each name once: a name listed twice used to count that
+            // character twice (duplicated items/gold).
+            const playerNames = [...new Set(nameListCodec.toArray(playersCsv))];
 
             if (playerNames.length === 0) {
                 const [err3] = await to(client.hset(uKey, 'gold_1', 0));

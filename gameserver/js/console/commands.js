@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // The gameserver's console admin commands (typed at the "Command:" prompt
-// main.js shows): notify/say/announce, banplayer, banuser, modgems,
+// main.js shows): notify/say/announce, banplayer, banuser, unbanuser, modgems,
 // modgold, reloadauction, save, exit/quit, forcequit.
 
 function modgems(args, { world }) {
@@ -78,6 +78,15 @@ function banuser(args, { world }) {
     world.ban.banuser(username, duration);
 }
 
+function unbanuser(args, { world }) {
+    const username = args[0];
+    if (!username) {
+        console.info('unbanuser - provide the username.');
+        return;
+    }
+    world.ban.unbanuser(username);
+}
+
 function notify(args, { world }) {
     world.notifyWorld(args.join(' '));
 }
@@ -101,6 +110,9 @@ export function runCommand(cmd, server) {
             break;
         case 'banuser':
             banuser(args, server);
+            break;
+        case 'unbanuser':
+            unbanuser(args, server);
             break;
         case 'modgems':
             modgems(args, server);

@@ -213,15 +213,12 @@ export function startMigrations(dbh, config) {
     const startupXpLevels = inventoryMigration.then(() =>
         step('xpLevelsOnStartup')
     );
-    // After the key-prefix migration so it sees the current key names.
-    const playerNameCleanup = keyPrefixMigration.then(() =>
-        step('sanitizeNames')
-    );
-
-    // The readable storage format conversion runs last, once every
-    // migration above has finished, so none of them is still working on a
-    // value while it is being converted (they all read and write both
-    // formats anyway).
+    // Name cleanup renames u:/p: keys, so it runs once every migration
+    // above has finished with them. FIX: it used to run alongside them (only
+    // after the key-prefix rename), so a migration could still write to an
+    // account's old key after the rename, leaving a stray record behind.
+    // Then the readable storage format conversion runs last, so nothing is
+    // still working on a value while it is converted.
     return Promise.all([
         goldMigration,
         bankMigration,
@@ -231,9 +228,9 @@ export function startMigrations(dbh, config) {
         questIdWipe,
         startupQuestWipe,
         looksMigration,
-        keyPrefixMigration,
-        playerNameCleanup
+        keyPrefixMigration
     ])
+        .then(() => step('sanitizeNames'))
         .then(() => step('migrateToReadableFormat'))
         .finally(() => clearInterval(progress));
 }

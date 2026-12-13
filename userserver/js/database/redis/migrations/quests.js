@@ -97,8 +97,15 @@ export async function purgeStaleNewQuests(callback) {
                     keys.length +
                     ' player(s).'
             );
+            // FIX: only marked done when every player was cleared -- it
+            // used to be marked done even after a failure, so those
+            // players' stale quests were never purged.
+            if (firstError) {
+                if (callback) callback(firstError);
+                return;
+            }
             to(client.set(flagKey, '1')).then(([err4]) => {
-                if (callback) callback(firstError || err4 || null);
+                if (callback) callback(err4 || null);
             });
         }
     };

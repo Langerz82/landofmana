@@ -118,7 +118,16 @@ class DatabaseLogic {
 
                 const data = this.createUserValues(user);
 
-                this.dbh.saveUserInfo(user.name, data, (username, data) => {
+                this.dbh.saveUserInfo(user.name, data, (username, data, err) => {
+                    // The account record didn't save: undo the half-made
+                    // account (so the name isn't left taken) and tell the client.
+                    if (err) {
+                        this.dbh.deleteUserRecord(user.name);
+                        this.dbh.unreserveUsername(user.name);
+                        user.endAuthAttempt();
+                        user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
+                        return;
+                    }
                     if (!user.isGuest) recordAccountFrom(user.remoteIp());
                     user.hasLoggedIn = true;
                     users.set(user.name, user);
@@ -267,6 +276,11 @@ class DatabaseLogic {
 
     removeUser(user) {
         this.dbh.loadUserInfo(user.name, (username, data) => {
+            if (data === null) {
+                user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
+                user.connection.close();
+                return;
+            }
             const db_user = {
                 hash: data.hash,
                 salt: data.salt
@@ -325,6 +339,13 @@ class DatabaseLogic {
             }
 
             this.dbh.loadUserInfo(user.name, (username, data) => {
+                // Database error (or the record vanished): answer the client
+                // instead of leaving the login waiting.
+                if (data === null) {
+                    user.endAuthAttempt();
+                    user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
+                    return;
+                }
                 /*const db_user = {
           "hash": data.hash,
           "salt": data.salt,
@@ -471,13 +492,23 @@ class DatabaseLogic {
     // True if playerName is in this account's saved player list.
     userOwnsPlayer(username, playerName, callback) {
         this.dbh.getUserPlayerNames(username, (username, reply) => {
-            callback(reply.includes(playerName));
+            callback(Array.isArray(reply) && reply.includes(playerName));
         });
     }
 
     createPlayerNameInUser(username, playerName, callback) {
         // Create Player Name in User account.
         this.dbh.getUserPlayerNames(username, (username, reply) => {
+            // Couldn't read the list: don't save one holding only the new
+            // character over the account's real list.
+            if (reply === null) {
+                console.error(
+                    'DatabaseLogic.createPlayerNameInUser: could not read ' + username +
+                        "'s characters -- " + playerName + ' not added to the list.'
+                );
+                if (callback) callback();
+                return;
+            }
             const db_players = reply.slice();
             if (!db_players.includes(playerName)) {
                 db_players.push(playerName);
@@ -491,48 +522,51 @@ class DatabaseLogic {
 
     sendPlayers(user) {
         this.dbh.getUserPlayerNames(user.name, (username, reply) => {
+            if (reply === null) {
+                user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
+                return;
+            }
             console.info('players_reply:' + JSON.stringify(reply));
             if (reply.length === 0) {
                 user.sendPlayers();
                 return;
             }
             const playerNames = reply;
-            const db_players = [];
+            // One slot per listed name, in list order. FIX: a listed
+            // character whose record couldn't be read (or no longer exists)
+            // was skipped without counting towards the total, so if it was
+            // the last reply the list was never sent and the login hung; the
+            // list also came out in reply order rather than account order.
+            const slots = new Array(playerNames.length).fill(null);
             let count = 0;
-            for (let i = 0; i < playerNames.length; ++i) {
-                this.dbh.getPlayerSummaryFields(
-                    playerNames[i],
-                    (playerName, err, reply) => {
-                        if (err || !reply[0]) {
-                            console.info(
-                                'DatabaseLogic.sendPlayers, err:' +
-                                    JSON.stringify(err)
-                            );
-                            ++count;
-                            return;
-                        }
-
-                        console.info('reply:' + JSON.stringify(reply));
-                        // reply: [name, map, exps, colors, sprites] as JSON
-                        // (redis.js getPlayerSummaryFields()). The client's
-                        // player list still gets the same text values as
-                        // before.
-                        const [name, map, exps, colors, sprites] = reply;
-                        const text = (v) => (v === null || v === undefined ? '' : String(v));
-                        const db_player = {
-                            name: name,
-                            map: text(map && map.mapIndex),
-                            exp: text(exps && exps.base),
-                            colors: (colors || []).map(text),
-                            sprites: SPRITE_FIELDS.filter((k) => sprites && k in sprites).map((k) => text(sprites[k]))
-                        };
-                        db_players.push(db_player);
-                        if (++count === playerNames.length) {
-                            user.sendPlayers(db_players);
-                        }
+            const done = () => {
+                if (++count === playerNames.length) {
+                    user.sendPlayers(slots.filter(Boolean));
+                }
+            };
+            playerNames.forEach((listedName, i) => {
+                this.dbh.getPlayerSummaryFields(listedName, (playerName, err, reply) => {
+                    if (err || !reply || !reply[0]) {
+                        console.info(
+                            'DatabaseLogic.sendPlayers: no record for ' + listedName +
+                                (err ? ' (' + err + ')' : '')
+                        );
+                        done();
+                        return;
                     }
-                );
-            }
+
+                    const [name, map, exps, colors, sprites] = reply;
+                    const text = (v) => (v === null || v === undefined ? '' : String(v));
+                    slots[i] = {
+                        name: name,
+                        map: text(map && map.mapIndex),
+                        exp: text(exps && exps.base),
+                        colors: (colors || []).map(text),
+                        sprites: SPRITE_FIELDS.filter((k) => sprites && k in sprites).map((k) => text(sprites[k]))
+                    };
+                    done();
+                });
+            });
         });
     }
 
@@ -619,6 +653,10 @@ class DatabaseLogic {
     // (via savePlayerUserInfo(), redis.js) without ever touching "looks2".
     loadPlayerUserInfo(user, callback) {
         this.dbh.loadPlayerUserInfo(user.name, (username, data) => {
+            if (data === null) {
+                if (callback) callback(username, null);
+                return;
+            }
             if (data[1] === null) {
                 const b64 = Utils.BinArrayToBase64(user.looks);
                 data[1] = b64;
@@ -672,6 +710,10 @@ class DatabaseLogic {
         // gold fields come back as stored strings and "goldOffline" is
         // folded into gold and dropped before this goes to the gameserver.
         this.dbh.loadPlayerInfo(username, playerName, (playername, raw) => {
+            if (raw === null) {
+                if (callback) callback(playername, null);
+                return;
+            }
             const data = Object.assign({}, raw);
             delete data.goldOffline;
             data.gold = parseInt(raw.gold, 10) || 0;

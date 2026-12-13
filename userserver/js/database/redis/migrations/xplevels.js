@@ -88,6 +88,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const BACKUP_KEY = 'migrations:xplevels_backup';
 const CURVE_KEY = 'migrations:xplevels_curve';
+// When the current backup was taken (ms), shown by undo.
+const BACKUP_TIME_KEY = 'migrations:xplevels_backup_time';
 const LOG = 'xplevels';
 
 const inventorySlots = 30; // format.js getItemSlots(0)
@@ -175,6 +177,7 @@ function takeFreeSlot(items, max) {
 // mode: 'dry' | 'run'. isOnline(username) -> bool, checked right before
 // each account is written.
 async function runXpLevelPass(mode, isOnline) {
+    let backupStarted = false;
     const apply = mode === 'run';
     const reqs = getItemRequirements();
     const userKeys = await client.scanKeys('u:*');
@@ -191,7 +194,9 @@ async function runXpLevelPass(mode, isOnline) {
             const [playersCsv, accountBankJson] = await (
                 client.multi().hget(uKey, 'players').hget(uKey, 'bank')
             ).exec();
-            const names = nameListCodec.toArray(playersCsv).filter((n) => n !== '');
+            // Each name once: a name listed twice used to count that
+            // character twice (duplicated items/gold).
+            const names = [...new Set(nameListCodec.toArray(playersCsv).filter((n) => n !== ''))];
             if (names.length === 0) continue;
 
             const reads = client.multi();
@@ -329,7 +334,16 @@ async function runXpLevelPass(mode, isOnline) {
             if (!apply) continue;
 
             // Backup + writes in one MULTI. Backup is per key, original
-            // values only, and HSETNX keeps the very first copy.
+            // values only. FIX: it used to keep the very first copy
+            // (HSETNX) forever, so "undo" restored the state from before
+            // the FIRST run ever -- wiping everything gained since. Each
+            // run that changes anything now replaces the backup, so undo
+            // means "undo the last run", as the console says.
+            if (!backupStarted) {
+                await client.del(BACKUP_KEY);
+                await client.set(BACKUP_TIME_KEY, String(Date.now()));
+                backupStarted = true;
+            }
             const backups = {};
             for (const w of writes) {
                 backups[w.pKey] = backups[w.pKey] || {};
@@ -337,7 +351,7 @@ async function runXpLevelPass(mode, isOnline) {
             }
             const m = client.multi();
             for (const key of Object.keys(backups)) {
-                m.hsetnx(BACKUP_KEY, key, JSON.stringify(backups[key]));
+                m.hset(BACKUP_KEY, key, JSON.stringify(backups[key]));
             }
             for (const w of writes) m.hset(w.pKey, w.field, w.value);
             await m.exec();
@@ -406,6 +420,13 @@ function undoXpLevels(isOnline, callback) {
     const online = typeof isOnline === 'function' ? isOnline : () => false;
     (async () => {
         const backup = await client.hgetall(BACKUP_KEY);
+        const takenAt = parseInt(await client.get(BACKUP_TIME_KEY), 10);
+        if (backup && takenAt > 0) {
+            console.info(
+                LOG + ': restoring the backup taken ' + new Date(takenAt).toISOString() +
+                    ' (before the last xplevels run).'
+            );
+        }
         const keys = backup ? Object.keys(backup) : [];
         if (keys.length === 0) {
             console.info(LOG + ': no backup found, nothing to undo.');
@@ -450,7 +471,7 @@ function undoXpLevels(isOnline, callback) {
         if (leftOver.length > 0) {
             console.info(LOG + ': ' + leftOver.length + ' key(s) not restored (online or invalid): ' + leftOver.join(', '));
         } else {
-            await client.del(CURVE_KEY);
+            await client.del(CURVE_KEY, BACKUP_TIME_KEY);
         }
         console.info(LOG + ': undo complete -- restored ' + restored + ' key(s).');
         return restored;
@@ -464,7 +485,7 @@ function undoXpLevels(isOnline, callback) {
 }
 
 async function clearXpLevelsBackup(callback) {
-    const [err, n] = await to(client.del(BACKUP_KEY));
+    const [err, n] = await to(client.del(BACKUP_KEY, BACKUP_TIME_KEY));
     if (!err) console.info(LOG + ': backup ' + (n ? 'deleted.' : 'was already empty.'));
     if (callback) callback(err || null);
 }

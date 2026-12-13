@@ -164,11 +164,8 @@ export class RedisClient {
     constructor(config) {
         this.config = config;
         this.client = this._create(config.redis_password || undefined);
+        // Resolves once connected (_connect() keeps retrying).
         this.ready = this._connect();
-        // Callers await `ready` before every command; this only stops an
-        // early failure being reported as unhandled before any command
-        // waits on it.
-        this.ready.catch(() => {});
     }
 
     _create(password) {
@@ -189,31 +186,42 @@ export class RedisClient {
         return client;
     }
 
+    // Connects, and keeps trying. A refused or dropped socket is retried by
+    // node-redis itself, but a failure during the handshake -- a wrong
+    // password, or Redis still loading its data after a restart -- makes
+    // connect() fail outright. FIX: that used to leave every command
+    // failing until this server was restarted (node-redis 3 retried); now
+    // it is logged and retried every RETRY_MS. Commands wait meanwhile.
     async _connect() {
-        try {
-            await this.client.connect();
-        } catch (err) {
-            // node-redis 3 only warned when a password was configured but
-            // the server has none; node-redis 6 fails the connection. Keep
-            // the old behaviour: warn and connect without one.
-            const msg = String((err && err.message) || err);
-            if (
-                this.config.redis_password &&
-                /no password is set|without any password configured/i.test(msg)
-            ) {
-                console.warn(
-                    'Redis: redis_password is set but the server has no password -- connecting without one.'
-                );
+        const RETRY_MS = 5000;
+        let password = this.config.redis_password || undefined;
+        for (;;) {
+            try {
+                await this.client.connect();
+                return;
+            } catch (err) {
+                const msg = String((err && err.message) || err);
                 try {
                     await this.client.disconnect();
                 } catch (e) {
                     // already closed
                 }
-                this.client = this._create(undefined);
-                await this.client.connect();
-                return;
+                // node-redis 3 only warned when a password was configured
+                // but the server has none; node-redis 6 fails the
+                // connection. Keep the old behaviour: connect without one.
+                if (password && /no password is set|without any password configured/i.test(msg)) {
+                    console.warn(
+                        'Redis: redis_password is set but the server has no password -- connecting without one.'
+                    );
+                    password = undefined;
+                } else {
+                    console.error(
+                        'Redis: could not connect (' + msg + ') -- retrying in ' + RETRY_MS / 1000 + 's.'
+                    );
+                    await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+                }
+                this.client = this._create(password);
             }
-            throw err;
         }
     }
 

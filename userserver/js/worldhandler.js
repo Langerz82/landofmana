@@ -666,6 +666,22 @@ class WorldHandler {
     // playername, the player already finished logging in, so none of this
     // per-login state is stale -- playerSaveData in particular may be
     // actively in use -- and none of it should be touched here.
+    // A database read for this login failed (the DB layer passes null):
+    // drop the half-loaded state and tell the client, which can try again.
+    // Before, the load just never finished, or carried on with empty data
+    // that the next save wrote over the real character.
+    failPendingLogin(user, playername) {
+        if (!this.pendingLogins.has(playername)) return; // already handled
+        console.error(
+            'WorldHandler: loading ' + playername + ' failed (database error) -- login abandoned.'
+        );
+        this.abandonPendingLogin(playername);
+        this.block = false;
+        if (user && user.connection) {
+            user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
+        }
+    }
+
     abandonPendingLogin(playername) {
         if (!playername) return;
 
@@ -776,7 +792,12 @@ class WorldHandler {
 
         const playerName = playername;
         const checkLoadDataFull = function (index, data) {
+            if (data === null) {
+                self.failPendingLogin(user, playerName);
+                return;
+            }
             const objData = self.playerCreateData[playerName];
+            if (!objData) return; // the login was abandoned
             objData.count++;
             objData.data[index] = data;
             if (objData.count === 7) {
@@ -794,6 +815,10 @@ class WorldHandler {
         };
 
         DBLogic.loadPlayerUserInfo(user, function (username, data) {
+            if (data === null) {
+                self.failPendingLogin(user, playerName);
+                return;
+            }
             const objData = {};
             objData.data = new Array(7);
             objData.count = 0;
@@ -976,7 +1001,12 @@ class WorldHandler {
         console.info('SENDING PLAYER: ' + playername);
 
         const checkLoadDataFull = function (index, db_data) {
+            if (db_data === null) {
+                self.failPendingLogin(user, playername);
+                return;
+            }
             const objData = self.playerLoadData[playername];
+            if (!objData) return; // the login was abandoned
             objData.count++;
             objData.data[index] = db_data;
             if (objData.count === 7) {
@@ -994,6 +1024,10 @@ class WorldHandler {
         };
 
         DBLogic.loadPlayerUserInfo(user, function (username, db_data) {
+            if (db_data === null) {
+                self.failPendingLogin(user, playername);
+                return;
+            }
             const objData = {};
             objData.data = new Array(7);
             objData.count = 0;

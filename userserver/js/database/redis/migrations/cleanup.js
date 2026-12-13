@@ -109,7 +109,8 @@ export async function insertMissingPlayerKeys() {
     const [err, keys] = await to(client.scanKeys('p:*'));
     if (err) return console.log(err);
 
-    const [, reply] = await to(client.smembers('player'));
+    const [err3, reply] = await to(client.smembers('player'));
+    if (err3) return console.log(err3);
     for (let pName of keys) {
         pName = pName.substr(2);
         if (!reply.includes(pName)) {
@@ -119,7 +120,8 @@ export async function insertMissingPlayerKeys() {
 }
 
 export async function createPlayerKeys() {
-    const [, arr] = await to(client.scanKeys('p:*'));
+    const [err, arr] = await to(client.scanKeys('p:*'));
+    if (err) return console.log(err);
     for (const rec of arr) {
         console.info('rec=' + rec);
         const playerName = rec.substr(2);

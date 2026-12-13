@@ -152,9 +152,11 @@ export async function migrateInventorySize(callback) {
             }
 
             const [accountBankJson, playersCsv] = raw;
-            const playerNames = nameListCodec
-                .toArray(playersCsv)
-                .filter((n) => n !== '');
+            // Each name once: a name listed twice used to count that
+            // character twice (duplicated items/gold).
+            const playerNames = [
+                ...new Set(nameListCodec.toArray(playersCsv).filter((n) => n !== ''))
+            ];
             if (playerNames.length === 0) {
                 return;
             }

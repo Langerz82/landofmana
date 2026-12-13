@@ -192,6 +192,7 @@ export function eachSeries(items, fn, done, onError) {
 
 export async function sanitizeUsernames(callback) {
     let failed = null;
+    const movedUsers = [];
     const [err, names] = await to(client.smembers('usr'));
     if (err) {
         console.error('sanitizeUsernames: smembers failed: ' + JSON.stringify(err));
@@ -239,6 +240,7 @@ export async function sanitizeUsernames(callback) {
                 next();
                 return;
             }
+            movedUsers.push([oldName, newName]);
             const [err4, banTime] = await to(client.hget(bans.BANS_KEY, oldName));
             const done = () =>
                 addNotice(
@@ -264,13 +266,72 @@ export async function sanitizeUsernames(callback) {
 
             done();
         },
-        () => {
-            if (callback) callback(failed);
+        async () => {
+            const err6 = await fixUsernameReferences(movedUsers);
+            if (callback) callback(failed || err6);
         },
         (e) => {
             failed = e;
         }
     );
+}
+
+// Everything else that holds a renamed username (FIX: these were left
+// pointing at the old name): the inviter of unused invite codes (inv:*),
+// accounts' "invitedBy", the invite rate-limit log (invlog:*), and login
+// tokens -- those are revoked instead, since the player has to log in with
+// the new name anyway (the notice tells them so). Returns the first error.
+async function fixUsernameReferences(moved) {
+    if (moved.length === 0) return null;
+    const newNameOf = new Map(moved);
+    let failed = null;
+    const note = (what, err) => {
+        console.error('sanitizeUsernames: ' + what + ': ' + err);
+        failed = failed || err;
+    };
+
+    const [errInv, invKeys] = await to(client.scanKeys('inv:*'));
+    if (errInv) note('scan inv:*', errInv);
+    for (const key of invKeys || []) {
+        const [err, inviter] = await to(client.hget(key, 'inviter'));
+        if (err) {
+            note(key, err);
+            continue;
+        }
+        if (newNameOf.has(inviter)) {
+            const [err2] = await to(client.hset(key, 'inviter', newNameOf.get(inviter)));
+            if (err2) note(key, err2);
+        }
+    }
+
+    const [errUsers, userKeys] = await to(client.scanKeys('u:*'));
+    if (errUsers) note('scan u:*', errUsers);
+    for (const uKey of userKeys || []) {
+        const [err, invitedBy] = await to(client.hget(uKey, 'invitedBy'));
+        if (err) {
+            note(uKey, err);
+            continue;
+        }
+        if (newNameOf.has(invitedBy)) {
+            const [err2] = await to(client.hset(uKey, 'invitedBy', newNameOf.get(invitedBy)));
+            if (err2) note(uKey, err2);
+        }
+    }
+
+    for (const [oldName, newName] of moved) {
+        const [err] = await to(client.renamenx('invlog:' + oldName, 'invlog:' + newName));
+        if (err && !/no such key/i.test(String(err))) note('invlog:' + oldName, err);
+
+        const [err2, hashes] = await to(client.smembers('ltoks:' + oldName));
+        if (err2) {
+            note('ltoks:' + oldName, err2);
+            continue;
+        }
+        const keys = (hashes || []).map((h) => 'ltok:' + h).concat('ltoks:' + oldName);
+        const [err3] = await to(client.del(keys));
+        if (err3) note('ltoks:' + oldName, err3);
+    }
+    return failed;
 }
 
 export async function sanitizePlayerNames(callback) {
@@ -386,6 +447,12 @@ export async function sanitizePlayerNames(callback) {
     // 3) auction records: "sellerName,price,item..." strings in a set
     // Renames the seller in every auction list: the readable
     // gs:auctions-<world> JSON lists and any old gs:auction-<world> sets.
+    const fixGuilds = async (list) => {
+        const err12 = await renameInGuilds(list);
+        if (err12) failed = failed || err12;
+        if (callback) callback(failed);
+    };
+
     const fixAuctions = async list => {
         const renameSeller = (seller) => {
             for (const [oldName, newName] of list) {
@@ -447,14 +514,56 @@ export async function sanitizePlayerNames(callback) {
                 if (err10) failed = err10;
                 next();
             },
-            () => {
-                if (callback) callback(failed);
-            },
+            () => fixGuilds(list),
             (e) => {
                 failed = e;
             }
         );
     };
+}
+
+// FIX: guild leader and member lists (gs:guilds-<world>, a JSON list of
+// [id, name, leader, [members...]]) kept the old character names, so a
+// renamed character dropped out of its guild.
+async function renameInGuilds(list) {
+    const newNameOf = new Map(list);
+    let failed = null;
+    const [err, keys] = await to(client.scanKeys('gs:guilds-*'));
+    if (err) return err;
+    for (const key of keys || []) {
+        const [err2, raw] = await to(client.get(key));
+        if (err2) {
+            failed = failed || err2;
+            continue;
+        }
+        let guilds;
+        try {
+            guilds = JSON.parse(raw);
+        } catch (e) {
+            console.warn('sanitizePlayerNames: ' + key + ' is not valid JSON -- left alone.');
+            continue;
+        }
+        if (!Array.isArray(guilds)) continue;
+        let changes = 0;
+        for (const g of guilds) {
+            if (!Array.isArray(g)) continue;
+            if (newNameOf.has(g[2])) {
+                g[2] = newNameOf.get(g[2]);
+                changes++;
+            }
+            if (Array.isArray(g[3])) {
+                g[3] = g[3].map((m) => {
+                    if (!newNameOf.has(m)) return m;
+                    changes++;
+                    return newNameOf.get(m);
+                });
+            }
+        }
+        if (changes === 0) continue;
+        const [err3] = await to(client.set(key, JSON.stringify(guilds)));
+        if (err3) failed = failed || err3;
+    }
+    return failed;
 }
 
 // Usernames first, so the character pass finds every account under its new key.

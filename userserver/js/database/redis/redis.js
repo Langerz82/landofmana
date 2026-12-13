@@ -131,6 +131,34 @@ const gemsMax = 999999999;
 // Userserver-wide bans (see loadBans()/saveBans() on DatabaseHandler).
 const BANS_KEY = 'us:userbans';
 
+// HINCRBY a hash field, then clamp the result into [0, max], as one atomic
+// step. FIX: modifyGold()/modifyGems() used to do the clamp as a separate
+// HSET after the HINCRBY, so another HINCRBY landing between the two was
+// overwritten by the clamped value. Returns [total before clamping,
+// stored value].
+const INCR_CLAMP_SCRIPT =
+    "local v = redis.call('HINCRBY', KEYS[1], ARGV[1], ARGV[2]) " +
+    "local max = tonumber(ARGV[3]) " +
+    "if v < 0 then redis.call('HSET', KEYS[1], ARGV[1], 0) return {v, 0} end " +
+    "if v > max then redis.call('HSET', KEYS[1], ARGV[1], max) return {v, max} end " +
+    'return {v, v}';
+const incrClamped = (key, field, diff, max) =>
+    client.eval(INCR_CLAMP_SCRIPT, 1, key, field, diff, max);
+
+// World data -- auctions, guilds, appearance prices, bans -- is held by the
+// gameserver and saved back whole. If loading it failed and the gameserver
+// carried on with nothing, its next save wrote "nothing" over the real data;
+// so a load that hits a Redis error is retried after this long (and logged)
+// until it succeeds.
+const WORLD_LOAD_RETRY_MS = 5000;
+const retryWorldLoad = (what, err, retry) => {
+    console.error(
+        'redis.' + what + ' failed (' + err + ') -- retrying in ' +
+            WORLD_LOAD_RETRY_MS / 1000 + 's.'
+    );
+    setTimeout(retry, WORLD_LOAD_RETRY_MS).unref();
+};
+
 
 // [{ username, banTime }, ...] -> [username, banTime, ...] for HSET,
 // dropping malformed or already-expired records. Also takes the old
@@ -295,7 +323,7 @@ class DatabaseHandler {
     async savePlayerUserInfo(username, playerName, data, callback) {
         const uKey = 'u:' + username;
 
-        await to(client
+        const [err] = await to(client
             .multi()
             .sadd('usr', username)
             .hset(uKey, 'gems', data[0])
@@ -304,8 +332,11 @@ class DatabaseHandler {
             .hset(uKey, 'bank_gold', data[2])
             .exec());
 
+        // The error (if any) is passed on -- this used to report success
+        // even when the write failed.
+        if (err) console.error('redis.savePlayerUserInfo ' + uKey + ': ' + err);
         if (callback) {
-            callback(username, playerName, data);
+            callback(username, playerName, data, err || null);
         }
     }
 
@@ -328,7 +359,7 @@ class DatabaseHandler {
     async saveUserInfo(username, data, callback) {
         const uKey = 'u:' + username;
 
-        await to(client
+        const [err] = await to(client
             .multi()
             .sadd('usr', username)
             .hset(uKey, 'username', username)
@@ -351,8 +382,11 @@ class DatabaseHandler {
             .hset(uKey, 'guest', data[13] ? 1 : 0)
             .exec());
 
+        // The error (if any) is passed on -- this used to report success
+        // even when the write failed.
+        if (err) console.error('redis.saveUserInfo ' + uKey + ': ' + err);
         if (callback) {
-            callback(username, data);
+            callback(username, data, err || null);
         }
     }
 
@@ -365,8 +399,9 @@ class DatabaseHandler {
     // the two stay consistent.
     savePassword(username, hash, salt) {
         const uKey = 'u:' + username;
-        fire(client.hset(uKey, 'hash', hash));
-        fire(client.hset(uKey, 'salt', salt));
+        // One HSET for both, so a failure can't leave a new hash with the
+        // old salt.
+        fire(client.hset(uKey, 'hash', hash, 'salt', salt));
     }
 
     // ADMIN: sets (flag truthy) or clears (flag falsy) the account-level
@@ -421,22 +456,27 @@ class DatabaseHandler {
     async loadUserInfo(username, callback) {
         const uKey = 'u:' + username;
 
-        const [, raw] = await to(client
+        const [err, raw] = await to(client
             .multi()
             .hgetall(uKey)
             .hdel(uKey, 'gemsoffline')
             .exec());
 
-        if (raw === null || !(typeof raw === 'object')) {
+        // FIX: a Redis error or a missing record used to return without
+        // calling back, leaving the login waiting forever. Now the callback
+        // gets null and the caller answers the client.
+        if (err || !Array.isArray(raw)) {
+            console.error('redis.loadUserInfo ' + username + ': ' + err);
+            if (callback) callback(username, null);
             return;
         }
 
         // players/ipAddresses as arrays, bank as an item list,
         // "looks_b64" as base64 (see userRecordFromStored()).
+        // (The whole record -- e-mail, IP addresses -- is no longer logged.)
         const data = userRecordFromStored(raw[0]);
-        console.info('replies: ' + data);
-        console.info(JSON.stringify(data));
         if (data === null || !(typeof data === 'object')) {
+            if (callback) callback(username, null);
             return;
         }
 
@@ -446,9 +486,17 @@ class DatabaseHandler {
     }
 
     // callback(username, names) -- names is an array ([] if none).
+    // On a Redis error names is null (not []): an empty list would look like
+    // an account with no characters, and createPlayerNameInUser() would
+    // then save a list holding only the new one.
     async getUserPlayerNames(username, callback) {
         const uKey = 'u:' + username;
-        const [, reply] = await to(client.hget(uKey, 'players'));
+        const [err, reply] = await to(client.hget(uKey, 'players'));
+        if (err) {
+            console.error('redis.getUserPlayerNames ' + username + ': ' + err);
+            if (callback) callback(username, null);
+            return;
+        }
         if (callback) {
             callback(username, nameListCodec.toArray(reply));
         }
@@ -595,7 +643,7 @@ class DatabaseHandler {
     async loadPlayerUserInfo(username, callback) {
         const uKey = 'u:' + username;
 
-        const [, raw] = await to(client
+        const [err, raw] = await to(client
             .multi()
             .hget(uKey, 'gems')
             .hget(uKey, appearancesField)
@@ -608,7 +656,10 @@ class DatabaseHandler {
             .hget(uKey, legacyLooksField)
             .exec());
 
-        if (raw === null || !(typeof raw === 'object')) {
+        // Redis error -> null, so the login is abandoned instead of hanging.
+        if (err || !Array.isArray(raw)) {
+            console.error('redis.loadPlayerUserInfo ' + username + ': ' + err);
+            if (callback) callback(username, null);
             return;
         }
 
@@ -640,7 +691,7 @@ class DatabaseHandler {
 
         fire(client.hdel(pKey, 'skillSlots'));
 
-        const [, raw] = await to(client
+        const [err, raw] = await to(client
             .multi()
             .hget(pKey, 'name')
             .hget(pKey, 'map')
@@ -658,7 +709,10 @@ class DatabaseHandler {
             .hget(pKey, 'completeQuests')
             .exec());
 
-        if (raw === null || !(typeof raw === 'object')) {
+        // Redis error -> null, so the login is abandoned instead of hanging.
+        if (err || !Array.isArray(raw)) {
+            console.error('redis.loadPlayerInfo ' + playerName + ': ' + err);
+            if (callback) callback(playerName, null);
             return;
         }
 
@@ -728,13 +782,16 @@ class DatabaseHandler {
             .exec());
 
         if (err2) {
-            console.warn(err2);
+            console.error('redis.savePlayerInfo ' + pKey + ': ' + err2);
             console.warn(JSON.stringify(replies));
-            return;
         }
 
+        // FIX: the callback now always runs (the error, if any, is passed
+        // as an extra argument) -- returning without it left the caller's
+        // save bookkeeping waiting, and a logout or shutdown waited out its
+        // timeout.
         if (callback) {
-            callback(playerName);
+            callback(playerName, err2 || null);
         }
     }
 
@@ -1029,12 +1086,10 @@ class DatabaseHandler {
     // either -- a large enough offline credit could push gold_0 above
     // playerGoldMax with nothing catching it until this player's next full
     // save, which would then fail format.js's WU_SAVE_PLAYER_DATA
-    // validation and close the whole connection. Same read-back-then-correct
-    // pattern as modifyGems(): HINCRBY's returned `total` is checked against
-    // [0, playerGoldMax] and, if it falls outside that range, immediately
-    // corrected with a follow-up hset. Same narrow concurrent-reader window
-    // as modifyGems()/addPlayerGoldOffline() accept, for the same reason
-    // (no clamped-increment primitive in Redis).
+    // validation and close the whole connection. The increment and the
+    // clamp into [0, playerGoldMax] now run as one Lua script
+    // (incrClamped(), top of this file), so no other increment can land in
+    // between and be overwritten by the clamp.
     async modifyGold(playerName, golddiff, type, callback) {
         console.info('redis.modifyGold: playerName:' + playerName);
         console.info('golddiff:' + golddiff);
@@ -1045,7 +1100,7 @@ class DatabaseHandler {
         const pKey = 'p:' + playerName;
         const field = 'gold_' + type;
 
-        const [err, total] = await to(client.hincrby(pKey, field, golddiff));
+        const [err, reply] = await to(incrClamped(pKey, field, golddiff, playerGoldMax));
         if (err) {
             console.warn(
                 'redis.modifyGold: save gold error ' + JSON.stringify(err)
@@ -1064,19 +1119,7 @@ class DatabaseHandler {
         // behavior improvement (self-heals a missing field instead of
         // silently no-op'ing the update) rather than a loss of a check that
         // was actually relied on.
-        console.info('modifyGold.gold: ' + JSON.stringify(total));
-
-        if (total < 0 || total > playerGoldMax) {
-            const clamped = Math.max(0, Math.min(total, playerGoldMax));
-            to(client.hset(pKey, field, clamped)).then(([err]) => {
-                if (err) {
-                    console.warn(
-                        'redis.modifyGold: clamp error ' +
-                            JSON.stringify(err)
-                    );
-                }
-            });
-        }
+        console.info('modifyGold.gold: ' + JSON.stringify(reply[0]));
 
         if (callback) {
             callback(playerName, golddiff, type);
@@ -1097,37 +1140,19 @@ class DatabaseHandler {
     // FIX: this used to leave "gems" completely unbounded -- a large enough
     // negative `diff` (an over-eager admin debit, or some future purchase
     // path) could push it below 0, and nothing capped it on the high end
-    // either. Same read-back-then-correct pattern addPlayerGoldOffline()
-    // above already uses for its own floor clamp, extended to both ends:
-    // HINCRBY's returned `total` is checked against [0, gemsMax] and, if it
-    // falls outside that range, immediately corrected with a follow-up
-    // hset. This can't be done atomically in the same HINCRBY call (Redis
-    // has no clamped-increment primitive), so there's a narrow window where
-    // an out-of-range value is briefly visible to a concurrent reader --
-    // same tradeoff/window addPlayerGoldOffline()'s floor clamp already
-    // accepts.
+    // either. The increment and the clamp into [0, gemsMax] run as one Lua
+    // script (incrClamped(), top of this file), so no other increment can
+    // land in between and be overwritten by the clamp.
     async modifyGems(username, diff) {
         const uKey = 'u:' + username;
         diff = parseInt(diff, 10) || 0;
 
-        const [err, total] = await to(client.hincrby(uKey, 'gems', diff));
+        const [err] = await to(incrClamped(uKey, 'gems', diff, gemsMax));
         if (err) {
             console.warn(
                 'redis.modifyGems: save error ' + JSON.stringify(err)
             );
             return;
-        }
-
-        if (total < 0 || total > gemsMax) {
-            const clamped = Math.max(0, Math.min(total, gemsMax));
-            to(client.hset(uKey, 'gems', clamped)).then(([err]) => {
-                if (err) {
-                    console.warn(
-                        'redis.modifyGems: clamp error ' +
-                            JSON.stringify(err)
-                    );
-                }
-            });
         }
     }
 
@@ -1166,9 +1191,15 @@ class DatabaseHandler {
         const pKey = 'p:' + playerName;
 
         let [err, data] = await to(client.hget(pKey, storeType));
-        if (err || !data || data === '') {
-            console.warn(err);
-            console.warn(JSON.stringify(data));
+        // FIX: a Redis error used to load as an empty list -- and the next
+        // save then wrote that empty list over the real items. Now the
+        // callback gets null and the login is abandoned.
+        if (err) {
+            console.error('redis.loadItems ' + pKey + ' ' + storeType + ': ' + err);
+            if (callback) callback(playerName, null);
+            return;
+        }
+        if (!data || data === '') {
             data = '[]';
         }
         if (callback) {
@@ -1181,15 +1212,14 @@ class DatabaseHandler {
         console.info('saveItems: ' + data);
         console.info('pKey: ' + pKey);
         console.info('storeType: ' + storeType);
-        const [err, replies] = await to(client.hset(pKey, storeType, writePlayerField(storeType, data)));
-        if (err || !data || data === '') {
-            console.warn(err);
-            console.warn(JSON.stringify(replies));
-            console.warn(JSON.stringify(data));
-            return;
-        }
+        const [err] = await to(client.hset(pKey, storeType, writePlayerField(storeType, data)));
+        // FIX: the callback now always runs (the error, if any, is passed
+        // as an extra argument) -- returning without it left the caller's
+        // save bookkeeping waiting, and a logout or shutdown waited out its
+        // timeout.
+        if (err) console.error('redis.saveItems ' + pKey + ' ' + storeType + ': ' + err);
         if (callback) {
-            callback(playerName);
+            callback(playerName, err || null);
         }
     }
 
@@ -1226,8 +1256,12 @@ class DatabaseHandler {
         const uKey = 'u:' + username;
 
         const [err, data] = await to(client.hget(uKey, 'bank'));
+        // A Redis error -> null (the login is abandoned) rather than falling
+        // back to a per-character bank that may be stale or empty.
         if (err) {
-            console.warn('redis.loadUserBank: ' + JSON.stringify(err));
+            console.error('redis.loadUserBank ' + uKey + ': ' + err);
+            if (callback) callback(username, null);
+            return;
         }
 
         if (data != null) {
@@ -1249,10 +1283,9 @@ class DatabaseHandler {
         const pKey = 'p:' + playerName;
         const [err2, legacyData] = await to(client.hget(pKey, 'bank'));
         if (err2) {
-            console.warn(
-                'redis.loadUserBank (legacy fallback): ' +
-                    JSON.stringify(err2)
-            );
+            console.error('redis.loadUserBank (per-character bank) ' + pKey + ': ' + err2);
+            if (callback) callback(username, null);
+            return;
         }
         if (callback) {
             callback(username, itemsCodec.read(legacyData));
@@ -1263,22 +1296,26 @@ class DatabaseHandler {
         const uKey = 'u:' + username;
 
         const [err, existing] = await to(client.hget(uKey, 'bank'));
+        // FIX: on a read error this used to carry on and write the bank to
+        // the per-character key -- the wrong place for an account on the
+        // shared bank. Nothing is written now.
         if (err) {
-            console.warn('redis.saveUserBank: ' + JSON.stringify(err));
+            console.error('redis.saveUserBank ' + uKey + ': ' + err);
+            if (callback) callback(username, err);
+            return;
         }
 
         const key = existing != null ? uKey : 'p:' + playerName;
 
         console.info('saveUserBank: ' + data);
-        const [err2, replies] = await to(client.hset(key, 'bank', itemsCodec.write(data)));
-        if (err2 || !data || data === '') {
-            console.warn(err2);
-            console.warn(JSON.stringify(replies));
-            console.warn(JSON.stringify(data));
-            return;
-        }
+        const [err2] = await to(client.hset(key, 'bank', itemsCodec.write(data)));
+        // FIX: the callback now always runs (the error, if any, is passed
+        // as an extra argument) -- returning without it left the caller's
+        // save bookkeeping waiting, and a logout or shutdown waited out its
+        // timeout.
+        if (err2) console.error('redis.saveUserBank ' + key + ': ' + err2);
         if (callback) {
-            callback(username);
+            callback(username, err2 || null);
         }
     }
 
@@ -1292,15 +1329,14 @@ class DatabaseHandler {
     async saveQuests(playerName, data, callback) {
         const pKey = 'p:' + playerName;
 
-        const [err, replies] = await to(client.hset(pKey, 'newquests', writePlayerField('newquests', data)));
-        if (err || !data || data === '') {
-            console.warn(err);
-            console.warn(JSON.stringify(replies));
-            console.warn(JSON.stringify(data));
-            return;
-        }
+        const [err] = await to(client.hset(pKey, 'newquests', writePlayerField('newquests', data)));
+        // FIX: the callback now always runs (the error, if any, is passed
+        // as an extra argument) -- returning without it left the caller's
+        // save bookkeeping waiting, and a logout or shutdown waited out its
+        // timeout.
+        if (err) console.error('redis.saveQuests ' + pKey + ': ' + err);
         if (callback) {
-            callback(playerName);
+            callback(playerName, err || null);
         }
     }
 
@@ -1309,9 +1345,14 @@ class DatabaseHandler {
         const pKey = 'p:' + playerName;
 
         let [err, data] = await to(client.hget(pKey, 'newquests'));
-        if (err || !data || data === '') {
-            console.warn(err);
-            console.warn(JSON.stringify(data));
+        // Redis error -> null (the login is abandoned), not an empty list
+        // the next save would write over the real quests.
+        if (err) {
+            console.error('redis.loadQuests ' + pKey + ': ' + err);
+            if (callback) callback(playerName, null);
+            return;
+        }
+        if (!data || data === '') {
             // FIX: was `data = []` -- a real array, not a JSON string.
             // This value goes straight over the wire to the gameserver's
             // handleLoadPlayerQuests() (userhandler.js), which does
@@ -1337,15 +1378,14 @@ class DatabaseHandler {
     async saveAchievements(playerName, data, callback) {
         console.info('saveAchievement');
         const pKey = 'p:' + playerName;
-        const [err, replies] = await to(client.hset(pKey, 'achievements', writePlayerField('achievements', data)));
-        if (err) {
-            console.warn(err);
-            console.warn(JSON.stringify(replies));
-            console.warn(JSON.stringify(data));
-            return;
-        }
+        const [err] = await to(client.hset(pKey, 'achievements', writePlayerField('achievements', data)));
+        // FIX: the callback now always runs (the error, if any, is passed
+        // as an extra argument) -- returning without it left the caller's
+        // save bookkeeping waiting, and a logout or shutdown waited out its
+        // timeout.
+        if (err) console.error('redis.saveAchievements ' + pKey + ': ' + err);
         if (callback) {
-            callback(playerName);
+            callback(playerName, err || null);
         }
     }
 
@@ -1363,9 +1403,12 @@ class DatabaseHandler {
         console.info('loadAchievement');
         const pKey = 'p:' + playerName;
         let [err, data] = await to(client.hget(pKey, 'achievements'));
-        if (err || !data || data === '') {
-            console.warn(err);
-            console.warn(JSON.stringify(data));
+        // Redis error -> null (the login is abandoned), not an empty list
+        // the next save would write over the real achievements.
+        if (err) {
+            console.error('redis.loadAchievements ' + pKey + ': ' + err);
+            if (callback) callback(playerName, null);
+            return;
         }
         data = readPlayerField('achievements', data);
         if (callback) {
@@ -1383,7 +1426,11 @@ class DatabaseHandler {
     // experience } }.
     async loadAuctions(worldKey, callback) {
         const [err, raw] = await to(client.get(auctionsKey(worldKey)));
-        if (!err && typeof raw === 'string') {
+        if (err) {
+            retryWorldLoad('loadAuctions ' + worldKey, err, () => this.loadAuctions(worldKey, callback));
+            return;
+        }
+        if (typeof raw === 'string') {
             if (callback) {
                 callback(worldKey, auctionCodec.read(raw));
             }
@@ -1391,9 +1438,8 @@ class DatabaseHandler {
         }
         const key = legacyAuctionsKey(worldKey);
         const [err2, reply] = await to(client.smembers(key));
-        if (err2 || reply === null || !(typeof reply === 'object')) {
-            console.warn('loadAuctions - err: ' + JSON.stringify(err || err2));
-            console.warn('loadAuctions - data: ' + JSON.stringify(reply));
+        if (err2) {
+            retryWorldLoad('loadAuctions ' + worldKey, err2, () => this.loadAuctions(worldKey, callback));
             return;
         }
         if (callback) {
@@ -1410,14 +1456,15 @@ class DatabaseHandler {
             .del(legacyAuctionsKey(worldKey))
             .exec());
 
+        // The callback always runs (the world's "auctions saved" flag
+        // waits on it).
         if (err) {
             console.error(
                 'redis - saveAuctions: ' + JSON.stringify(err)
             );
-            return;
         }
         if (callback) {
-            callback(worldKey, reply);
+            callback(worldKey, reply, err || null);
         }
     }
     // END AUCTION DB CALLS.
@@ -1428,9 +1475,12 @@ class DatabaseHandler {
     async loadLooks(worldKey, callback) {
         const key = 'gs:looks-' + worldKey;
         const [err, reply] = await to(client.hget(key, 'prices'));
-        if (err || !reply || reply === '') {
-            console.warn(err);
-            console.warn(JSON.stringify(reply));
+        if (err) {
+            retryWorldLoad('loadLooks ' + worldKey, err, () => this.loadLooks(worldKey, callback));
+            return;
+        }
+        // None saved yet: the gameserver keeps its default prices.
+        if (!reply || reply === '') {
             return;
         }
         if (reply) {
@@ -1443,14 +1493,15 @@ class DatabaseHandler {
     async saveLooks(worldKey, looks, callback) {
         console.info('redis - saveLooks: ' /*+JSON.stringify(looks)*/);
         const key = 'gs:looks-' + worldKey;
-        fire(client.del(key));
-        const [err, reply] = await to(client.hset(key, 'prices', pricesCodec.write(looks)));
-        if (err) {
-            console.error('redis - saveLooks:' + JSON.stringify(err));
-            return;
-        }
+        // FIX: the DEL and HSET were two separate commands, so a failure
+        // between them left the prices deleted; one MULTI now. The callback
+        // also always runs now (the world's "looks saved" flag waits on it).
+        const [err, replies] = await to(
+            client.multi().del(key).hset(key, 'prices', pricesCodec.write(looks)).exec()
+        );
+        if (err) console.error('redis - saveLooks:' + JSON.stringify(err));
         if (callback) {
-            callback(worldKey, reply);
+            callback(worldKey, err ? null : replies[1], err || null);
         }
     }
     // END LOOKS DB CALLS.
@@ -1464,7 +1515,8 @@ class DatabaseHandler {
         const key = 'gs:guilds-' + worldKey;
         const [err, reply] = await to(client.get(key));
         if (err) {
-            console.warn('loadGuilds - err: ' + JSON.stringify(err));
+            retryWorldLoad('loadGuilds ' + worldKey, err, () => this.loadGuilds(worldKey, callback));
+            return;
         }
         if (callback) callback(worldKey, typeof reply === 'string' ? reply : '');
     }
@@ -1472,11 +1524,8 @@ class DatabaseHandler {
     async saveGuilds(worldKey, json, callback) {
         const key = 'gs:guilds-' + worldKey;
         const [err, reply] = await to(client.set(key, json));
-        if (err) {
-            console.error('redis - saveGuilds: ' + JSON.stringify(err));
-            return;
-        }
-        if (callback) callback(worldKey, reply);
+        if (err) console.error('redis - saveGuilds: ' + JSON.stringify(err));
+        if (callback) callback(worldKey, reply, err || null);
     }
     // END GUILD DB CALLS.
 
@@ -1554,7 +1603,7 @@ class DatabaseHandler {
         this.migrateLegacyBans(async () => {
             const [err, reply] = await to(client.hgetall(key));
             if (err) {
-                console.warn('loadBans - err: ' + JSON.stringify(err));
+                retryWorldLoad('loadBans', err, () => this.loadBans(callback));
                 return;
             }
             // Returns { username, banTime } records (the format the
@@ -1579,16 +1628,29 @@ class DatabaseHandler {
     async saveBans(data, callback) {
         console.info('redis - saveBans: ' /*+JSON.stringify(data)*/);
         const args = parseBanRecords(data);
-        if (args.length === 0) {
+        // NEW: a record whose banTime is not in the future lifts that ban
+        // (gameserver "unbanuser"); before, those were just ignored, so a
+        // ban could never be lifted or shortened.
+        const now = Date.now();
+        const lifted = [];
+        for (const rec of Array.isArray(data) ? data : []) {
+            if (!rec || typeof rec !== 'object') continue;
+            if (typeof rec.username !== 'string' || rec.username === '') continue;
+            if (!(parseInt(rec.banTime, 10) > now)) lifted.push(rec.username);
+        }
+        if (args.length === 0 && lifted.length === 0) {
             if (callback) callback(0);
             return;
         }
-        const [err, reply] = await to(client.hset(BANS_KEY, ...args));
-        if (err) {
-            console.error('redis - saveBans: ' + JSON.stringify(err));
-            return;
-        }
-        if (callback) callback(reply);
+        const m = client.multi();
+        if (args.length > 0) m.hset(BANS_KEY, ...args);
+        if (lifted.length > 0) m.hdel(BANS_KEY, lifted);
+        const [err, replies] = await to(m.exec());
+        // FIX: the callback now always runs -- without it the world's
+        // "bans saved" flag never got set and a shutdown waited out its
+        // timeout.
+        if (err) console.error('redis - saveBans: ' + JSON.stringify(err));
+        if (callback) callback(err ? 0 : args.length > 0 ? replies[0] : 0, err || null);
     }
     // END BANNED USERS
 }

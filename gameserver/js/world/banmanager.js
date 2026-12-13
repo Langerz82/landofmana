@@ -22,6 +22,9 @@ class BanManager {
     constructor(world) {
         this.world = world;
         this.userBans = {};
+        // Bans issued here while the userserver link was down; kept when a
+        // ban list arrives until save() sends them.
+        this.unsentBans = {};
     }
 
     saveBans() {
@@ -39,6 +42,15 @@ class BanManager {
 
     loadBans(msg) {
         const now = Date.now();
+
+        // The userserver's list is the whole current ban list (every
+        // gameserver's), so it replaces this one. FIX: it used to be merged
+        // in, so a ban lifted on another gameserver (unbanuser) stayed in
+        // force here until a restart.
+        this.userBans = {};
+        for (const [username, banTime] of Object.entries(this.unsentBans)) {
+            if (banTime > now) this.userBans[username] = banTime;
+        }
 
         // Each record: { username, banTime }.
         for (const rec of msg) {
@@ -121,16 +133,37 @@ class BanManager {
         if (this.world.userHandler) {
             this.world.userHandler.sendBansData([{ username, banTime }]);
         } else {
+            this.unsentBans[username] = banTime;
             console.warn(
                 'banuser: userHandler not set -- ban will sync on next save.'
             );
         }
     }
 
+    // Lifts a ban everywhere. NEW: there was no way to lift or shorten a
+    // ban -- the userserver only ever added them. The record goes to the
+    // userserver with banTime = now (not in the future), which it treats
+    // as "remove this ban", then it pushes the updated list to every
+    // gameserver.
+    unbanuser(username) {
+        const wasBanned = this.isUserBanned(username);
+        delete this.userBans[username];
+        delete this.unsentBans[username];
+        if (this.world.userHandler) {
+            this.world.userHandler.sendBansData([{ username, banTime: Date.now() }]);
+        } else {
+            console.warn('unbanuser: userHandler not set -- the userserver still has the ban.');
+        }
+        console.info(
+            'unbanuser: ' + username + (wasBanned ? ' unbanned.' : ' was not banned here; ban lifted on the userserver too.')
+        );
+    }
+
     save() {
         if (this.world.userHandler) {
             const data = this.saveBans();
             this.world.userHandler.sendBansData(data);
+            this.unsentBans = {};
             return true;
         } else {
             console.info('worldserver, save: userHandler not set');

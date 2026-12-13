@@ -60,7 +60,10 @@ import {
     auctionCodec,
     auctionsKey,
     legacyAuctionsKey,
-    pricesCodec
+    pricesCodec,
+    itemsCodec,
+    questsCodec,
+    parseJson
 } from '../storageformat.js';
 
 const LOG = 'storageformat';
@@ -119,12 +122,27 @@ async function convertHashes(pattern, fields, convert, apply, totals) {
 
 // Converts each field that has a codec. toReadable: old -> readable, else
 // readable -> old.
-function convertFields(codecs, values, toReadable, change) {
+// Codecs whose old format is itself JSON (a list): a value that isn't a
+// JSON list can't be read in either format.
+const JSON_LEGACY = new Set([itemsCodec, questsCodec]);
+
+function convertFields(codecs, values, toReadable, change, key) {
     for (const [field, value] of Object.entries(values)) {
         const codec = codecs[field];
         if (!codec || value === null || value === undefined) continue;
         const stored = codec.isStored(value);
         if (toReadable === stored) continue;
+        // FIX: an unreadable value (e.g. corrupt item JSON) used to be
+        // "converted" to an empty list, destroying the original text. It is
+        // left as it is now (the game reads it as empty either way), so it
+        // can still be recovered by hand.
+        if (toReadable && JSON_LEGACY.has(codec) && value !== '' && !Array.isArray(parseJson(value))) {
+            console.warn(
+                LOG + ': ' + (key || '?') + ' ' + field + ' is not readable -- left as it is: ' +
+                    JSON.stringify(String(value).slice(0, 80))
+            );
+            continue;
+        }
         const next = toReadable
             ? codec.write(codec.fromLegacy(value))
             : codec.toLegacy(JSON.parse(value));
@@ -138,7 +156,7 @@ const USER_FIELDS = Object.keys(USER_FIELD_CODECS).concat([appearancesField, leg
 function convertPlayer(toReadable) {
     return (key, values) => {
         const change = { set: {}, del: [] };
-        convertFields(PLAYER_FIELD_CODECS, values, toReadable, change);
+        convertFields(PLAYER_FIELD_CODECS, values, toReadable, change, key);
         return change;
     };
 }
@@ -149,7 +167,7 @@ function convertUser(toReadable) {
         const plain = Object.assign({}, values);
         delete plain[appearancesField];
         delete plain[legacyLooksField];
-        convertFields(USER_FIELD_CODECS, plain, toReadable, change);
+        convertFields(USER_FIELD_CODECS, plain, toReadable, change, key);
 
         const appearances = values[appearancesField];
         const looksB64 = values[legacyLooksField];
@@ -228,7 +246,7 @@ async function convertLookPrices(toReadable, apply, totals) {
         ['prices'],
         (key, values) => {
             const change = { set: {}, del: [] };
-            convertFields({ prices: pricesCodec }, values, toReadable, change);
+            convertFields({ prices: pricesCodec }, values, toReadable, change, key);
             return change;
         },
         apply,

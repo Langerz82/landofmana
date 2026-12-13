@@ -153,7 +153,9 @@ export async function migrateBankToUser(callback) {
             // Already migrated (or created straight into the shared bank).
             if (existingBank != null) return;
 
-            const playerNames = nameListCodec.toArray(playersCsv);
+            // Each name once: a name listed twice used to count that
+            // character twice (duplicated items/gold).
+            const playerNames = [...new Set(nameListCodec.toArray(playersCsv))];
 
             if (playerNames.length === 0) {
                 const [err3] = await to(client.hset(uKey, 'bank', '[]'));
