@@ -1,9 +1,8 @@
 #!/bin/bash
 
 tmux kill-session -t rro2-game
-npm install -d
-npm update
 cd gameserver
+npm install
 
 # Node core's own internal debug sections (comma-separated, exact names,
 # optional trailing '*' wildcard, case-insensitive) -- e.g. "redis" or

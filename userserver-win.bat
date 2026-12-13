@@ -1,5 +1,4 @@
 cd userserver
-call npm install -d
-call npm update
+call npm install
 node js/main
 pause

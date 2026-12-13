@@ -94,6 +94,14 @@ Linux run: **link-shared-linux.sh**
 You will have to modify these files if you have different paths for your gameserver, userserver, and client.
 
 
+### Map Files
+Maps exist in three places. Only edit the sources in **tools/maps/data**:
+
+* **tools/maps/data/** -- the Tiled source maps (edit these).
+* **shared/maps/** and **gameserver/maps/** -- generated from those sources by **tools/maps/converter/run.js** (the client and server versions of each map, which is why their files differ). The converter also copies the client maps into **godot-client/assets/maps/**. Don't edit these by hand; re-run the converter.
+* **gameserver/data/maps/<map>/** -- hand-maintained per-map spawn data (entity.json, entityarea.json), also changed in-game by admin commands. Not generated.
+
+
 ## Linux Instructions for Servers:
 
 ### For Setup User Server:

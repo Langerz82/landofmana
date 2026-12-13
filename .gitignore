@@ -28,3 +28,6 @@ godot-client/.godot
 # Local server settings and secrets (user_password etc.)
 gameserver/config_local.json
 userserver/config_local.json
+
+# Server runtime logs (console.log, chat.log, reject.log, ...)
+*.log

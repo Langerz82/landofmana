@@ -1,12 +1,9 @@
 {
-  "name": "RetroRPGOnline2Server",
+  "name": "retrorpgonline2-gameserver",
   "type": "module",
   "version": "1.0.0",
   "description": "Retro RPG Online 2 - Server ",
   "main": "js/main.js",
-  "bin": {
-    "original": "r.js"
-  },
   "dependencies": {
     "bison": "^1.1.1",
     "log": "^6.3.1",
@@ -17,7 +14,7 @@
     "zod": "^4.4.3"
   },
   "scripts": {
-    "build": "browserify --node --ignore-missing js/main.js | terser > index.js & uglifyjs --compress --mangle -- index.js > run.js"
+    "build": "browserify --node --ignore-missing js/main.js | terser > index.js && uglifyjs --compress --mangle -- index.js > run.js"
   },
   "repository": {
     "type": "git",

@@ -2,8 +2,7 @@
 
 tmux kill-session -t rro2-user
 cd userserver
-npm install -d
-npm update
+npm install
 
 # Node core's own internal debug sections (comma-separated, exact names,
 # optional trailing '*' wildcard, case-insensitive) -- e.g. "redis" or
