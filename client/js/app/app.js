@@ -828,7 +828,7 @@ export default class App {
                     // couldn't try again without reloading the page.
                     self.addValidationError(
                         null,
-                        lang.data['LAUNCH_FAILED'].format(['server error, please try again'])
+                        lang.data['SERVER_ERROR'] || 'A server error occurred. Please try again.'
                     );
                     self.jqPlayerLoad.removeClass('loading');
                     self.jqPlayerCreate.removeClass('loading');

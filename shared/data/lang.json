@@ -35,6 +35,7 @@
 		"USER_BANNED": "You have been banned.",
 		"SERVERS_FULL": "All RRO2 gameservers are currently full.",
 		"LAUNCH_FAILED": "Failed to launch the game: {0}",
+		"SERVER_ERROR": "A server error occurred. Please try again.",
 		"REASON_UNKNOWN": "(reason unknown)",
 		"USERNAME_REQUIRED": "Please enter a username.",
 		"USERNAME_LENGTH": "Please enter a username between 2 and 16 characters.",

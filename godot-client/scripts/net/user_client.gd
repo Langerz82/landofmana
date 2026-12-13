@@ -24,7 +24,8 @@ extends Node
 signal status(text: String)
 signal error(text: String)
 
-## Shown for UC_ERROR "servererror" (no lang.json key yet).
+## Shown for UC_ERROR "servererror": lang.json's SERVER_ERROR, or this if a
+## build's lang.json doesn't have it yet.
 const SERVER_ERROR_TEXT := "A server error occurred. Please try again."
 signal update_required                       # the server runs a newer client version
 signal ready_for_login
@@ -72,6 +73,12 @@ func _ready() -> void:
 	sio.disconnected.connect(_on_disconnected)
 	sio.connect_error.connect(_on_connect_error)
 	sio.message_received.connect(_on_message)
+
+
+## The "servererror" message: lang.json's SERVER_ERROR, else SERVER_ERROR_TEXT.
+func server_error_text() -> String:
+	var msg := GameData.tr_lang("SERVER_ERROR")
+	return SERVER_ERROR_TEXT if msg == "SERVER_ERROR" else msg
 
 
 func connect_to_server() -> void:
@@ -320,7 +327,7 @@ func _on_error(data: Array) -> void:
 	# re-enables its buttons so the player can try again. If the server closes
 	# the connection after it, the disconnect message says why.
 	if code == "servererror":
-		_close_reason = SERVER_ERROR_TEXT
+		_close_reason = server_error_text()
 	if code == "guestupgraded":
 		upgraded_username = str(data[1]) if data.size() > 1 else ""
 	if code == "invitesent" and data.size() > 4:
