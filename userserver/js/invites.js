@@ -17,7 +17,7 @@
 
 // Invite a friend: a logged-in (non-guest) player asks for an invite -- with
 // or without a friend's e-mail -- and gets a one-time invite code and link
-// (user.js handleSendInvite). When a new account is created with that code
+// (user/accounthandler.js handleSendInvite). When a new account is created with that code
 // (CU_CREATE_USER, or SAVE ACCOUNT on a guest account -- CU_UPGRADE_GUEST),
 // the inviter is credited INVITE_REWARD_GEMS gems.
 //

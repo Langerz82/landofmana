@@ -21,7 +21,7 @@
 // connected gameserver had sent it, even though it's coming from the
 // command line. Two halves:
 //
-//   1. Every packet-rejection site (user.js, worldhandler.js, ws/wsbase.js)
+//   1. Every packet-rejection site (user/user.js, worldhandler.js, ws/wsbase.js)
 //      writes a full entry to reject.log via rejectlog.js's
 //      logRejectedPacket() -- the reason it was rejected, plus the packet
 //      itself as a ready `replay <packet>` line: copy that whole line,

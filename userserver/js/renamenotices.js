@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // E-mails for accounts renamed by the startup name cleanup
-// (database/redis/migration.js sanitizeNames). Every account whose username
+// (database/redis/migrations/names.js sanitizeNames). Every account whose username
 // changed is queued there; this sends its owner the new username -- with the
 // same notices they'll see after their next login -- if the account has an
 // e-mail address. An account without one just leaves the queue: the notice

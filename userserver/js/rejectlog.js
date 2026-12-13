@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Dedicated reject.log: every rejected packet (a formatChecker.check()
-// failure in user.js/worldhandler.js, or a raw JSON-parse failure in
+// failure in user/user.js/worldhandler.js, or a raw JSON-parse failure in
 // ws/wsbase.js) gets one entry here with both the reason it was rejected
 // and the packet itself, written as a ready `replay <packet>` command --
 // copy the line, edit/fix the packet's JSON if that's what was wrong with
@@ -27,7 +27,7 @@
 //
 // Kept separate from console.log on purpose: console.log still gets a
 // short one-line breadcrumb per rejection (see the call sites in
-// user.js/worldhandler.js/ws/wsbase.js), not the full packet, so the
+// user/user.js/worldhandler.js/ws/wsbase.js), not the full packet, so the
 // day-to-day log doesn't get cluttered with large packet dumps, while
 // every reject is still fully captured here for later triage.
 import fs from 'fs';

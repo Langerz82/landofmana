@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Message shapes for the userserver's inbound traffic, checked before any
-// handler runs (rejectlog.js's checkWithReason(), called by user.js and
+// handler runs (rejectlog.js's checkWithReason(), called by user/user.js and
 // worldhandler.js):
 //   - CU_* (game client -> userserver): described here.
 //   - WU_* (gameserver -> userserver): described once, for both servers, in
@@ -43,7 +43,7 @@ const userHashLenMin = 120;
 const userHashLenMax = 120;
 // Optional e-mail on CU_CREATE_USER. Only the length is checked here (so an
 // old client that sends no e-mail, or a blank one, still passes); the actual
-// address format is checked in user.js's handleCreateUser, which answers
+// address format is checked in user/accounthandler.js's handleCreateUser, which answers
 // with an 'invalidemail' UC_ERROR instead of closing the connection.
 // 254 = the longest address RFC 5321 allows.
 const userEmailLenMax = 254;
@@ -66,28 +66,28 @@ class FormatChecker {
             stringField(0, inviteCodeLenMax).optional()
         ]);
         // [new password hash] -- same AES-wrapped form as CU_LOGIN_USER's.
-        // Only accepted once logged in (user.js handleChangePassword).
+        // Only accepted once logged in (user/accounthandler.js handleChangePassword).
         this.formats[Types.UserMessages.CU_CHANGE_PASSWORD] = tupleField([
             stringField(userHashLenMin, userHashLenMax)
         ]);
-        // [username, email] -- the e-mail's format is checked in user.js
+        // [username, email] -- the e-mail's format is checked in user/user.js
         // handleForgotPassword ('invalidemail'), only its length here.
         this.formats[Types.UserMessages.CU_FORGOT_PASSWORD] = tupleField([
             stringField(usernameLenMin, usernameLenMax),
             stringField(0, userEmailLenMax)
         ]);
-        // [email] -- '' clears it; the format is checked in user.js handleUpdateEmail.
+        // [email] -- '' clears it; the format is checked in user/accounthandler.js handleUpdateEmail.
         this.formats[Types.UserMessages.CU_UPDATE_EMAIL] = tupleField([
             stringField(0, userEmailLenMax)
         ]);
         // [guest username, hash] -- the name's "guest" + 8 characters shape is
-        // checked in user.js handleCreateGuest.
+        // checked in user/accounthandler.js handleCreateGuest.
         this.formats[Types.UserMessages.CU_CREATE_GUEST] = tupleField([
             stringField(usernameLenMin, usernameLenMax),
             stringField(userHashLenMin, userHashLenMax)
         ]);
         // [new username, new password hash, e-mail ('' = none)] -- same fields as
-        // CU_CREATE_USER. Only accepted once logged in (user.js handleUpgradeGuest).
+        // CU_CREATE_USER. Only accepted once logged in (user/accounthandler.js handleUpgradeGuest).
         this.formats[Types.UserMessages.CU_UPGRADE_GUEST] = tupleField([
             stringField(usernameLenMin, usernameLenMax),
             stringField(userHashLenMin, userHashLenMax),
@@ -95,21 +95,21 @@ class FormatChecker {
             // Optional invite code ('' = none) -- the code the guest arrived with.
             stringField(0, inviteCodeLenMax).optional()
         ]);
-        // [username, remember-me token] -- 64 hex chars (user.js handleLoginToken).
+        // [username, remember-me token] -- 64 hex chars (user/loginhandler.js handleLoginToken).
         this.formats[Types.UserMessages.CU_LOGIN_TOKEN] = tupleField([
             stringField(usernameLenMin, usernameLenMax),
             stringField(64, 64)
         ]);
         this.formats[Types.UserMessages.CU_MAKE_LOGIN_TOKEN] = tupleField([]);
         // [friend's e-mail] ('' = just make an invite link). Only accepted once
-        // logged in (user.js handleSendInvite), which checks the e-mail's format.
+        // logged in (user/accounthandler.js handleSendInvite), which checks the e-mail's format.
         this.formats[Types.UserMessages.CU_SEND_INVITE] = tupleField([
             stringField(0, userEmailLenMax)
         ]);
         // [username, hash, legacyHashes?] -- legacyHashes: the same password
         // hashed with the account's old name(s), sent only after the server
         // answered 'legacyname' (an account renamed by the name cleanup, see
-        // user.js checkUser).
+        // user/loginhandler.js checkUser).
         this.formats[Types.UserMessages.CU_LOGIN_USER] = tupleField([
             stringField(usernameLenMin, usernameLenMax),
             stringField(userHashLenMin, userHashLenMax),
@@ -125,7 +125,7 @@ class FormatChecker {
         ]);
         // FIX (pre-existing, kept): CU_REMOVE_USER had no entry here at all.
         // check()'s final `else` branch rejects and closes the connection for
-        // any message type not present in `this.formats`, and user.js's
+        // any message type not present in `this.formats`, and user/user.js's
         // listener runs check() on every inbound message before dispatch -- so
         // every CU_REMOVE_USER packet failed validation and account deletion
         // never worked. Client sends [CU_REMOVE_USER, username, hash] (see

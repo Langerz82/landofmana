@@ -43,6 +43,7 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 import Scheduler from './scheduler.js';
 import { initClientData } from './clientdata.js';
+import { runCommand } from './console/commands.js';
 
 // NOTE: ES modules have no `__dirname`/`__filename` (those are CommonJS-only
 // module wrapper variables). This is the standard replacement, needed so
@@ -366,7 +367,13 @@ function main(config) {
         if (!IS_EXITING && readline) {
             readline.question('Command:', function (line) {
                 //console.info("line: " + line);
-                getInput(line);
+                runCommand(line, {
+                    get world() {
+                        return world;
+                    },
+                    closeServer: () => main.closeServer(),
+                    saveServer: () => main.saveServer()
+                });
 
                 //Utils.utilSleep(100);
                 setTimeout(cmdPrompt, 100);
@@ -383,135 +390,6 @@ function main(config) {
     for (var w of worlds)
       worlds.update();
   });*/
-}
-
-function modgems(args) {
-    const playerName = args[0];
-    // FIX: unparsed, so `modgems bob abc` set that player's gems to NaN.
-    const gems = parseInt(args[1], 10);
-    if (isNaN(gems)) return;
-
-    const player = world.getPlayerByName(playerName);
-    // FIX: modifyGems() is defined on PlayerItems (player.items), not on
-    // player.user (which just holds account data like .gems/.looks) -- this
-    // threw "not a function" whenever an admin ran the modgems console command.
-    if (player && player.items) player.items.modifyGems(gems);
-}
-
-function modgold(args) {
-    const playerName = args[0];
-    // FIX: this was passed straight through as the raw console-input
-    // string. PlayerItems.modifyGold() checks `this.gold[type]+gold < 0`
-    // BEFORE parseInt-ing `gold` (it only parses right before applying the
-    // change), so a string argument here triggered JS string concatenation
-    // in that guard (e.g. 100 + "-50" -> "100-50", a non-numeric string
-    // that always fails `< 0`) -- silently defeating the check meant to
-    // stop this admin command from driving a player's gold negative.
-    // Parsing here, like every other caller of modifyGold already does,
-    // keeps the guard working as a real numeric comparison.
-    const gold = parseInt(args[1], 10);
-    // FIX: a non-numeric args[1] (bad console input) parses to NaN, and
-    // `NaN < 0` is false, so the same negative-balance guard above would
-    // let it straight through and corrupt this.gold[type] to NaN. Reject
-    // it here rather than trusting the guard to catch it.
-    if (isNaN(gold)) return;
-
-    const player = world.getPlayerByName(playerName);
-    // FIX: modifyGold() is defined on PlayerItems (player.items), not on
-    // Player itself -- this threw "not a function" whenever an admin ran
-    // the modgold console command.
-    if (player && player.items) player.items.modifyGold(gold);
-}
-
-function banplayer(args) {
-    const playerName = args[0];
-    const duration = parseInt(args[1], 10);
-    if (!duration) {
-        console.info('banplayer - provide how many days banned.');
-        return;
-    }
-    world.ban.banplayer(playerName, duration);
-}
-
-function banuser(args) {
-    const username = args[0];
-    const duration = parseInt(args[1], 10);
-    if (!duration) {
-        console.info('banuser - provide how many days banned.');
-        return;
-    }
-    world.ban.banuser(username, duration);
-}
-
-function notify(args) {
-    world.notifyWorld(args.join(' '));
-}
-
-function getInput(cmd) {
-    const args = cmd.split(' ');
-    const cmdarg = args[0];
-    args.shift();
-    console.info('cmd: ' + cmd);
-
-    switch (cmdarg) {
-        case 'notify':
-        case 'say':
-        case 'announce':
-            notify(args);
-            break;
-        case 'banplayer':
-            banplayer(args);
-            break;
-        case 'banuser':
-            banuser(args);
-            break;
-        case 'modgems':
-            modgems(args);
-            break;
-        case 'modgold':
-            modgold(args);
-            break;
-        case 'exit':
-        case 'quit':
-        case 'q':
-        case 'x':
-            main.closeServer();
-            break;
-        case 's':
-        case 'save':
-            main.saveServer();
-            break;
-        case 'forcequit':
-            main.closeServer();
-            break;
-        case 'reloadauction':
-            reloadAuction();
-            break;
-        default:
-            console.info('Unknown command.');
-    }
-}
-
-// FIX: same undefined `worlds` (plural) issue as onRequestStatus above --
-// this server only ever has the single module-scoped `world`. Beyond that,
-// world.auction.load() was called with no argument at all -- auction data
-// only ever arrives asynchronously as a push from the userserver (see
-// user/userhandler.js#handleLoadPlayerAuctions), there's no message this
-// server can send to request a fresh copy on demand. That undefined `data`
-// made it into Auction.load()'s `for (const rec of data)` loop and threw
-// "data is not iterable", caught only by the top-level uncaughtException
-// handler -- so the command silently did nothing useful (and spammed the
-// error log) instead of reloading anything. auction.js's load() now guards
-// against non-array input and no-ops safely, but there's still nothing
-// meaningful for this command to do until a request/response message to
-// the userserver exists, so it just logs that explicitly instead of
-// pretending to succeed.
-function reloadAuction() {
-    console.info(
-        'reloadauction: no on-demand auction data source from the ' +
-            'userserver exists -- auction data is only refreshed via ' +
-            'UW_LOAD_PLAYER_AUCTIONS pushes. No-op.'
-    );
 }
 
 function getWorldDistribution(worlds) {

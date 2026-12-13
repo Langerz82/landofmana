@@ -16,7 +16,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Outgoing e-mail (currently only the forgot-password window's temporary
-// password -- user.js handleForgotPassword), sent over SMTP with nodemailer.
+// password -- user/accounthandler.js handleForgotPassword), sent over SMTP with nodemailer.
 //
 // Configured in config.json:
 //   smtp_host      SMTP server, e.g. "smtp.example.com" -- blank turns e-mail off

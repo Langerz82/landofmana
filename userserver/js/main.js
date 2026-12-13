@@ -24,22 +24,20 @@ import { teeConsoleToFile } from '../shared/server/logging.js';
 import {
     setMainConfig,
     DBH,
-    DBLogic,
     setDatabase,
     worldHandlers,
     removeWorldHandler,
     users
 } from './context.js';
-import bcrypt from 'bcrypt';
 import Metrics from './metrics.js';
 import ProductionConfig from '../shared/server/productionconfig.js';
-import User from './user.js';
+import User from './user/user.js';
 import WorldHandler from './worldhandler.js';
 import Leaderboard from './leaderboard.js';
 import { sendRenameEmails } from './renamenotices.js';
 //import Utils from './utils.js';
 import DatabaseLogic from './database/databaselogic.js';
-import { replayPacket } from './replay.js';
+import { runCommand } from './console/commands.js';
 
 // Add these:
 // REFACTOR: ws.js was split into ws/ (wsbase.js/socketioconnection.js/
@@ -198,7 +196,7 @@ async function main(config) {
     Leaderboard.start();
 
     // E-mail the new username to accounts renamed by the startup name
-    // cleanup (database/redis/migration.js sanitizeNames).
+    // cleanup (database/redis/migrations/names.js sanitizeNames).
     sendRenameEmails();
 
     //const selector = DatabaseSelector(config);
@@ -241,7 +239,7 @@ async function main(config) {
         // there's nothing this connection could ever do, so reject it
         // immediately with a dedicated UC_ERROR code instead of the normal
         // handshake, matching the existing send-error-then-close pattern
-        // used for e.g. bans (see User.checkUser in user.js).
+        // used for e.g. bans (see User.checkUser in user/loginhandler.js).
         const hasActiveWorld = worldHandlers.some((wh) => wh.world);
         if (!hasActiveWorld) {
             console.warn(
@@ -429,385 +427,6 @@ async function main(config) {
     cmdPrompt();
 }
 
-function changePassword(args) {
-    // const world = worlds[0]; // `worlds` appears unused / undefined in provided code
-    const username = args[0];
-    const password = args[1];
-
-    // FIX: this originally computed sha1(username + password) and saved only
-    // `hash` -- a completely different formula than what checkUser() (user.js)
-    // verifies logins against, permanently locking out any account this ran
-    // against. That was first fixed by matching checkUser()'s legacy
-    // sha1(password + salt) formula; now that accounts are hashed with bcrypt
-    // (see BCRYPT_SALT_ROUNDS in user.js), this admin reset does the same, so
-    // a reset account ends up in the same, stronger format as a freshly
-    // created or already-upgraded one instead of dropping back to the legacy
-    // scheme. bcrypt embeds its own salt, so the separate `salt` field is left
-    // blank here too, same as user.js's handleCreateUser.
-    bcrypt.hash(password, 10, (err, hash) => {
-        if (err) {
-            console.error(
-                'changePassword - bcrypt.hash failed: ' + err.message
-            );
-            return;
-        }
-        DBLogic.savePassword(username, hash, '');
-        DBLogic.revokeLoginTokens(username);
-    });
-}
-
-// One-time, admin-triggered console command -- run this manually if/when
-// there turn out to be accounts left over from before "looks_b64" existed,
-// still holding a plain u:<username> "looks" field (a format nothing in
-// this codebase understands any more) and/or a "looks2" field that somehow
-// didn't get picked up by the automatic migrateLooksToBase64() startup
-// migration. See migration.js's resetLegacyLooksToDefault() for the full
-// rationale: rather than try to decode either legacy field, it just seeds
-// affected accounts with the same beginner-default appearance a brand-new
-// account gets and deletes both stale fields wherever it finds them,
-// landing every account it touches on "looks_b64" like everyone else. Safe
-// to run more than once (an account with neither legacy field left is
-// skipped), but there's no reason to -- it's expected to only ever need
-// running once, hence no automatic wiring into migrationReady (redis.js)
-// the way the real "looks2" -> "looks_b64" migration has.
-function fixLegacyLooks() {
-    if (!DBH) {
-        console.error('fixlegacylooks: database not ready yet.');
-        return;
-    }
-    console.info('fixlegacylooks: starting...');
-    DBH.resetLegacyLooksToDefault((err) => {
-        if (err) {
-            console.error(
-                'fixlegacylooks: finished with errors -- see log above.'
-            );
-            return;
-        }
-        console.info('fixlegacylooks: done -- see log above for how many accounts were reset.');
-    });
-}
-
-// One-off, admin-triggered console command -- unconditionally clears every
-// player's in-progress quest list ('newquests'/'newquests2'), every single
-// time it's run. Unlike fixLegacyLooks() above (which repairs stragglers
-// left over from one specific historical migration and is safe to leave
-// running repeatedly since it's a no-op once an account is clean), this has
-// no "already handled" flag and no notion of stale-vs-current data -- it
-// wipes whatever's currently saved, full stop. Run it deliberately, e.g.
-// right after a quest-content change that would otherwise leave players
-// stuck holding quest progress that no longer lines up with the new
-// quest/NPC data. See migration.js's wipeAllNewQuests() for the full
-// rationale.
-function wipeNewQuests() {
-    if (!DBH) {
-        console.error('wipenewquests: database not ready yet.');
-        return;
-    }
-    console.info('wipenewquests: starting...');
-    DBH.wipeAllNewQuests((err) => {
-        if (err) {
-            console.error(
-                'wipenewquests: finished with errors -- see log above.'
-            );
-            return;
-        }
-        console.info(
-            'wipenewquests: done -- see log above for how many players were wiped.'
-        );
-    });
-}
-
-// ADMIN: `wipequests [force]` -- clears every player's in-progress AND
-// completed quests (migration.js's wipeAllQuests()), so everyone starts every
-// quest again, e.g. after the quest ids changed. Refuses while anyone is
-// logged in: an online player's quests live in the gameserver's memory, and
-// its next save would write them straight back. `wipequests force` runs it
-// anyway (those players keep their quests).
-function wipeQuests(args) {
-    if (!DBH) {
-        console.error('wipequests: database not ready yet.');
-        return;
-    }
-    const online = worldHandlers.reduce(
-        (n, wh) => n + (wh.loggedInUsers ? wh.loggedInUsers.size : 0),
-        0
-    );
-    if (online > 0 && args[0] !== 'force') {
-        console.info(
-            'wipequests: ' +
-                online +
-                ' player(s) are logged in -- their quests would be saved back when they log out. ' +
-                'Run it with no one online, or use "wipequests force" to wipe everyone else anyway.'
-        );
-        return;
-    }
-    console.info('wipequests: starting...');
-    DBH.wipeAllQuests((err) => {
-        if (err) {
-            console.error('wipequests: finished with errors -- see log above.');
-            return;
-        }
-        console.info(
-            'wipequests: done -- see log above for how many players were wiped.'
-        );
-    });
-}
-
-// ADMIN: `setadmin <username> [1|0]` -- grants (default) or revokes the
-// account-level admin flag stored on u:<username> in Redis (see redis.js's
-// setUserAdmin()/loadPlayerUserInfo()). The gameserver reads it when a
-// character loads, so the change takes effect on that account's next
-// login (log out and back in if they're currently online).
-function setAdmin(args) {
-    const username = (args[0] || '').trim().toLowerCase();
-    if (!username) {
-        console.info('usage: setadmin <username> [1|0]');
-        return;
-    }
-    if (!DBLogic) {
-        console.error('setadmin: database not ready yet.');
-        return;
-    }
-    const flag = args[1] === undefined ? true : args[1] !== '0';
-    DBLogic.setUserAdmin(username, flag, (name, ok, err) => {
-        if (ok) {
-            console.info(
-                'setadmin: ' +
-                    name +
-                    (flag ? ' is now an admin' : ' is no longer an admin') +
-                    ' (takes effect on next login).'
-            );
-        } else {
-            console.error(
-                'setadmin: failed for ' +
-                    name +
-                    (err ? ': ' + err.message : ' -- no such account.')
-            );
-        }
-    });
-}
-
-// ADMIN: `xplevels [dry|run|undo|clearbackup] [force|confirm]` -- run after
-// changing the XP-per-level table in shared/js/gametypes.js. Resets every
-// character's stat points to the default layout for their new level (free
-// points to re-spend from level 10) and unequips gear they no longer have the level for
-// (into inventory, else bank). See database/redis/xplevelmigration.js.
-//   xplevels / xplevels dry   -- show what would change, write nothing
-//   xplevels run [force]      -- apply (backs up originals first)
-//   xplevels undo confirm     -- restore the backup (only right after a run)
-//   xplevels clearbackup      -- delete the backup once you're happy
-// run/undo refuse while anyone is online; "force" runs anyway and skips
-// the accounts that are online.
-//   xplevels startup [on|off] -- show, arm or disarm the once-at-startup run
-//                                (Redis key migrations:xplevels_on_startup)
-let xpLevelsBusy = false;
-function xpLevels(args) {
-    if (!DBH) {
-        console.error('xplevels: database not ready yet.');
-        return;
-    }
-    const sub = (args[0] || 'dry').toLowerCase();
-    const opt = (args[1] || '').toLowerCase();
-    const isOnline = (username) =>
-        worldHandlers.some(
-            (wh) => wh.loggedInUsers && wh.loggedInUsers.has(username)
-        );
-    const onlineCount = worldHandlers.reduce(
-        (n, wh) => n + (wh.loggedInUsers ? wh.loggedInUsers.size : 0),
-        0
-    );
-    const done = () => {
-        xpLevelsBusy = false;
-    };
-
-    if (xpLevelsBusy) {
-        console.info('xplevels: already running, wait for it to finish.');
-        return;
-    }
-
-    switch (sub) {
-        case 'dry':
-            xpLevelsBusy = true;
-            DBH.migrateXpLevels('dry', isOnline, done);
-            break;
-        case 'run':
-            if (onlineCount > 0 && opt !== 'force') {
-                console.info(
-                    'xplevels: ' + onlineCount +
-                        ' player(s) are logged in -- their stats would be saved back over the fix. ' +
-                        'Run it with no one online, or "xplevels run force" to skip those accounts.'
-                );
-                return;
-            }
-            xpLevelsBusy = true;
-            DBH.migrateXpLevels('run', isOnline, done);
-            break;
-        case 'undo':
-            if (opt !== 'confirm' && opt !== 'force') {
-                console.info(
-                    'xplevels: undo puts back the stats, equipment, inventory and bank saved before the last run. ' +
-                        'Anything a player gained in those since then is lost. Type "xplevels undo confirm" to go ahead.'
-                );
-                return;
-            }
-            if (onlineCount > 0 && opt !== 'force') {
-                console.info(
-                    'xplevels: ' + onlineCount +
-                        ' player(s) are logged in. Run undo with no one online, or "xplevels undo force" to skip them.'
-                );
-                return;
-            }
-            xpLevelsBusy = true;
-            DBH.undoXpLevels(isOnline, done);
-            break;
-        case 'clearbackup':
-            DBH.clearXpLevelsBackup();
-            break;
-        case 'startup': {
-            const key = 'migrations:xplevels_on_startup';
-            if (opt === 'on' || opt === 'off') {
-                DBH.setXpLevelsStartup(opt === 'on', (err) => {
-                    if (err) console.error('xplevels: could not set ' + key + ': ' + err.message);
-                    else console.info('xplevels: ' + key + ' = ' + (opt === 'on' ? 'true -- runs once at the next start.' : 'false -- will not run at startup.'));
-                });
-            } else {
-                DBH.getXpLevelsStartup((err, v) => {
-                    if (err) console.error('xplevels: could not read ' + key + ': ' + err.message);
-                    else console.info('xplevels: ' + key + ' = ' + (v === null ? 'not set (runs at the next start)' : v === 'false' ? 'false (will not run at startup)' : v + ' (runs at the next start)'));
-                });
-            }
-            break;
-        }
-        default:
-            console.info('usage: xplevels [dry|run [force]|undo confirm|clearbackup|startup [on|off]]');
-    }
-}
-
-// Readable storage format (database/redis/formatmigration.js). The forward
-// conversion runs on its own at startup; this is for checking it and for
-// rolling back to a build from before it.
-let storageFormatBusy = false;
-function storageFormat(args) {
-    if (!DBH) {
-        console.error('storageformat: database not ready yet.');
-        return;
-    }
-    if (storageFormatBusy) {
-        console.info('storageformat: already running, wait for it to finish.');
-        return;
-    }
-    const sub = (args[0] || 'status').toLowerCase();
-    const opt = (args[1] || '').toLowerCase();
-    const onlineCount = worldHandlers.reduce(
-        (n, wh) => n + (wh.loggedInUsers ? wh.loggedInUsers.size : 0),
-        0
-    );
-    const done = () => {
-        storageFormatBusy = false;
-    };
-
-    switch (sub) {
-        case 'status':
-            storageFormatBusy = true;
-            DBH.storageFormatStatus(done);
-            break;
-        case 'run':
-            storageFormatBusy = true;
-            DBH.migrateToReadableFormat(done);
-            break;
-        case 'down':
-            if (opt !== 'confirm') {
-                console.info(
-                    'storageformat: "down" converts all saved data back to the old format, ' +
-                        'for going back to a build from before the readable format. ' +
-                        'Stop this server straight after -- it saves in the readable format again. ' +
-                        'Type "storageformat down confirm" to go ahead.'
-                );
-                return;
-            }
-            if (onlineCount > 0) {
-                console.info(
-                    'storageformat: ' + onlineCount +
-                        ' player(s) are logged in -- their next save would be in the readable format again. ' +
-                        'Run it with no one online.'
-                );
-                return;
-            }
-            storageFormatBusy = true;
-            DBH.migrateToLegacyFormat(done);
-            break;
-        default:
-            console.info('usage: storageformat [status|run|down confirm]');
-    }
-}
-
-function getInput(cmd) {
-    const args = cmd.split(' ');
-    const cmdarg = args[0];
-    args.shift();
-
-    console.info('cmd: ' + cmd);
-
-    switch (cmdarg) {
-        case 'setpass':
-            changePassword(args);
-            break;
-        case 'setadmin':
-            setAdmin(args);
-            break;
-        case 'fixlegacylooks':
-            fixLegacyLooks();
-            break;
-        case 'wipenewquests':
-            wipeNewQuests();
-            break;
-        case 'wipequests':
-            wipeQuests(args);
-            break;
-        case 'xplevels':
-            xpLevels(args);
-            break;
-        case 'storageformat':
-            storageFormat(args);
-            break;
-        case 'replay': {
-            // reject.log has a ready `replay <packet>` line for every
-            // rejected packet (see rejectlog.js) -- copy that whole line,
-            // edit/fix the packet's JSON if that's what was wrong with it,
-            // and paste it right here. It runs exactly as if a connected
-            // gameserver had sent it, even though it's coming from this
-            // command line. formatChecker.check() still applies -- this
-            // doesn't skip validation, only the "is a gameserver actually
-            // connected" gate. See replay.js.
-            const m = cmd.match(/^replay\s+([\s\S]+)$/);
-            if (!m) {
-                console.info('usage: replay <packet text -- see reject.log for ready-to-paste lines>');
-            } else {
-                replayPacket(m[1]);
-            }
-            break;
-        }
-        case 'exit':
-        case 'quit':
-        case 'q':
-        case 'x':
-            closeServer();
-            break;
-        // FIX: 's'/'save' used to fall through to closeServer() above, so
-        // typing "save" shut the whole server down.
-        case 's':
-        case 'save':
-            saveServer();
-            break;
-        case 'forcequit':
-            closeServer();
-            process.exit(1);
-            break;
-        default:
-            console.info('Unknown command.');
-    }
-}
-
 // FIX: checkSaved() waited forever for every world to report fully saved --
 // a single failed Redis write (whose callback never fires) or a player load
 // that never completed kept the counters from ever finishing, and shutdown
@@ -899,7 +518,7 @@ if (process.argv[2]) {
 // Helper (if needed)
 const cmdPrompt = () => {
     readline.question('Command: ', (line) => {
-        getInput(line);
+        runCommand(line, { closeServer, saveServer });
         setTimeout(cmdPrompt, 100);
     });
 };
