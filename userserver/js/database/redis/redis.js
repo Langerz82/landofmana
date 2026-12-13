@@ -24,25 +24,21 @@
 // comment below); this file's own job is now just plain Redis reads/writes.
 import redis from 'redis';
 
-// REFACTOR: the bulk key-housekeeping scripts (replaceSkills,
-// removeOldValues, insertMissingPlayerKeys, createPlayerKeys) and the
-// startup data migrations (purgeStaleNewQuests, migrateGoldFields,
-// migrateGold1ToUser, renameGold1ToBankGold, migrateBankToUser,
-// migrateLooksToBase64) that used to live as methods on DatabaseHandler
-// below have moved out to migration.js --
-// see that file's header comment for the full rationale. `migrationMethods`
-// is mixed onto DatabaseHandler.prototype (Object.assign, right after the
-// class below) so every call site here that already does
-// `this.migrateGoldFields(...)` etc. keeps working unchanged.
-import { initMigrations, migrationMethods, RENAME_EMAIL_QUEUE } from './migration.js';
+// Data migrations (startup and console) live in migrations/ -- see
+// migrations/index.js. Their methods are mixed onto DatabaseHandler.prototype
+// (bottom of this file) and startMigrations() runs the startup ones.
 import {
+    initMigrations,
     initXpLevelMigration,
-    xpLevelMigrationMethods
-} from './xplevelmigration.js';
+    initFormatMigration,
+    migrationMethods,
+    startMigrations,
+    RENAME_EMAIL_QUEUE
+} from './migrations/index.js';
 // JSON storage format: the game data handed in and out of this file is
 // plain objects/arrays (the same JSON the gameserver sends), stored with
 // JSON.stringify(). Reads also accept data saved in the old comma-joined
-// formats (storageformat.js), and formatmigration.js converts existing data.
+// formats (storageformat.js), and migrations/readableformat.js converts existing data.
 import {
     PLAYER_FIELD_CODECS,
     shortcutsCodec,
@@ -66,10 +62,6 @@ import {
 // p:<name> field -> object, and back.
 const readPlayerField = (field, raw) => PLAYER_FIELD_CODECS[field].read(raw);
 const writePlayerField = (field, value) => PLAYER_FIELD_CODECS[field].write(value);
-import {
-    initFormatMigration,
-    formatMigrationMethods
-} from './formatmigration.js';
 
 let client;
 
@@ -80,11 +72,11 @@ let client;
 // than reaching into format.js's validation layer (which is a different
 // concern -- payload shape/range checking -- from this file's plain Redis
 // reads/writes). Used below by modifyGold()/addPlayerGoldOffline(), and
-// handed into migration.js's initMigrations() (see the constructor) for
+// handed into migrations/deps.js's initMigrations() (see the constructor) for
 // migrateGold1ToUser() to clamp combined per-account totals to the same cap.
 //
 // Note: bankSlots, the equivalent cap for bank items, used to be duplicated
-// here too -- it moved to migration.js along with migrateBankToUser(), its
+// here too -- it moved to migrations/bank.js along with migrateBankToUser(), its
 // only remaining caller.
 const playerGoldMax = 999999999;
 
@@ -189,7 +181,7 @@ const scanKeys = function (pattern, callback) {
 // migrateLooksToBase64) as methods here too, on the reasoning that -- like
 // the atomic operations above --
 // they only ever touch raw Redis keys, never `user`/`users`/`worldHandlers`
-// or any other app-level object. They've since moved out to migration.js
+// or any other app-level object. They've since moved out to migrations/
 // (mixed onto DatabaseHandler.prototype at the bottom of this file) since,
 // unlike the atomic operations, none of them need to run as a single
 // Redis-side operation -- they're just a different *kind* of data-layer
@@ -202,7 +194,7 @@ const BANS_KEY = 'us:userbans';
 
 // [{ username, banTime }, ...] -> [username, banTime, ...] for HSET,
 // dropping malformed or already-expired records. Also takes the old
-// "username,banTime" strings (migration.js migrateLegacyBans()).
+// "username,banTime" strings (migrations/bans.js migrateLegacyBans()).
 const parseBanRecords = function (records) {
     const now = Date.now();
     const args = [];
@@ -243,7 +235,7 @@ class DatabaseHandler {
         client.scanKeys = scanKeys;
         this.ready = true;
 
-        // Hands migration.js the shared `client` (with hgetarray/scanKeys
+        // Hands the migrations (migrations/deps.js) the shared `client` (with hgetarray/scanKeys
         // already attached above) and playerGoldMax, so
         // replaceSkills()/removeOldValues()/purgeStaleNewQuests()/
         // insertMissingPlayerKeys()/createPlayerKeys()/migrateGoldFields()/
@@ -254,234 +246,16 @@ class DatabaseHandler {
             playerGoldMax,
             bans: { BANS_KEY, parseBanRecords }
         });
-        // The manual "xplevels" console command (main.js) -- see
-        // xplevelmigration.js.
+        // The "xplevels" and "storageformat" console commands -- see
+        // migrations/xplevels.js and migrations/readableformat.js.
         initXpLevelMigration({ client });
         initFormatMigration({ client });
 
-        // Renames s:auction-*/l:looks-* to gs:auction-*/gs:looks-* (see
-        // migrateKeyPrefixes(), migration.js). removeOldValues() deletes
-        // every s:auction-*/l:looks-* key, so it's chained to run only once
-        // the rename has finished -- otherwise it could wipe auction/looks
-        // data before it was moved.
-        const keyPrefixMigration = new Promise((resolve, reject) => {
-            this.migrateKeyPrefixes((err) => {
-                if (err) {
-                    reject(err);
-                } else {
-                    resolve();
-                }
-            });
-        });
-
-        if (config.remove_old_values === 1) {
-            keyPrefixMigration.then(
-                () => {
-                    this.removeOldValues();
-                    // FIX: this ran unconditionally on every server start (unlike
-                    // removeOldValues() above, which is opt-in via config). Gated
-                    // behind the same remove_old_values flag as its sibling
-                    // maintenance/migration task above, since that's the existing
-                    // "opt-in startup migration" pattern in this file.
-                    this.insertMissingPlayerKeys();
-                },
-                () => {
-                    console.error(
-                        'remove_old_values skipped: key prefix migration failed.'
-                    );
-                }
-            );
-        }
-
-        //this.replaceSkills();
-
-        // Startup migrations -- unlike removeOldValues()/insertMissingPlayerKeys()
-        // above, none of these are gated behind a config flag. Those are
-        // opt-in housekeeping; these guarantee player data is on the current
-        // storage scheme before anything can touch it, so they always run,
-        // every startup. Constructing a DatabaseHandler is now the single place
-        // that kicks them all off -- no call site elsewhere can forget to run
-        // them.
-        //
-        // A constructor can't be awaited, so the in-progress migrations are
-        // handed back as a single Promise instead of a constructor callback:
-        // main.js does `await global.DBH.migrationReady` right after
-        // `new DatabaseHandlerClass(config)` and doesn't proceed to accept
-        // connections until it resolves (rejects straight through if either
-        // migrateGoldFields()/migrateBankToUser() reports an error).
-        //
-        // REFACTOR: this used to also chain a migrateOfflineGold() step after
-        // migrateGoldFields(), sweeping any "goldoffline" balance into the
-        // shared account-level gold_1 in one startup pass. Removed: offline
-        // gold's real destination is a player's own gold_0, not the shared
-        // gold_1, and that fold now happens per-player at *load* time instead
-        // (see loadPlayerInfo()'s FIX comment) -- which handles every account
-        // eventually, migrated or not, online-only or not, without needing a
-        // separate startup sweep or an account/gold_1-shaped migration at all.
-        const goldMigration = new Promise((resolve, reject) => {
-            this.migrateGoldFields((err) => {
-                if (err) {
-                    reject(err);
-                } else {
-                    resolve();
-                }
-            });
-        });
-        const bankMigration = new Promise((resolve, reject) => {
-            this.migrateBankToUser((err) => {
-                if (err) {
-                    reject(err);
-                } else {
-                    resolve();
-                }
-            });
-        });
-        // Inventory shrank from 50 to 30 slots -- re-slots any item past the
-        // new end into a free inventory slot, else into the bank (see
-        // migrateInventorySize(), migration.js). Chained after the bank
-        // migration since it writes into whichever bank (shared account-level
-        // or legacy per-character) migrateBankToUser() left each account on.
-        const inventoryMigration = bankMigration.then(
-            () =>
-                new Promise((resolve, reject) => {
-                    this.migrateInventorySize((err) => {
-                        if (err) {
-                            reject(err);
-                        } else {
-                            resolve();
-                        }
-                    });
-                })
-        );
-        // See purgeStaleNewQuests() (migration.js): unlike the two migrations
-        // above (which are always safe to re-run and re-check their own
-        // per-player "already done" signal), this one is a run-once-ever
-        // flag-gated purge of the pre-npcQuestId-format-change 'newquests'
-        // data.
-        const newQuestsPurge = new Promise((resolve, reject) => {
-            this.purgeStaleNewQuests((err) => {
-                if (err) {
-                    reject(err);
-                } else {
-                    resolve();
-                }
-            });
-        });
-        // Converts every account's appearance data from the old "looks2"
-        // field to the new "looks_b64" field (see migrateLooksToBase64()'s
-        // comment, migration.js, for the full rationale) -- independent of
-        // the gold/bank/newquests migrations above (different fields
-        // entirely), so it just runs alongside them rather than chained
-        // after any of them.
-        const looksMigration = new Promise((resolve, reject) => {
-            this.migrateLooksToBase64((err) => {
-                if (err) {
-                    reject(err);
-                } else {
-                    resolve();
-                }
-            });
-        });
-        // Run-once wipe of every player's quests for the 13-digit quest id
-        // change (wipeQuestsOnce(), migration.js) -- after the newquests
-        // purge above, since both clear quest fields.
-        const questIdWipe = newQuestsPurge.then(
-            () =>
-                new Promise((resolve, reject) => {
-                    this.wipeQuestsOnce((err) => {
-                        if (err) {
-                            reject(err);
-                        } else {
-                            resolve();
-                        }
-                    });
-                })
-        );
-        // Wipe of every player's quests -- in progress and completed -- at startup, for when quest
-        // ids change (they hold the map's base index and the NPC's entity id, gameserver questid.js).
-        // Armed by the Redis key below: missing or "true" -> wipe, then set it to "false" so it runs
-        // only once. Give the key a new name whenever quest ids change again, so every server wipes
-        // once more on its next start (the current name is for the map-group change: a split map's
-        // NPCs in one entity.json with ids 1, 2, 3, ..., quest ids from the map's base index).
-        // To wipe again at the next start: redis-cli SET migrations:wipe_quests_entityids true
-        // Runs after the run-once wipe above, and before any gameserver can connect
-        // (migrationReady), so no one is online to save old quests back. A failed wipe leaves the
-        // key as it was, so it is retried at the next start.
-        const WIPE_QUESTS_KEY = 'migrations:wipe_quests_entityids';
-        const startupQuestWipe = questIdWipe.then(
-            () =>
-                new Promise((resolve, reject) => {
-                    client.get(WIPE_QUESTS_KEY, (err, value) => {
-                        if (err) return reject(err);
-                        if (value === 'false') {
-                            console.info(WIPE_QUESTS_KEY + ' is false: quests kept.');
-                            return resolve();
-                        }
-                        console.info(WIPE_QUESTS_KEY + ' is ' + (value === null ? 'not set' : value) + ': wiping every player\'s quests (once).');
-                        this.wipeAllQuests((err2) => {
-                            if (err2) return reject(err2);
-                            client.set(WIPE_QUESTS_KEY, 'false', (err3) => (err3 ? reject(err3) : resolve()));
-                        });
-                    });
-                })
-        );
-        // Once-at-startup "xplevels run" (xpLevelsOnStartup(), migration.js)
-        // -- chained after the inventory migration since both write
-        // inventory/bank, and part of migrationReady so it finishes before
-        // any gameserver can connect.
-        const startupXpLevels = inventoryMigration.then(
-            () =>
-                new Promise((resolve, reject) => {
-                    this.xpLevelsOnStartup((err) => {
-                        if (err) {
-                            reject(err);
-                        } else {
-                            resolve();
-                        }
-                    });
-                })
-        );
-        // Poisoned usernames and player names (sanitizeNames(), migration.js) --
-        // after the key-prefix migration so it sees the current key names.
-        const playerNameCleanup = keyPrefixMigration.then(
-            () =>
-                new Promise((resolve, reject) => {
-                    this.sanitizeNames((err) => {
-                        if (err) {
-                            reject(err);
-                        } else {
-                            resolve();
-                        }
-                    });
-                })
-        );
-        // Converts every record to the readable storage format
-        // (formatmigration.js). Runs last, once every migration above has
-        // finished, so none of them is still working on a value while it is
-        // being converted -- they all read and write both formats anyway.
-        this.migrationReady = Promise.all([
-            goldMigration,
-            bankMigration,
-            inventoryMigration,
-            startupXpLevels,
-            newQuestsPurge,
-            questIdWipe,
-            startupQuestWipe,
-            looksMigration,
-            keyPrefixMigration,
-            playerNameCleanup
-        ]).then(
-            () =>
-                new Promise((resolve, reject) => {
-                    this.migrateToReadableFormat((err) => {
-                        if (err) {
-                            reject(err);
-                        } else {
-                            resolve();
-                        }
-                    });
-                })
-        );
+        // Every startup migration, in dependency order (migrations/index.js).
+        // A constructor can't be awaited, so they're handed back as one
+        // promise: main.js awaits migrationReady before accepting
+        // connections.
+        this.migrationReady = startMigrations(this, config);
     }
 
 
@@ -511,7 +285,7 @@ class DatabaseHandler {
     // registration/character-creation, is normally checking a name in
     // exactly the case it was originally stored under (SADD is
     // case-sensitive; both callers already normalize case before this is
-    // ever reached -- user.js lowercases usernames, and reservePlayerNameLock
+    // ever reached -- user/user.js lowercases usernames, and reservePlayerNameLock
     // above already keys its own lock off name.toLowerCase() for the same
     // reason). Only the genuine "name truly doesn't exist yet" path
     // (successful new registration/creation, the far less frequent case)
@@ -587,7 +361,7 @@ class DatabaseHandler {
     // the old comma-joined-32-bit-decimal-chunk format "looks2" held. Renamed
     // the field alongside the format change so an old-format value already
     // in Redis is never misread as new-format data (or vice versa) --
-    // migration.js's migrateLooksToBase64() converts every pre-existing
+    // migrations/looks.js's migrateLooksToBase64() converts every pre-existing
     // "looks2" value to "looks_b64" once, at startup, before any player can
     // reach this method.
     savePlayerUserInfo(username, playerName, data, callback) {
@@ -621,7 +395,7 @@ class DatabaseHandler {
     // REFACTOR: seeds directly under "bank_gold" -- not "gold_1" -- since a
     // brand-new account has no legacy data to migrate through; it can go
     // straight to the field's current name. See renameGold1ToBankGold()'s
-    // comment (migration.js) for the full rename rationale.
+    // comment (migrations/) for the full rename rationale.
     saveUserInfo(username, data, callback) {
         const uKey = 'u:' + username;
 
@@ -653,7 +427,7 @@ class DatabaseHandler {
             });
     }
 
-    // FIX: only ever saved `hash`, never `salt`. checkUser() (user.js) verifies
+    // FIX: only ever saved `hash`, never `salt`. checkUser() (user/loginhandler.js) verifies
     // logins as sha1(password + db_user.salt), using whatever salt is already
     // on the account -- so a hash computed with a brand-new salt (as main.js's
     // changePassword admin command now does, matching createUser()'s pattern
@@ -812,7 +586,7 @@ class DatabaseHandler {
     }
 
     // Accounts renamed by the name cleanup that still need their e-mail
-    // (migration.js RENAME_EMAIL_QUEUE; sent by renamenotices.js).
+    // (migrations/names.js RENAME_EMAIL_QUEUE; sent by renamenotices.js).
     loadRenameEmailQueue(callback) {
         client.smembers(RENAME_EMAIL_QUEUE, (err, names) => {
             callback(err ? [] : names || []);
@@ -1241,7 +1015,7 @@ class DatabaseHandler {
     }
 
     // Appends one line to the u:<username> "notices" JSON array (shown once at
-    // the next login -- user.js sendNotices). Done in Lua so it can't lose a
+    // the next login -- user/loginhandler.js sendNotices). Done in Lua so it can't lose a
     // notice added at the same moment by something else.
     addUserNotice(username, text) {
         const script =
@@ -1468,7 +1242,7 @@ class DatabaseHandler {
     // was never used here anyway), so this stays at 4 params to match.
     //
     // REFACTOR: bank moved to the account level (see loadUserBank()/
-    // saveUserBank() below and migrateBankToUser() in migration.js) -- this
+    // saveUserBank() below and migrateBankToUser() in migrations/bank.js) -- this
     // is now only used for inventory and equipment, both still genuinely
     // per-character.
     //
@@ -1521,11 +1295,11 @@ class DatabaseHandler {
     }
 
     // BANK -- account-level (u:<username> "bank" field) for accounts
-    // migrateBankToUser() (migration.js) was able to merge, not
+    // migrateBankToUser() (migrations/bank.js) was able to merge, not
     // per-character. A user can have up to maxPlayersPerUser (format.js)
     // characters, and bank is meant to be shared across all of them rather
     // than siloed per character the way inventory/equipment (loadItems()/
-    // saveItems() above) still are. See migrateBankToUser() (migration.js)
+    // saveItems() above) still are. See migrateBankToUser() (migrations/bank.js)
     // for the one-time migration that consolidates each account's existing
     // per-character bank contents into this shared field, and
     // worldhandler.js's createPlayerToWorld()/sendPlayerToWorld()/
@@ -1535,7 +1309,7 @@ class DatabaseHandler {
     // migrateBankToUser() refuses to merge (and leaves the "bank" field
     // unset) for an account whose characters' combined bank items don't fit
     // in one shared bank -- see the FIX comment on mergeAndWrite() there
-    // (migration.js).
+    // (migrations/).
     // loadUserBank()/saveUserBank() both need `playerName` (in addition to
     // `username`) so they can fall back to that one character's own
     // p:<playerName> "bank" field in that case -- the account keeps working
@@ -1888,7 +1662,7 @@ class DatabaseHandler {
     // gameserver never applied on any other. All bans now live in ONE HASH,
     // us:userbans -- field = username, value = ban end time (ms) -- shared by
     // every gameserver attached to this userserver. (Not the old 'b:bans'
-    // name: migration.js's removeOldValues() still deletes that key on
+    // name: migrations/cleanup.js's removeOldValues() still deletes that key on
     // startup.)
     //
     // saveBans() HSETs each ban into the hash rather than del'ing and
@@ -1945,13 +1719,11 @@ class DatabaseHandler {
 // insertMissingPlayerKeys/createPlayerKeys/migrateGoldFields/
 // migrateGold1ToUser/renameGold1ToBankGold/migrateBankToUser/
 // migrateLooksToBase64/resetLegacyLooksToDefault/wipeAllNewQuests
-// (migration.js) onto DatabaseHandler.prototype, so every `this.<name>(...)`
+// (migrations/) onto DatabaseHandler.prototype, so every `this.<name>(...)`
 // call above --
 // in the constructor, and between these functions themselves -- keeps
 // resolving exactly as it did back when they were defined as methods
 // directly on this class.
 Object.assign(DatabaseHandler.prototype, migrationMethods);
-Object.assign(DatabaseHandler.prototype, xpLevelMigrationMethods);
-Object.assign(DatabaseHandler.prototype, formatMigrationMethods);
 
 export default DatabaseHandler;

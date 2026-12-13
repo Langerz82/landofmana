@@ -24,7 +24,7 @@ import { Utils, AppearanceData } from '../../common.js';
 // Redis with JSON.stringify(), and loads hand back JSON.parse() of it. This
 // file holds the shapes, and the readers for data saved before this change
 // (comma-joined text, arrays of arrays, a base64 bit set), so old records
-// still load and formatmigration.js can convert them -- and convert them
+// still load and migrations/readableformat.js can convert them -- and convert them
 // back for a rollback.
 //
 // Each codec has:
@@ -440,7 +440,7 @@ export const PLAYER_FIELD_CODECS = {
     achievements: achievementsCodec
 };
 
-// Converted by formatmigration.js (appearances is handled there on its
+// Converted by migrations/readableformat.js (appearances is handled there on its
 // own, since it moves between two fields).
 export const USER_FIELD_CODECS = {
     players: nameListCodec,

@@ -16,7 +16,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // XP-CURVE MIGRATION -- the "xplevels" console command (main.js).
-// Also runs once automatically at startup (migration.js, xpLevelsOnStartup),
+// Also runs once automatically at startup (xplevels.js, xpLevelsOnStartup),
 // controlled by the Redis key migrations:xplevels_on_startup: missing or
 // "true" -> run, then it's set to "false". Re-arm with
 //     redis-cli SET migrations:xplevels_on_startup true
@@ -80,8 +80,8 @@ import {
     nameListCodec,
     toNamed,
     STAT_FIELDS
-} from './storageformat.js';
-import { Types } from '../../common.js';
+} from '../storageformat.js';
+import { Types } from '../../../common.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -123,7 +123,7 @@ const scanKeys = (pattern) =>
 let itemReqCache = null;
 function getItemRequirements() {
     if (itemReqCache) return itemReqCache;
-    const file = path.join(__dirname, '../../../shared/data/items2.json');
+    const file = path.join(__dirname, '../../../../shared/data/items2.json');
     try {
         const items = JSON.parse(fs.readFileSync(file, 'utf8'));
         itemReqCache = {};
@@ -484,7 +484,7 @@ function clearXpLevelsBackup(callback) {
     });
 }
 
-// The once-at-startup switch (see migration.js xpLevelsOnStartup()).
+// The once-at-startup switch (see xplevels.js xpLevelsOnStartup()).
 const STARTUP_KEY = 'migrations:xplevels_on_startup';
 
 // callback(err, value) -- value is the raw key: null, 'true' or 'false'.
@@ -503,3 +503,46 @@ export const xpLevelMigrationMethods = {
     undoXpLevels,
     clearXpLevelsBackup
 };
+
+// RUNS ONCE AT STARTUP, RE-ARMABLE -- the "xplevels run" migration
+// (xplevels.js) for after the XP-per-level table in
+// shared/js/gametypes.js changes: resets every character's stat points for
+// their new level and unequips gear they no longer have the level for.
+// Armed by the Redis key below: missing or "true" -> run, then it's set to
+// "false" so it runs only once. To run it again at the next start:
+//     redis-cli SET migrations:xplevels_on_startup true
+// (or "xplevels startup on" in the userserver console). Called from
+// migrationReady (redis.js), after migrateInventorySize() since both write
+// inventory/bank, and before any gameserver can connect -- so no one is
+// online to save old stats back. A failed run leaves the key as it was, so
+// it is retried at the next start. `callback(err)`.
+export function xpLevelsOnStartup(callback) {
+    const key = 'migrations:xplevels_on_startup';
+    client.get(key, (err, value) => {
+        if (err) {
+            console.error('xpLevelsOnStartup: flag read failed: ' + JSON.stringify(err));
+            if (callback) callback(err);
+            return;
+        }
+        if (value === 'false') {
+            console.info(key + ' is false: xplevels migration skipped.');
+            if (callback) callback(null);
+            return;
+        }
+        console.info(
+            key + ' is ' + (value === null ? 'not set' : value) +
+                ': running "xplevels run" (once).'
+        );
+        xpLevelMigrationMethods.migrateXpLevels('run', () => false, (err2) => {
+            // Only disarm it if every account was migrated, so a failure
+            // is retried at the next start.
+            if (err2) {
+                if (callback) callback(err2);
+                return;
+            }
+            client.set(key, 'false', (err3) => {
+                if (callback) callback(err3 || null);
+            });
+        });
+    });
+}

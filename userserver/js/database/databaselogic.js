@@ -45,7 +45,7 @@
 import { Types, Utils, AppearanceData } from '../common.js';
 import { worldHandlers, users } from '../context.js';
 import { redeemInvite } from '../invites.js';
-import { recordAccountFrom } from '../user.js';
+import { recordAccountFrom } from '../user/limits.js';
 import { SPRITE_FIELDS } from './redis/storageformat.js';
 
 // Gems cap -- matches redis.js's gemsMax (see that constant's comment for
@@ -86,14 +86,14 @@ class DatabaseLogic {
     // case-insensitive and stays in front of this as a defense-in-depth
     // check for any differently-cased legacy data -- SADD itself is
     // case-sensitive, but usernames are expected to already be lowercased
-    // by the caller, user.js's handleCreateUser.)
+    // by the caller, user/accounthandler.js's handleCreateUser.)
     createUser(user) {
         this.dbh.ExistsUsername(user.name, (name, res) => {
             if (res) {
                 // FIX: was closing the connection on the very first "username taken" hit, so a
                 // player who fat-fingered or picked an already-registered name got booted back to a
                 // dead connection with one shot at registration. The attempt-counting/lockout logic
-                // now lives on User (handleUsernameTaken() in user.js, next to the equivalent
+                // now lives on User (handleUsernameTaken() in user/accounthandler.js, next to the equivalent
                 // passwordTries handling in checkUser()) rather than here, since it's User's own
                 // state (usernameTries/connection) being managed, not anything DB-specific.
                 user.handleUsernameTaken();
@@ -127,7 +127,7 @@ class DatabaseLogic {
 
                     // Created with an invite code: reward the inviter. Guest
                     // accounts never send one here -- theirs comes with SAVE
-                    // ACCOUNT (user.js handleUpgradeGuest).
+                    // ACCOUNT (user/accounthandler.js handleUpgradeGuest).
                     if (!user.isGuest && user.inviteCode) {
                         redeemInvite(user.name, user.inviteCode, user.remoteIp());
                     }
@@ -178,7 +178,7 @@ class DatabaseLogic {
         return data;
     }
 
-    // SAVE ACCOUNT on a guest account (user.js handleUpgradeGuest): renames the
+    // SAVE ACCOUNT on a guest account (user/accounthandler.js handleUpgradeGuest): renames the
     // account from user.name to newName and gives it the new password hash and
     // e-mail, clears the guest flag, and adds the new-account gems the guest
     // account didn't get. Everything the account owns (its characters, bank,
@@ -241,7 +241,7 @@ class DatabaseLogic {
         });
     }
 
-    // Forgot-password window (user.js handleForgotPassword): callback(email) with the
+    // Forgot-password window (user/accounthandler.js handleForgotPassword): callback(email) with the
     // account's stored e-mail ('' if it has none), or callback(null) if there is no
     // such account.
     getUserEmail(username, callback) {
@@ -260,7 +260,7 @@ class DatabaseLogic {
         });
     }
 
-    // Settings window (user.js handleUpdateEmail): callback(ok).
+    // Settings window (user/accounthandler.js handleUpdateEmail): callback(ok).
     saveUserEmail(username, email, callback) {
         this.dbh.setUserEmail(username, email, (name, ok) => callback(ok));
     }
@@ -276,7 +276,7 @@ class DatabaseLogic {
             console.error('USER CHECK USER');
             // FIX: checkUser() can no longer synchronously return true/false now
             // that it may need to bcrypt.compare() (inherently async) -- see the
-            // FIX comment on checkUser() in user.js. Pass a callback instead.
+            // FIX comment on checkUser() in user/loginhandler.js. Pass a callback instead.
             user.checkUser(db_user, true, (matched) => {
                 if (matched) {
                     console.error('USER CHECK USER SUCCESS');
@@ -336,7 +336,7 @@ class DatabaseLogic {
           "ipAddresses": data.ipAddresses,
           "gems": data.gems,
           // FIX: was `"looks": data.looks2`. User.prototype.loadUser() in
-          // user.js reads this field as `db_user.looks2` (to decode the
+          // user/user.js reads this field as `db_user.looks2` (to decode the
           // saved base64 appearance data) -- naming it "looks" here meant
           // that check was always undefined/falsy, so the decode branch
           // never ran and every login silently reset the player's saved
@@ -349,7 +349,7 @@ class DatabaseLogic {
 
                 // FIX: checkUser() can no longer synchronously return true/false now
                 // that it may need to bcrypt.compare() (inherently async) -- see the
-                // FIX comment on checkUser() in user.js. Pass a callback instead
+                // FIX comment on checkUser() in user/loginhandler.js. Pass a callback instead
                 // (this function's own return value was already discarded by the
                 // enclosing loadUserInfo callback either way).
                 user.checkUser(data, false, (matched) => {
@@ -382,8 +382,8 @@ class DatabaseLogic {
         // Shown in the settings window (User.sendPlayers sends it as UC_USER_INFO).
         user.email = data.email ? String(data.email) : '';
         // One-time notices (e.g. a rename by the name cleanup, see
-        // database/redis/migration.js sanitizeNames), shown after this login
-        // and then cleared -- user.js sendNotices().
+        // database/redis/migrations/names.js sanitizeNames), shown after this login
+        // and then cleared -- user/loginhandler.js sendNotices().
         user.notices = [];
         try {
             const notices = data.notices ? JSON.parse(data.notices) : [];
@@ -437,7 +437,7 @@ class DatabaseLogic {
 
         // REFACTOR: reads "looks_b64" now, not "looks2" -- redis.js's
         // loadUserInfo() (this method's caller, via loadUser() above) HGETALLs
-        // u:<username>, whose appearance field migration.js's
+        // u:<username>, whose appearance field database/redis/migrations/'s
         // migrateLooksToBase64() has already converted to "looks_b64" (the new
         // bit-packed-then-base64 Utils.BinArrayToBase64()/Base64ToBinArray()
         // format, shared/js/utils.js) for every account by the time this can
@@ -717,14 +717,14 @@ class DatabaseLogic {
     }
 
     // REFACTOR: thin passthroughs added so every DBH.* call site elsewhere in
-    // this codebase (worldhandler.js, user.js, main.js) routes through this
+    // this codebase (worldhandler.js, user/user.js, main.js) routes through this
     // class instead of reaching around it to the `DBH` global directly --
     // matching the constructor-injection convention documented on the class
     // above (this class only ever talks to Redis through DatabaseHandler's
     // public methods), and keeping a single seam here if any of these ever
     // need real business logic later, the way savePlayerInfo()/
     // loadPlayerInfo() above already do.
-    // Remember-me tokens (user.js handleLoginToken / handleMakeLoginToken):
+    // Remember-me tokens (user/loginhandler.js handleLoginToken / handleMakeLoginToken):
     // logs out every device that remembered this account. Called when the
     // password is changed or reset, not when it's only re-hashed.
     revokeLoginTokens(username) {
