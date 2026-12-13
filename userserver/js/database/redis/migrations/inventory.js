@@ -21,7 +21,7 @@
 
 import { nameListCodec, itemsCodec } from '../storageformat.js';
 import { to } from '../redisclient.js';
-import { client } from './deps.js';
+import { client, forEachLimit } from './deps.js';
 import { bankSlots } from './bank.js';
 
 // Inventory capacity -- matches userserver/js/format.js's getItemSlots(0)
@@ -113,7 +113,6 @@ export async function migrateInventorySize(callback) {
         return;
     }
 
-    let remaining = userKeys.length;
     let firstError = null;
     let playersFixed = 0;
     let toInventory = 0;
@@ -135,29 +134,20 @@ export async function migrateInventorySize(callback) {
         if (callback) callback(err3 || null);
     };
 
-    if (remaining === 0) {
-        finish();
-        return;
-    }
-
-    const checkDone = () => {
-        remaining--;
-        if (remaining === 0) finish();
-    };
-
-    for (const uKey of userKeys) {
-        to(client
-            .multi()
-            .hget(uKey, 'bank')
-            .hget(uKey, 'players')
-            .exec()).then(async ([err4, raw]) => {
+    await forEachLimit(
+        userKeys,
+        async (uKey) => {
+            const [err4, raw] = await to(client
+                .multi()
+                .hget(uKey, 'bank')
+                .hget(uKey, 'players')
+                .exec());
             if (err4) {
                 console.error(
                     'migrateInventorySize: read failed for ' + uKey + ': ' +
                         JSON.stringify(err4)
                 );
                 firstError = firstError || err4;
-                checkDone();
                 return;
             }
 
@@ -166,7 +156,6 @@ export async function migrateInventorySize(callback) {
                 .toArray(playersCsv)
                 .filter((n) => n !== '');
             if (playerNames.length === 0) {
-                checkDone();
                 return;
             }
 
@@ -185,7 +174,6 @@ export async function migrateInventorySize(callback) {
                         ': ' + JSON.stringify(err5)
                 );
                 firstError = firstError || err5;
-                checkDone();
                 return;
             }
 
@@ -313,7 +301,6 @@ export async function migrateInventorySize(callback) {
             }
 
             if (writeCount === 0) {
-                checkDone();
                 return;
             }
 
@@ -325,7 +312,12 @@ export async function migrateInventorySize(callback) {
                 );
                 firstError = firstError || err6;
             }
-            checkDone();
-        });
-    }
+        },
+        (uKey, e) => {
+            console.error('migrateInventorySize: ' + uKey + ' failed: ' + ((e && e.stack) || e));
+            firstError = firstError || e;
+        }
+    );
+
+    await finish();
 }

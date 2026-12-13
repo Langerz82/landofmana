@@ -26,7 +26,7 @@ import {
 } from '../storageformat.js';
 import { Utils, AppearanceData } from '../../../common.js';
 import { to } from '../redisclient.js';
-import { client } from './deps.js';
+import { client, forEachLimit } from './deps.js';
 
 // One-time (idempotent, re-run-safe) migration: converts every user's
 // account-level appearance data from the old u:<username> "looks2" field to
@@ -79,31 +79,18 @@ export async function migrateLooksToBase64(callback) {
         return;
     }
 
-    let remaining = userKeys.length;
     let migratedCount = 0;
     let firstError = null;
 
-    const checkDone = () => {
-        remaining--;
-        if (remaining === 0) {
-            console.info(
-                'migrateLooksToBase64: complete -- migrated ' +
-                    migratedCount +
-                    ' of ' +
-                    userKeys.length +
-                    ' user(s).'
-            );
-            if (callback) callback(firstError);
-        }
-    };
-
-    for (const uKey of userKeys) {
-        to(client
-            .multi()
-            .hget(uKey, 'looks2')
-            .hget(uKey, 'looks_b64')
-            .hget(uKey, appearancesField)
-            .exec()).then(async ([err, raw]) => {
+    await forEachLimit(
+        userKeys,
+        async (uKey) => {
+            const [err, raw] = await to(client
+                .multi()
+                .hget(uKey, 'looks2')
+                .hget(uKey, 'looks_b64')
+                .hget(uKey, appearancesField)
+                .exec());
             if (err) {
                 console.error(
                     'migrateLooksToBase64: read failed for ' +
@@ -112,7 +99,6 @@ export async function migrateLooksToBase64(callback) {
                         JSON.stringify(err)
                 );
                 firstError = firstError || err;
-                checkDone();
                 return;
             }
 
@@ -124,7 +110,6 @@ export async function migrateLooksToBase64(callback) {
                 // Nothing to convert -- already migrated (no
                 // "looks2" left), or a brand-new/never-saved account
                 // with no appearance data at all yet.
-                checkDone();
                 return;
             }
 
@@ -162,7 +147,6 @@ export async function migrateLooksToBase64(callback) {
                         decodeErr.message
                 );
                 firstError = firstError || decodeErr;
-                checkDone();
                 return;
             }
 
@@ -181,14 +165,25 @@ export async function migrateLooksToBase64(callback) {
                         JSON.stringify(err2)
                 );
                 firstError = firstError || err2;
-                checkDone();
                 return;
             }
 
             migratedCount++;
-            checkDone();
-        });
-    }
+        },
+        (uKey, e) => {
+            console.error('migrateLooksToBase64: ' + uKey + ' failed: ' + ((e && e.stack) || e));
+            firstError = firstError || e;
+        }
+    );
+
+    console.info(
+        'migrateLooksToBase64: complete -- migrated ' +
+            migratedCount +
+            ' of ' +
+            userKeys.length +
+            ' user(s).'
+    );
+    if (callback) callback(firstError);
 }
 
 // ONE-TIME, MANUAL, ADMIN-TRIGGERED -- unlike every migration above, this is
@@ -253,35 +248,20 @@ export async function resetLegacyLooksToDefault(callback) {
         return;
     }
 
-    let remaining = userKeys.length;
     let resetCount = 0;
     let cleanedCount = 0;
     let firstError = null;
 
-    const checkDone = () => {
-        remaining--;
-        if (remaining === 0) {
-            console.info(
-                'resetLegacyLooksToDefault: complete -- reset ' +
-                    resetCount +
-                    ' of ' +
-                    userKeys.length +
-                    ' user(s) to the default appearance, and cleaned up ' +
-                    cleanedCount +
-                    ' already-migrated account(s) with a stray legacy field.'
-            );
-            if (callback) callback(firstError);
-        }
-    };
-
-    for (const uKey of userKeys) {
-        to(client
-            .multi()
-            .hget(uKey, 'looks')
-            .hget(uKey, 'looks2')
-            .hget(uKey, 'looks_b64')
-            .hget(uKey, appearancesField)
-            .exec()).then(async ([err, raw]) => {
+    await forEachLimit(
+        userKeys,
+        async (uKey) => {
+            const [err, raw] = await to(client
+                .multi()
+                .hget(uKey, 'looks')
+                .hget(uKey, 'looks2')
+                .hget(uKey, 'looks_b64')
+                .hget(uKey, appearancesField)
+                .exec());
             if (err) {
                 console.error(
                     'resetLegacyLooksToDefault: read failed for ' +
@@ -290,7 +270,6 @@ export async function resetLegacyLooksToDefault(callback) {
                         JSON.stringify(err)
                 );
                 firstError = firstError || err;
-                checkDone();
                 return;
             }
 
@@ -298,7 +277,6 @@ export async function resetLegacyLooksToDefault(callback) {
 
             // Nothing to do: neither legacy field present.
             if (legacyLooks == null && looks2 == null) {
-                checkDone();
                 return;
             }
 
@@ -339,7 +317,6 @@ export async function resetLegacyLooksToDefault(callback) {
                         JSON.stringify(err2)
                 );
                 firstError = firstError || err2;
-                checkDone();
                 return;
             }
 
@@ -348,7 +325,21 @@ export async function resetLegacyLooksToDefault(callback) {
             } else {
                 cleanedCount++;
             }
-            checkDone();
-        });
-    }
+        },
+        (uKey, e) => {
+            console.error('resetLegacyLooksToDefault: ' + uKey + ' failed: ' + ((e && e.stack) || e));
+            firstError = firstError || e;
+        }
+    );
+
+    console.info(
+        'resetLegacyLooksToDefault: complete -- reset ' +
+            resetCount +
+            ' of ' +
+            userKeys.length +
+            ' user(s) to the default appearance, and cleaned up ' +
+            cleanedCount +
+            ' already-migrated account(s) with a stray legacy field.'
+    );
+    if (callback) callback(firstError);
 }

@@ -156,13 +156,36 @@ export async function addNotice(username, text, callback) {
 }
 
 // Runs fn(item, next) for each item in turn, then done().
-export function eachSeries(items, fn, done) {
+export function eachSeries(items, fn, done, onError) {
     const step = (i) => {
         if (i >= items.length) {
             done();
             return;
         }
-        fn(items[i], () => step(i + 1));
+        // An exception (or rejected promise) from one item is reported and
+        // the walk carries on -- before, it stopped the walk and its
+        // done() never came, leaving the startup migrations waiting.
+        let moved = false;
+        const next = () => {
+            if (moved) return;
+            moved = true;
+            step(i + 1);
+        };
+        const fail = (err) => {
+            console.error(
+                'name cleanup: ' + JSON.stringify(items[i]) + ' failed: ' + ((err && err.stack) || err)
+            );
+            if (onError) onError(err);
+            next();
+        };
+        let ret;
+        try {
+            ret = fn(items[i], next);
+        } catch (err) {
+            fail(err);
+            return;
+        }
+        if (ret && typeof ret.then === 'function') ret.catch(fail);
     };
     step(0);
 }
@@ -243,6 +266,9 @@ export async function sanitizeUsernames(callback) {
         },
         () => {
             if (callback) callback(failed);
+        },
+        (e) => {
+            failed = e;
         }
     );
 }
@@ -297,7 +323,10 @@ export async function sanitizePlayerNames(callback) {
             }
             next();
         },
-        () => fixAccounts(moved)
+        () => fixAccounts(moved),
+        (e) => {
+            failed = e;
+        }
     );
 
     // 2) each owner's "players" list, plus a notice per renamed character
@@ -341,10 +370,16 @@ export async function sanitizePlayerNames(callback) {
                                 next2();
                             }
                         ),
-                    next
+                    next,
+                    (e) => {
+                        failed = e;
+                    }
                 );
             },
-            () => fixAuctions(list)
+            () => fixAuctions(list),
+            (e) => {
+                failed = e;
+            }
         );
     };
 
@@ -379,7 +414,10 @@ export async function sanitizePlayerNames(callback) {
                 if (err13) failed = err13;
                 next();
             },
-            () => fixLegacyAuctions(list)
+            () => fixLegacyAuctions(list),
+            (e) => {
+                failed = e;
+            }
         );
     };
 
@@ -411,6 +449,9 @@ export async function sanitizePlayerNames(callback) {
             },
             () => {
                 if (callback) callback(failed);
+            },
+            (e) => {
+                failed = e;
             }
         );
     };

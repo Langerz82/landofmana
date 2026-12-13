@@ -46,3 +46,25 @@ export function initMigrations(deps) {
     playerGoldMax = deps.playerGoldMax;
     bans = deps.bans;
 }
+
+// Runs `fn(item)` for every item, at most `limit` at a time, and resolves
+// once all have finished. An exception or rejection from one item is passed
+// to `onError(item, err)` and the rest carry on -- so one bad record can
+// never leave a migration (and with it the server's startup) waiting
+// forever, which the old callback-counting loops could.
+export async function forEachLimit(items, fn, onError, limit = 20) {
+    let next = 0;
+    const worker = async () => {
+        while (next < items.length) {
+            const item = items[next++];
+            try {
+                await fn(item);
+            } catch (err) {
+                onError(item, err);
+            }
+        }
+    };
+    const workers = [];
+    for (let i = 0; i < Math.min(limit, items.length); i++) workers.push(worker());
+    await Promise.all(workers);
+}

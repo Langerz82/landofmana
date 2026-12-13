@@ -114,10 +114,39 @@ export const migrationMethods = {
 // (migrationMethods are its methods); call initMigrations() first.
 export function startMigrations(dbh, config) {
     // Runs dbh[name](callback) as a promise.
+    // Migrations still running, for the progress line below.
+    const running = new Set();
     const step = (name) =>
         new Promise((resolve, reject) => {
-            dbh[name]((err) => (err ? reject(err) : resolve()));
+            running.add(name);
+            const ret = dbh[name]((err) => {
+                running.delete(name);
+                if (err) reject(err);
+                else resolve();
+            });
+            // An exception inside the (async) migration itself would
+            // otherwise never reach the callback above.
+            if (ret && typeof ret.then === 'function') {
+                ret.catch((err) => {
+                    running.delete(name);
+                    reject(err);
+                });
+            }
         });
+
+    // A big database can take a while; say what is still running once a
+    // minute, so a stuck migration shows up by name instead of as a
+    // silent wait.
+    const startedAt = Date.now();
+    const progress = setInterval(() => {
+        console.info(
+            'Startup migrations still running after ' +
+                Math.round((Date.now() - startedAt) / 1000) +
+                's: ' +
+                ([...running].join(', ') || '(between steps)')
+        );
+    }, 60 * 1000);
+    if (progress.unref) progress.unref();
 
     // Renames s:auction-*/l:looks-* to gs:auction-*/gs:looks-*.
     // removeOldValues() deletes every s:auction-*/l:looks-* key, so it only
@@ -204,5 +233,7 @@ export function startMigrations(dbh, config) {
         looksMigration,
         keyPrefixMigration,
         playerNameCleanup
-    ]).then(() => step('migrateToReadableFormat'));
+    ])
+        .then(() => step('migrateToReadableFormat'))
+        .finally(() => clearInterval(progress));
 }

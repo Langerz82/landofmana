@@ -24,8 +24,13 @@
 //
 //   - methods are lowercase and take the same arguments as before
 //     (client.hset(key, field, value), client.scan(cursor, 'MATCH', p)),
-//     numbers/booleans are sent as strings, and an array argument is spread
-//     (client.del([a, b]) === client.del(a, b));
+//     numbers/booleans/Dates are sent as strings, and an array argument is
+//     spread (client.del([a, b]) === client.del(a, b));
+//   - like node-redis 3, a command with an undefined, null or object
+//     argument is not sent: it fails with a TypeError (so a missing value
+//     is never stored as the text "undefined"/"null"). Inside a MULTI only
+//     that command is skipped -- its reply slot holds the TypeError and the
+//     rest still run, as node-redis 3 did;
 //   - hgetall() gives an object, or null when the hash doesn't exist;
 //   - every other reply is the plain RESP2 value (string, number, null,
 //     array), e.g. scan() -> [cursor, [keys]];
@@ -67,23 +72,27 @@ const COMMANDS = [
     'eval'
 ];
 
-// Arguments as node-redis 3 sent them: arrays spread one level, a plain
-// object (hset(key, {field: value})) spread into field/value pairs, and
-// everything else as a string.
-function flattenArgs(args) {
+// Arguments as node-redis 3 sent them: arrays spread one level, Buffers
+// as-is, Dates and everything else (numbers, booleans) as a string. Throws a
+// TypeError, as node-redis 3 refused the command, for undefined, null or any
+// other object -- including inside a spread array.
+function flattenArgs(name, args) {
     const out = [];
     const push = (v) => {
-        if (Buffer.isBuffer(v)) out.push(v);
-        else out.push(String(v));
+        if (typeof v === 'string') out.push(v);
+        else if (Buffer.isBuffer(v)) out.push(v);
+        else if (v instanceof Date) out.push(v.toString());
+        else if (v === undefined || v === null || typeof v === 'object') {
+            throw new TypeError(
+                'redis: the ' + name.toUpperCase() + ' command has an invalid argument (' +
+                    (v === null ? 'null' : typeof v) + '); only strings, numbers, ' +
+                    'booleans, Dates, Buffers and arrays of those are sent.'
+            );
+        } else out.push(String(v));
     };
     for (const a of args) {
         if (Array.isArray(a)) a.forEach(push);
-        else if (a !== null && typeof a === 'object' && !Buffer.isBuffer(a)) {
-            for (const [k, v] of Object.entries(a)) {
-                push(k);
-                push(v);
-            }
-        } else push(a);
+        else push(a);
     }
     return out;
 }
@@ -124,13 +133,29 @@ class Multi {
 
     async exec() {
         await this.owner.ready;
+        // A command with an invalid argument is left out (its reply is the
+        // TypeError) and the rest run, as node-redis 3 did.
+        const results = new Array(this.queued.length);
+        const sent = [];
         const m = this.owner.client.multi();
-        for (const [name, args] of this.queued) {
-            m.addCommand([name.toUpperCase(), ...flattenArgs(args)]);
-        }
-        if (this.queued.length === 0) return [];
+        this.queued.forEach(([name, args], i) => {
+            let flat;
+            try {
+                flat = flattenArgs(name, args);
+            } catch (err) {
+                console.error(err.message + ' Skipped inside MULTI.');
+                results[i] = err;
+                return;
+            }
+            m.addCommand([name.toUpperCase(), ...flat]);
+            sent.push(i);
+        });
+        if (sent.length === 0) return results;
         const replies = await m.exec();
-        return replies.map((reply, i) => transform(this.queued[i][0], reply));
+        sent.forEach((i, k) => {
+            results[i] = transform(this.queued[i][0], replies[k]);
+        });
+        return results;
     }
 }
 
@@ -194,11 +219,9 @@ export class RedisClient {
 
     // Runs one command: client.command('hget', [key, field]).
     async command(name, args) {
+        const flat = flattenArgs(name, args);
         await this.ready;
-        const reply = await this.client.sendCommand([
-            name.toUpperCase(),
-            ...flattenArgs(args)
-        ]);
+        const reply = await this.client.sendCommand([name.toUpperCase(), ...flat]);
         return transform(name, reply);
     }
 

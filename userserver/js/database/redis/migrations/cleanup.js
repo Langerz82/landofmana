@@ -22,6 +22,7 @@
 
 import { to, fire } from '../redisclient.js';
 import { client } from './deps.js';
+import { migrateLegacyBans } from './bans.js';
 
 // FIX: `let j` was redeclared to 0 at the top of every outer-loop
 // iteration, so `keys[j++]` inside the async hget() callback always
@@ -65,13 +66,12 @@ export async function removeOldValues() {
     fire(client.del('s:auction'));
     fire(client.del('l:looks'));
 
-    to(client.scanKeys('b:bans-*')).then(([err, keys]) => {
-        if (err) return console.log(err);
-
-        for (const key of keys) {
-            fire(client.del(key));
-        }
-    });
+    // FIX: the old per-world ban sets (b:bans-*) used to be deleted here,
+    // at startup -- but they're only moved into us:userbans by
+    // migrateLegacyBans(), which otherwise first runs when a gameserver
+    // loads bans, so those bans were lost. Move them now instead;
+    // migrateLegacyBans() deletes each set once its bans are saved.
+    migrateLegacyBans(() => {});
 
     to(client.scanKeys('s:auction-*')).then(([err, keys]) => {
         if (err) return console.log(err);
@@ -95,8 +95,11 @@ export async function removeOldValues() {
     for (let i = 0, len = keys2.length; i < len; i++) {
         const key = keys2[i];
         console.info(key);
+        // FIX: this also deleted "completeQuests" -- a live field (every
+        // player's completed quests, saved by savePlayerInfo()), so every
+        // startup with remove_old_values on wiped them. Only the old
+        // "completeQuests2" field goes now.
         if (key.startsWith('p:')) {
-            fire(client.hdel(key, 'completeQuests'));
             fire(client.hdel(key, 'completeQuests2'));
         }
     }

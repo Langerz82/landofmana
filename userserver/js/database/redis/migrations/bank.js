@@ -20,7 +20,7 @@
 
 import { nameListCodec, itemsCodec } from '../storageformat.js';
 import { to } from '../redisclient.js';
-import { client } from './deps.js';
+import { client, forEachLimit } from './deps.js';
 
 // Bank capacity -- matches userserver/js/format.js's getItemSlots(1) (type
 // 1 = bank -> 96 slots). Duplicated here rather than imported since this
@@ -103,6 +103,14 @@ export const bankSlots = 96;
 // heavier still (one extra read per character, not just per user), so
 // avoiding a single blocking KEYS call matters even more here.
 //
+// FIX: a character whose bank can't be read (Redis error) or isn't a list
+// of item rows (invalid JSON, or entries that aren't [slot, kind, ...]
+// rows) used to be merged as if empty -- and then its bank field was
+// deleted with the others, losing those items. The account is now left on
+// its per-character banks instead (a read error also fails the startup
+// migration, so it's retried); and one bad record can no longer throw
+// mid-merge and leave startup waiting forever.
+//
 // `callback(err)` fires once every user has been checked (err is null on
 // success).
 export async function migrateBankToUser(callback) {
@@ -120,211 +128,173 @@ export async function migrateBankToUser(callback) {
         return;
     }
 
-    let remaining = userKeys.length;
     let migratedCount = 0;
     let abortedCount = 0;
     let firstError = null;
 
-    const checkDone = () => {
-        remaining--;
-        if (remaining === 0) {
-            console.info(
-                'migrateBankToUser: complete -- migrated ' +
-                    migratedCount +
-                    ' of ' +
-                    userKeys.length +
-                    ' user(s), ' +
-                    abortedCount +
-                    ' left on the legacy per-character bank (too many combined items to fit one shared bank).'
-            );
-            if (callback) callback(firstError);
-        }
-    };
+    await forEachLimit(
+        userKeys,
+        async (uKey) => {
+            const [err2, raw] = await to(client
+                .multi()
+                .hget(uKey, 'bank')
+                .hget(uKey, 'players')
+                .exec());
+            if (err2) {
+                console.error(
+                    'migrateBankToUser: read failed for ' + uKey + ': ' + JSON.stringify(err2)
+                );
+                firstError = firstError || err2;
+                return;
+            }
 
-    for (const uKey of userKeys) {
-        to(client
-            .multi()
-            .hget(uKey, 'bank')
-            .hget(uKey, 'players')
-            .exec()).then(([err, raw]) => {
-                if (err) {
+            const [existingBank, playersCsv] = raw;
+
+            // Already migrated (or created straight into the shared bank).
+            if (existingBank != null) return;
+
+            const playerNames = nameListCodec.toArray(playersCsv);
+
+            if (playerNames.length === 0) {
+                const [err3] = await to(client.hset(uKey, 'bank', '[]'));
+                if (err3) {
                     console.error(
-                        'migrateBankToUser: read failed for ' +
-                            uKey +
+                        'migrateBankToUser: write failed for ' + uKey + ': ' + JSON.stringify(err3)
+                    );
+                    firstError = firstError || err3;
+                    return;
+                }
+                migratedCount++;
+                console.debug(
+                    'migrateBankToUser: [debug] migrated ' +
+                        uKey +
+                        ' -- no characters yet, seeded empty shared bank.'
+                );
+                return;
+            }
+
+            const reads = await Promise.all(
+                playerNames.map((playerName) => to(client.hget('p:' + playerName, 'bank')))
+            );
+
+            const perPlayerBanks = [];
+            for (let i = 0; i < playerNames.length; i++) {
+                const [err4, bankJson] = reads[i];
+                if (err4) {
+                    console.error(
+                        'migrateBankToUser: read failed for p:' +
+                            playerNames[i] +
                             ': ' +
-                            JSON.stringify(err)
-                    );
-                    firstError = firstError || err;
-                    checkDone();
-                    return;
-                }
-
-                const [existingBank, playersCsv] = raw;
-
-                if (existingBank != null) {
-                    // Already on the new field -- nothing to migrate.
-                    checkDone();
-                    return;
-                }
-
-                const playerNames = nameListCodec.toArray(playersCsv);
-
-                if (playerNames.length === 0) {
-                    // No characters at all yet -- nothing to merge, just seed an
-                    // empty shared bank so this account counts as migrated.
-                    to(client.hset(uKey, 'bank', '[]')).then(([err]) => {
-                        if (err) {
-                            console.error(
-                                'migrateBankToUser: write failed for ' +
-                                    uKey +
-                                    ': ' +
-                                    JSON.stringify(err)
-                            );
-                            firstError = firstError || err;
-                        } else {
-                            migratedCount++;
-                            console.debug(
-                                'migrateBankToUser: [debug] migrated ' +
-                                    uKey +
-                                    ' -- no characters yet, seeded empty shared bank.'
-                            );
-                        }
-                        checkDone();
-                    });
-                    return;
-                }
-
-                let playersRemaining = playerNames.length;
-                const perPlayerBanks = new Array(playerNames.length);
-
-                const mergeAndWrite = async () => {
-                    // Check the combined total *before* merging anything -- see
-                    // the FIX comment above migrateBankToUser() for why this
-                    // aborts rather than truncates when it doesn't fit.
-                    const totalItems = perPlayerBanks.reduce(
-                        (sum, items) => sum + items.length,
-                        0
-                    );
-
-                    if (totalItems > bankSlots) {
-                        console.warn(
-                            'migrateBankToUser: ' +
-                                uKey +
-                                ' has ' +
-                                totalItems +
-                                ' combined bank item(s) across ' +
-                                playerNames.length +
-                                ' character(s), more than the ' +
-                                bankSlots +
-                                '-slot shared ' +
-                                'bank can hold -- leaving this account on its existing ' +
-                                'per-character bank storage instead of merging.'
-                        );
-                        abortedCount++;
-                        checkDone();
-                        return;
-                    }
-
-                    let merged;
-                    if (playerNames.length >= 2) {
-                        // 2+ characters -- re-slot every item sequentially starting
-                        // from 0 across all of them combined. item[0] was that
-                        // character's own independent slot index, which would
-                        // otherwise collide with an item already placed from an
-                        // earlier character in this same merge.
-                        merged = [];
-                        for (const items of perPlayerBanks) {
-                            for (const item of items) {
-                                merged.push([
-                                    merged.length,
-                                    ...item.slice(1)
-                                ]);
-                            }
-                        }
-                    } else {
-                        // Exactly one character -- nothing to collide with, so its
-                        // existing slot numbering is carried over unchanged.
-                        merged = perPlayerBanks[0].slice();
-                    }
-
-                    const [err] = await to(client.hset(uKey, 'bank', itemsCodec.fromRows(merged)));
-                    if (err) {
-                        console.error(
-                            'migrateBankToUser: write failed for ' +
-                                uKey +
-                                ': ' +
-                                JSON.stringify(err)
-                        );
-                        firstError = firstError || err;
-                        checkDone();
-                        return;
-                    }
-
-                    migratedCount++;
-                    console.debug(
-                        'migrateBankToUser: [debug] migrated ' +
+                            JSON.stringify(err4) +
+                            ' -- left ' +
                             uKey +
-                            ' -- merged ' +
-                            merged.length +
-                            ' item(s) across ' +
-                            playerNames.length +
-                            ' character(s): [' +
-                            playerNames.join(', ') +
-                            '].'
+                            ' on its per-character banks.'
                     );
+                    firstError = firstError || err4;
+                    return;
+                }
+                const items = itemsCodec.toRows(bankJson);
+                if (items === null || !items.every((it) => Array.isArray(it))) {
+                    console.warn(
+                        'migrateBankToUser: p:' +
+                            playerNames[i] +
+                            "'s bank isn't a list of item rows (" +
+                            JSON.stringify(String(bankJson).slice(0, 80)) +
+                            ') -- left ' +
+                            uKey +
+                            ' on its per-character banks so nothing is lost.'
+                    );
+                    abortedCount++;
+                    return;
+                }
+                perPlayerBanks.push(items);
+            }
 
-                    // The shared account-level bank is now the source of truth
-                    // for this account -- each character's own p:<playerName>
-                    // "bank" field is redundant from here on (loadUserBank()/
-                    // saveUserBank() only ever fall back to it when the account
-                    // has no "bank" field at all, which is no longer true), so
-                    // clean up the stale per-character copies rather than
-                    // leaving them behind.
-                    let deleteRemaining = playerNames.length;
-                    playerNames.forEach(async playerName => {
-                        const [err2] = await to(client.hdel('p:' + playerName, 'bank'));
-                        if (err2) {
-                            console.warn(
-                                'migrateBankToUser: failed to delete stale p:' +
-                                    playerName +
-                                    ' bank field: ' +
-                                    JSON.stringify(err2)
-                            );
-                        }
-                        deleteRemaining--;
-                        if (deleteRemaining === 0) {
-                            checkDone();
-                        }
-                    });
-                };
+            const totalItems = perPlayerBanks.reduce((sum, items) => sum + items.length, 0);
 
-                playerNames.forEach(async (playerName, i) => {
-                    const [err, bankJson] = await to(client.hget('p:' + playerName, 'bank'));
-                    if (err) {
-                        console.error(
-                            'migrateBankToUser: read failed for p:' +
-                                playerName +
-                                ': ' +
-                                JSON.stringify(err)
-                        );
+            if (totalItems > bankSlots) {
+                console.warn(
+                    'migrateBankToUser: ' +
+                        uKey +
+                        ' has ' +
+                        totalItems +
+                        ' combined bank item(s) across ' +
+                        playerNames.length +
+                        ' character(s), more than the ' +
+                        bankSlots +
+                        '-slot shared ' +
+                        'bank can hold -- leaving this account on its existing ' +
+                        'per-character bank storage instead of merging.'
+                );
+                abortedCount++;
+                return;
+            }
+
+            let merged;
+            if (playerNames.length >= 2) {
+                // Each character numbered its own slots from 0, so re-slot
+                // everything sequentially.
+                merged = [];
+                for (const items of perPlayerBanks) {
+                    for (const item of items) {
+                        merged.push([merged.length, ...item.slice(1)]);
                     }
+                }
+            } else {
+                merged = perPlayerBanks[0].slice();
+            }
 
-                    let items = itemsCodec.toRows(bankJson);
-                    if (items === null) {
+            const [err5] = await to(client.hset(uKey, 'bank', itemsCodec.fromRows(merged)));
+            if (err5) {
+                console.error(
+                    'migrateBankToUser: write failed for ' + uKey + ': ' + JSON.stringify(err5)
+                );
+                firstError = firstError || err5;
+                return;
+            }
+
+            migratedCount++;
+            console.debug(
+                'migrateBankToUser: [debug] migrated ' +
+                    uKey +
+                    ' -- merged ' +
+                    merged.length +
+                    ' item(s) across ' +
+                    playerNames.length +
+                    ' character(s): [' +
+                    playerNames.join(', ') +
+                    '].'
+            );
+
+            // Cleanup: the shared bank now holds these items.
+            await Promise.all(
+                playerNames.map(async (playerName) => {
+                    const [err6] = await to(client.hdel('p:' + playerName, 'bank'));
+                    if (err6) {
                         console.warn(
-                            'migrateBankToUser: p:' +
+                            'migrateBankToUser: failed to delete stale p:' +
                                 playerName +
-                                "'s bank JSON was invalid, treating as empty."
+                                ' bank field: ' +
+                                JSON.stringify(err6)
                         );
-                        items = [];
                     }
-                    perPlayerBanks[i] = items;
+                })
+            );
+        },
+        (uKey, e) => {
+            console.error('migrateBankToUser: ' + uKey + ' failed: ' + ((e && e.stack) || e));
+            firstError = firstError || e;
+        }
+    );
 
-                    playersRemaining--;
-                    if (playersRemaining === 0) {
-                        mergeAndWrite();
-                    }
-                });
-            });
-    }
+    console.info(
+        'migrateBankToUser: complete -- migrated ' +
+            migratedCount +
+            ' of ' +
+            userKeys.length +
+            ' user(s), ' +
+            abortedCount +
+            ' left on the legacy per-character bank (too many combined items, or a bank that could not be read).'
+    );
+    if (callback) callback(firstError);
 }
