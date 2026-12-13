@@ -1,0 +1,255 @@
+// This file is part of Land of Mana (https://github.com/Langerz82/landofmana).
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2023-2026 Joshua Langley and contributors
+// Portions derived from BrowserQuest (Little Workshop) and BrowserQuest-Asky, MPL-2.0.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program. See the LICENSE file in the project root,
+// or <https://www.gnu.org/licenses/>.
+
+// Character handlers for a User (user.js): the character list, creating a
+// character, and logging one into a gameserver. Mixed into User.prototype
+// by user.js.
+
+import { Types, Utils } from '../common.js';
+import { DBLogic, worldHandlers, users } from '../context.js';
+import { inviteRewardGems } from '../invites.js';
+import { MAX_PLAYERS_PER_USER } from './limits.js';
+
+class PlayerSummary {
+    constructor(index, db_player) {
+        this.index = index;
+        this.name = db_player.name;
+        this.exp = db_player.exp;
+        this.colors = db_player.colors;
+        this.sprites = db_player.sprites;
+    }
+
+    toArray() {
+        return [
+            this.index,
+            this.name,
+            this.exp,
+            this.colors[0],
+            this.colors[1],
+            this.sprites[0],
+            this.sprites[1]
+        ];
+    }
+
+    toString() {
+        return this.toArray().join(',');
+    }
+}
+
+class PlayerHandler {
+    sendPlayers(db_players) {
+        this.loadedUser = true;
+        // The account's e-mail for the clients' settings window (set by
+        // DBLogic.loadUserData on login, or handleCreateUser for a new account).
+        this.connection.send([
+            Types.UserMessages.UC_USER_INFO,
+            this.email || '',
+            this.isGuest ? 1 : 0,
+            // Gems for each friend who joins from an invite (invites.js), for
+            // the invite window's text.
+            inviteRewardGems()
+        ]);
+        this.sendNotices();
+        if (!Array.isArray(db_players)) {
+            this.connection.send([Types.UserMessages.UC_PLAYER_SUM, '0']);
+            return;
+        }
+
+        const sendMsg = [Types.UserMessages.UC_PLAYER_SUM, db_players.length];
+        for (let i = 0; i < db_players.length; ++i) {
+            const dbp = db_players[i];
+            const playerSum = new PlayerSummary(i, dbp);
+            this.players.push(playerSum);
+            sendMsg.push(...playerSum.toArray());
+        }
+        this.connection.send(sendMsg);
+    }
+
+    handleCreatePlayer(message) {
+        const self = this;
+        const worldIndex = parseInt(message[0]);
+        let name = Utils.sanitize(message[1]);
+
+        const worldHandler = this.getWorldHandler(worldIndex);
+
+        const tmpPlayer = { name };
+
+        console.info('Starting Client/Server Handshake');
+
+        tmpPlayer.name = tmpPlayer.name.substr(0, 16).trim();
+
+        if (!Utils.checkInputName(tmpPlayer.name)) {
+            this.connection.send([Types.UserMessages.UC_ERROR, 'invalidname']); // Fixed: was `user.`
+            return;
+        }
+
+        if (this.players.length >= MAX_PLAYERS_PER_USER) {
+            this.connection.send([Types.UserMessages.UC_ERROR, 'maxplayers']);
+            return;
+        }
+
+        // FIX: the world was only checked inside the createPlayer callback,
+        // after the name had already been reserved and the player record
+        // written -- a bad world index left a character that was never added
+        // to the account, and its name could not be used again.
+        if (!worldHandler) {
+            this.connection.send([Types.UserMessages.UC_ERROR, 'noworldhandler']);
+            return;
+        }
+
+        // FIX: players.length only grows when the database answers, so several
+        // create packets sent at once all passed the MAX_PLAYERS_PER_USER
+        // check. One create at a time; after a successful one this connection
+        // is on its way into the world, so it stays blocked.
+        if (this.createPlayerPending) return;
+        this.createPlayerPending = true;
+
+        const db_player = {
+            name: tmpPlayer.name,
+            map: 0,
+            exp: 0,
+            colors: [0, 0],
+            sprites: [0, 0]
+        };
+
+        // FIX (character theft): the summary used to be pushed onto
+        // this.players right here, BEFORE the database confirmed the name
+        // was free -- and never removed when it wasn't. Creating a character
+        // with an existing player's name failed with "playerexists" but left
+        // that name in this account's list, and CU_LOGIN_PLAYER with its
+        // index then loaded the other player's character (and the next save
+        // added it to this account for good). Only add it once creation has
+        // actually succeeded (see the callback below).
+
+        console.info('self.player.name=' + db_player.name);
+
+        try {
+            DBLogic.createPlayer(db_player.name, (playername, res) => {
+                // FIX: getWorldHandler() can return null (worldIndex out of the
+                // *currently connected* worldHandlers range -- format.js only
+                // validates against the static maxWorldCount, not the live
+                // connected-world count). That null wasn't checked here, unlike the
+                // equivalent loginPlayer() path just below, which does guard it.
+                // Once this async DB callback fired, `worldHandler.createPlayerToWorld`
+                // threw an uncaught TypeError instead of reporting a clean error to
+                // the client.
+                if (!worldHandler) {
+                    self.connection.send([
+                        Types.UserMessages.UC_ERROR,
+                        'noworldhandler'
+                    ]);
+                    return;
+                }
+                if (res) {
+                    self.players.push(
+                        new PlayerSummary(self.players.length, db_player)
+                    );
+                    worldHandler.createPlayerToWorld(
+                        self,
+                        self.name,
+                        playername
+                    );
+                } else {
+                    self.createPlayerPending = false;
+                    self.connection.send([
+                        Types.UserMessages.UC_ERROR,
+                        'playerexists'
+                    ]);
+                }
+            });
+        } catch (e) {
+            console.info('message=' + e.message);
+            console.info('stack=' + e.stack);
+        }
+    }
+
+    handleLoginPlayer(message) {
+        console.info('user.handleLoginPlayer - called.');
+        const worldIndex = parseInt(message[0]);
+        const playerIndex = parseInt(message[1]);
+
+        if (playerIndex < 0 || playerIndex >= this.players.length) return false;
+
+        const user = users.get(this.name);
+        if (user) {
+            const elapsedTime = Date.now() - user.loggedInDate;
+            console.info(
+                'user.handleLoginPlayer - elapsedTime: ' + elapsedTime
+            );
+            if (elapsedTime > 60000) {
+                this.connection.send([Types.UserMessages.UC_ERROR, 'timeout']);
+                this.connection.close('user elapsed time');
+                return;
+            }
+        } else {
+            this.connection.send([Types.UserMessages.UC_ERROR, 'loggedin']);
+            this.connection.close('user logged in.');
+            return;
+        }
+
+        this.loginPlayer(worldIndex, this.players[playerIndex]);
+    }
+
+    getWorldHandler(worldIndex) {
+        if (worldIndex < 0 || worldIndex >= worldHandlers.length) {
+            console.info('getWorldHandler - worldIndex out of range.');
+            return null;
+        }
+
+        console.info('worldIndex: ' + worldIndex);
+        const worldHandler = worldHandlers[worldIndex];
+        if (!worldHandler) {
+            console.info('No world Handler!');
+            this.connection.close('no world handler.');
+            return null;
+        }
+        return worldHandler;
+    }
+
+    loginPlayer(worldIndex, playerSummary) {
+        console.info('user.loginPlayer - called');
+        const worldHandler = this.getWorldHandler(worldIndex);
+
+        const playerName = playerSummary.name;
+        this.playerName = playerName;
+
+        if (!worldHandler) {
+            console.info('No world Handler!');
+            return true;
+        }
+
+        // FIX (defense in depth for the character-theft bug): nothing checked
+        // that the character being loaded belongs to this account --
+        // redis.loadPlayerInfo() loads p:<name> for whoever asks. Only send a
+        // character to the world if it's in this account's saved player list.
+        DBLogic.userOwnsPlayer(this.name, playerName, (owned) => {
+            if (!owned) {
+                console.warn(
+                    'loginPlayer: ' + this.name + ' tried to load player ' +
+                        playerName + ' which is not on their account.'
+                );
+                this.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
+                return;
+            }
+            worldHandler.sendPlayerToWorld(this, this.name, playerName);
+        });
+        return true;
+    }
+}
+
+export default PlayerHandler;

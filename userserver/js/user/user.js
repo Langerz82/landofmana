@@ -1,0 +1,237 @@
+// This file is part of Land of Mana (https://github.com/Langerz82/landofmana).
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2023-2026 Joshua Langley and contributors
+// Portions derived from BrowserQuest (Little Workshop) and BrowserQuest-Asky, MPL-2.0.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program. See the LICENSE file in the project root,
+// or <https://www.gnu.org/licenses/>.
+
+// One client connection to the userserver (a player at the login and
+// character-select screens): its state, the packet check and dispatch, and
+// sending. The handlers it dispatches to live beside it:
+//   accounthandler.js  create account/guest, invites, password, e-mail, delete
+//   loginhandler.js    password and token logins
+//   playerhandler.js   character list, create character, enter a gameserver
+// and are copied onto User.prototype at the bottom of this file, so they're
+// called as this.handleX() exactly as before.
+
+import { checkWithReason, logRejectedPacket } from '../rejectlog.js';
+import { Types, AppearanceData } from '../common.js';
+import { MainConfig, users } from '../context.js';
+import AccountHandler from './accounthandler.js';
+import LoginHandler from './loginhandler.js';
+import PlayerHandler from './playerhandler.js';
+
+const isDebug = () => !!(MainConfig && MainConfig.debug);
+
+class User {
+    constructor(main, connection) {
+        const self = this;
+
+        this.main = main;
+        this.connection = connection;
+        this.hashChallenge = connection.hash;
+        connection.user = this;
+
+        this.worldConnection = null;
+
+        this.currentPlayer = null;
+        this.players = [];
+
+        this.loadedUser = false;
+        this.loadedPlayer = false;
+        this.player_loggedin = false;
+
+        // Initialize Looks Array.
+        this.looks = new Uint8Array(AppearanceData.Data.length);
+        this.looks[0] = 1;
+        this.looks[50] = 1;
+        this.looks[77] = 1;
+        this.looks[151] = 1;
+
+        this.gems = 0;
+
+        // Optional account e-mail, set by handleCreateUser() from the
+        // create-account window ('' = none given) and stored in the u:<name>
+        // key's "email" field by DBLogic.createUser().
+        this.email = '';
+
+        // True for a guest account (PLAY AS GUEST) -- set by handleCreateGuest()
+        // for a new one, or DBLogic.loadUserData() on login. Sent to the client
+        // in UC_USER_INFO; handleUpgradeGuest() only works while it's set.
+        this.isGuest = false;
+
+        // Must start at 0 -- checkUser() does `++this.passwordTries`, and
+        // incrementing an undefined value produces NaN forever, which made
+        // `NaN > 3` always false and disabled the lockout-after-3-tries check.
+        this.passwordTries = 0;
+
+        // Same reasoning as passwordTries above - must start at 0. Counts
+        // "username already taken" hits during registration (see
+        // DatabaseHandler.createUser in redis.js), which now allows a
+        // configurable number of retries (MainConfig.max_username_attempts)
+        // before actually closing the connection, instead of disconnecting on
+        // the very first taken name.
+        this.usernameTries = 0;
+
+        this.lastPacketTime = Date.now();
+        // SECURITY: true while a login / account-create attempt is waiting on
+        // bcrypt or Redis. See canStartAuth().
+        this.authPending = false;
+
+        this.listener = function (message) {
+            if (isDebug()) console.info('recv[0]=' + message);
+            const action = parseInt(message[0]);
+            if (!action) return;
+
+            const formatResult = checkWithReason(message);
+            if (!formatResult.ok) {
+                // Full detail (the format error and the packet itself, as a
+                // ready `replay <packet>` command) goes to reject.log, not
+                // here -- see rejectlog.js. `message` is still the full
+                // array, type/action at [0] -- exactly what
+                // formatChecker.check() takes, so JSON.stringify(message)
+                // round-trips losslessly (unlike the close() reason below,
+                // which coerces the array to a string via '+' and mangles
+                // any object-valued field to "[object Object]").
+                logRejectedPacket(
+                    'source=user action=' + action + ' reason: ' + formatResult.reason,
+                    JSON.stringify(message)
+                );
+                console.info('user: rejected ' + action + ' packet -- see reject.log');
+                self.connection.close(
+                    'Invalid value ' + action + ' packet format: ' + message
+                );
+                return;
+            }
+            message.shift();
+
+            switch (action) {
+                case Types.UserMessages.CU_CREATE_USER:
+                    self.handleCreateUser(message);
+                    return;
+                case Types.UserMessages.CU_LOGIN_USER:
+                    self.handleLoginUser(message);
+                    return;
+                case Types.UserMessages.CU_FORGOT_PASSWORD:
+                    self.handleForgotPassword(message);
+                    return;
+                case Types.UserMessages.CU_CREATE_GUEST:
+                    self.handleCreateGuest(message);
+                    return;
+                case Types.UserMessages.CU_LOGIN_TOKEN:
+                    self.handleLoginToken(message);
+                    return;
+            }
+
+            if (!self.loadedUser) {
+                console.info('Cannot Login User: ' + message);
+                return;
+            }
+
+            switch (action) {
+                case Types.UserMessages.CU_CREATE_PLAYER:
+                    self.handleCreatePlayer(message);
+                    return;
+                case Types.UserMessages.CU_LOGIN_PLAYER:
+                    self.handleLoginPlayer(message);
+                    return;
+                case Types.UserMessages.CU_REMOVE_USER:
+                    self.handleRemoveUser(message);
+                    return;
+                case Types.UserMessages.CU_CHANGE_PASSWORD:
+                    self.handleChangePassword(message);
+                    return;
+                case Types.UserMessages.CU_UPDATE_EMAIL:
+                    self.handleUpdateEmail(message);
+                    return;
+                case Types.UserMessages.CU_UPGRADE_GUEST:
+                    self.handleUpgradeGuest(message);
+                    return;
+                case Types.UserMessages.CU_SEND_INVITE:
+                    self.handleSendInvite(message);
+                    return;
+                case Types.UserMessages.CU_MAKE_LOGIN_TOKEN:
+                    self.handleMakeLoginToken();
+                    return;
+            }
+
+            if (!self.loadedPlayer) {
+                console.info('Cannot Login: ' + message);
+                return;
+            }
+        };
+
+        this.connection.listen(this.listener);
+    }
+
+    // SECURITY: the login / create handlers set this.name from the packet
+    // straight away, and every account action (change password, update
+    // e-mail, make login token, create player...) trusts this.name once
+    // loadedUser is set. Without this guard a logged-in client could send
+    // CU_LOGIN_USER or CU_CREATE_USER again with someone else's name (wrong
+    // password, or a name that is taken) -- the attempt failed, but this.name
+    // stayed switched while loadedUser stayed true, so the next
+    // CU_CHANGE_PASSWORD / CU_MAKE_LOGIN_TOKEN acted on the other account.
+    // Two quick login packets (right password for one account, any password
+    // for another) had the same effect through the async callbacks. Allow
+    // one attempt at a time, and none once this connection is logged in.
+    canStartAuth() {
+        return !this.loadedUser && !this.hasLoggedIn && !this.authPending;
+    }
+
+    endAuthAttempt() {
+        this.authPending = false;
+    }
+
+    onClose() {
+        console.info('onClose - called');
+        clearTimeout(this.disconnectTimeout);
+
+        console.warn('User.onClose - called.');
+
+        if (this.hasLoggedIn) {
+            users.delete(this.name);
+        }
+        // FIX: `delete this;` is a no-op -- delete only removes properties from
+        // an object via a property reference; `this` itself isn't a deletable
+        // binding, so this line never did anything. Removed.
+    }
+
+    send(message) {
+        this.connection.send(message);
+    }
+
+    sendWorld(message) {
+        this.worldConnection.send(message);
+    }
+
+    // This connection's IP address ('' if unknown).
+    remoteIp() {
+        const sock = this.connection && this.connection._connection;
+        return sock && sock.remoteAddress ? String(sock.remoteAddress) : '';
+    }
+}
+
+for (const Part of [AccountHandler, LoginHandler, PlayerHandler]) {
+    for (const name of Object.getOwnPropertyNames(Part.prototype)) {
+        if (name === 'constructor') continue;
+        Object.defineProperty(
+            User.prototype,
+            name,
+            Object.getOwnPropertyDescriptor(Part.prototype, name)
+        );
+    }
+}
+
+export default User;
