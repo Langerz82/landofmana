@@ -47,24 +47,73 @@ export function initMigrations(deps) {
     bans = deps.bans;
 }
 
-// Runs `fn(item)` for every item, at most `limit` at a time, and resolves
-// once all have finished. An exception or rejection from one item is passed
-// to `onError(item, err)` and the rest carry on -- so one bad record can
-// never leave a migration (and with it the server's startup) waiting
-// forever, which the old callback-counting loops could.
-export async function forEachLimit(items, fn, onError, limit = 20) {
-    let next = 0;
-    const worker = async () => {
-        while (next < items.length) {
-            const item = items[next++];
+// forEachLimit(items, (item, next) => { ...; next(); }, onError, [limit,]
+// done): runs the function for every item, at most `limit` (default 20) at
+// a time, and calls done() once every item has called next(). An exception
+// thrown while starting an item is passed to onError(item, err) and that
+// item counts as finished, so the rest carry on. (The old loops started
+// every account at once; this keeps at most `limit` going.)
+export function forEachLimit(items, fn, onError, limit, done) {
+    if (typeof limit === 'function') {
+        done = limit;
+        limit = 20;
+    }
+    limit = limit || 20;
+    if (items.length === 0) {
+        if (done) done();
+        return;
+    }
+    let started = 0;
+    let running = 0;
+    let finished = 0;
+    let starting = false;
+    const start = () => {
+        starting = true;
+        while (running < limit && started < items.length) {
+            const item = items[started++];
+            running++;
+            let called = false;
+            const next = () => {
+                if (called) return;
+                called = true;
+                running--;
+                finished++;
+                if (finished === items.length) {
+                    if (done) done();
+                } else if (!starting) {
+                    start();
+                }
+            };
             try {
-                await fn(item);
+                fn(item, next);
             } catch (err) {
                 onError(item, err);
+                next();
             }
         }
+        starting = false;
     };
-    const workers = [];
-    for (let i = 0; i < Math.min(limit, items.length); i++) workers.push(worker());
-    await Promise.all(workers);
+    start();
+}
+
+// parallel(items, (item, cb) => { ...; cb(err, value); }, done): runs the
+// function for every item at once and calls done(results) when all have
+// called back -- results[i] is [err, value] for items[i] (err null when it
+// worked).
+export function parallel(items, fn, done) {
+    const results = new Array(items.length);
+    let left = items.length;
+    if (left === 0) {
+        done(results);
+        return;
+    }
+    items.forEach((item, i) => {
+        let called = false;
+        fn(item, (err, value) => {
+            if (called) return;
+            called = true;
+            results[i] = [err || null, value];
+            if (--left === 0) done(results);
+        });
+    });
 }

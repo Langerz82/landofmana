@@ -20,7 +20,6 @@
 // Startup; safe to re-run.
 
 import { nameListCodec, itemsCodec } from '../storageformat.js';
-import { to } from '../redisclient.js';
 import { client, forEachLimit } from './deps.js';
 import { bankSlots } from './bank.js';
 
@@ -65,7 +64,7 @@ export const inventorySlots = 30;
 // later startups skip the whole scan.
 //
 // `callback(err)` fires once every user has been checked.
-export async function migrateInventorySize(callback) {
+export function migrateInventorySize(callback) {
     const flagKey = 'migrations:inventory_size_30';
     const overflowField = 'inventory_overflow';
 
@@ -95,231 +94,235 @@ export async function migrateInventorySize(callback) {
     const isValidSlot = (slot, max) =>
         Number.isInteger(slot) && slot >= 0 && slot < max;
 
-    const [err, already] = await to(client.get(flagKey));
-    if (err) {
-        console.error('migrateInventorySize: flag read failed: ' + JSON.stringify(err));
-        if (callback) callback(err);
-        return;
-    }
-    if (already) {
-        console.info('migrateInventorySize: already run, skipping.');
-        if (callback) callback(null);
-        return;
-    }
-
-    const [err2, userKeys] = await to(client.scanKeys('u:*'));
-    if (err2) {
-        if (callback) callback(err2);
-        return;
-    }
-
-    let firstError = null;
-    let playersFixed = 0;
-    let toInventory = 0;
-    let toBank = 0;
-    let parked = 0;
-
-    const finish = async () => {
-        console.info(
-            'migrateInventorySize: complete -- fixed ' + playersFixed +
-                ' character(s): ' + toInventory + ' item(s) re-slotted within the ' +
-                inventorySlots + '-slot inventory, ' + toBank + ' moved to the bank, ' +
-                parked + ' parked in ' + overflowField + ' (no free space).'
-        );
-        if (firstError || parked > 0) {
-            if (callback) callback(firstError);
+    client.get(flagKey, (err, already) => {
+        if (err) {
+            console.error('migrateInventorySize: flag read failed: ' + JSON.stringify(err));
+            if (callback) callback(err);
             return;
         }
-        const [err3] = await to(client.set(flagKey, '1'));
-        if (callback) callback(err3 || null);
-    };
+        if (already) {
+            console.info('migrateInventorySize: already run, skipping.');
+            if (callback) callback(null);
+            return;
+        }
 
-    await forEachLimit(
-        userKeys,
-        async (uKey) => {
-            const [err4, raw] = await to(client
-                .multi()
-                .hget(uKey, 'bank')
-                .hget(uKey, 'players')
-                .exec());
-            if (err4) {
-                console.error(
-                    'migrateInventorySize: read failed for ' + uKey + ': ' +
-                        JSON.stringify(err4)
+        client.scanKeys('u:*', (err2, userKeys) => {
+            if (err2) {
+                if (callback) callback(err2);
+                return;
+            }
+
+            let firstError = null;
+            let playersFixed = 0;
+            let toInventory = 0;
+            let toBank = 0;
+            let parked = 0;
+
+            const finish = () => {
+                console.info(
+                    'migrateInventorySize: complete -- fixed ' + playersFixed +
+                        ' character(s): ' + toInventory + ' item(s) re-slotted within the ' +
+                        inventorySlots + '-slot inventory, ' + toBank + ' moved to the bank, ' +
+                        parked + ' parked in ' + overflowField + ' (no free space).'
                 );
-                firstError = firstError || err4;
-                return;
-            }
-
-            const [accountBankJson, playersCsv] = raw;
-            // Each name once: a name listed twice used to count that
-            // character twice (duplicated items/gold).
-            const playerNames = [
-                ...new Set(nameListCodec.toArray(playersCsv).filter((n) => n !== ''))
-            ];
-            if (playerNames.length === 0) {
-                return;
-            }
-
-            const reads = client.multi();
-            for (const name of playerNames) {
-                reads
-                    .hget('p:' + name, 'inventory')
-                    .hget('p:' + name, overflowField)
-                    .hget('p:' + name, 'bank');
-            }
-
-            const [err5, replies] = await to(reads.exec());
-            if (err5) {
-                console.error(
-                    'migrateInventorySize: player read failed for ' + uKey +
-                        ': ' + JSON.stringify(err5)
-                );
-                firstError = firstError || err5;
-                return;
-            }
-
-            // Shared account bank if this account has one (see
-            // loadUserBank()), else each character's own legacy bank.
-            const sharedBank =
-                accountBankJson != null
-                    ? parseItems(accountBankJson, uKey + ' bank')
-                    : null;
-            let sharedBankChanged = false;
-            const sharedBankUsed = sharedBank
-                ? new Set(sharedBank.map((it) => Number(it[0])))
-                : null;
-
-            const writes = client.multi();
-            let writeCount = 0;
-
-            playerNames.forEach((name, idx) => {
-                const pKey = 'p:' + name;
-                const invJson = replies[idx * 3];
-                const overflowJson = replies[idx * 3 + 1];
-                const ownBankJson = replies[idx * 3 + 2];
-
-                const inv = parseItems(invJson, pKey + ' inventory');
-                const overflow = parseItems(overflowJson, pKey + ' ' + overflowField);
-
-                const kept = [];
-                const invUsed = new Set();
-                const displaced = [];
-                for (const it of inv) {
-                    const slot = Number(it[0]);
-                    if (isValidSlot(slot, inventorySlots) && !invUsed.has(slot)) {
-                        invUsed.add(slot);
-                        kept.push(it);
-                    } else {
-                        displaced.push(it);
-                    }
-                }
-                displaced.sort(bySlot);
-                displaced.push(...overflow);
-
-                if (displaced.length === 0) {
-                    if (overflowJson != null) {
-                        writes.hdel(pKey, overflowField);
-                        writeCount++;
-                    }
+                if (firstError || parked > 0) {
+                    if (callback) callback(firstError);
                     return;
                 }
 
-                let bank, bankUsed;
-                if (sharedBank) {
-                    bank = sharedBank;
-                    bankUsed = sharedBankUsed;
-                } else {
-                    bank = parseItems(ownBankJson, pKey + ' bank');
-                    bankUsed = new Set(bank.map((it) => Number(it[0])));
-                }
-                let bankChanged = false;
-                const stillParked = [];
-                let movedInv = 0;
-                let movedBank = 0;
+                client.set(flagKey, '1', (err3) => {
+                    if (callback) callback(err3 || null);
+                });
+            };
 
-                for (const it of displaced) {
-                    const rest = it.slice(1);
-                    const invSlot = takeFreeSlot(invUsed, inventorySlots);
-                    if (invSlot !== -1) {
-                        kept.push([invSlot, ...rest]);
-                        movedInv++;
-                        continue;
-                    }
-                    const bankSlot = takeFreeSlot(bankUsed, bankSlots);
-                    if (bankSlot !== -1) {
-                        bank.push([bankSlot, ...rest]);
-                        bankChanged = true;
-                        movedBank++;
-                        continue;
-                    }
-                    stillParked.push(it);
-                }
+            forEachLimit(userKeys, (uKey, next) => {
+                client
+                    .multi()
+                    .hget(uKey, 'bank')
+                    .hget(uKey, 'players')
+                    .exec((err4, raw) => {
+                        if (err4) {
+                            console.error(
+                                'migrateInventorySize: read failed for ' + uKey + ': ' +
+                                    JSON.stringify(err4)
+                            );
+                            firstError = firstError || err4;
+                            return next();
+                        }
 
-                kept.sort(bySlot);
-                writes.hset(pKey, 'inventory', itemsCodec.fromRows(kept));
-                writeCount++;
+                        const [accountBankJson, playersCsv] = raw;
+                        // Each name once: a name listed twice used to count that
+                        // character twice (duplicated items/gold).
+                        const playerNames = [
+                            ...new Set(nameListCodec.toArray(playersCsv).filter((n) => n !== ''))
+                        ];
+                        if (playerNames.length === 0) {
+                            return next();
+                        }
 
-                if (stillParked.length > 0) {
-                    writes.hset(pKey, overflowField, itemsCodec.fromRows(stillParked));
-                    writeCount++;
-                    console.warn(
-                        'migrateInventorySize: ' + pKey + ' -- ' + stillParked.length +
-                            ' item(s) did not fit in the inventory or bank; parked in ' +
-                            overflowField + ' and will be retried next startup: ' +
-                            JSON.stringify(stillParked)
-                    );
-                } else if (overflowJson != null) {
-                    writes.hdel(pKey, overflowField);
-                    writeCount++;
-                }
+                        const reads = client.multi();
+                        for (const name of playerNames) {
+                            reads
+                                .hget('p:' + name, 'inventory')
+                                .hget('p:' + name, overflowField)
+                                .hget('p:' + name, 'bank');
+                        }
 
-                if (bankChanged) {
-                    if (sharedBank) {
-                        sharedBankChanged = true;
-                    } else {
-                        bank.sort(bySlot);
-                        writes.hset(pKey, 'bank', itemsCodec.fromRows(bank));
-                        writeCount++;
-                    }
-                }
+                        reads.exec((err5, replies) => {
+                            if (err5) {
+                                console.error(
+                                    'migrateInventorySize: player read failed for ' + uKey +
+                                        ': ' + JSON.stringify(err5)
+                                );
+                                firstError = firstError || err5;
+                                return next();
+                            }
 
-                playersFixed++;
-                toInventory += movedInv;
-                toBank += movedBank;
-                parked += stillParked.length;
-                console.debug(
-                    'migrateInventorySize: [debug] ' + pKey + ' -- ' + movedInv +
-                        ' item(s) re-slotted in inventory, ' + movedBank +
-                        ' moved to ' + (sharedBank ? uKey : pKey) + ' bank, ' +
-                        stillParked.length + ' parked.'
-                );
+                            // Shared account bank if this account has one (see
+                            // loadUserBank()), else each character's own legacy bank.
+                            const sharedBank =
+                                accountBankJson != null
+                                    ? parseItems(accountBankJson, uKey + ' bank')
+                                    : null;
+                            let sharedBankChanged = false;
+                            const sharedBankUsed = sharedBank
+                                ? new Set(sharedBank.map((it) => Number(it[0])))
+                                : null;
+
+                            const writes = client.multi();
+                            let writeCount = 0;
+
+                            playerNames.forEach((name, idx) => {
+                                const pKey = 'p:' + name;
+                                const invJson = replies[idx * 3];
+                                const overflowJson = replies[idx * 3 + 1];
+                                const ownBankJson = replies[idx * 3 + 2];
+
+                                const inv = parseItems(invJson, pKey + ' inventory');
+                                const overflow = parseItems(overflowJson, pKey + ' ' + overflowField);
+
+                                const kept = [];
+                                const invUsed = new Set();
+                                const displaced = [];
+                                for (const it of inv) {
+                                    const slot = Number(it[0]);
+                                    if (isValidSlot(slot, inventorySlots) && !invUsed.has(slot)) {
+                                        invUsed.add(slot);
+                                        kept.push(it);
+                                    } else {
+                                        displaced.push(it);
+                                    }
+                                }
+                                displaced.sort(bySlot);
+                                displaced.push(...overflow);
+
+                                if (displaced.length === 0) {
+                                    if (overflowJson != null) {
+                                        writes.hdel(pKey, overflowField);
+                                        writeCount++;
+                                    }
+                                    return;
+                                }
+
+                                let bank, bankUsed;
+                                if (sharedBank) {
+                                    bank = sharedBank;
+                                    bankUsed = sharedBankUsed;
+                                } else {
+                                    bank = parseItems(ownBankJson, pKey + ' bank');
+                                    bankUsed = new Set(bank.map((it) => Number(it[0])));
+                                }
+                                let bankChanged = false;
+                                const stillParked = [];
+                                let movedInv = 0;
+                                let movedBank = 0;
+
+                                for (const it of displaced) {
+                                    const rest = it.slice(1);
+                                    const invSlot = takeFreeSlot(invUsed, inventorySlots);
+                                    if (invSlot !== -1) {
+                                        kept.push([invSlot, ...rest]);
+                                        movedInv++;
+                                        continue;
+                                    }
+                                    const bankSlot = takeFreeSlot(bankUsed, bankSlots);
+                                    if (bankSlot !== -1) {
+                                        bank.push([bankSlot, ...rest]);
+                                        bankChanged = true;
+                                        movedBank++;
+                                        continue;
+                                    }
+                                    stillParked.push(it);
+                                }
+
+                                kept.sort(bySlot);
+                                writes.hset(pKey, 'inventory', itemsCodec.fromRows(kept));
+                                writeCount++;
+
+                                if (stillParked.length > 0) {
+                                    writes.hset(pKey, overflowField, itemsCodec.fromRows(stillParked));
+                                    writeCount++;
+                                    console.warn(
+                                        'migrateInventorySize: ' + pKey + ' -- ' + stillParked.length +
+                                            ' item(s) did not fit in the inventory or bank; parked in ' +
+                                            overflowField + ' and will be retried next startup: ' +
+                                            JSON.stringify(stillParked)
+                                    );
+                                } else if (overflowJson != null) {
+                                    writes.hdel(pKey, overflowField);
+                                    writeCount++;
+                                }
+
+                                if (bankChanged) {
+                                    if (sharedBank) {
+                                        sharedBankChanged = true;
+                                    } else {
+                                        bank.sort(bySlot);
+                                        writes.hset(pKey, 'bank', itemsCodec.fromRows(bank));
+                                        writeCount++;
+                                    }
+                                }
+
+                                playersFixed++;
+                                toInventory += movedInv;
+                                toBank += movedBank;
+                                parked += stillParked.length;
+                                console.debug(
+                                    'migrateInventorySize: [debug] ' + pKey + ' -- ' + movedInv +
+                                        ' item(s) re-slotted in inventory, ' + movedBank +
+                                        ' moved to ' + (sharedBank ? uKey : pKey) + ' bank, ' +
+                                        stillParked.length + ' parked.'
+                                );
+                            });
+
+                            if (sharedBankChanged) {
+                                sharedBank.sort(bySlot);
+                                writes.hset(uKey, 'bank', itemsCodec.fromRows(sharedBank));
+                                writeCount++;
+                            }
+
+                            if (writeCount === 0) {
+                                return next();
+                            }
+
+                            writes.exec((err6) => {
+                                if (err6) {
+                                    console.error(
+                                        'migrateInventorySize: write failed for ' + uKey + ': ' +
+                                            JSON.stringify(err6)
+                                    );
+                                    firstError = firstError || err6;
+                                }
+                                next();
+                            });
+                        });
+                    });
+            }, (uKey, e) => {
+                console.error('migrateInventorySize: ' + uKey + ' failed: ' + ((e && e.stack) || e));
+                firstError = firstError || e;
+            }, () => {
+                finish();
             });
-
-            if (sharedBankChanged) {
-                sharedBank.sort(bySlot);
-                writes.hset(uKey, 'bank', itemsCodec.fromRows(sharedBank));
-                writeCount++;
-            }
-
-            if (writeCount === 0) {
-                return;
-            }
-
-            const [err6] = await to(writes.exec());
-            if (err6) {
-                console.error(
-                    'migrateInventorySize: write failed for ' + uKey + ': ' +
-                        JSON.stringify(err6)
-                );
-                firstError = firstError || err6;
-            }
-        },
-        (uKey, e) => {
-            console.error('migrateInventorySize: ' + uKey + ' failed: ' + ((e && e.stack) || e));
-            firstError = firstError || e;
-        }
-    );
-
-    await finish();
+        });
+    });
 }

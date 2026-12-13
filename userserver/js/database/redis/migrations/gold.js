@@ -20,8 +20,7 @@
 // account-level, gold_1 -> bank_gold. Startup; safe to re-run.
 
 import { nameListCodec } from '../storageformat.js';
-import { to } from '../redisclient.js';
-import { client, playerGoldMax, forEachLimit } from './deps.js';
+import { client, playerGoldMax, forEachLimit, parallel } from './deps.js';
 
 // Runs once at every server startup -- kicked off unconditionally from
 // the constructor above (see migrationReady there), which main.js awaits
@@ -41,87 +40,87 @@ import { client, playerGoldMax, forEachLimit } from './deps.js';
 // them per account. Players that already have gold_0/gold_1 -- either
 // already migrated on a previous startup, or created fresh straight into
 // the new format -- are left untouched by this first pass.
-export async function migrateGoldFields(callback) {
-    const [err, keys] = await to(client.scanKeys('p:*'));
-    if (err) {
-        if (callback) callback(err);
-        return;
-    }
+export function migrateGoldFields(callback) {
+    client.scanKeys('p:*', (err, keys) => {
+        if (err) {
+            if (callback) callback(err);
+            return;
+        }
 
-    if (keys.length === 0) {
-        console.info(
-            'migrateGoldFields: no players found, nothing to migrate.'
-        );
-        await migrateGold1ToUser(callback);
-        return;
-    }
+        if (keys.length === 0) {
+            console.info(
+                'migrateGoldFields: no players found, nothing to migrate.'
+            );
+            migrateGold1ToUser(callback);
+            return;
+        }
 
-    let migratedCount = 0;
-    let firstError = null;
+        let migratedCount = 0;
+        let firstError = null;
 
-    await forEachLimit(
-        keys,
-        async (pKey) => {
-            const [err2, raw] = await to(client
+        forEachLimit(keys, (pKey, next) => {
+            client
                 .multi()
                 .hget(pKey, 'gold')
                 .hget(pKey, 'gold_0')
                 .hget(pKey, 'gold_1')
-                .exec());
-            if (err2) {
-                console.error(
-                    'migrateGoldFields: read failed for ' + pKey + ': ' + JSON.stringify(err2)
-                );
-                firstError = firstError || err2;
-                return;
-            }
+                .exec((err2, raw) => {
+                    if (err2) {
+                        console.error(
+                            'migrateGoldFields: read failed for ' + pKey + ': ' + JSON.stringify(err2)
+                        );
+                        firstError = firstError || err2;
+                        return next();
+                    }
 
-            const [legacyGold, gold0] = raw;
+                    const [legacyGold, gold0] = raw;
 
-            // gold_0 is the "already split" signal: this function writes it
-            // together with gold_1, and every normal player save sets it.
-            // (gold_1 is not checked: migrateGold1ToUser() deletes it once
-            // combined into the account.) Without this skip every restart
-            // overwrote real gold with 0.
-            if (gold0 != null) return;
+                    // gold_0 is the "already split" signal: this function writes it
+                    // together with gold_1, and every normal player save sets it.
+                    // (gold_1 is not checked: migrateGold1ToUser() deletes it once
+                    // combined into the account.) Without this skip every restart
+                    // overwrote real gold with 0.
+                    if (gold0 != null) return next();
 
-            const legacyParts =
-                typeof legacyGold === 'string' ? legacyGold.split(',') : [];
-            const newGold0 = parseInt(legacyParts[0], 10) || 0;
-            const newGold1 = parseInt(legacyParts[1], 10) || 0;
+                    const legacyParts =
+                        typeof legacyGold === 'string' ? legacyGold.split(',') : [];
+                    const newGold0 = parseInt(legacyParts[0], 10) || 0;
+                    const newGold1 = parseInt(legacyParts[1], 10) || 0;
 
-            const [err3] = await to(client
-                .multi()
-                .hset(pKey, 'gold_0', newGold0)
-                .hset(pKey, 'gold_1', newGold1)
-                .hdel(pKey, 'gold')
-                .exec());
-            if (err3) {
-                console.error(
-                    'migrateGoldFields: write failed for ' + pKey + ': ' + JSON.stringify(err3)
-                );
-                firstError = firstError || err3;
-                return;
-            }
-            migratedCount++;
-        },
-        (pKey, e) => {
+                    client
+                        .multi()
+                        .hset(pKey, 'gold_0', newGold0)
+                        .hset(pKey, 'gold_1', newGold1)
+                        .hdel(pKey, 'gold')
+                        .exec((err3) => {
+                            if (err3) {
+                                console.error(
+                                    'migrateGoldFields: write failed for ' + pKey + ': ' + JSON.stringify(err3)
+                                );
+                                firstError = firstError || err3;
+                                return next();
+                            }
+                            migratedCount++;
+                            next();
+                        });
+                });
+        }, (pKey, e) => {
             console.error('migrateGoldFields: ' + pKey + ' failed: ' + ((e && e.stack) || e));
             firstError = firstError || e;
-        }
-    );
-
-    console.info(
-        'migrateGoldFields: complete -- migrated ' +
-            migratedCount +
-            ' of ' +
-            keys.length +
-            ' player(s).'
-    );
-    // Per-character gold_0/gold_1 now exist for every player -- safe to
-    // combine gold_1 per account.
-    await migrateGold1ToUser((err4) => {
-        if (callback) callback(firstError || err4);
+        }, () => {
+            console.info(
+                'migrateGoldFields: complete -- migrated ' +
+                    migratedCount +
+                    ' of ' +
+                    keys.length +
+                    ' player(s).'
+            );
+            // Per-character gold_0/gold_1 now exist for every player -- safe to
+            // combine gold_1 per account.
+            migrateGold1ToUser((err4) => {
+                if (callback) callback(firstError || err4);
+            });
+        });
     });
 }
 
@@ -181,170 +180,175 @@ export async function migrateGoldFields(callback) {
 //
 // `callback(err)` fires once every user has been checked (err is null on
 // success).
-export async function migrateGold1ToUser(callback) {
-    const [err, userKeys] = await to(client.scanKeys('u:*'));
-    if (err) {
-        if (callback) callback(err);
-        return;
-    }
+export function migrateGold1ToUser(callback) {
+    client.scanKeys('u:*', (err, userKeys) => {
+        if (err) {
+            if (callback) callback(err);
+            return;
+        }
 
-    if (userKeys.length === 0) {
-        console.info(
-            'migrateGold1ToUser: no users found, nothing to migrate.'
-        );
-        if (callback) callback(null);
-        return;
-    }
+        if (userKeys.length === 0) {
+            console.info(
+                'migrateGold1ToUser: no users found, nothing to migrate.'
+            );
+            if (callback) callback(null);
+            return;
+        }
 
-    let migratedCount = 0;
-    let clampedCount = 0;
-    let firstError = null;
+        let migratedCount = 0;
+        let clampedCount = 0;
+        let firstError = null;
 
-    await forEachLimit(
-        userKeys,
-        async (uKey) => {
-            const [err2, raw] = await to(client
+        forEachLimit(userKeys, (uKey, next) => {
+            client
                 .multi()
                 .hget(uKey, 'gold_1')
                 .hget(uKey, 'players')
                 .hget(uKey, 'bank_gold')
-                .exec());
-            if (err2) {
-                console.error(
-                    'migrateGold1ToUser: read failed for ' + uKey + ': ' + JSON.stringify(err2)
-                );
-                firstError = firstError || err2;
-                return;
-            }
-
-            const [existingGold1, playersCsv, existingBankGold] = raw;
-
-            // Already combined (gold_1) or already renamed (bank_gold).
-            if (existingGold1 != null || existingBankGold != null) return;
-
-            // Each name once: a name listed twice used to count that
-            // character twice (duplicated items/gold).
-            const playerNames = [...new Set(nameListCodec.toArray(playersCsv))];
-
-            if (playerNames.length === 0) {
-                const [err3] = await to(client.hset(uKey, 'gold_1', 0));
-                if (err3) {
-                    console.error(
-                        'migrateGold1ToUser: write failed for ' + uKey + ': ' + JSON.stringify(err3)
-                    );
-                    firstError = firstError || err3;
-                    return;
-                }
-                migratedCount++;
-                console.debug(
-                    'migrateGold1ToUser: [debug] migrated ' +
-                        uKey +
-                        ' -- no characters yet, seeded zero shared gold_1.'
-                );
-                return;
-            }
-
-            const reads = await Promise.all(
-                playerNames.map((playerName) => to(client.hget('p:' + playerName, 'gold_1')))
-            );
-            // A failed read would otherwise count that character's gold as 0
-            // and then delete it below -- leave the account for the next
-            // startup instead.
-            const failed = reads.findIndex(([e]) => e);
-            if (failed !== -1) {
-                console.error(
-                    'migrateGold1ToUser: read failed for p:' +
-                        playerNames[failed] +
-                        ': ' +
-                        JSON.stringify(reads[failed][0]) +
-                        ' -- left ' +
-                        uKey +
-                        ' unmigrated.'
-                );
-                firstError = firstError || reads[failed][0];
-                return;
-            }
-
-            let total = 0;
-            for (const [, value] of reads) total += parseInt(value, 10) || 0;
-
-            if (total > playerGoldMax) {
-                console.warn(
-                    'migrateGold1ToUser: ' +
-                        uKey +
-                        ' has a combined gold_1 total of ' +
-                        total +
-                        ' across ' +
-                        playerNames.length +
-                        ' character(s), more than the ' +
-                        playerGoldMax +
-                        ' cap -- clamping to ' +
-                        playerGoldMax +
-                        ' and combining anyway. This account permanently loses ' +
-                        (total - playerGoldMax) +
-                        ' gold.'
-                );
-                clampedCount++;
-                total = Math.min(total, playerGoldMax);
-            }
-
-            const [err4] = await to(client.hset(uKey, 'gold_1', total));
-            if (err4) {
-                console.error(
-                    'migrateGold1ToUser: write failed for ' + uKey + ': ' + JSON.stringify(err4)
-                );
-                firstError = firstError || err4;
-                return;
-            }
-
-            migratedCount++;
-            console.debug(
-                'migrateGold1ToUser: [debug] migrated ' +
-                    uKey +
-                    ' -- combined ' +
-                    total +
-                    ' gold across ' +
-                    playerNames.length +
-                    ' character(s): [' +
-                    playerNames.join(', ') +
-                    '].'
-            );
-
-            // Cleanup: the per-character gold_1 values now live in the
-            // account's field.
-            await Promise.all(
-                playerNames.map(async (playerName) => {
-                    const [err5] = await to(client.hdel('p:' + playerName, 'gold_1'));
-                    if (err5) {
-                        console.warn(
-                            'migrateGold1ToUser: failed to delete stale p:' +
-                                playerName +
-                                ' gold_1 field: ' +
-                                JSON.stringify(err5)
+                .exec((err2, raw) => {
+                    if (err2) {
+                        console.error(
+                            'migrateGold1ToUser: read failed for ' + uKey + ': ' + JSON.stringify(err2)
                         );
+                        firstError = firstError || err2;
+                        return next();
                     }
-                })
-            );
-        },
-        (uKey, e) => {
+
+                    const [existingGold1, playersCsv, existingBankGold] = raw;
+
+                    // Already combined (gold_1) or already renamed (bank_gold).
+                    if (existingGold1 != null || existingBankGold != null) return next();
+
+                    // Each name once: a name listed twice used to count that
+                    // character twice (duplicated items/gold).
+                    const playerNames = [...new Set(nameListCodec.toArray(playersCsv))];
+
+                    if (playerNames.length === 0) {
+                        return client.hset(uKey, 'gold_1', 0, (err3) => {
+                            if (err3) {
+                                console.error(
+                                    'migrateGold1ToUser: write failed for ' + uKey + ': ' + JSON.stringify(err3)
+                                );
+                                firstError = firstError || err3;
+                                return next();
+                            }
+                            migratedCount++;
+                            console.debug(
+                                'migrateGold1ToUser: [debug] migrated ' +
+                                    uKey +
+                                    ' -- no characters yet, seeded zero shared gold_1.'
+                            );
+                            return next();
+                        });
+                    }
+
+                    parallel(
+                        playerNames,
+                        (playerName, cb) => client.hget('p:' + playerName, 'gold_1', cb),
+                        (reads) => {
+                            // A failed read would otherwise count that character's gold as 0
+                            // and then delete it below -- leave the account for the next
+                            // startup instead.
+                            const failed = reads.findIndex(([e]) => e);
+                            if (failed !== -1) {
+                                console.error(
+                                    'migrateGold1ToUser: read failed for p:' +
+                                        playerNames[failed] +
+                                        ': ' +
+                                        JSON.stringify(reads[failed][0]) +
+                                        ' -- left ' +
+                                        uKey +
+                                        ' unmigrated.'
+                                );
+                                firstError = firstError || reads[failed][0];
+                                return next();
+                            }
+
+                            let total = 0;
+                            for (const [, value] of reads) total += parseInt(value, 10) || 0;
+
+                            if (total > playerGoldMax) {
+                                console.warn(
+                                    'migrateGold1ToUser: ' +
+                                        uKey +
+                                        ' has a combined gold_1 total of ' +
+                                        total +
+                                        ' across ' +
+                                        playerNames.length +
+                                        ' character(s), more than the ' +
+                                        playerGoldMax +
+                                        ' cap -- clamping to ' +
+                                        playerGoldMax +
+                                        ' and combining anyway. This account permanently loses ' +
+                                        (total - playerGoldMax) +
+                                        ' gold.'
+                                );
+                                clampedCount++;
+                                total = Math.min(total, playerGoldMax);
+                            }
+
+                            client.hset(uKey, 'gold_1', total, (err4) => {
+                                if (err4) {
+                                    console.error(
+                                        'migrateGold1ToUser: write failed for ' + uKey + ': ' + JSON.stringify(err4)
+                                    );
+                                    firstError = firstError || err4;
+                                    return next();
+                                }
+
+                                migratedCount++;
+                                console.debug(
+                                    'migrateGold1ToUser: [debug] migrated ' +
+                                        uKey +
+                                        ' -- combined ' +
+                                        total +
+                                        ' gold across ' +
+                                        playerNames.length +
+                                        ' character(s): [' +
+                                        playerNames.join(', ') +
+                                        '].'
+                                );
+
+                                // Cleanup: the per-character gold_1 values now live in the
+                                // account's field.
+                                parallel(playerNames, (playerName, cb) => {
+                                    client.hdel('p:' + playerName, 'gold_1', (err5) => {
+                                        if (err5) {
+                                            console.warn(
+                                                'migrateGold1ToUser: failed to delete stale p:' +
+                                                    playerName +
+                                                    ' gold_1 field: ' +
+                                                    JSON.stringify(err5)
+                                            );
+                                        }
+                                        cb();
+                                    });
+                                }, () => {
+                                    next();
+                                });
+                            });
+                        }
+                    );
+                });
+        }, (uKey, e) => {
             console.error('migrateGold1ToUser: ' + uKey + ' failed: ' + ((e && e.stack) || e));
             firstError = firstError || e;
-        }
-    );
-
-    console.info(
-        'migrateGold1ToUser: complete -- combined ' +
-            migratedCount +
-            ' of ' +
-            userKeys.length +
-            ' user(s) (' +
-            clampedCount +
-            ' clamped down to the ' +
-            playerGoldMax +
-            ' cap).'
-    );
-    await renameGold1ToBankGold((err6) => {
-        if (callback) callback(firstError || err6);
+        }, () => {
+            console.info(
+                'migrateGold1ToUser: complete -- combined ' +
+                    migratedCount +
+                    ' of ' +
+                    userKeys.length +
+                    ' user(s) (' +
+                    clampedCount +
+                    ' clamped down to the ' +
+                    playerGoldMax +
+                    ' cap).'
+            );
+            renameGold1ToBankGold((err6) => {
+                if (callback) callback(firstError || err6);
+            });
+        });
     });
 }
 
@@ -391,83 +395,83 @@ export async function migrateGold1ToUser(callback) {
 //
 // `callback(err)` fires once every user has been checked (err is null
 // on success).
-export async function renameGold1ToBankGold(callback) {
-    const [err, userKeys] = await to(client.scanKeys('u:*'));
-    if (err) {
-        if (callback) callback(err);
-        return;
-    }
+export function renameGold1ToBankGold(callback) {
+    client.scanKeys('u:*', (err, userKeys) => {
+        if (err) {
+            if (callback) callback(err);
+            return;
+        }
 
-    if (userKeys.length === 0) {
-        console.info(
-            'renameGold1ToBankGold: no users found, nothing to rename.'
-        );
-        if (callback) callback(null);
-        return;
-    }
+        if (userKeys.length === 0) {
+            console.info(
+                'renameGold1ToBankGold: no users found, nothing to rename.'
+            );
+            if (callback) callback(null);
+            return;
+        }
 
-    let renamedCount = 0;
-    let firstError = null;
+        let renamedCount = 0;
+        let firstError = null;
 
-    await forEachLimit(
-        userKeys,
-        async (uKey) => {
-            const [err2, raw] = await to(client
+        forEachLimit(userKeys, (uKey, next) => {
+            client
                 .multi()
                 .hget(uKey, 'gold_1')
                 .hget(uKey, 'bank_gold')
-                .exec());
-            if (err2) {
-                console.error(
-                    'renameGold1ToBankGold: read failed for ' + uKey + ': ' + JSON.stringify(err2)
-                );
-                firstError = firstError || err2;
-                return;
-            }
+                .exec((err2, raw) => {
+                    if (err2) {
+                        console.error(
+                            'renameGold1ToBankGold: read failed for ' + uKey + ': ' + JSON.stringify(err2)
+                        );
+                        firstError = firstError || err2;
+                        return next();
+                    }
 
-            const [gold1, existingBankGold] = raw;
+                    const [gold1, existingBankGold] = raw;
 
-            if (gold1 == null) return;
+                    if (gold1 == null) return next();
 
-            if (existingBankGold != null) {
-                console.warn(
-                    'renameGold1ToBankGold: ' +
-                        uKey +
-                        ' has both a "gold_1" (' +
-                        gold1 +
-                        ') and an existing "bank_gold" (' +
-                        existingBankGold +
-                        ') -- overwriting "bank_gold" with "gold_1" ' +
-                        'and deleting "gold_1".'
-                );
-            }
+                    if (existingBankGold != null) {
+                        console.warn(
+                            'renameGold1ToBankGold: ' +
+                                uKey +
+                                ' has both a "gold_1" (' +
+                                gold1 +
+                                ') and an existing "bank_gold" (' +
+                                existingBankGold +
+                                ') -- overwriting "bank_gold" with "gold_1" ' +
+                                'and deleting "gold_1".'
+                        );
+                    }
 
-            const [err3] = await to(client
-                .multi()
-                .hset(uKey, 'bank_gold', gold1)
-                .hdel(uKey, 'gold_1')
-                .exec());
-            if (err3) {
-                console.error(
-                    'renameGold1ToBankGold: write failed for ' + uKey + ': ' + JSON.stringify(err3)
-                );
-                firstError = firstError || err3;
-                return;
-            }
-            renamedCount++;
-        },
-        (uKey, e) => {
+                    client
+                        .multi()
+                        .hset(uKey, 'bank_gold', gold1)
+                        .hdel(uKey, 'gold_1')
+                        .exec((err3) => {
+                            if (err3) {
+                                console.error(
+                                    'renameGold1ToBankGold: write failed for ' + uKey + ': ' + JSON.stringify(err3)
+                                );
+                                firstError = firstError || err3;
+                                return next();
+                            }
+                            renamedCount++;
+                            next();
+                        });
+                });
+        }, (uKey, e) => {
             console.error('renameGold1ToBankGold: ' + uKey + ' failed: ' + ((e && e.stack) || e));
             firstError = firstError || e;
-        }
-    );
-
-    console.info(
-        'renameGold1ToBankGold: complete -- renamed ' +
-            renamedCount +
-            ' of ' +
-            userKeys.length +
-            ' user(s).'
-    );
-    if (callback) callback(firstError);
+        }, () => {
+            console.info(
+                'renameGold1ToBankGold: complete -- renamed ' +
+                    renamedCount +
+                    ' of ' +
+                    userKeys.length +
+                    ' user(s).'
+            );
+            if (callback) callback(firstError);
+        });
+    });
 }

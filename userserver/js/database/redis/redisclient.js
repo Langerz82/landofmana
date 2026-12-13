@@ -18,9 +18,14 @@
 
 // The one place that talks to the "redis" package (node-redis 6). Everything
 // else in database/ uses the RedisClient below, which keeps the replies the
-// old node-redis 3 client gave, so the data code didn't have to change what
-// it does with them -- only how it waits for them (await instead of a
-// callback):
+// old node-redis 3 client gave -- and its callback style, so the data code
+// reads as it did before the upgrade:
+//
+//   client.hget(key, field, (err, reply) => { ... });
+//   client.multi().hget(k, 'a').hdel(k, 'b').exec((err, replies) => { ... });
+//
+// Every method also returns a promise when no callback is passed (await
+// client.get(key)), for code written with async/await.
 //
 //   - methods are lowercase and take the same arguments as before
 //     (client.hset(key, field, value), client.scan(cursor, 'MATCH', p)),
@@ -41,9 +46,11 @@
 // Commands sent before the connection is up wait for it (node-redis 3
 // queued them too), so the startup migrations can start straight away.
 //
-// to(promise) -> [err, value] lets the data code keep its error-first
-// shape: `const [err, reply] = await to(client.hget(k, f)); if (err) ...`.
-// fire(promise) starts a command nobody waits for (and logs a failure).
+// to(promise) -> [err, value] gives async code the same error-first shape:
+// `const [err, reply] = await to(client.hget(k, f)); if (err) ...`.
+// fire(promise) starts a command nobody waits for (and logs a failure) --
+// a call with no callback returns a promise, and a failure nobody handles
+// would otherwise be an unhandled rejection.
 
 import { createClient } from 'redis';
 
@@ -118,6 +125,29 @@ export function fire(promise) {
     promise.catch((err) => console.error('Redis error: ' + err));
 }
 
+// callback(err, reply) once `promise` settles (err null on success). Called
+// outside the promise, so an exception thrown in the callback is not turned
+// into a rejection, as with node-redis 3.
+export function withCallback(promise, callback) {
+    promise.then(
+        (reply) => process.nextTick(callback, null, reply),
+        (err) => process.nextTick(callback, err || new Error('redis command failed'))
+    );
+}
+
+// Splits a trailing callback off a method's arguments: [args, callback|null].
+const splitCallback = (args) =>
+    typeof args[args.length - 1] === 'function'
+        ? [args.slice(0, -1), args[args.length - 1]]
+        : [args, null];
+
+// Runs `promise`, handing it to `callback` if there is one; otherwise
+// returns it.
+const settle = (promise, callback) => {
+    if (!callback) return promise;
+    withCallback(promise, callback);
+};
+
 export function to(promise) {
     return promise.then(
         (value) => [null, value],
@@ -131,7 +161,14 @@ class Multi {
         this.queued = [];
     }
 
-    async exec() {
+    // exec((err, replies) => ...), or await exec(). If any queued command
+    // fails, err is set (node-redis 3 put that error inside `replies`
+    // instead -- the data code relies on err).
+    exec(callback) {
+        return settle(this._exec(), callback);
+    }
+
+    async _exec() {
         await this.owner.ready;
         // A command with an invalid argument is left out (its reply is the
         // TypeError) and the rest run, as node-redis 3 did.
@@ -238,20 +275,28 @@ export class RedisClient {
     }
 
     // hget for one field, or (with an array of fields) every field in one
-    // MULTI -> array of values.
-    hgetarray(hash, key) {
+    // MULTI -> array of values. Optional callback(err, value).
+    hgetarray(hash, key, callback) {
+        let p;
         if (Array.isArray(key)) {
             const m = this.multi();
             for (const k of key) m.hget(hash, k);
-            return m.exec();
+            p = m.exec();
+        } else {
+            p = this.hget(hash, key);
         }
-        return this.hget(hash, key);
+        return settle(p, callback);
     }
 
     // Every key matching `pattern`, using SCAN in batches rather than KEYS
     // (which blocks Redis for the whole keyspace walk). No point-in-time
     // guarantee: a key added or removed mid-scan may or may not be listed.
-    async scanKeys(pattern) {
+    // Optional callback(err, keys).
+    scanKeys(pattern, callback) {
+        return settle(this._scanKeys(pattern), callback);
+    }
+
+    async _scanKeys(pattern) {
         let cursor = '0';
         let found = [];
         do {
@@ -268,9 +313,11 @@ export class RedisClient {
     }
 }
 
+// client.hget(key, field, callback) or await client.hget(key, field).
 for (const name of COMMANDS) {
-    RedisClient.prototype[name] = function (...args) {
-        return this.command(name, args);
+    RedisClient.prototype[name] = function (...allArgs) {
+        const [args, callback] = splitCallback(allArgs);
+        return settle(this.command(name, args), callback);
     };
     Multi.prototype[name] = function (...args) {
         this.queued.push([name, args]);

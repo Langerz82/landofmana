@@ -197,16 +197,22 @@ export function startMigrations(dbh, config) {
     // old quests back. A failed wipe leaves the key as it was, so it is
     // retried at the next start.
     const WIPE_QUESTS_KEY = 'migrations:wipe_quests_entityids';
-    const startupQuestWipe = questIdWipe.then(async () => {
-        const value = await client.get(WIPE_QUESTS_KEY);
-        if (value === 'false') {
-            console.info(WIPE_QUESTS_KEY + ' is false: quests kept.');
-            return;
-        }
-        console.info(WIPE_QUESTS_KEY + ' is ' + (value === null ? 'not set' : value) + ': wiping every player\'s quests (once).');
-        await step('wipeAllQuests');
-        await client.set(WIPE_QUESTS_KEY, 'false');
-    });
+    const startupQuestWipe = questIdWipe.then(
+        () =>
+            new Promise((resolve, reject) => {
+                client.get(WIPE_QUESTS_KEY, (err, value) => {
+                    if (err) return reject(err);
+                    if (value === 'false') {
+                        console.info(WIPE_QUESTS_KEY + ' is false: quests kept.');
+                        return resolve();
+                    }
+                    console.info(WIPE_QUESTS_KEY + ' is ' + (value === null ? 'not set' : value) + ': wiping every player\'s quests (once).');
+                    step('wipeAllQuests').then(() => {
+                        client.set(WIPE_QUESTS_KEY, 'false', (err3) => (err3 ? reject(err3) : resolve()));
+                    }, reject);
+                });
+            })
+    );
 
     // Run-once "xplevels run" -- after the inventory migration since both
     // write inventory/bank.

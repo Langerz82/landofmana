@@ -18,7 +18,7 @@
 
 // Legacy ban records -> the current ban format (on first ban load).
 
-import { to, fire } from '../redisclient.js';
+import { fire } from '../redisclient.js';
 import { client, bans } from './deps.js';
 
 // One-time fold of the old per-gameserver ban sets (b:bans-<worldKey>)
@@ -30,35 +30,39 @@ import { client, bans } from './deps.js';
 // redis.js's live loadBans()/saveBans()), same as playerGoldMax.
 export let legacyBansMigrated = false;
 
-export async function migrateLegacyBans(callback) {
+export function migrateLegacyBans(callback) {
     if (legacyBansMigrated) return callback();
-    const [err, keys] = await to(client.scanKeys('b:bans-*'));
-    if (err || !keys || keys.length === 0) {
-        legacyBansMigrated = !err;
-        return callback();
-    }
-    let pending = keys.length;
-    const done = function () {
-        if (--pending === 0) {
-            legacyBansMigrated = true;
-            callback();
+
+    client.scanKeys('b:bans-*', (err, keys) => {
+        if (err || !keys || keys.length === 0) {
+            legacyBansMigrated = !err;
+            return callback();
         }
-    };
-    for (const oldKey of keys) {
-        to(client.smembers(oldKey)).then(([err2, members]) => {
-            const args = err2 ? [] : bans.parseBanRecords(members);
-            const finish = function (err3) {
-                if (err3) {
-                    console.warn('migrateLegacyBans ' + oldKey + ': ' + err3);
-                } else {
-                    console.info('migrateLegacyBans: merged ' + oldKey);
-                    fire(client.del(oldKey));
-                }
-                done();
-            };
-            if (err2) return finish(err2);
-            if (args.length === 0) return finish(null);
-            to(client.hset(bans.BANS_KEY, ...args)).then(([e, r]) => finish(e, r));
-        });
-    }
+        let pending = keys.length;
+        const done = function () {
+            if (--pending === 0) {
+                legacyBansMigrated = true;
+                callback();
+            }
+        };
+        for (const oldKey of keys) {
+            client.smembers(oldKey, (err2, members) => {
+                const args = err2 ? [] : bans.parseBanRecords(members);
+                const finish = function (err3) {
+                    if (err3) {
+                        console.warn('migrateLegacyBans ' + oldKey + ': ' + err3);
+                    } else {
+                        console.info('migrateLegacyBans: merged ' + oldKey);
+                        fire(client.del(oldKey));
+                    }
+                    done();
+                };
+                if (err2) return finish(err2);
+                if (args.length === 0) return finish(null);
+                client.hset(bans.BANS_KEY, ...args, (e, r) => {
+                    finish(e, r);
+                });
+            });
+        }
+    });
 }

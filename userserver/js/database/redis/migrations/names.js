@@ -20,7 +20,6 @@
 // a notice (and an optional e-mail) for each affected account. Startup.
 
 import { nameListCodec, auctionCodec } from '../storageformat.js';
-import { to } from '../redisclient.js';
 import { client, bans } from './deps.js';
 
 // ---------------------------------------------------------------------------
@@ -140,19 +139,23 @@ export function renameInList(names, renames) {
     return { names: out, found };
 }
 
-export async function addNotice(username, text, callback) {
+export function addNotice(username, text, callback) {
     const uKey = 'u:' + username;
-    const [err, raw] = await to(client.hget(uKey, 'notices'));
-    let list = [];
-    try {
-        const parsed = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(parsed)) list = parsed;
-    } catch (e) {
-        list = [];
-    }
-    list.push(text);
-    const [err2] = await to(client.hset(uKey, 'notices', JSON.stringify(list)));
-    if (callback) callback(err || err2 || null);
+
+    client.hget(uKey, 'notices', (err, raw) => {
+        let list = [];
+        try {
+            const parsed = raw ? JSON.parse(raw) : [];
+            if (Array.isArray(parsed)) list = parsed;
+        } catch (e) {
+            list = [];
+        }
+        list.push(text);
+
+        client.hset(uKey, 'notices', JSON.stringify(list), (err2) => {
+            if (callback) callback(err || err2 || null);
+        });
+    });
 }
 
 // Runs fn(item, next) for each item in turn, then done().
@@ -190,380 +193,432 @@ export function eachSeries(items, fn, done, onError) {
     step(0);
 }
 
-export async function sanitizeUsernames(callback) {
+export function sanitizeUsernames(callback) {
     let failed = null;
     const movedUsers = [];
-    const [err, names] = await to(client.smembers('usr'));
-    if (err) {
-        console.error('sanitizeUsernames: smembers failed: ' + JSON.stringify(err));
-        if (callback) callback(err);
-        return;
-    }
-    const renames = planRenames(names || [], { prefix: 'user', lowerCase: true });
-    console.info(
-        'sanitizeUsernames: checked ' + (names || []).length + ' username(s), ' +
-            (renames.length > 0 ? 'renaming ' + renames.length + '.' : 'all clean.')
-    );
 
-    eachSeries(
-        renames,
-        async ([oldName, newName], next) => {
-            const [err2, ok] = await to(client.renamenx('u:' + oldName, 'u:' + newName));
-            const noRecord = err2 && /no such key/i.test(String(err2));
-            if (err2 && !noRecord) {
-                console.error('sanitizeUsernames: ' + JSON.stringify(oldName) + ': ' + err2);
-                failed = err2;
-                next();
-                return;
-            }
-            if (!err2 && ok !== 1) {
-                console.error('sanitizeUsernames: u:' + newName + ' already exists, skipped ' + JSON.stringify(oldName));
-                next();
-                return;
-            }
-            const m = client.multi().srem('usr', oldName).sadd('usr', newName);
-            if (!noRecord) {
-                m.hset('u:' + newName, 'username', newName);
-                // Only the FIRST old name: it's the one the password was hashed with.
-                m.hsetnx('u:' + newName, 'legacy_name', oldName);
-                m.sadd(RENAME_EMAIL_QUEUE, newName);
-            }
-            const [err3] = await to(m.exec());
-            if (err3) {
-                console.error('sanitizeUsernames: ' + JSON.stringify(oldName) + ': ' + err3);
-                failed = err3;
-                next();
-                return;
-            }
-            console.info('sanitizeUsernames: ' + JSON.stringify(oldName) + ' -> ' + newName);
-            if (noRecord) {
-                next();
-                return;
-            }
-            movedUsers.push([oldName, newName]);
-            const [err4, banTime] = await to(client.hget(bans.BANS_KEY, oldName));
-            const done = () =>
-                addNotice(
-                    newName,
-                    'Your username has been changed to "' + newName +
-                        '" because the old one ("' + oldName +
-                        '") used characters that are no longer allowed. ' +
-                        'Log in with "' + newName + '" from now on; your password is unchanged.',
-                    (err5) => {
-                        if (err5) failed = err5;
-                        next();
-                    }
-                );
-            if (err4 || banTime === null || typeof banTime === 'undefined') {
-                done();
-                return;
-            }
-
-            await to(client.multi()
-                .hset(bans.BANS_KEY, newName, banTime)
-                .hdel(bans.BANS_KEY, oldName)
-                .exec());
-
-            done();
-        },
-        async () => {
-            const err6 = await fixUsernameReferences(movedUsers);
-            if (callback) callback(failed || err6);
-        },
-        (e) => {
-            failed = e;
+    client.smembers('usr', (err, names) => {
+        if (err) {
+            console.error('sanitizeUsernames: smembers failed: ' + JSON.stringify(err));
+            if (callback) callback(err);
+            return;
         }
-    );
+        const renames = planRenames(names || [], { prefix: 'user', lowerCase: true });
+        console.info(
+            'sanitizeUsernames: checked ' + (names || []).length + ' username(s), ' +
+                (renames.length > 0 ? 'renaming ' + renames.length + '.' : 'all clean.')
+        );
+
+        eachSeries(
+            renames,
+            ([oldName, newName], next) => {
+                client.renamenx('u:' + oldName, 'u:' + newName, (err2, ok) => {
+                    const noRecord = err2 && /no such key/i.test(String(err2));
+                    if (err2 && !noRecord) {
+                        console.error('sanitizeUsernames: ' + JSON.stringify(oldName) + ': ' + err2);
+                        failed = err2;
+                        next();
+                        return;
+                    }
+                    if (!err2 && ok !== 1) {
+                        console.error('sanitizeUsernames: u:' + newName + ' already exists, skipped ' + JSON.stringify(oldName));
+                        next();
+                        return;
+                    }
+                    const m = client.multi().srem('usr', oldName).sadd('usr', newName);
+                    if (!noRecord) {
+                        m.hset('u:' + newName, 'username', newName);
+                        // Only the FIRST old name: it's the one the password was hashed with.
+                        m.hsetnx('u:' + newName, 'legacy_name', oldName);
+                        m.sadd(RENAME_EMAIL_QUEUE, newName);
+                    }
+
+                    m.exec((err3) => {
+                        if (err3) {
+                            console.error('sanitizeUsernames: ' + JSON.stringify(oldName) + ': ' + err3);
+                            failed = err3;
+                            next();
+                            return;
+                        }
+                        console.info('sanitizeUsernames: ' + JSON.stringify(oldName) + ' -> ' + newName);
+                        if (noRecord) {
+                            next();
+                            return;
+                        }
+                        movedUsers.push([oldName, newName]);
+
+                        client.hget(bans.BANS_KEY, oldName, (err4, banTime) => {
+                            const done = () =>
+                                addNotice(
+                                    newName,
+                                    'Your username has been changed to "' + newName +
+                                        '" because the old one ("' + oldName +
+                                        '") used characters that are no longer allowed. ' +
+                                        'Log in with "' + newName + '" from now on; your password is unchanged.',
+                                    (err5) => {
+                                        if (err5) failed = err5;
+                                        next();
+                                    }
+                                );
+                            if (err4 || banTime === null || typeof banTime === 'undefined') {
+                                done();
+                                return;
+                            }
+
+                            client.multi()
+                                .hset(bans.BANS_KEY, newName, banTime)
+                                .hdel(bans.BANS_KEY, oldName)
+                                .exec(() => {
+                                    done();
+                                });
+                        });
+                    });
+                });
+            },
+            () => {
+                fixUsernameReferences(movedUsers, (err6) => {
+                    if (callback) callback(failed || err6);
+                });
+            },
+            (e) => {
+                failed = e;
+            }
+        );
+    });
 }
 
 // Everything else that holds a renamed username (FIX: these were left
 // pointing at the old name): the inviter of unused invite codes (inv:*),
 // accounts' "invitedBy", the invite rate-limit log (invlog:*), and login
 // tokens -- those are revoked instead, since the player has to log in with
-// the new name anyway (the notice tells them so). Returns the first error.
-async function fixUsernameReferences(moved) {
-    if (moved.length === 0) return null;
+// the new name anyway (the notice tells them so). callback(first error).
+function fixUsernameReferences(moved, callback) {
+    if (moved.length === 0) return callback(null);
     const newNameOf = new Map(moved);
     let failed = null;
     const note = (what, err) => {
         console.error('sanitizeUsernames: ' + what + ': ' + err);
         failed = failed || err;
     };
+    const onError = (e) => {
+        failed = failed || e;
+    };
 
-    const [errInv, invKeys] = await to(client.scanKeys('inv:*'));
-    if (errInv) note('scan inv:*', errInv);
-    for (const key of invKeys || []) {
-        const [err, inviter] = await to(client.hget(key, 'inviter'));
-        if (err) {
-            note(key, err);
-            continue;
-        }
-        if (newNameOf.has(inviter)) {
-            const [err2] = await to(client.hset(key, 'inviter', newNameOf.get(inviter)));
-            if (err2) note(key, err2);
-        }
-    }
+    // Sets `field` to the new name in every key matching `pattern` whose
+    // `field` holds a renamed username.
+    const renameField = (pattern, field, done) => {
+        client.scanKeys(pattern, (errScan, keys) => {
+            if (errScan) note('scan ' + pattern, errScan);
+            eachSeries(
+                keys || [],
+                (key, next) => {
+                    client.hget(key, field, (err, value) => {
+                        if (err) {
+                            note(key, err);
+                            return next();
+                        }
+                        if (!newNameOf.has(value)) return next();
+                        client.hset(key, field, newNameOf.get(value), (err2) => {
+                            if (err2) note(key, err2);
+                            next();
+                        });
+                    });
+                },
+                done,
+                onError
+            );
+        });
+    };
 
-    const [errUsers, userKeys] = await to(client.scanKeys('u:*'));
-    if (errUsers) note('scan u:*', errUsers);
-    for (const uKey of userKeys || []) {
-        const [err, invitedBy] = await to(client.hget(uKey, 'invitedBy'));
-        if (err) {
-            note(uKey, err);
-            continue;
-        }
-        if (newNameOf.has(invitedBy)) {
-            const [err2] = await to(client.hset(uKey, 'invitedBy', newNameOf.get(invitedBy)));
-            if (err2) note(uKey, err2);
-        }
-    }
+    renameField('inv:*', 'inviter', () => {
+        renameField('u:*', 'invitedBy', () => {
+            eachSeries(
+                moved,
+                ([oldName, newName], next) => {
+                    client.renamenx('invlog:' + oldName, 'invlog:' + newName, (err) => {
+                        if (err && !/no such key/i.test(String(err))) note('invlog:' + oldName, err);
 
-    for (const [oldName, newName] of moved) {
-        const [err] = await to(client.renamenx('invlog:' + oldName, 'invlog:' + newName));
-        if (err && !/no such key/i.test(String(err))) note('invlog:' + oldName, err);
-
-        const [err2, hashes] = await to(client.smembers('ltoks:' + oldName));
-        if (err2) {
-            note('ltoks:' + oldName, err2);
-            continue;
-        }
-        const keys = (hashes || []).map((h) => 'ltok:' + h).concat('ltoks:' + oldName);
-        const [err3] = await to(client.del(keys));
-        if (err3) note('ltoks:' + oldName, err3);
-    }
-    return failed;
+                        client.smembers('ltoks:' + oldName, (err2, hashes) => {
+                            if (err2) {
+                                note('ltoks:' + oldName, err2);
+                                return next();
+                            }
+                            const keys = (hashes || []).map((h) => 'ltok:' + h).concat('ltoks:' + oldName);
+                            client.del(keys, (err3) => {
+                                if (err3) note('ltoks:' + oldName, err3);
+                                next();
+                            });
+                        });
+                    });
+                },
+                () => callback(failed),
+                onError
+            );
+        });
+    });
 }
 
-export async function sanitizePlayerNames(callback) {
+export function sanitizePlayerNames(callback) {
     let failed = null;
-    const [err, names] = await to(client.smembers('player'));
-    if (err) {
-        console.error('sanitizePlayerNames: smembers failed: ' + JSON.stringify(err));
-        if (callback) callback(err);
-        return;
-    }
-    const renames = planRenames(names || [], { prefix: 'player', lowerCase: false });
-    console.info(
-        'sanitizePlayerNames: checked ' + (names || []).length + ' player name(s), ' +
-            (renames.length > 0 ? 'renaming ' + renames.length + '.' : 'all clean.')
-    );
-    if (renames.length === 0) {
-        if (callback) callback(null);
-        return;
-    }
 
-    // 1) the player records themselves
-    const moved = [];
-    eachSeries(
-        renames,
-        async ([oldName, newName], next) => {
-            const [err2, ok] = await to(client.renamenx('p:' + oldName, 'p:' + newName));
-            const noRecord = err2 && /no such key/i.test(String(err2));
-            if (err2 && !noRecord) {
-                console.error('sanitizePlayerNames: ' + JSON.stringify(oldName) + ': ' + err2);
-                failed = err2;
-                next();
-                return;
-            }
-            if (!err2 && ok !== 1) {
-                // p:<newName> exists although "player" didn't list it --
-                // leave this one alone rather than overwrite it.
-                console.error('sanitizePlayerNames: p:' + newName + ' already exists, skipped ' + JSON.stringify(oldName));
-                next();
-                return;
-            }
-            const m = client.multi().srem('player', oldName).sadd('player', newName);
-            if (!noRecord) m.hset('p:' + newName, 'name', newName);
-            const [err3] = await to(m.exec());
-            if (err3) {
-                console.error('sanitizePlayerNames: ' + JSON.stringify(oldName) + ': ' + err3);
-                failed = err3;
-            } else {
-                console.info('sanitizePlayerNames: ' + JSON.stringify(oldName) + ' -> ' + newName);
-                moved.push([oldName, newName]);
-            }
-            next();
-        },
-        () => fixAccounts(moved),
-        (e) => {
-            failed = e;
-        }
-    );
-
-    // 2) each owner's "players" list, plus a notice per renamed character
-    const fixAccounts = async list => {
-        if (list.length === 0) {
-            if (callback) callback(failed);
+    client.smembers('player', (err, names) => {
+        if (err) {
+            console.error('sanitizePlayerNames: smembers failed: ' + JSON.stringify(err));
+            if (callback) callback(err);
             return;
         }
-        const [err4, users] = await to(client.smembers('usr'));
-        if (err4) failed = err4;
+        const renames = planRenames(names || [], { prefix: 'player', lowerCase: false });
+        console.info(
+            'sanitizePlayerNames: checked ' + (names || []).length + ' player name(s), ' +
+                (renames.length > 0 ? 'renaming ' + renames.length + '.' : 'all clean.')
+        );
+        if (renames.length === 0) {
+            if (callback) callback(null);
+            return;
+        }
+
+        // 1) the player records themselves
+        const moved = [];
         eachSeries(
-            err4 ? [] : users || [],
-            async (username, next) => {
-                const uKey = 'u:' + username;
-                const [err5, csv] = await to(client.hget(uKey, 'players'));
-                if (err5 || !csv) {
-                    next();
-                    return;
-                }
-                // JSON list (or old comma-joined text, kept as such).
-                const wasJson = nameListCodec.isStored(csv);
-                const result = wasJson
-                    ? renameInList(nameListCodec.toArray(csv), list)
-                    : renameInCsv(csv, list);
-                if (result.found.length === 0) {
-                    next();
-                    return;
-                }
-                const saved = wasJson ? nameListCodec.write(result.names) : result.csv;
-                const [err6] = await to(client.hset(uKey, 'players', saved));
-                if (err6) failed = err6;
+            renames,
+            ([oldName, newName], next) => {
+                client.renamenx('p:' + oldName, 'p:' + newName, (err2, ok) => {
+                    const noRecord = err2 && /no such key/i.test(String(err2));
+                    if (err2 && !noRecord) {
+                        console.error('sanitizePlayerNames: ' + JSON.stringify(oldName) + ': ' + err2);
+                        failed = err2;
+                        next();
+                        return;
+                    }
+                    if (!err2 && ok !== 1) {
+                        // p:<newName> exists although "player" didn't list it --
+                        // leave this one alone rather than overwrite it.
+                        console.error('sanitizePlayerNames: p:' + newName + ' already exists, skipped ' + JSON.stringify(oldName));
+                        next();
+                        return;
+                    }
+                    const m = client.multi().srem('player', oldName).sadd('player', newName);
+                    if (!noRecord) m.hset('p:' + newName, 'name', newName);
+
+                    m.exec((err3) => {
+                        if (err3) {
+                            console.error('sanitizePlayerNames: ' + JSON.stringify(oldName) + ': ' + err3);
+                            failed = err3;
+                        } else {
+                            console.info('sanitizePlayerNames: ' + JSON.stringify(oldName) + ' -> ' + newName);
+                            moved.push([oldName, newName]);
+                        }
+                        next();
+                    });
+                });
+            },
+            () => fixAccounts(moved),
+            (e) => {
+                failed = e;
+            }
+        );
+
+        // 2) each owner's "players" list, plus a notice per renamed character
+        const fixAccounts = (list) => {
+            if (list.length === 0) {
+                if (callback) callback(failed);
+                return;
+            }
+
+            client.smembers('usr', (err4, users) => {
+                if (err4) failed = err4;
                 eachSeries(
-                    result.found,
-                    ([oldName, newName], next2) =>
-                        addNotice(
-                            username,
-                            'Your character "' + oldName + '" has been renamed to "' +
-                                newName + '" because its name used characters that are no longer allowed.',
-                            (err7) => {
-                                if (err7) failed = err7;
-                                next2();
+                    err4 ? [] : users || [],
+                    (username, next) => {
+                        const uKey = 'u:' + username;
+
+                        client.hget(uKey, 'players', (err5, csv) => {
+                            if (err5 || !csv) {
+                                next();
+                                return;
                             }
-                        ),
-                    next,
+                            // JSON list (or old comma-joined text, kept as such).
+                            const wasJson = nameListCodec.isStored(csv);
+                            const result = wasJson
+                                ? renameInList(nameListCodec.toArray(csv), list)
+                                : renameInCsv(csv, list);
+                            if (result.found.length === 0) {
+                                next();
+                                return;
+                            }
+                            const saved = wasJson ? nameListCodec.write(result.names) : result.csv;
+
+                            client.hset(uKey, 'players', saved, (err6) => {
+                                if (err6) failed = err6;
+                                eachSeries(
+                                    result.found,
+                                    ([oldName, newName], next2) =>
+                                        addNotice(
+                                            username,
+                                            'Your character "' + oldName + '" has been renamed to "' +
+                                                newName + '" because its name used characters that are no longer allowed.',
+                                            (err7) => {
+                                                if (err7) failed = err7;
+                                                next2();
+                                            }
+                                        ),
+                                    next,
+                                    (e) => {
+                                        failed = e;
+                                    }
+                                );
+                            });
+                        });
+                    },
+                    () => fixAuctions(list),
                     (e) => {
                         failed = e;
                     }
                 );
-            },
-            () => fixAuctions(list),
-            (e) => {
-                failed = e;
-            }
-        );
-    };
-
-    // 3) auction records: "sellerName,price,item..." strings in a set
-    // Renames the seller in every auction list: the readable
-    // gs:auctions-<world> JSON lists and any old gs:auction-<world> sets.
-    const fixGuilds = async (list) => {
-        const err12 = await renameInGuilds(list);
-        if (err12) failed = failed || err12;
-        if (callback) callback(failed);
-    };
-
-    const fixAuctions = async list => {
-        const renameSeller = (seller) => {
-            for (const [oldName, newName] of list) {
-                if (seller === oldName) return newName;
-            }
-            return null;
+            });
         };
-        const [err11, jsonKeys] = await to(client.scanKeys('gs:auctions-*'));
-        eachSeries(
-            err11 ? [] : jsonKeys || [],
-            async (key, next) => {
-                const [err12, raw] = await to(client.get(key));
-                const auctions = err12 ? [] : auctionCodec.read(raw);
-                let changes = 0;
-                for (const a of auctions) {
-                    const newName = renameSeller(a.seller);
-                    if (newName === null) continue;
-                    a.seller = newName;
-                    changes++;
-                }
-                if (changes === 0) {
-                    next();
-                    return;
-                }
-                const [err13] = await to(client.set(key, auctionCodec.write(auctions)));
-                if (err13) failed = err13;
-                next();
-            },
-            () => fixLegacyAuctions(list),
-            (e) => {
-                failed = e;
-            }
-        );
-    };
 
-    const fixLegacyAuctions = async list => {
-        const [err8, keys] = await to(client.scanKeys('gs:auction-*'));
-        eachSeries(
-            err8 ? [] : keys || [],
-            async (key, next) => {
-                const [err9, records] = await to(client.smembers(key));
-                const m = client.multi();
-                let changes = 0;
-                for (const rec of err9 ? [] : records || []) {
-                    for (const [oldName, newName] of list) {
-                        if (rec.startsWith(oldName + ',')) {
-                            m.srem(key, rec);
-                            m.sadd(key, newName + rec.substring(oldName.length));
-                            changes++;
-                            break;
-                        }
+        // 3) auction records: "sellerName,price,item..." strings in a set
+        // Renames the seller in every auction list: the readable
+        // gs:auctions-<world> JSON lists and any old gs:auction-<world> sets.
+        const fixGuilds = (list) => {
+            renameInGuilds(list, (err12) => {
+                if (err12) failed = failed || err12;
+                if (callback) callback(failed);
+            });
+        };
+
+        const fixAuctions = (list) => {
+            const renameSeller = (seller) => {
+                for (const [oldName, newName] of list) {
+                    if (seller === oldName) return newName;
+                }
+                return null;
+            };
+
+            client.scanKeys('gs:auctions-*', (err11, jsonKeys) => {
+                eachSeries(
+                    err11 ? [] : jsonKeys || [],
+                    (key, next) => {
+                        client.get(key, (err12, raw) => {
+                            const auctions = err12 ? [] : auctionCodec.read(raw);
+                            let changes = 0;
+                            for (const a of auctions) {
+                                const newName = renameSeller(a.seller);
+                                if (newName === null) continue;
+                                a.seller = newName;
+                                changes++;
+                            }
+                            if (changes === 0) {
+                                next();
+                                return;
+                            }
+
+                            client.set(key, auctionCodec.write(auctions), (err13) => {
+                                if (err13) failed = err13;
+                                next();
+                            });
+                        });
+                    },
+                    () => fixLegacyAuctions(list),
+                    (e) => {
+                        failed = e;
                     }
-                }
-                if (changes === 0) {
-                    next();
-                    return;
-                }
-                const [err10] = await to(m.exec());
-                if (err10) failed = err10;
-                next();
-            },
-            () => fixGuilds(list),
-            (e) => {
-                failed = e;
-            }
-        );
-    };
+                );
+            });
+        };
+
+        const fixLegacyAuctions = (list) => {
+            client.scanKeys('gs:auction-*', (err8, keys) => {
+                eachSeries(
+                    err8 ? [] : keys || [],
+                    (key, next) => {
+                        client.smembers(key, (err9, records) => {
+                            const m = client.multi();
+                            let changes = 0;
+                            for (const rec of err9 ? [] : records || []) {
+                                for (const [oldName, newName] of list) {
+                                    if (rec.startsWith(oldName + ',')) {
+                                        m.srem(key, rec);
+                                        m.sadd(key, newName + rec.substring(oldName.length));
+                                        changes++;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (changes === 0) {
+                                next();
+                                return;
+                            }
+
+                            m.exec((err10) => {
+                                if (err10) failed = err10;
+                                next();
+                            });
+                        });
+                    },
+                    () => fixGuilds(list),
+                    (e) => {
+                        failed = e;
+                    }
+                );
+            });
+        };
+    });
 }
 
 // FIX: guild leader and member lists (gs:guilds-<world>, a JSON list of
 // [id, name, leader, [members...]]) kept the old character names, so a
-// renamed character dropped out of its guild.
-async function renameInGuilds(list) {
+// renamed character dropped out of its guild. callback(first error).
+function renameInGuilds(list, callback) {
     const newNameOf = new Map(list);
     let failed = null;
-    const [err, keys] = await to(client.scanKeys('gs:guilds-*'));
-    if (err) return err;
-    for (const key of keys || []) {
-        const [err2, raw] = await to(client.get(key));
-        if (err2) {
-            failed = failed || err2;
-            continue;
-        }
-        let guilds;
-        try {
-            guilds = JSON.parse(raw);
-        } catch (e) {
-            console.warn('sanitizePlayerNames: ' + key + ' is not valid JSON -- left alone.');
-            continue;
-        }
-        if (!Array.isArray(guilds)) continue;
-        let changes = 0;
-        for (const g of guilds) {
-            if (!Array.isArray(g)) continue;
-            if (newNameOf.has(g[2])) {
-                g[2] = newNameOf.get(g[2]);
-                changes++;
-            }
-            if (Array.isArray(g[3])) {
-                g[3] = g[3].map((m) => {
-                    if (!newNameOf.has(m)) return m;
-                    changes++;
-                    return newNameOf.get(m);
+    client.scanKeys('gs:guilds-*', (err, keys) => {
+        if (err) return callback(err);
+        eachSeries(
+            keys || [],
+            (key, next) => {
+                client.get(key, (err2, raw) => {
+                    if (err2) {
+                        failed = failed || err2;
+                        return next();
+                    }
+                    let guilds;
+                    try {
+                        guilds = JSON.parse(raw);
+                    } catch (e) {
+                        console.warn('sanitizePlayerNames: ' + key + ' is not valid JSON -- left alone.');
+                        return next();
+                    }
+                    if (!Array.isArray(guilds)) return next();
+                    let changes = 0;
+                    for (const g of guilds) {
+                        if (!Array.isArray(g)) continue;
+                        if (newNameOf.has(g[2])) {
+                            g[2] = newNameOf.get(g[2]);
+                            changes++;
+                        }
+                        if (Array.isArray(g[3])) {
+                            g[3] = g[3].map((m) => {
+                                if (!newNameOf.has(m)) return m;
+                                changes++;
+                                return newNameOf.get(m);
+                            });
+                        }
+                    }
+                    if (changes === 0) return next();
+                    client.set(key, JSON.stringify(guilds), (err3) => {
+                        if (err3) failed = failed || err3;
+                        next();
+                    });
                 });
+            },
+            () => callback(failed),
+            (e) => {
+                failed = failed || e;
             }
-        }
-        if (changes === 0) continue;
-        const [err3] = await to(client.set(key, JSON.stringify(guilds)));
-        if (err3) failed = failed || err3;
-    }
-    return failed;
+        );
+    });
 }
 
 // Usernames first, so the character pass finds every account under its new key.

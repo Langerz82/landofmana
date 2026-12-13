@@ -20,7 +20,7 @@
 // insertMissingPlayerKeys (startup, only with config remove_old_values: 1),
 // createPlayerKeys.
 
-import { to, fire } from '../redisclient.js';
+import { fire } from '../redisclient.js';
 import { client } from './deps.js';
 import { migrateLegacyBans } from './bans.js';
 
@@ -42,26 +42,27 @@ import { migrateLegacyBans } from './bans.js';
 // migration exists to repair. Still unused (see the commented-out
 // call site in the constructor above) -- left disabled; this just
 // corrects the bug for whenever it's actually needed again.
-export async function replaceSkills() {
-    const [err, keys] = await to(client.scanKeys('p:*'));
-    if (err) return console.log(err);
+export function replaceSkills() {
+    client.scanKeys('p:*', (err, keys) => {
+        if (err) return console.log(err);
 
-    for (let i = 0, len = keys.length; i < len; i++) {
-        const key = keys[i];
-        console.info(key);
-        if (key.startsWith('p:')) {
-            to(client.hget(key, 'skills')).then(([err, data]) => {
-                if (err || !data) return;
-                const count = data.split(',').length;
-                if (count !== 7) {
-                    fire(client.hset(key, 'skills', '0,0,0,0,0,0,0'));
-                }
-            });
+        for (let i = 0, len = keys.length; i < len; i++) {
+            const key = keys[i];
+            console.info(key);
+            if (key.startsWith('p:')) {
+                client.hget(key, 'skills', (err, data) => {
+                    if (err || !data) return;
+                    const count = data.split(',').length;
+                    if (count !== 7) {
+                        fire(client.hset(key, 'skills', '0,0,0,0,0,0,0'));
+                    }
+                });
+            }
         }
-    }
+    });
 }
 
-export async function removeOldValues() {
+export function removeOldValues() {
     fire(client.del('b:bans'));
     fire(client.del('s:auction'));
     fire(client.del('l:looks'));
@@ -73,7 +74,7 @@ export async function removeOldValues() {
     // migrateLegacyBans() deletes each set once its bans are saved.
     migrateLegacyBans(() => {});
 
-    to(client.scanKeys('s:auction-*')).then(([err, keys]) => {
+    client.scanKeys('s:auction-*', (err, keys) => {
         if (err) return console.log(err);
 
         for (const key of keys) {
@@ -81,7 +82,7 @@ export async function removeOldValues() {
         }
     });
 
-    to(client.scanKeys('l:looks-*')).then(([err, keys]) => {
+    client.scanKeys('l:looks-*', (err, keys) => {
         if (err) return console.log(err);
 
         for (const key of keys) {
@@ -89,44 +90,48 @@ export async function removeOldValues() {
         }
     });
 
-    const [err2, keys2] = await to(client.scanKeys('p:*'));
-    if (err2) return console.log(err2);
+    client.scanKeys('p:*', (err2, keys2) => {
+        if (err2) return console.log(err2);
 
-    for (let i = 0, len = keys2.length; i < len; i++) {
-        const key = keys2[i];
-        console.info(key);
-        // FIX: this also deleted "completeQuests" -- a live field (every
-        // player's completed quests, saved by savePlayerInfo()), so every
-        // startup with remove_old_values on wiped them. Only the old
-        // "completeQuests2" field goes now.
-        if (key.startsWith('p:')) {
-            fire(client.hdel(key, 'completeQuests2'));
+        for (let i = 0, len = keys2.length; i < len; i++) {
+            const key = keys2[i];
+            console.info(key);
+            // FIX: this also deleted "completeQuests" -- a live field (every
+            // player's completed quests, saved by savePlayerInfo()), so every
+            // startup with remove_old_values on wiped them. Only the old
+            // "completeQuests2" field goes now.
+            if (key.startsWith('p:')) {
+                fire(client.hdel(key, 'completeQuests2'));
+            }
         }
-    }
+    });
 }
 
-export async function insertMissingPlayerKeys() {
-    const [err, keys] = await to(client.scanKeys('p:*'));
-    if (err) return console.log(err);
+export function insertMissingPlayerKeys() {
+    client.scanKeys('p:*', (err, keys) => {
+        if (err) return console.log(err);
 
-    const [err3, reply] = await to(client.smembers('player'));
-    if (err3) return console.log(err3);
-    for (let pName of keys) {
-        pName = pName.substr(2);
-        if (!reply.includes(pName)) {
-            fire(client.sadd('player', pName));
-        }
-    }
+        client.smembers('player', (err3, reply) => {
+            if (err3) return console.log(err3);
+            for (let pName of keys) {
+                pName = pName.substr(2);
+                if (!reply.includes(pName)) {
+                    fire(client.sadd('player', pName));
+                }
+            }
+        });
+    });
 }
 
-export async function createPlayerKeys() {
-    const [err, arr] = await to(client.scanKeys('p:*'));
-    if (err) return console.log(err);
-    for (const rec of arr) {
-        console.info('rec=' + rec);
-        const playerName = rec.substr(2);
-        if (playerName.length > 0) {
-            fire(client.sadd('player', playerName));
+export function createPlayerKeys() {
+    client.scanKeys('p:*', (err, arr) => {
+        if (err) return console.log(err);
+        for (const rec of arr) {
+            console.info('rec=' + rec);
+            const playerName = rec.substr(2);
+            if (playerName.length > 0) {
+                fire(client.sadd('player', playerName));
+            }
         }
-    }
+    });
 }
