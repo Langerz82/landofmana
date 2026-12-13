@@ -266,6 +266,16 @@ export class Connection {
         throw new Error('Not implemented');
     }
 
+    // Runs fn once every message already passed to send() has gone out.
+    // FIX: send() goes through _sendQueue, so it never writes in the same
+    // tick, while close()/disconnect() did -- a message sent just before
+    // closing ("loggedin", "ban", "servererror", USER_BANNED...) was lost,
+    // and the client only saw a bare disconnect.
+    _afterSends(fn) {
+        if (this._sendQueue) this._sendQueue.then(fn);
+        else fn();
+    }
+
     close(logError) {
         console.info(
             'Closing connection to ' +
@@ -273,6 +283,6 @@ export class Connection {
                 '. ' +
                 logError
         );
-        this._connection.conn.close();
+        this._afterSends(() => this._connection.conn.close());
     }
 }

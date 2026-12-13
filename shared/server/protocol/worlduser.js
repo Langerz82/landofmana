@@ -532,7 +532,19 @@ export function createWorldUserProtocol(z) {
     // message is still sent either way -- the receiver rejects it and logs
     // it too, but this line names the side that has to change.
     function checkOutgoing(message, from) {
-        const res = check(message);
+        let res = check(message);
+        // FIX: the receiver gets the message after JSON encoding, which
+        // turns undefined into null (e.g. the gameserver's unset user.hash
+        // in WU_SAVE_PLAYER_DATA), so it passes there. Check that form too
+        // (only when the direct check fails) before warning -- every player
+        // save logged a false "does not match" error.
+        if (!res.ok) {
+            try {
+                res = check(JSON.parse(JSON.stringify(message)));
+            } catch (e) {
+                // not JSON-encodable: keep the first result
+            }
+        }
         if (!res.ok)
             console.error(
                 (from || 'protocol') +

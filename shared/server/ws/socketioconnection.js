@@ -44,7 +44,8 @@ export default class SocketioConnection extends Connection {
         this._connection.send(data);
     }
 
+    // After any queued sends (see _afterSends() in wsbase.js).
     disconnect() {
-        this._connection.disconnect();
+        this._afterSends(() => this._connection.disconnect());
     }
 }

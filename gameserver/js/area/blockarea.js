@@ -47,6 +47,13 @@ class BlockArea extends EntityArea {
                 id = startID + (width * j + i);
                 blockName = 'block' + kind + '-' + j + '_' + i;
 
+                // FIX: used `x`/`y`, which were never defined here (a
+                // ReferenceError if this ran -- BlockArea isn't used by any
+                // map yet). Blocks start in their solved layout, row by row
+                // from the area's corner -- the order isCompleted() checks;
+                // randomizeBlocks() then scatters them.
+                const x = this.x + i * G_TILESIZE;
+                const y = this.y + j * G_TILESIZE;
                 let block = this.map.entities.addBlock(kind, x, y, this, blockName);
                 this.blocks.push(block);
             }

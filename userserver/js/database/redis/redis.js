@@ -460,6 +460,7 @@ class DatabaseHandler {
             .multi()
             .hgetall(uKey)
             .hdel(uKey, 'gemsoffline')
+            .hget(BANS_KEY, username)
             .exec());
 
         // FIX: a Redis error or a missing record used to return without
@@ -479,6 +480,11 @@ class DatabaseHandler {
             if (callback) callback(username, null);
             return;
         }
+        // End time (ms) of this account's entry in the userserver-wide ban
+        // list (gameserver banuser/banplayer), null if none -- checked by
+        // checkUser() (user/loginhandler.js) along with the account's own
+        // banTime/banDuration.
+        data.userBanTime = raw[2];
 
         if (callback) {
             callback(username, data);

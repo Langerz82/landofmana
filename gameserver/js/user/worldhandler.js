@@ -215,11 +215,21 @@ class WorldHandler {
 
         players.set(username, player);
 
+        // Read before start(): guildmanager clears the flag.
+        const isNewCharacter = !!player.isNewCharacter;
+
         player.start(this.connection);
 
         this.sendToUserServer(
             new UserMessages.playerLoggedIn(1, player.user.name, playerName)
         );
+
+        // FIX: a new character is only added to its account (and its record
+        // written) by a save, and the first save used to be at logout -- if
+        // this gameserver crashed or was killed before then, the character
+        // was lost (and its name stayed reserved). Save it once now, as an
+        // update save (the player stays logged in).
+        if (isNewCharacter) player.save(true);
     }
 
     loadPlayerDataUserInfo(player, callback) {

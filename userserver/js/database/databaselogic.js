@@ -286,8 +286,8 @@ class DatabaseLogic {
                 salt: data.salt
             };
 
-            console.info(JSON.stringify(db_user));
-            console.error('USER CHECK USER');
+            // (The password hash and salt are no longer logged.)
+            console.info('removeUser: checking the password for ' + user.name);
             // FIX: checkUser() can no longer synchronously return true/false now
             // that it may need to bcrypt.compare() (inherently async) -- see the
             // FIX comment on checkUser() in user/loginhandler.js. Pass a callback instead.
@@ -476,7 +476,9 @@ class DatabaseLogic {
         data.looks[77] = 1;
         data.looks[151] = 1;
 
-        console.info(JSON.stringify(data));
+        // FIX: this logged the whole account record on every login --
+        // e-mail, IP addresses, bank, appearance. Only the name now.
+        console.info('loadUserData: ' + user.name);
 
         // FIX: was `user.looks = ...` / `user.gems = ...` -- `user` isn't
         // defined anywhere in this method's scope (no such parameter or local),

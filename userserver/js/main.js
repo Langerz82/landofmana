@@ -522,9 +522,18 @@ if (process.argv[2]) {
 })();
 
 // Helper (if needed)
+// FIX: this used readline.question(), which takes one line and was re-armed
+// 100 ms later, so lines arriving together (a paste of several commands, or
+// commands piped in) were dropped after the first. Every line is run now,
+// in order.
 const cmdPrompt = () => {
-    readline.question('Command: ', (line) => {
+    let consoleClosed = false;
+    readline.on('close', () => (consoleClosed = true));
+    readline.setPrompt('Command: ');
+    readline.on('line', (line) => {
+        if (consoleClosed) return;
         runCommand(line, { closeServer, saveServer });
-        setTimeout(cmdPrompt, 100);
+        if (!consoleClosed) readline.prompt();
     });
+    readline.prompt();
 };

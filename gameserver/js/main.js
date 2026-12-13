@@ -363,22 +363,27 @@ function main(config) {
         });
     }
 
+    // FIX: this used readline.question(), which takes one line and was
+    // re-armed 100 ms later, so lines arriving together (a paste of several
+    // commands, or commands piped in) were dropped after the first. Every
+    // line is run now, in order.
     const cmdPrompt = function () {
-        if (!IS_EXITING && readline) {
-            readline.question('Command:', function (line) {
-                //console.info("line: " + line);
-                runCommand(line, {
-                    get world() {
-                        return world;
-                    },
-                    closeServer: () => main.closeServer(),
-                    saveServer: () => main.saveServer()
-                });
-
-                //Utils.utilSleep(100);
-                setTimeout(cmdPrompt, 100);
+        if (!readline) return;
+        let consoleClosed = false;
+        readline.on('close', () => (consoleClosed = true));
+        readline.setPrompt('Command:');
+        readline.on('line', function (line) {
+            if (IS_EXITING) return;
+            runCommand(line, {
+                get world() {
+                    return world;
+                },
+                closeServer: () => main.closeServer(),
+                saveServer: () => main.saveServer()
             });
-        }
+            if (!IS_EXITING && !consoleClosed) readline.prompt();
+        });
+        readline.prompt();
     };
     /*var cmdStart = function () {
     cmdPrompt();

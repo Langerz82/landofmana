@@ -75,11 +75,9 @@ class LoginHandler {
                 ]);
                 return;
             }
-            if (users.has(this.name)) {
-                this.connection.send([Types.UserMessages.UC_ERROR, 'loggedin']);
-                this.connection.close('user logged in.');
-                return;
-            }
+            // FIX: "already logged in" used to be answered here, before the
+            // password was checked, so anyone could find out whether an
+            // account was online. checkUser() answers it after the password.
             if (isLoginBlocked(loginKey(this))) {
                 this.connection.send([
                     Types.UserMessages.UC_ERROR,
@@ -114,11 +112,8 @@ class LoginHandler {
             return;
         }
         this.name = name;
-        if (users.has(this.name)) {
-            this.connection.send([Types.UserMessages.UC_ERROR, 'loggedin']);
-            this.connection.close('user logged in.');
-            return;
-        }
+        // "Already logged in" is answered by checkUser(), once the token is
+        // known to be right (see handleLoginUser).
         if (isLoginBlocked(loginKey(this))) {
             this.connection.send([Types.UserMessages.UC_ERROR, 'invalidlogin', 0]);
             this.connection.close('Too many failed logins: ' + this.name);
@@ -169,24 +164,6 @@ class LoginHandler {
             this.endAuthAttempt();
             if (callback) callback(result);
         };
-
-        // FIX: db_user.* fields come from Redis hgetall(), which always returns
-        // strings. "+" on two strings concatenates instead of summing -- e.g.
-        // "1700000000000" + "3600000" produced a ~20-digit number, so any real
-        // ban (non-empty banDuration) computed an expiry astronomically larger
-        // than curTime, making the ban effectively permanent. Only "worked" by
-        // coincidence because createUser seeds banDuration as ''.
-        const banTime =
-            parseInt(db_user.banTime, 10) + parseInt(db_user.banDuration, 10);
-        if (banTime > curTime) {
-            this.connection.send([Types.UserMessages.UC_ERROR, 'ban']);
-            this.connection.close(
-                'Closing connection to: ' +
-                    (this.currentPlayer ? this.currentPlayer.name : this.name)
-            );
-            done(false);
-            return;
-        }
 
         // FIX: redis.js only ever stores/loads a "membership" field (see
         // loadUser()/createUser() in redis.js) -- "membershipTime" is never set
@@ -244,6 +221,33 @@ class LoginHandler {
                 return;
             }
 
+            // Bans are checked once the password is known to be right.
+            // FIX: they used to be checked first, so anyone could find out
+            // whether an account was banned without its password.
+            //
+            // FIX: db_user.* fields come from Redis hgetall(), which always returns
+            // strings. "+" on two strings concatenates instead of summing -- e.g.
+            // "1700000000000" + "3600000" produced a ~20-digit number, so any real
+            // ban (non-empty banDuration) computed an expiry astronomically larger
+            // than curTime, making the ban effectively permanent. Only "worked" by
+            // coincidence because createUser seeds banDuration as ''.
+            const banTime =
+                parseInt(db_user.banTime, 10) + parseInt(db_user.banDuration, 10);
+            // FIX: bans issued on a gameserver (banuser/banplayer) are kept in
+            // the userserver-wide ban list (us:userbans), which this check never
+            // read -- a banned player's login was accepted here, the gameserver
+            // then refused to load them, and the client waited forever.
+            const userBanTime = parseInt(db_user.userBanTime, 10);
+            if (banTime > curTime || userBanTime > curTime) {
+                this.connection.send([Types.UserMessages.UC_ERROR, 'ban']);
+                this.connection.close(
+                    'Closing connection to: ' +
+                        (this.currentPlayer ? this.currentPlayer.name : this.name)
+                );
+                done(false);
+                return;
+            }
+
             loginFailures.delete(loginKey(this));
             console.info('LOGIN: ' + this.name);
             // FIX: `skip_logged_in` was accepted as a parameter but never actually
@@ -263,6 +267,9 @@ class LoginHandler {
                         Types.UserMessages.UC_ERROR,
                         'loggedin'
                     ]);
+                    // The clients expect the connection to close after
+                    // 'loggedin' (as the early check did).
+                    this.connection.close('user logged in.');
                     done(false);
                     return;
                 }
@@ -277,6 +284,7 @@ class LoginHandler {
                             Types.UserMessages.UC_ERROR,
                             'loggedin'
                         ]);
+                        this.connection.close('user logged in.');
                         done(false);
                         return;
                     }
