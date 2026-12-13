@@ -16,26 +16,21 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from the old monolithic userserver/js/ws.js -- the concrete
-// WS.WebsocketServer class (the actual http(s)+socket.io listener both
-// players and connecting world/game servers connect to). Mirrors
-// gameserver/js/ws/websocketserver.js's own split.
+// The http(s) + socket.io listener clients (and, on the userserver, the
+// gameservers) connect to. Each connection becomes a SocketioConnection.
+//
+// Optional config fields: https_cert/https_key (file paths), allowed_ips
+// (array), max_http_buffer_size (bytes).
+
 import fs from 'fs';
 import http from 'http';
 import https from 'https';
-import { Server } from 'socket.io';
 import { sServer } from './wsbase.js';
+import { wsConfig } from './wsconfig.js';
 import SocketioConnection from './socketioconnection.js';
 
 export default class WebsocketServer extends sServer {
-    // NOTE: in the original `Class.extend()` system this codebase used
-    // before ES classes, `_connections: {}` and `_counter: 0` were copied
-    // onto the shared *prototype*, so (in theory) every instance shared the
-    // same `_connections` object unless an instance overwrote it. This app
-    // only ever creates a single WebsocketServer, so that quirk was never
-    // actually observable. Public class fields (below) give each instance
-    // its own copy, which is the more correct behavior and matches
-    // gameserver/js/ws/websocketserver.js's identical choice.
+    // Per-instance connection table and id counter.
     _connections = {};
     _counter = 0;
 
@@ -43,17 +38,8 @@ export default class WebsocketServer extends sServer {
         super();
         const self = this;
 
-        // FIX: these two readFileSync() calls had no try/catch, so a bad
-        // path in config (typo, wrong working directory, file removed/
-        // rotated since config was written) threw an unhandled ENOENT deep
-        // inside `fs` at startup -- a generic Node stack trace with no
-        // indication of which config field or file was actually the
-        // problem. Wrapping each individually and re-throwing with the
-        // field name and path attached turns that into an actionable error
-        // message while still failing startup immediately (a missing
-        // cert/key when https_cert/https_key is explicitly configured is
-        // not a safe condition to silently continue past). Matches the same
-        // fix already made on the gameserver side (websocketserver.js).
+        // A configured but unreadable cert/key stops startup with a clear
+        // message naming the config field.
         const app = {};
         if (config.https_cert) {
             try {
@@ -98,11 +84,8 @@ export default class WebsocketServer extends sServer {
         };
 
         this._protoServer = protocol.createServer(app);
-        // FIX: a failed listen -- most often EADDRINUSE, because an earlier
-        // instance of this server is still running -- used to surface only as
-        // an 'uncaughtException' that main.js logs and ignores, leaving a
-        // half-started server that can't accept any connections. Stop with a
-        // clear message instead.
+        // A failed listen (most often EADDRINUSE: an earlier instance is
+        // still running) stops the process with a clear message.
         this._protoServer.on('error', (err) => {
             if (this._protoServer.listening) {
                 console.error('WebsocketServer :' + config.port + ' error: ' + err.message);
@@ -148,13 +131,16 @@ export default class WebsocketServer extends sServer {
                   }
                 : undefined;
 
-        this._ioServer = new Server(this._protoServer, {
+        if (!wsConfig.IoServer)
+            throw new Error(
+                'WebsocketServer: call configureWs({ IoServer }) first (see wsconfig.js)'
+            );
+        this._ioServer = new wsConfig.IoServer(this._protoServer, {
             cors: { origin: '*' },
             ...(allowRequest ? { allowRequest } : {}),
             // socket.io's own per-message size limit (default 1 MB). The
-            // internal gameserver listener raises it (see main.js) since it
-            // carries full player saves; the public client listener keeps the
-            // default.
+            // userserver's internal gameserver listener raises it (see its
+            // main.js) since it carries full player saves.
             maxHttpBufferSize: config.max_http_buffer_size || 1e6
         });
 
@@ -163,11 +149,6 @@ export default class WebsocketServer extends sServer {
             console.error(err);
         });
 
-        // Arrow function -- `this` here is already the enclosing
-        // WebsocketServer instance (unlike a plain `function`, which the
-        // base class's close() would invoke as `this._close_callback(this)`
-        // and so would need the callback's own parameter to reach the
-        // server instance instead of shadowing it).
         this.onClose(() => {
             this._protoServer.close();
         });

@@ -16,14 +16,23 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import * as common from './common.js';
+import { GameTypes } from './common.js';
 
 import fs from 'fs';
 import crypto from 'crypto';
-import { redact } from './redact.js';
+import { teeConsoleToFile } from '../shared/server/logging.js';
+import {
+    setMainConfig,
+    DBH,
+    DBLogic,
+    setDatabase,
+    worldHandlers,
+    removeWorldHandler,
+    users
+} from './context.js';
 import bcrypt from 'bcrypt';
 import Metrics from './metrics.js';
-import ProductionConfig from './productionconfig.js';
+import ProductionConfig from '../shared/server/productionconfig.js';
 import User from './user.js';
 import WorldHandler from './worldhandler.js';
 import Leaderboard from './leaderboard.js';
@@ -61,167 +70,14 @@ const IO_STATES = {
 };
 
 // Global setup
-import Log from 'log';
-import util from 'util';
 
-const log_file = fs.createWriteStream(__dirname + '/../console.log', {
-    flags: 'w'
-});
-
-// FIX: log_file above was declared but never actually used --
-// this server has only ever relied on shell redirection (see
-// userserver-linux.sh: `node ./js/main > console.log`) to populate
-// console.log, and that redirects stdout only. console.warn/console.error
-// write to stderr by default in Node, so every console.warn/error call in
-// this codebase (including every packet-rejection log line -- see
-// worldhandler.js/user.js/format.js) was silently NOT making it into
-// console.log at all under that launch script, only appearing in the
-// terminal/tmux pane. That's a problem for anything that wants to inspect
-// console.log after the fact -- including the short "-- see reject.log"
-// breadcrumb every rejection site now logs (see rejectlog.js) -- the exact
-// lines it needs are the ones that were going missing. Wiring log_file up
-// directly here, instead of depending on shell redirection, makes
-// console.log capture everything (console.log/info/warn/error alike)
-// regardless of how the process is launched.
-//
-// FIX: the first version of this wired log_file up by REPLACING
-// console.log/info/warn/error with plain functions that wrote straight to
-// log_file and to process.stdout/stderr via .write() -- bypassing the real
-// console.log/etc entirely. That broke `userserver-inspect-win.bat`/
-// userserver-inspect-linux.sh (`node --inspect`/`--inspect-brk`): a
-// debugger attached over the V8 Inspector protocol only sees console
-// output via Runtime.consoleAPICalled events, which V8 emits from inside
-// the real console.log/info/warn/error implementations -- calling
-// stream.write() directly, even with identical text, never fires that
-// event, so the debugger's console panel showed nothing. Capturing the
-// real methods below and calling THROUGH to them (instead of past them)
-// fixes that: the real console.log/etc still run -- inspector events and
-// all -- and log_file.write() just tees a copy alongside.
-const originalConsole = {
-    log: console.log.bind(console),
-    info: console.info.bind(console),
-    warn: console.warn.bind(console),
-    error: console.error.bind(console)
-};
-
-// SECURITY: every console line is passed through redact() (see redact.js)
-// before it reaches console.log or the terminal, so the client's encrypted
-// password and stored player password hashes/salts never get logged, no matter which call site produced the line. When nothing
-// was redacted the original args are passed through untouched, so the
-// inspector still gets real objects; when something was, it gets the
-// redacted string instead.
-function teeToLogFile(originalFn) {
-    return (...args) => {
-        const line = util.format(...args);
-        const safeLine = redact(line);
-        log_file.write(safeLine + '\n');
-        if (safeLine === line) originalFn(...args);
-        else originalFn(safeLine);
-    };
-}
-
-console.log = teeToLogFile(originalConsole.log);
-console.info = teeToLogFile(originalConsole.info);
-console.warn = teeToLogFile(originalConsole.warn);
-console.error = teeToLogFile(originalConsole.error);
-
-// FIX: "uncaughtException: Error: write EIO" (or EPIPE). The terminal this
-// process writes to can disappear while it keeps running -- the tmux
-// session/pane is killed (the *-linux.sh scripts start with
-// `tmux kill-session`), the tmux server dies, or an SSH session that started
-// node without tmux disconnects. SIGHUP is caught below to save and close
-// gracefully, so the process lives on, and from then on every console call
-// and the readline "Command:" prompt fail to reach the dead tty. With no
-// 'error' listener on the stream that error is thrown as an uncaught
-// exception, whose handler logs it with console.error -- which writes to
-// the same dead tty again. Swallow just those terminal-gone errors: the
-// log_file copy above and the inspector (--inspect) still get every line.
-const TTY_GONE_CODES = new Set(['EIO', 'EPIPE', 'ENOTCONN', 'EBADF']);
-for (const stream of [process.stdout, process.stderr, process.stdin]) {
-    stream.on('error', (err) => {
-        if (err && TTY_GONE_CODES.has(err.code)) return;
-        throw err;
-    });
-}
-
-global.MainConfig = null;
-global.DBH = null;
-global.databaseHandler = null;
-// REFACTOR: business logic (account/player creation, login, removal,
-// offline-gold-transfer orchestration -- see database/databaselogic.js)
-// that used to live inside DatabaseHandler (redis.js) now lives here instead, exposed
-// the same way DBH is: a global set up once at startup, referenced as a
-// bare identifier elsewhere (user.js, worldhandler.js) per this codebase's
-// existing convention for runtime-populated globals owned by main.js.
-global.DBLogic = null;
-global.worldHandlers = [];
-global.users = new Map();
-
-// Logging setup
-//
-// FIX: was `new Log(Log.INFO || Log.DEBUG || Log.ERROR)`, written against an
-// older "log" package API (a Log class with static INFO/DEBUG/ERROR level
-// constants and a constructor that takes one of them). The installed "log"
-// dependency (see package.json) is a newer, unrelated package under the same
-// name that exports a namespace-based logger factory with no INFO/DEBUG/ERROR
-// statics at all -- so Log.INFO/Log.DEBUG/Log.ERROR were always undefined and
-// the constructor argument did nothing (verified: `new Log(undefined)` and
-// `new Log()` produce an identical empty instance). Simplified to `new Log()`
-// since the argument was inert either way; setupLogging() below immediately
-// overwrites .log/.info/.warn/.error on this instance with plain
-// console.log/warn/error wrappers, which is what this codebase actually
-// relies on for logging, not anything from the "log" package's own API.
-global.log = new Log();
-
-function setupLogging() {
-    console.isEnabled = true;
-
-    // Clear old methods
-    Object.defineProperty(log, 'log', {
-        value: undefined,
-        writable: true,
-        enumerable: true
-    });
-    Object.defineProperty(log, 'info', {
-        value: undefined,
-        writable: true,
-        enumerable: true
-    });
-    Object.defineProperty(log, 'warn', {
-        value: undefined,
-        writable: true,
-        enumerable: true
-    });
-    Object.defineProperty(log, 'error', {
-        value: undefined,
-        writable: true,
-        enumerable: true
-    });
-
-    log.log = (d) => {
-        const txt = `LOG: ${util.format(d)}\n`;
-        console.info(txt);
-    };
-
-    log.info = (d) => {
-        const txt = `INFO: ${util.format(d)}\n`;
-        console.info(txt);
-    };
-
-    log.warn = (d) => {
-        const txt = `WARN: ${util.format(d)}\n`;
-        console.warn(txt);
-    };
-
-    log.error = (d) => {
-        const txt = `ERROR: ${util.format(d)}\n`;
-        console.error(txt);
-    };
-}
+// Every console line is redacted and copied to console.log (see
+// shared/server/logging.js).
+teeConsoleToFile(__dirname + '/../console.log');
 
 async function main(config) {
     const self = this;
-    setupLogging();
+    console.isEnabled = true;
 
     // Gates server.onConnect below -- flipped to true once the gold-field
     // migration that `new DatabaseHandlerClass(config)` kicks off (see
@@ -235,7 +91,7 @@ async function main(config) {
     // flips back.
     let migrationComplete = false;
 
-    const production_config = new ProductionConfig(config);
+    const production_config = new ProductionConfig(config, __dirname + '/../production_hosts');
     if (production_config.inProduction()) {
         Object.assign(config, production_config.getProductionSettings());
     }
@@ -256,7 +112,7 @@ async function main(config) {
                 'to the same long random value on the userserver and every gameserver. ***'
         );
     }
-    global.MainConfig = config;
+    setMainConfig(config);
 
     const server = new ws.WebsocketServer(config);
 
@@ -308,8 +164,8 @@ async function main(config) {
         const selectorModule = await DatabaseSelector(config);
         const DatabaseHandlerClass = selectorModule.default || selectorModule;
 
-        global.DBH = global.databaseHandler = new DatabaseHandlerClass(config);
-        global.DBLogic = new DatabaseLogic(global.DBH);
+        const dbh = new DatabaseHandlerClass(config);
+        setDatabase(dbh, new DatabaseLogic(dbh));
         console.log('REDIS SERVER CREATED!!!!!!!!!!!!!');
 
         // migrateGoldFields() (redis.js) starts running the instant DBH is
@@ -324,7 +180,7 @@ async function main(config) {
         console.info(
             'Running startup data migrations (ending with the readable storage format)...'
         );
-        await global.DBH.migrationReady;
+        await DBH.migrationReady;
         console.info(
             'Startup data migrations complete -- now accepting connections.'
         );
@@ -523,7 +379,7 @@ async function main(config) {
         const wh = socket._connection?.worldHandler;
         if (wh) {
             wh.release();
-            worldHandlers = worldHandlers.filter((w) => w !== wh);
+            removeWorldHandler(wh);
         }
     };
     server.onDisconnect(handleDisconnect);
@@ -615,12 +471,12 @@ function changePassword(args) {
 // running once, hence no automatic wiring into migrationReady (redis.js)
 // the way the real "looks2" -> "looks_b64" migration has.
 function fixLegacyLooks() {
-    if (!global.DBH) {
+    if (!DBH) {
         console.error('fixlegacylooks: database not ready yet.');
         return;
     }
     console.info('fixlegacylooks: starting...');
-    global.DBH.resetLegacyLooksToDefault((err) => {
+    DBH.resetLegacyLooksToDefault((err) => {
         if (err) {
             console.error(
                 'fixlegacylooks: finished with errors -- see log above.'
@@ -643,12 +499,12 @@ function fixLegacyLooks() {
 // quest/NPC data. See migration.js's wipeAllNewQuests() for the full
 // rationale.
 function wipeNewQuests() {
-    if (!global.DBH) {
+    if (!DBH) {
         console.error('wipenewquests: database not ready yet.');
         return;
     }
     console.info('wipenewquests: starting...');
-    global.DBH.wipeAllNewQuests((err) => {
+    DBH.wipeAllNewQuests((err) => {
         if (err) {
             console.error(
                 'wipenewquests: finished with errors -- see log above.'
@@ -668,7 +524,7 @@ function wipeNewQuests() {
 // its next save would write them straight back. `wipequests force` runs it
 // anyway (those players keep their quests).
 function wipeQuests(args) {
-    if (!global.DBH) {
+    if (!DBH) {
         console.error('wipequests: database not ready yet.');
         return;
     }
@@ -686,7 +542,7 @@ function wipeQuests(args) {
         return;
     }
     console.info('wipequests: starting...');
-    global.DBH.wipeAllQuests((err) => {
+    DBH.wipeAllQuests((err) => {
         if (err) {
             console.error('wipequests: finished with errors -- see log above.');
             return;
@@ -708,7 +564,7 @@ function setAdmin(args) {
         console.info('usage: setadmin <username> [1|0]');
         return;
     }
-    if (!global.DBLogic) {
+    if (!DBLogic) {
         console.error('setadmin: database not ready yet.');
         return;
     }
@@ -746,7 +602,7 @@ function setAdmin(args) {
 //                                (Redis key migrations:xplevels_on_startup)
 let xpLevelsBusy = false;
 function xpLevels(args) {
-    if (!global.DBH) {
+    if (!DBH) {
         console.error('xplevels: database not ready yet.');
         return;
     }
@@ -772,7 +628,7 @@ function xpLevels(args) {
     switch (sub) {
         case 'dry':
             xpLevelsBusy = true;
-            global.DBH.migrateXpLevels('dry', isOnline, done);
+            DBH.migrateXpLevels('dry', isOnline, done);
             break;
         case 'run':
             if (onlineCount > 0 && opt !== 'force') {
@@ -784,7 +640,7 @@ function xpLevels(args) {
                 return;
             }
             xpLevelsBusy = true;
-            global.DBH.migrateXpLevels('run', isOnline, done);
+            DBH.migrateXpLevels('run', isOnline, done);
             break;
         case 'undo':
             if (opt !== 'confirm' && opt !== 'force') {
@@ -802,20 +658,20 @@ function xpLevels(args) {
                 return;
             }
             xpLevelsBusy = true;
-            global.DBH.undoXpLevels(isOnline, done);
+            DBH.undoXpLevels(isOnline, done);
             break;
         case 'clearbackup':
-            global.DBH.clearXpLevelsBackup();
+            DBH.clearXpLevelsBackup();
             break;
         case 'startup': {
             const key = 'migrations:xplevels_on_startup';
             if (opt === 'on' || opt === 'off') {
-                global.DBH.setXpLevelsStartup(opt === 'on', (err) => {
+                DBH.setXpLevelsStartup(opt === 'on', (err) => {
                     if (err) console.error('xplevels: could not set ' + key + ': ' + err.message);
                     else console.info('xplevels: ' + key + ' = ' + (opt === 'on' ? 'true -- runs once at the next start.' : 'false -- will not run at startup.'));
                 });
             } else {
-                global.DBH.getXpLevelsStartup((err, v) => {
+                DBH.getXpLevelsStartup((err, v) => {
                     if (err) console.error('xplevels: could not read ' + key + ': ' + err.message);
                     else console.info('xplevels: ' + key + ' = ' + (v === null ? 'not set (runs at the next start)' : v === 'false' ? 'false (will not run at startup)' : v + ' (runs at the next start)'));
                 });
@@ -832,7 +688,7 @@ function xpLevels(args) {
 // rolling back to a build from before it.
 let storageFormatBusy = false;
 function storageFormat(args) {
-    if (!global.DBH) {
+    if (!DBH) {
         console.error('storageformat: database not ready yet.');
         return;
     }
@@ -853,11 +709,11 @@ function storageFormat(args) {
     switch (sub) {
         case 'status':
             storageFormatBusy = true;
-            global.DBH.storageFormatStatus(done);
+            DBH.storageFormatStatus(done);
             break;
         case 'run':
             storageFormatBusy = true;
-            global.DBH.migrateToReadableFormat(done);
+            DBH.migrateToReadableFormat(done);
             break;
         case 'down':
             if (opt !== 'confirm') {
@@ -878,7 +734,7 @@ function storageFormat(args) {
                 return;
             }
             storageFormatBusy = true;
-            global.DBH.migrateToLegacyFormat(done);
+            DBH.migrateToLegacyFormat(done);
             break;
         default:
             console.info('usage: storageformat [status|run|down confirm]');

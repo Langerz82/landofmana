@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-/* global client, Utils, AppearanceData */
 
 // Bulk key-housekeeping / one-off maintenance scripts and the startup data
 // migrations that used to live inline in redis.js's DatabaseHandler class.
@@ -83,6 +82,7 @@ import {
     legacyLooksField,
     auctionCodec
 } from './storageformat.js';
+import { Utils, AppearanceData } from '../../common.js';
 
 let client;
 

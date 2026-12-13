@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Trap from './trap.js';
-import Timer from '../timer.js';
+import Timer from '../../shared/server/timer.js';
 import { G_TILESIZE } from '../constants.js';
 
 // FIX/DEAD CODE: TrapGroup is never instantiated anywhere in the codebase --

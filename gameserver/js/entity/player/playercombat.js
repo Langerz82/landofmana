@@ -19,8 +19,8 @@
 import Utils from '../../utils.js';
 import { Types, ItemTypes } from '../../common.js';
 import Mob from '../mob/mob.js';
+import { log } from '../../context.js';
 
-/* global log */
 
 class PlayerCombat {
     constructor(entity) {

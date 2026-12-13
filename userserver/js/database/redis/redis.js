@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-/* global Types, log, client */
 
 // FIX: dropped unused `crypto`/`fs`/`bcrypt` imports (verified: none of the
 // three are referenced anywhere in this file). Leftover from before this

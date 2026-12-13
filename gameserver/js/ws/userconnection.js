@@ -16,11 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from ws.js: the concrete WS.userConnection class (the gameserver
-// side of the gameserver<->userserver link, built on socket.io-client).
-// Behavior unchanged.
+// WS.userConnection: the gameserver side of the gameserver<->userserver
+// link, built on socket.io-client and the shared Connection base class.
 import io_client from 'socket.io-client';
-import { Connection } from './wsbase.js';
+import { Connection } from '../../shared/server/ws/index.js';
 import Utils from '../utils.js';
 
 export default class UserConnection extends Connection {

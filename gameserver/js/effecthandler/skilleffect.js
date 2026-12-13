@@ -32,7 +32,6 @@ const notifyEffects = function (entity) {
     entities.sendNeighbours(entity, new Messages.SkillEffects(entity));
 };
 
-/* global SkillData */
 
 export class SkillEffect {
     constructor(handler, skillId, skillLevel) {

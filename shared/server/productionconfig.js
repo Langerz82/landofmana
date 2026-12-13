@@ -16,32 +16,28 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import { createRequire } from 'module';
+// Optional production overrides: if config.production names a module in the
+// server's production_hosts/ folder (e.g. "myhost" ->
+// production_hosts/myhost.js) and that module's isActive() returns true, its
+// settings are merged over config.json by main.js.
+//
+// `hostsDir` is the server's own production_hosts folder (absolute path),
+// passed in by each server because this file lives in shared/.
+//
+// createRequire keeps the load synchronous (the module path is only known
+// at runtime, and dynamic import() is always async).
 
-// NOTE: `init()`/the constructor below needs a *synchronous*, dynamically
-// computed require (the path depends on `config.production`, which isn't
-// known until runtime). Static ES `import` statements only accept string
-// literals, and dynamic `import()` is always asynchronous, which would
-// change this constructor's (and its callers') behavior. `createRequire`
-// is the standard, documented way to keep a synchronous, computed
-// `require()` available inside an ES module, so it is used here to
-// preserve the exact original behavior.
+import { createRequire } from 'module';
+import path from 'path';
+
 const require = createRequire(import.meta.url);
 
 class ProductionConfig {
-    constructor(config) {
+    constructor(config, hostsDir) {
         this.config = config;
 
-        // FIX: config.production was concatenated straight into a require()
-        // path with no validation. It's operator-controlled config today
-        // (not remote/client input), so this wasn't reachable as a live
-        // path-traversal bug, but there was nothing here stopping a value
-        // like '../../../../etc/passwd%00' or '../secrets/whatever' from
-        // being require()'d if this field's provenance ever changed (e.g.
-        // became settable from a merged/less-trusted config source). Added a
-        // whitelist check as cheap defense-in-depth: only plain filename
-        // characters are allowed, matching what a real production_hosts/*.js
-        // module name should look like.
+        // Only plain file-name characters, so a config value can never
+        // require() something outside production_hosts/.
         const isSafeProductionName =
             typeof config.production === 'string' &&
             /^[A-Za-z0-9_-]+$/.test(config.production);
@@ -53,7 +49,7 @@ class ProductionConfig {
                 );
 
             this.production = require(
-                '../production_hosts/' + config.production + '.js'
+                path.join(hostsDir, config.production + '.js')
             );
         } catch (err) {
             this.production = null;

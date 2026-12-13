@@ -33,7 +33,7 @@ import { installEntityMovingPath } from './entitymovingpath.js';
 import { installEntityMovingSpatial } from './entitymovingspatial.js';
 import { installEntityMovingOrientation } from './entitymovingorientation.js';
 
-/* global log, game */
+/* global game */
 
 class EntityMoving extends Entity {
     constructor(id, type, kind, x, y, map) {

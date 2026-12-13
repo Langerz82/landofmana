@@ -28,13 +28,14 @@
 // NOTE: file renamed from entitymovingmovement.js to entitymovingpath.js (and
 // installEntityMovingMovement -> installEntityMovingPath) to match the client's naming
 // for this same split (client's entitymovingpath.js).
-import Timer from '../../timer.js';
+import Timer from '../../../shared/server/timer.js';
 import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../constants.js';
 import { Types } from '../../common.js';
 import Utils from '../../utils.js';
 import { effectTotal } from '../character/effectstats.js';
+import { log } from '../../context.js';
 
-/* global log, game */
+/* global game */
 
 export function installEntityMovingPath(proto) {
     proto.moveTo_ = function (x, y, callback) {

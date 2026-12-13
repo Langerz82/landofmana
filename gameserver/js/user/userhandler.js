@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-/* global log, DBH, MainConfig */
 import UserMessages from './usermessage.js';
 import { Types } from '../common.js';
 import Player from '../entity/player/player.js';
@@ -28,7 +27,7 @@ import ItemRoom from '../items/itemroom.js';
 import Inventory from '../items/inventory.js';
 import Bank from '../items/bank.js';
 import Equipment from '../items/equipment.js';
-import { hashes } from '../main.js';
+import { hashes, MainConfig } from '../context.js';
 import {
     getInitAchievements,
     getSavedAchievement

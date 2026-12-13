@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Timer from '../../timer.js';
+import Timer from '../../../shared/server/timer.js';
 import { mobState } from '../../constants.js';
 
 // Split out of entity/mob.js -- the mob's roam/attack "AI state" hooks

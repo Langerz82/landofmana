@@ -27,7 +27,6 @@ import ItemRoom from '../../items/itemroom.js';
 import { PlayerEvent } from '../../world/taskhandler.js';
 import Scheduler from '../../scheduler.js';
 
-/* global EventType */
 
 class PlayerHarvest {
     constructor(player) {

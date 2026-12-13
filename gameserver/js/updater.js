@@ -23,7 +23,6 @@ import { Types } from './common.js';
 import { G_TILESIZE, G_DEBUG } from './constants.js';
 import Player from './entity/player/player.js';
 
-/* global Player */
 
 class Updater {
     constructor(ws, map) {

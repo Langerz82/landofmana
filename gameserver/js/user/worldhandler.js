@@ -16,14 +16,14 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-/* global log, DBH  _ */
+import _ from 'underscore';
 import { toSavedPosition } from '../map/mapgroup.js';
 import { check as formatCheck } from '../format.js';
 import UserMessages from './usermessage.js';
 import Messages from '../message.js';
 import { Types } from '../common.js';
 import Utils from '../utils.js';
-import { hashes, players } from '../main.js';
+import { hashes, players } from '../context.js';
 import { G_DEBUG } from '../constants.js';
 import { handleClientDataPacket } from '../clientdata.js';
 

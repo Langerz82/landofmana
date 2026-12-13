@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-/* global log, databaseHandler, QuestStatus */
 import Character from '../character/character.js';
 import { installEffectMods } from '../character/effectstats.js';
 import Messages from '../../message.js';
@@ -30,7 +29,7 @@ import PlayerItems from './playeritems.js';
 import PlayerCombat from './playercombat.js';
 import PlayerProgression from './playerprogression.js';
 import PlayerPersistence from './playerpersistence.js';
-import Timer from '../../timer.js';
+import Timer from '../../../shared/server/timer.js';
 import Utils from '../../utils.js';
 import { setMoveAnchor } from '../../packets/movevalidator.js';
 import { Types, ItemTypes } from '../../common.js';

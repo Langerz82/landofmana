@@ -35,11 +35,9 @@
 //     and the "hash"/"salt" fields of a logged account record (covers legacy
 //     SHA-1 hashes, which are plain hex and can't be recognised by shape).
 //
-// Applied centrally in main.js's teeToLogFile() wrapper, so every
-// console.log/info/warn/error and log.* call passes through it.
-//
-// NOTE: kept in sync by hand between gameserver/js/redact.js and
-// userserver/js/redact.js -- edit both.
+// Applied centrally by logging.js's teeConsoleToFile(), so every
+// console.log/info/warn/error and log.* call passes through it (and by the
+// userserver's rejectlog.js). Shared by both servers.
 
 const REDACTED = '[REDACTED]';
 

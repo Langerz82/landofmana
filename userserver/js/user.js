@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-/* global require, module, log, DBLogic, DBH, MainConfig */
 
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
@@ -33,7 +32,8 @@ import { checkWithReason, logRejectedPacket } from './rejectlog.js';
 // reason as worldhandler.js (nothing here runs at module-load time), but
 // still a hidden dependency on main.js's import order for no reason, since
 // both are static, non-circular exports from common.js.
-import { Types, Utils } from './common.js';
+import { Types, Utils, AppearanceData } from './common.js';
+import { MainConfig, DBH, DBLogic, worldHandlers, users } from './context.js';
 import { mailConfigured, sendMail } from './mailer.js';
 import { createInvite, redeemInvite, inviteRewardGems } from './invites.js';
 
@@ -210,21 +210,7 @@ export function recordAccountFrom(ip) {
 // Matches format.js's maxPlayersPerUser (CU_LOGIN_PLAYER's index bound).
 const MAX_PLAYERS_PER_USER = 20;
 
-const isDebug = () => !!(global.MainConfig && global.MainConfig.debug);
-
-// NOTE: DBLogic, users, and worldHandlers are still referenced as bare
-// globals below (e.g. DBLogic.createUser, users.has, worldHandlers.length)
-// -- same reasoning as the equivalent note in worldhandler.js: these are
-// mutable runtime state owned by main.js (global.DBLogic = null /
-// global.users = new Map() / global.worldHandlers = [], populated as the
-// app starts up and connections come in), and main.js is this file's own
-// importer, so pulling them in via import would be a real circular
-// dependency rather than a missing static import. Left as-is. (DBLogic is
-// the account/player business-logic layer -- see database/databaselogic.js -- every
-// call that used to go to DBH directly, for account creation/removal/login,
-// player creation, and simple data operations like savePassword, now goes
-// through DBLogic instead, which is the only thing that still talks to the
-// DBH global.)
+const isDebug = () => !!(MainConfig && MainConfig.debug);
 
 // FIX: bcrypt was already imported into this file but never actually
 // called anywhere -- passwords were hashed with a single round of salted

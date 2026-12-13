@@ -81,6 +81,7 @@ import {
     toNamed,
     STAT_FIELDS
 } from './storageformat.js';
+import { Types } from '../../common.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -164,7 +165,7 @@ const requiredStatTotal = (lvl) => (lvl < 10 ? lvl * 10 : 90 + 5 * (lvl - 9));
 
 // Same function the gameserver uses, with a guard: getLevel(NaN) returns 50.
 const levelFromExp = (exp) =>
-    Number.isFinite(exp) && exp > 0 ? global.Types.getLevel(exp) : 1;
+    Number.isFinite(exp) && exp > 0 ? Types.getLevel(exp) : 1;
 
 // Default stat layout for `lvl` -- [atk,def,hp,ep,luck,free] -- or null
 // when the saved stats already are exactly that.
@@ -362,7 +363,7 @@ async function runXpLevelPass(mode, isOnline) {
 
     // Only record the curve as migrated once every account was handled.
     if (apply && totals.errors === 0 && totals.skippedOnline === 0) {
-        await redisCall(client.set, CURVE_KEY, JSON.stringify(global.Types.expForLevel));
+        await redisCall(client.set, CURVE_KEY, JSON.stringify(Types.expForLevel));
     }
     return totals;
 }
@@ -389,7 +390,7 @@ function printTotals(mode, t) {
 
 async function curveStatus() {
     const saved = await redisCall(client.get, CURVE_KEY);
-    const now = JSON.stringify(global.Types.expForLevel);
+    const now = JSON.stringify(Types.expForLevel);
     if (!saved) return 'no previous xplevels run recorded';
     return saved === now
         ? 'current XP curve matches the last migrated curve'

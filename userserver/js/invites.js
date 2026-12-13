@@ -49,10 +49,10 @@
 //   invite_reward_gems    default 1000
 //   invite_expire_days    default 14
 
-/* global DBH, MainConfig */
 
 import crypto from 'crypto';
 import { mailConfigured, sendMail } from './mailer.js';
+import { DBH, MainConfig } from './context.js';
 
 const DEFAULT_INVITE_URL = 'https://www.landofmana.com/play/index.html';
 const INVITE_WINDOW_MS = 60 * 60 * 1000;

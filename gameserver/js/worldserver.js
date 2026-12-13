@@ -20,7 +20,6 @@
  * @type GameWorld Handler
  */
 import _ from 'underscore';
-import Log from 'log';
 import Entity from './entity/entity.js';
 
 import Character from './entity/character/character.js';
@@ -58,7 +57,7 @@ import LootManager from './world/lootmanager.js';
 import Utils from './utils.js';
 // `players` is live server state owned by main.js; G_UPDATE_INTERVAL/G_DEBUG
 // are static constants that moved to constants.js (see that file's header).
-import { players, MainConfig } from './main.js';
+import { players, MainConfig } from './context.js';
 import { G_UPDATE_INTERVAL, G_DEBUG } from './constants.js';
 import NotifyData from './data/notificationdata.js';
 import Scheduler from './scheduler.js';

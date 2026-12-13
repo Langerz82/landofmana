@@ -17,12 +17,11 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Messages from './message.js';
-import Timer from './timer.js';
+import Timer from '../shared/server/timer.js';
 import { Types } from './common.js';
 import SkillData from './data/skilldata.js';
 import { G_DEBUG } from './constants.js';
 
-/* global SkillData */
 
 class SkillHandler {
     constructor(player) {

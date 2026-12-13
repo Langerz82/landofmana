@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-/* global Types, Utils, users, log */
 
 // REFACTOR: split out of redis.js's DatabaseHandler class. This is the
 // account/player *business logic* layer -- registration and login
@@ -38,15 +37,13 @@
 // of save time (see that function's FIX comment, and the REFACTOR comment
 // further down this file where transferOfflineGold() used to live).
 //
-// Instantiated once in main.js as `global.DBLogic` (right after `DBH` is
-// created), taking the `DBH` instance via constructor injection so it only
-// ever talks to Redis through DatabaseHandler's public methods -- never a
-// raw client. `Types`/`Utils`/`users` are referenced as bare globals here
-// the same way the rest of this codebase does (see the equivalent NOTE
-// comments in user.js/worldhandler.js): they're static, already-resolved
-// exports from common.js (Types, Utils) or runtime-populated globals owned
-// by main.js (users), not a circular import back to this file.
+// Instantiated once in main.js (right after `DBH` is created, and published
+// as context.js's DBLogic), taking the `DBH` instance via constructor
+// injection so it only ever talks to Redis through DatabaseHandler's public
+// methods -- never a raw client.
 
+import { Types, Utils, AppearanceData } from '../common.js';
+import { worldHandlers, users } from '../context.js';
 import { redeemInvite } from '../invites.js';
 import { recordAccountFrom } from '../user.js';
 import { SPRITE_FIELDS } from './redis/storageformat.js';

@@ -37,12 +37,12 @@
 // The file is written to a temp file first and renamed over the old one, so
 // the web server never serves a half-written file.
 
-/* global DBLogic, worldHandlers, MainConfig */
 
 import fs from 'fs';
 import path from 'path';
 import UserMessages from './usermessage.js';
 import { rankLeaderboard } from '../shared/js/leaderboardrank.js';
+import { DBLogic, worldHandlers, MainConfig } from './context.js';
 
 const REFRESH_MS = 5 * 60 * 1000;
 

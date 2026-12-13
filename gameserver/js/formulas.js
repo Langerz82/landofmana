@@ -21,7 +21,6 @@ import { G_DEBUG } from './constants.js';
 import Mob from './entity/mob/mob.js';
 import Player from './entity/player/player.js';
 
-/* global Types */
 
 const Formulas = {};
 

@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-/* global databaseHandler, log */
 import ItemRoomStore from './itemroomstore.js';
 import Messages from '../message.js';
 

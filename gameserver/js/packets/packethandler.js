@@ -34,7 +34,6 @@ import { handleClientDataPacket } from '../clientdata.js';
 
 const LEADERBOARD_REQUEST_MS = 2000;
 
-/* global EventType */
 
 // This file used to be a single ~1300-line class handling every incoming
 // packet type directly. It's now just the connection lifecycle (listen/

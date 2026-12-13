@@ -20,8 +20,8 @@ import { mapBaseIndex } from '../map/mapgroup.js';
 import Messages from '../message.js';
 import Utils from '../utils.js';
 import { G_TILESIZE } from '../constants.js';
+import { log } from '../context.js';
 
-/* global log */
 
 class Entity {
     constructor(id, type, kind, x, y, map) {

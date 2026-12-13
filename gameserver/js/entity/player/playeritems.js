@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Timer from '../../timer.js';
+import Timer from '../../../shared/server/timer.js';
 import Messages from '../../message.js';
 import { Types, ItemTypes } from '../../common.js';
 import ItemRoom from '../../items/itemroom.js';

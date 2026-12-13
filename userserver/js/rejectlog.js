@@ -35,7 +35,7 @@ import util from 'util';
 import { dirname } from 'path';
 import { fileURLToPath } from 'url';
 import formatChecker from './format.js';
-import { redact } from './redact.js';
+import { redact } from '../shared/server/redact.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 

@@ -23,10 +23,9 @@ import Utils from './utils.js';
 
 const Types = GameTypes;
 
-// Export everything that was globally assigned
+// Modules used throughout this server (each file imports what it needs).
 export { _, GameTypes, ItemTypes, Types, Utils };
 
-// For backward compatibility (if other files still use global-like access)
 export default {
     _,
     GameTypes,
@@ -34,9 +33,3 @@ export default {
     Types,
     Utils
 };
-
-global._ = _;
-global.GameTypes = GameTypes;
-global.ItemTypes = ItemTypes;
-global.Types = Types;
-global.Utils = Utils;

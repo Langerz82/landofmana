@@ -474,11 +474,13 @@ Types.getOrientationAsString = (orientation) => {
 
 Types.getMessageTypeAsString = (type) => {
     let typeName;
-    _.each(Types.Messages, (value, name) => {
-        if (value === type) {
+    // Plain loop rather than underscore's _.each: this file is also loaded by
+    // the servers, which no longer put `_` on the global object.
+    for (const name in Types.Messages) {
+        if (Types.Messages[name] === type) {
             typeName = name;
         }
-    });
+    }
     if (!typeName) {
         typeName = 'UNKNOWN';
     }

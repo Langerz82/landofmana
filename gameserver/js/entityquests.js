@@ -32,15 +32,15 @@ import QuestId, {
     QUEST_DYNAMIC,
     MAX_DYNAMIC_QUESTS_PER_NPC
 } from './questid.js';
+import { log } from './context.js';
 
 // FIX: MobData, ItemData, ItemLootData, and ItemRoom were all used throughout
 // this file (getMobObject, createQuestItemKind, giveReward) but never
-// imported -- the stale `/* global ... */` comment below was a leftover from
-// the CommonJS version where these really were implicit globals. Uncaught
+// imported -- a leftover from the CommonJS version where these really were
+// implicit globals. Uncaught
 // ReferenceErrors here broke dynamic quest generation and reward-giving
 // entirely. Utils was also referenced (getMobObject/createQuestItemKind) but
 // commented out above; uncommented and switched to a real import.
-/* global log */
 
 class EntityQuests {
     constructor(entity) {

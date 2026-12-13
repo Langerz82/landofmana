@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import EntityArea from './entityarea.js';
-import Timer from '../timer.js';
+import Timer from '../../shared/server/timer.js';
 import TrapGroup from '../entity/trapgroup.js';
 import Utils from '../utils.js';
 import { G_TILESIZE } from '../constants.js';

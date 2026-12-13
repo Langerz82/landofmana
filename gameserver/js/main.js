@@ -19,16 +19,15 @@
 import './common.js';
 import './data/data.js';
 
-import LogModule from 'log';
 import fs from 'fs';
-import util from 'util';
 import crypto from 'crypto';
-import { redact } from './redact.js';
+import { teeConsoleToFile } from '../shared/server/logging.js';
+import { setMainConfig } from './context.js';
 import BISON from 'bison';
 const useBison = false;
 import WS from './ws/ws.js';
 
-import ProductionConfig from './productionconfig.js';
+import ProductionConfig from '../shared/server/productionconfig.js';
 import UserHandler from './user/userhandler.js';
 import WorldHandler from './user/worldhandler.js';
 
@@ -91,7 +90,6 @@ let IS_EXITING = false;
 
 //GDATE = new Date();
 
-/* global log, Player, databaseHandler */
 
 //var worldHandler;
 let userHandler = null;
@@ -101,27 +99,10 @@ let userHandler = null;
 //var userHandler;
 
 //worlds = [];
-// FIX: `global.server`/`global.world` were only ever set here, to `null`,
-// and never resynced when `server`/`world` are actually assigned real
-// values further down (in main()) -- so anything reading `global.server`/
-// `global.world` would always see `null`. Nothing in gameserver/js
-// currently reads them (confirmed via search), but the pattern is
-// dangerous to leave as-is since `global.log` right below does resync
-// correctly and invites the same assumption here. The initial `global.*=`
-// lines are dropped (assigning `null`/`undefined` to a global achieves
-// nothing); `global.server`/`global.world` are now set at the same time as
-// the real assignment, in main() below.
 let server = null;
 let world = null;
 
-// `players`/`hashes` are mutated in place (Map#set/#delete) rather than
-// reassigned, so they're safe to export as `const` for the other converted
-// files (worldserver.js) that previously reached them as a leaked global.
-export const players = new Map();
-global.players = players;
-//players = [];
-export const hashes = new Map();
-global.hashes = hashes;
+// `players`/`hashes` (and `log`, MainConfig) live in context.js.
 
 const Main = {};
 
@@ -135,94 +116,11 @@ const Main = {};
 // conversion.
 export default Main;
 
-// FIX: `global.MainConfig = config` further down (in main()) updated the
-// global but never the exported `MainConfig` binding declared here, so any
-// future `import { MainConfig } from './main.js'` would always see
-// `undefined` even after startup. No current importer relies on this
-// (confirmed via search), but fixed at the source (see main() below, which
-// now assigns both) rather than left as a trap. Dropped the pointless
-// `global.MainConfig = MainConfig` (undefined) init line for the same
-// reason as `server`/`world` above.
-export let MainConfig;
-
-export let log;
-global.log = log;
 export let gConnection;
 
-const log_file = fs.createWriteStream(__dirname + '/../console.log', {
-    flags: 'w'
-});
-
-// FIX: mirrors the identical fix in userserver/js/main.js (see that file's
-// own FIX comments for the full rationale). log_file above was declared
-// but never wired up -- the only place that would have used it,
-// `//console.log = console.info;` in main() below, is commented out -- so
-// nothing here has ever written non-stdout output to console.log.
-// console.warn/console.error go to stderr by default, so under
-// gameserver-linux.sh's `node ./js/main > console.log` (stdout only, no
-// `2>&1`) or gameserver-win.bat's `node js/main` (no redirection at all),
-// warn/error output never reached the file. Wiring log_file up directly
-// here -- and calling THROUGH to the real console.log/info/warn/error
-// (not replacing them outright) so a debugger attached via
-// `--inspect`/`--inspect-brk` still sees output over the V8 Inspector
-// protocol, which only fires from inside the real console methods --
-// fixes both.
-//
-// Also removed `> console.log` from gameserver-linux.sh/
-// gameserver-inspect-linux.sh: this file writing console.log itself, PLUS
-// the shell also redirecting stdout to that exact same path, is two
-// independent writers racing on one file -- confirmed by reproducing it
-// (missing lines, a byte dropped mid-word) when tracking down the
-// identical setup on the userserver side. Only one of the two can safely
-// own the file; this is now it, and dropping the shell redirect also means
-// `tmux attach -t rro2-game` shows live output again instead of nothing
-// (stdout no longer gets diverted away from the pane into the file).
-const originalConsole = {
-    log: console.log.bind(console),
-    info: console.info.bind(console),
-    warn: console.warn.bind(console),
-    error: console.error.bind(console)
-};
-
-// SECURITY: every console line is passed through redact() (see redact.js)
-// before it reaches console.log or the terminal, so the client's encrypted
-// password and stored player password hashes/salts never get logged, no matter which call site produced the line. When nothing
-// was redacted the original args are passed through untouched, so the
-// inspector still gets real objects; when something was, it gets the
-// redacted string instead.
-function teeToLogFile(originalFn) {
-    return (...args) => {
-        const line = util.format(...args);
-        const safeLine = redact(line);
-        log_file.write(safeLine + '\n');
-        if (safeLine === line) originalFn(...args);
-        else originalFn(safeLine);
-    };
-}
-
-console.log = teeToLogFile(originalConsole.log);
-console.info = teeToLogFile(originalConsole.info);
-console.warn = teeToLogFile(originalConsole.warn);
-console.error = teeToLogFile(originalConsole.error);
-
-// FIX: "uncaughtException: Error: write EIO" (or EPIPE). The terminal this
-// process writes to can disappear while it keeps running -- the tmux
-// session/pane is killed (the *-linux.sh scripts start with
-// `tmux kill-session`), the tmux server dies, or an SSH session that started
-// node without tmux disconnects. SIGHUP is caught below to save and close
-// gracefully, so the process lives on, and from then on every console call
-// and the readline "Command:" prompt fail to reach the dead tty. With no
-// 'error' listener on the stream that error is thrown as an uncaught
-// exception, whose handler logs it with console.error -- which writes to
-// the same dead tty again. Swallow just those terminal-gone errors: the
-// log_file copy above and the inspector (--inspect) still get every line.
-const TTY_GONE_CODES = new Set(['EIO', 'EPIPE', 'ENOTCONN', 'EBADF']);
-for (const stream of [process.stdout, process.stderr, process.stdin]) {
-    stream.on('error', (err) => {
-        if (err && TTY_GONE_CODES.has(err.code)) return;
-        throw err;
-    });
-}
+// Every console line is redacted and copied to console.log (see
+// shared/server/logging.js).
+teeConsoleToFile(path.join(__dirname, '../console.log'));
 
 /*var get_connect_string = function () {
     if (MainConfig)
@@ -231,63 +129,12 @@ for (const stream of [process.stdout, process.stderr, process.stdin]) {
 }*/
 
 function main(config) {
-    log = new LogModule(LogModule.INFO || LogModule.DEBUG || LogModule.ERROR);
-    global.log = log;
     console.isEnabled = true;
 
-    Object.defineProperty(log, 'log', {
-        value: undefined,
-        writable: true,
-        enumerable: true
-    });
-    Object.defineProperty(log, 'info', {
-        value: undefined,
-        writable: true,
-        enumerable: true
-    });
-    Object.defineProperty(log, 'warn', {
-        value: undefined,
-        writable: true,
-        enumerable: true
-    });
-    Object.defineProperty(log, 'error', {
-        value: undefined,
-        writable: true,
-        enumerable: true
-    });
-
-    //main = this;
-    // NOTE: `self` used to be declared twice with `var self = this;` in
-    // this function (harmless under `var` -- same binding, same value both
-    // times, since `this` can't change mid-function) -- a SyntaxError under
-    // `let`/`const`. Neither declaration is actually read anywhere in this
-    // function, but consolidating to one rather than deleting outright to
-    // keep this a mechanical var->const pass rather than a dead-code prune.
-    const self = this;
-
-    // redirect stdout / stderr
-    log.log = function (d) {
-        //
-        const txt = 'LOG: ' + util.format(d) + '\n';
-        console.info(txt);
-    };
-    log.info = function (d) {
-        //
-        const txt = 'INFO: ' + util.format(d) + '\n';
-        console.info(txt);
-    };
-    log.warn = function (d) {
-        //
-        const txt = 'WARN: ' + util.format(d) + '\n';
-        console.warn(txt);
-    };
-    log.error = function (d) {
-        //
-        const txt = 'ERROR: ' + util.format(d) + '\n';
-        console.error(txt);
-    };
-
-    const production_config = new ProductionConfig(config);
+    const production_config = new ProductionConfig(
+        config,
+        path.join(__dirname, '../production_hosts')
+    );
     if (production_config.inProduction()) {
         _.extend(config, production_config.getProductionSettings());
     }
@@ -312,9 +159,6 @@ function main(config) {
     console.info('Max movement latency = ' + G_MAX_LATENCY + 'ms');
 
     const worldId = config.world_id;
-    // FIX: also assign the exported `MainConfig` binding (see declaration
-    // above), not just `global.MainConfig` -- previously only the global
-    // was kept in sync.
     // SECURITY: "user_password" is the secret the gameserver uses to prove
     // itself to the userserver. The value in the repo's config.json is public,
     // so take the real one from the LOM_USER_PASSWORD environment variable
@@ -332,15 +176,11 @@ function main(config) {
                 'to the same long random value on the userserver and every gameserver. ***'
         );
     }
-    MainConfig = config;
-    global.MainConfig = config;
+    setMainConfig(config);
 
-    // FIX: also assign `global.server`, kept in sync with the local
-    // `server` variable (see declaration above).
     server = new WS.WebsocketServer(config);
     // shared data + client maps pushed to the game clients (clientdata.js)
     initClientData(config);
-    global.server = server;
 
     // FIX: removed `const lastTotalPlayers = 0;` -- never read or updated
     // anywhere below; the world-status reporting code recomputes the player
@@ -350,9 +190,6 @@ function main(config) {
     console.info('Initializing RRO2 GameServer - World ' + worldId);
 
     world = new WorldServer('world', config.nb_players_per_world, server);
-    // FIX: also assign `global.world`, kept in sync with the local `world`
-    // variable (see declaration above).
-    global.world = world;
     world.run();
     world.name = config.world_name;
 

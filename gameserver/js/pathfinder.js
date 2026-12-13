@@ -19,8 +19,8 @@
 import astar from './lib/astar.js';
 import Utils from './utils.js';
 import { G_TILESIZE, G_DEBUG } from './constants.js';
+import { log } from './context.js';
 
-/* global log */
 // NOTE: the original source called a bare, capitalized `AStar`/`AStar.AStar`
 // here instead of using the lowercase `astar` module it actually required.
 // That only worked because `lib/astar.js` declared its export with no `var`

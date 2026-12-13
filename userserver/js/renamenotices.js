@@ -27,9 +27,9 @@
 // If e-mail isn't set up (smtp_host / mail_from in config.json) or sending
 // fails, the account stays queued and is retried at the next start.
 
-/* global DBLogic */
 
 import { mailConfigured, sendMail } from './mailer.js';
+import { DBLogic } from './context.js';
 
 const SUBJECT = 'Land of Mana: your username has changed';
 

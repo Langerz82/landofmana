@@ -16,39 +16,35 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import { createRequire } from 'module';
+// Connection for an inbound socket.io Socket
+// (https://github.com/socketio/socket.io).
 
-// This file is loaded as an ES module (the rest of the codebase uses
-// import/export), so the CommonJS `require` global doesn't exist here.
-// createRequire gives us a working `require` for this one dynamic,
-// config-driven path without converting the whole module system.
-const require = createRequire(import.meta.url);
+import { Connection } from './wsbase.js';
 
-class ProductionConfig {
-    constructor(config) {
-        this.config = config;
+export default class SocketioConnection extends Connection {
+    constructor(id, connection, server) {
+        super(id, connection, server);
 
-        try {
-            this.production = require(
-                '../production_hosts/' + config.production + '.js'
+        this._connection.on('message', (msg) => {
+            this._decodeAndDispatch(msg);
+        });
+
+        this._connection.on('disconnect', () => {
+            console.info(
+                'Client closed socket ' + this._connection.conn.remoteAddress
             );
-        } catch (err) {
-            this.production = null;
-        }
+            if (this.closeCallback) this.closeCallback(this._connection);
+            if (this._server.disconnectionCallback)
+                this._server.disconnectionCallback(this);
+            this._server.removeConnection(this.id);
+        });
     }
 
-    inProduction() {
-        if (this.production !== null) {
-            return this.production.isActive();
-        }
-        return false;
+    sendUTF8(data) {
+        this._connection.send(data);
     }
 
-    getProductionSettings() {
-        if (this.inProduction()) {
-            return this.production;
-        }
+    disconnect() {
+        this._connection.disconnect();
     }
 }
-
-export default ProductionConfig;

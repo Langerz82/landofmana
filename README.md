@@ -93,6 +93,8 @@ Linux run: **link-shared-linux.sh**
 
 You will have to modify these files if you have different paths for your gameserver, userserver, and client.
 
+shared/server holds server code used by both the gameserver and the userserver (logging, the socket.io transport, etc.) -- see shared/server/README.md.
+
 
 ### Map Files
 Maps exist in three places. Only edit the sources in **tools/maps/data**:

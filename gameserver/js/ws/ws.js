@@ -16,15 +16,25 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Split (see ws/ folder): this file used to define sServer/Connection/
-// WS.WebsocketServer/WS.socketioConnection/WS.userConnection all in one
-// ~450-line file. Each class now lives in its own file under ws/; this file
-// just assembles the same `WS` object shape (WS.WebsocketServer,
-// WS.socketioConnection, WS.userConnection) so every external caller
-// (main.js) is unaffected.
-import WebsocketServer from './websocketserver.js';
-import SocketioConnection from './socketioconnection.js';
+// The gameserver's transports: the shared socket.io listener game clients
+// connect to (shared/server/ws/), plus UserConnection, the gameserver's own
+// outbound link to the userserver. Configures the shared transport for this
+// process.
+
+import { Server } from 'socket.io';
+import {
+    configureWs,
+    WebsocketServer,
+    SocketioConnection
+} from '../../shared/server/ws/index.js';
+import { G_DEBUG } from '../constants.js';
 import UserConnection from './userconnection.js';
+
+configureWs({
+    IoServer: Server,
+    // G_DEBUG is a live binding: set from config.json's "debug" at startup.
+    isDebug: () => G_DEBUG
+});
 
 const WS = {};
 

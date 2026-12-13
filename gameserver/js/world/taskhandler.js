@@ -25,7 +25,6 @@ import { Types } from '../common.js';
 // an achievement rank.
 import Utils from '../utils.js';
 
-/* global log */
 
 //var AchievementData = AchievementJson;
 

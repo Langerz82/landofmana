@@ -37,7 +37,6 @@ import Utils from '../utils.js';
 import _ from 'underscore';
 import { G_TILESIZE, G_DEBUG } from '../constants.js';
 
-/* global log */
 
 // PERF: used to be built fresh inside isHarvestTile() on every single call
 // (once per CW_HARVEST packet) -- see the PERF comment on isHarvestTile()
@@ -56,6 +55,7 @@ import {
     readGroupAreas,
     writeGroupAreas
 } from './mapgroup.js';
+import { log } from '../context.js';
 
 const HARVEST_TILE_TYPES = {
     axe: [678, 679, 698, 699, 855, 875, 274, 275, 294, 295]

@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-/* global require, module, log, DBLogic */
 
 import crypto from 'crypto';
 import { checkWithReason, logRejectedPacket } from './rejectlog.js';
@@ -32,10 +31,10 @@ import { rewardInviteIfDue } from './invites.js';
 // long since imported common.js and set global.Types/global.Utils. Safe in
 // practice, but still a hidden load-order dependency for no reason -- Types
 // and Utils are both static, already-resolved exports from common.js with
-// no import cycle back to this file (unlike MainConfig/DBLogic/users/
-// worldHandlers below, which really are runtime-populated globals owned by
-// main.js -- see the note above the class for why those are left as-is).
+// no import cycle back to this file.
 import { Types, Utils } from './common.js';
+// Runtime state filled in by main.js at startup (see context.js).
+import { MainConfig, DBLogic, worldHandlers, users } from './context.js';
 
 // Every new character starts with STARTER_FLASK_COUNT small health flasks
 // ("Flask +500 HP", shared/data/items2.json id 34) on shortcut 1.
@@ -60,19 +59,6 @@ function safeCompare(a, b) {
     return crypto.timingSafeEqual(bufA, bufB);
 }
 
-// NOTE: MainConfig (used in handleGameServerInfo), DBLogic (used
-// throughout -- every call that used to go straight to DBH now goes through
-// DatabaseLogic instead, see database/databaselogic.js), users (used in
-// handlePlayerLoggedIn), and worldHandlers are still referenced as bare
-// globals, not imports. Unlike Types/Utils above, these are genuinely
-// mutable runtime state owned by userserver/js/main.js (see
-// `global.MainConfig = null` / `global.DBLogic = null` / `global.users =
-// new Map()` there, populated later as config loads and connections come
-// in), and main.js is this file's own importer -- importing back from it
-// would be a real circular dependency, not just a missing static import.
-// Left as the same global-object pattern the rest of this codebase already
-// uses for this kind of shared mutable state, rather than restructuring the
-// startup sequence as part of a packet-validation pass.
 class WorldHandler {
     constructor(main, connection) {
         const self = this;

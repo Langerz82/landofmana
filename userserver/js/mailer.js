@@ -30,9 +30,9 @@
 // productionconfig.js) so a server whose node_modules predates it still starts
 // -- e-mail just reports as unavailable until `npm install` is run.
 
-/* global MainConfig */
 
 import { createRequire } from 'module';
+import { MainConfig } from './context.js';
 
 const require = createRequire(import.meta.url);
 

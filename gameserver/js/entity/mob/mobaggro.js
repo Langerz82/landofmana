@@ -18,11 +18,10 @@
 
 import _ from 'underscore';
 import Player from '../player/player.js';
-import Timer from '../../timer.js';
+import Timer from '../../../shared/server/timer.js';
 import { mobState, G_DEBUG } from '../../constants.js';
 import { effectTotal } from '../character/effectstats.js';
 
-/* global _, Player */
 
 // Split out of entity/mob.js -- hate-list tracking and the aggro decision
 // it feeds (who a mob is currently mad at, and picking/attacking its most-

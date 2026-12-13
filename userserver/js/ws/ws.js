@@ -16,21 +16,49 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Split (see ws/ folder): this file used to define sServer/Connection/
-// WS.WebsocketServer/WS.socketioConnection/WS.userConnection all in one
-// ~410-line file (userserver/js/ws.js). Each class now lives in its own file
-// under ws/ -- mirroring gameserver/js/ws/ws.js's identical split -- and this
-// file just assembles the same `WS` object shape (minus WS.userConnection,
-// which was never instantiated anywhere in this server; see wsbase.js's
-// header for why there's no second Connection subclass to assemble here) so
-// main.js's `ws.WebsocketServer`/`new WS.socketioConnection(...)` call sites
-// are unaffected.
-import WebsocketServer from './websocketserver.js';
-import SocketioConnection from './socketioconnection.js';
+// The userserver's transport: the shared socket.io listener
+// (shared/server/ws/) that both players and gameservers connect to.
+// Configures it for this process: per-packet logging follows config.json's
+// "debug", and malformed packets are written to reject.log.
 
-const WS = {};
+import { Server } from 'socket.io';
+import {
+    configureWs,
+    WebsocketServer,
+    SocketioConnection
+} from '../../shared/server/ws/index.js';
+import { MainConfig } from '../context.js';
+import { logRejectedPacket } from '../rejectlog.js';
 
-WS.WebsocketServer = WebsocketServer;
-WS.socketioConnection = SocketioConnection;
+configureWs({
+    IoServer: Server,
+    isDebug: () => !!(MainConfig && MainConfig.debug),
+    // Full detail (the parse error and the raw text, as a ready
+    // `replay <raw>` command) goes to reject.log -- see rejectlog.js and
+    // replay.js, which re-decodes a pasted packet the same way.
+    onMalformed: ({ compressed, addrSuffix, error, raw }) => {
+        logRejectedPacket(
+            'source=ws-' +
+                (compressed ? 'compressed' : 'raw') +
+                ' reason: json-parse-failed' +
+                addrSuffix +
+                ' error=' +
+                error.message,
+            raw
+        );
+        console.info(
+            'Dropping malformed ' +
+                (compressed ? 'compressed ' : '') +
+                'message' +
+                addrSuffix +
+                ' -- see reject.log'
+        );
+    }
+});
 
-export default WS;
+const ws = {};
+
+ws.WebsocketServer = WebsocketServer;
+ws.socketioConnection = SocketioConnection;
+
+export default ws;
