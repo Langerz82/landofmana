@@ -90,6 +90,11 @@ const BACKUP_KEY = 'migrations:xplevels_backup';
 const CURVE_KEY = 'migrations:xplevels_curve';
 // When the current backup was taken (ms), shown by undo.
 const BACKUP_TIME_KEY = 'migrations:xplevels_backup_time';
+// Set while a run that has started writing hasn't finished every account
+// (errors, or online accounts skipped). The next run then adds to that
+// backup instead of replacing it, since it holds the original values of the
+// accounts the unfinished run already changed.
+const BACKUP_OPEN_KEY = 'migrations:xplevels_backup_open';
 const LOG = 'xplevels';
 
 const inventorySlots = 30; // format.js getItemSlots(0)
@@ -335,14 +340,22 @@ async function runXpLevelPass(mode, isOnline) {
 
             // Backup + writes in one MULTI. Backup is per key, original
             // values only. FIX: it used to keep the very first copy
-            // (HSETNX) forever, so "undo" restored the state from before
-            // the FIRST run ever -- wiping everything gained since. Each
-            // run that changes anything now replaces the backup, so undo
-            // means "undo the last run", as the console says.
+            // forever, so "undo" restored the state from before the FIRST
+            // run ever -- wiping everything gained since. A run that changes
+            // anything now starts a new backup, so undo means "undo the last
+            // run", as the console says -- unless the last run didn't finish
+            // (BACKUP_OPEN_KEY): then this run is completing it and adds to
+            // its backup. HSETNX keeps the first (original) copy of a key.
             if (!backupStarted) {
-                await client.del(BACKUP_KEY);
-                await client.set(BACKUP_TIME_KEY, String(Date.now()));
                 backupStarted = true;
+                if (!(await client.get(BACKUP_OPEN_KEY))) {
+                    await client
+                        .multi()
+                        .del(BACKUP_KEY)
+                        .set(BACKUP_TIME_KEY, String(Date.now()))
+                        .set(BACKUP_OPEN_KEY, '1')
+                        .exec();
+                }
             }
             const backups = {};
             for (const w of writes) {
@@ -351,7 +364,7 @@ async function runXpLevelPass(mode, isOnline) {
             }
             const m = client.multi();
             for (const key of Object.keys(backups)) {
-                m.hset(BACKUP_KEY, key, JSON.stringify(backups[key]));
+                m.hsetnx(BACKUP_KEY, key, JSON.stringify(backups[key]));
             }
             for (const w of writes) m.hset(w.pKey, w.field, w.value);
             await m.exec();
@@ -363,7 +376,7 @@ async function runXpLevelPass(mode, isOnline) {
 
     // Only record the curve as migrated once every account was handled.
     if (apply && totals.errors === 0 && totals.skippedOnline === 0) {
-        await client.set(CURVE_KEY, JSON.stringify(Types.expForLevel));
+        await client.multi().set(CURVE_KEY, JSON.stringify(Types.expForLevel)).del(BACKUP_OPEN_KEY).exec();
     }
     return totals;
 }
@@ -471,7 +484,7 @@ function undoXpLevels(isOnline, callback) {
         if (leftOver.length > 0) {
             console.info(LOG + ': ' + leftOver.length + ' key(s) not restored (online or invalid): ' + leftOver.join(', '));
         } else {
-            await client.del(CURVE_KEY, BACKUP_TIME_KEY);
+            await client.del(CURVE_KEY, BACKUP_TIME_KEY, BACKUP_OPEN_KEY);
         }
         console.info(LOG + ': undo complete -- restored ' + restored + ' key(s).');
         return restored;
@@ -485,7 +498,7 @@ function undoXpLevels(isOnline, callback) {
 }
 
 async function clearXpLevelsBackup(callback) {
-    const [err, n] = await to(client.del(BACKUP_KEY, BACKUP_TIME_KEY));
+    const [err, n] = await to(client.del(BACKUP_KEY, BACKUP_TIME_KEY, BACKUP_OPEN_KEY));
     if (!err) console.info(LOG + ': backup ' + (n ? 'deleted.' : 'was already empty.'));
     if (callback) callback(err || null);
 }

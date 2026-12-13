@@ -819,6 +819,25 @@ export default class App {
                     self.userclient.disconnectReason = lang.data['NOSERVER'];
                     break;
 
+                case 'servererror':
+                    // The userserver couldn't read or write the database for
+                    // this request (login, character list, loading a
+                    // character). FIX: this used to go to `default`, which
+                    // left the clicked button marked "loading" -- its click
+                    // handler ignores clicks while it is -- so the player
+                    // couldn't try again without reloading the page.
+                    self.addValidationError(
+                        null,
+                        lang.data['LAUNCH_FAILED'].format(['server error, please try again'])
+                    );
+                    self.jqPlayerLoad.removeClass('loading');
+                    self.jqPlayerCreate.removeClass('loading');
+                    self.jqUserLoad.removeClass('loading');
+                    self.jqUserCreate.removeClass('loading');
+                    self.jqUserGuest.removeClass('loading');
+                    self.updatePlayerCreateButton();
+                    break;
+
                 default:
                     // FIX: `result` was not in scope here (would throw ReferenceError); use `data[0]`, the switch's own subject
                     self.addValidationError(

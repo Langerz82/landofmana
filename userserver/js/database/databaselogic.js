@@ -522,8 +522,14 @@ class DatabaseLogic {
 
     sendPlayers(user) {
         this.dbh.getUserPlayerNames(user.name, (username, reply) => {
+            // Couldn't read the character list. The account is already
+            // logged in on this connection (in `users`), so a retry on it
+            // would get "already logged in": close it instead -- that also
+            // logs the account out (main.js conn.onClose) -- and the player
+            // can simply log in again.
             if (reply === null) {
                 user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
+                user.connection.close();
                 return;
             }
             console.info('players_reply:' + JSON.stringify(reply));

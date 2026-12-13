@@ -59,6 +59,7 @@ const INFO_KEYS := {
 	"guestlimit": "GUEST_LIMIT",
 	"accountlimit": "ACCOUNT_LIMIT",
 	"upgradefail": "GUEST_UPGRADE_FAILED",
+	"servererror": "SERVER_ERROR",
 }
 
 ## Play as guest: guest accounts are "guest" + 8 lowercase letters / digits
@@ -1440,6 +1441,8 @@ func _on_info(code: String) -> void:
 		msg = "Too many new accounts from this connection. Please try again later."
 	if code == "upgradefail" and msg == key:
 		msg = "Your account could not be saved. Please try again."
+	if code == "servererror" and msg == key:
+		msg = UserClient.SERVER_ERROR_TEXT
 	if msg == key:
 		msg = code
 	if code == "invalidemail" and _forgot_box.visible:

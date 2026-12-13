@@ -23,6 +23,9 @@ extends Node
 
 signal status(text: String)
 signal error(text: String)
+
+## Shown for UC_ERROR "servererror" (no lang.json key yet).
+const SERVER_ERROR_TEXT := "A server error occurred. Please try again."
 signal update_required                       # the server runs a newer client version
 signal ready_for_login
 signal worlds_received(worlds: Array)        # [{index, name, count, max}]
@@ -33,6 +36,10 @@ signal notice(lines: Array)                  # UC_NOTICE: one-time account notic
 
 var sio: SocketIOClient
 var intentional_disconnect := false
+## Why the user server is about to close the connection, when the last message
+## said so ("servererror" can be followed by a close): shown instead of the
+## bare transport reason. Cleared by every new message.
+var _close_reason := ""
 var version_checked := false
 var players: Array = []
 ## The logged-in account's saved e-mail ("" if none), from UC_USER_INFO -- shown
@@ -204,12 +211,15 @@ func _on_connect_error(reason: String) -> void:
 func _on_disconnected(reason: String) -> void:
 	if intentional_disconnect:
 		return
+	if _close_reason != "":
+		reason = _close_reason
 	error.emit(Types.format(GameData.tr_lang("DISCONNECT_SERVER_REASON"), [reason]))
 
 
 func _on_message(data: String) -> void:
 	if Config.log_packets:
 		print("[user] recv ", data.left(300))
+	_close_reason = ""
 	for action in PacketCodec.decode(data):
 		_receive_action(action)
 
@@ -304,6 +314,13 @@ func _on_error(data: Array) -> void:
 		intentional_disconnect = true  # the user server closes the connection next
 		info.emit(code)
 		return
+	# The user server couldn't read or write its database for this request
+	# (login, character list, loading or creating a character). It's an answer
+	# like the others, not a lost connection: shown in the login screen, which
+	# re-enables its buttons so the player can try again. If the server closes
+	# the connection after it, the disconnect message says why.
+	if code == "servererror":
+		_close_reason = SERVER_ERROR_TEXT
 	if code == "guestupgraded":
 		upgraded_username = str(data[1]) if data.size() > 1 else ""
 	if code == "invitesent" and data.size() > 4:
@@ -329,7 +346,7 @@ func _on_error(data: Array) -> void:
 		"invalidemail", "passwordfail", "passwordreset", "resetwait", "mailunavailable", \
 		"emailupdated", "emailfail", \
 		"invitesent", "invitelimit", "inviteguest", "inviteself", "invitefail", \
-		"invalidtoken", "logintoken":
+		"invalidtoken", "logintoken", "servererror":
 			info.emit(code)
 		_:
 			error.emit(GameData.tr_lang(code))

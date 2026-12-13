@@ -666,6 +666,34 @@ class WorldHandler {
     // playername, the player already finished logging in, so none of this
     // per-login state is stale -- playerSaveData in particular may be
     // actively in use -- and none of it should be touched here.
+    abandonPendingLogin(playername) {
+        if (!playername) return;
+
+        if (!this.pendingLogins.has(playername)) return;
+
+        console.info(
+            'abandonPendingLogin: clearing pending login for ' + playername
+        );
+        this.pendingLogins.delete(playername);
+        delete this.playerLoadData[playername];
+        delete this.playerCreateData[playername];
+        delete this.playerSaveData[playername];
+    }
+
+    // Marks the start of one load of `playername` for `user`, and returns a
+    // check that is true only while that same load is still the pending
+    // one. The DB callbacks of a load that was abandoned (database error,
+    // disconnect) can still arrive after the player has started a new
+    // load: without this they were counted into the new load's data, and a
+    // late error abandoned the new load.
+    startLoginAttempt(user, playername) {
+        const attempt = {};
+        user.loginAttempt = attempt;
+        return () =>
+            this.pendingLogins.get(playername) === user &&
+            user.loginAttempt === attempt;
+    }
+
     // A database read for this login failed (the DB layer passes null):
     // drop the half-loaded state and tell the client, which can try again.
     // Before, the load just never finished, or carried on with empty data
@@ -680,20 +708,6 @@ class WorldHandler {
         if (user && user.connection) {
             user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
         }
-    }
-
-    abandonPendingLogin(playername) {
-        if (!playername) return;
-
-        if (!this.pendingLogins.has(playername)) return;
-
-        console.info(
-            'abandonPendingLogin: clearing pending login for ' + playername
-        );
-        this.pendingLogins.delete(playername);
-        delete this.playerLoadData[playername];
-        delete this.playerCreateData[playername];
-        delete this.playerSaveData[playername];
     }
 
     handleCreatePlayerInfo(playername) {
@@ -781,6 +795,7 @@ class WorldHandler {
         // the constructor for why stashing this on the shared instance
         // corrupted concurrent logins.
         this.pendingLogins.set(playername, user);
+        const isCurrent = this.startLoginAttempt(user, playername);
         // Lets main.js's conn.onClose (userserver/js/main.js) find its way
         // back to this WorldHandler if the client disconnects mid-load, so
         // it can clean up this player's pendingLogins/playerCreateData
@@ -792,6 +807,7 @@ class WorldHandler {
 
         const playerName = playername;
         const checkLoadDataFull = function (index, data) {
+            if (!isCurrent()) return; // a newer attempt (or none) is pending
             if (data === null) {
                 self.failPendingLogin(user, playerName);
                 return;
@@ -815,6 +831,7 @@ class WorldHandler {
         };
 
         DBLogic.loadPlayerUserInfo(user, function (username, data) {
+            if (!isCurrent()) return;
             if (data === null) {
                 self.failPendingLogin(user, playerName);
                 return;
@@ -994,6 +1011,7 @@ class WorldHandler {
         // player data (and A's eventual WorldReady reply) got stamped with
         // B's identity, and the gameserver would reject A's real hash later.
         this.pendingLogins.set(playername, user);
+        const isCurrent = this.startLoginAttempt(user, playername);
         // See the matching comment in createPlayerToWorld() above.
         user.worldHandler = this;
 
@@ -1001,6 +1019,7 @@ class WorldHandler {
         console.info('SENDING PLAYER: ' + playername);
 
         const checkLoadDataFull = function (index, db_data) {
+            if (!isCurrent()) return; // a newer attempt (or none) is pending
             if (db_data === null) {
                 self.failPendingLogin(user, playername);
                 return;
@@ -1024,6 +1043,7 @@ class WorldHandler {
         };
 
         DBLogic.loadPlayerUserInfo(user, function (username, db_data) {
+            if (!isCurrent()) return;
             if (db_data === null) {
                 self.failPendingLogin(user, playername);
                 return;
