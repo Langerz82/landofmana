@@ -33,27 +33,8 @@ import {
     getSavedAchievement
 } from '../world/taskhandler.js';
 import { G_DEBUG } from '../constants.js';
+import protocol from '../protocol.js';
 
-// FIX: unlike the client-facing (CW_*) channel, which validates every packet
-// against a strict Zod schema before dispatch (see format.js and
-// worldhandler.js's connection.listen), messages arriving here from the
-// userserver process were dispatched with no shape validation at all --
-// every handler below indexes straight into `message`/`data` assuming
-// specific array lengths and nesting (most sharply handleLoadPlayerData,
-// which reads `data[0][1]` and hands `data[1..6]` to six other handlers
-// that each assume their own shape). This is lower severity than the
-// client-facing gap since the userserver is an operator-controlled process,
-// not an untrusted client, but a malformed/corrupted payload (a userserver
-// bug, a bad Redis record, a version mismatch between the two processes
-// after a partial deploy) still threw deep inside a handler instead of
-// failing cleanly at the door. This isn't a full Zod schema like format.js
-// -- this channel's save-data shapes are deeply nested and specific enough
-// that reimplementing them field-by-field isn't worth it for an
-// operator-controlled link -- but it catches the common failure mode
-// (wrong length, wrong type, missing nested array) for the handler that
-// actually dereferences nested structure before any of its own handlers run.
-// How long a login token stays valid if the client never connects to this
-// server to use it.
 // The userserver sends saved game data as JSON objects with named fields
 // (userserver database/redis/storageformat.js). The loaders below still
 // work with positional arrays, so this turns { a, b, c } into [a, b, c] in
@@ -79,54 +60,9 @@ const QUEST_FIELDS = ['id', 'type', 'npcQuestId', 'count', 'status', 'data1', 'd
 const QUEST_OBJECT_FIELDS = ['type', 'kind', 'count', 'chance', 'minLevel', 'maxLevel'];
 const ITEM_FIELDS = ['slot', 'kind', 'count', 'durability', 'durabilityMax', 'experience'];
 
+// How long a login token stays valid if the client never connects to this
+// server to use it.
 const LOGIN_HASH_TTL_MS = 5 * 60 * 1000;
-
-function isValidUserMessage(action, message) {
-    switch (action) {
-        case Types.UserMessages.UW_LOAD_PLAYER_DATA:
-            // [playerName, [userInfo, info, quests, achievements, inv, bank, equip]]
-            // -- userInfo itself is read as data[0][1] (hash) before
-            // handleLoadUserInfo() even runs, so it needs its own shape check.
-            return (
-                Array.isArray(message) &&
-                message.length === 2 &&
-                typeof message[0] === 'string' &&
-                Array.isArray(message[1]) &&
-                message[1].length === 7 &&
-                Array.isArray(message[1][0]) &&
-                message[1][0].length >= 4
-            );
-        case Types.UserMessages.UW_LOAD_PLAYER_AUCTIONS:
-        case Types.UserMessages.UW_LOAD_PLAYER_LOOKS:
-        case Types.UserMessages.UW_LOAD_USER_BANS:
-            return Array.isArray(message);
-        case Types.UserMessages.UW_WORLD_SAVE:
-        case Types.UserMessages.UW_WORLD_CLOSE:
-            return true; // no payload fields are read for either.
-        case Types.UserMessages.UW_PLAYERS_DELETED:
-            return (
-                Array.isArray(message) &&
-                message.length === 1 &&
-                Array.isArray(message[0])
-            );
-        case Types.UserMessages.UW_LOAD_GUILDS:
-            // [json] -- '' when nothing saved yet; parsed in GuildManager.load().
-            return (
-                Array.isArray(message) &&
-                message.length === 1 &&
-                typeof message[0] === 'string'
-            );
-        case Types.UserMessages.UW_LEADERBOARD:
-            // [[[name, exp, pk, pd], ...]] -- rows are checked again in Leaderboard.load().
-            return (
-                Array.isArray(message) &&
-                message.length === 1 &&
-                Array.isArray(message[0])
-            );
-        default:
-            return true; // unknown actions fall through untouched, same as before.
-    }
-}
 
 class UserHandler {
     constructor(main, server, world, connection) {
@@ -148,21 +84,27 @@ class UserHandler {
             const action = parseInt(message[0]);
             message.shift();
 
-            if (!isValidUserMessage(action, message)) {
+            // Shape check against the shared protocol
+            // (shared/server/protocol/worlduser.js). Types it doesn't
+            // describe pass through, as before.
+            const shape = protocol.check([action, ...message]);
+            if (shape.known && !shape.ok) {
                 console.warn(
-                    'userHandler: rejected malformed message for action ' +
-                        action +
-                        ': ' +
+                    'userHandler: rejected malformed ' +
+                        shape.name +
+                        ' (' +
+                        shape.reason +
+                        '): ' +
                         JSON.stringify(message)
                 );
                 return;
             }
 
             // FIX: wrapped the dispatch in try/catch, mirroring
-            // packets/packethandler.js's identical fix. isValidUserMessage()
-            // above only shape-checks a subset of actions (e.g.
-            // UW_LOAD_PLAYER_AUCTIONS/LOOKS/BANS are only checked with
-            // Array.isArray, not their full expected shape) -- if a handler
+            // packets/packethandler.js's identical fix. The shape check
+            // above is shallow for some actions (e.g.
+            // UW_LOAD_PLAYER_AUCTIONS/LOOKS/BANS are only checked as
+            // arrays, not their full expected shape) -- if a handler
             // throws for a reason that shallow check misses, the exception
             // would otherwise escape this socket listener uncaught. Lower
             // severity than the client-facing channel since this is the

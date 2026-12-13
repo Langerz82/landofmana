@@ -211,17 +211,16 @@ const serverPortMin = 1024;
 const serverPortMax = 65535;
 // REMOVED: serverProtocolLenMin/serverProtocolLenMax (were 2/2, matching
 // only a 2-char protocol like "ws"). Unused in this file -- this side never
-// validates its own outgoing WU_PLAYER_LOADED message (that's the
-// receiving userserver's job, via its own format.js, which correctly
-// allows up to 5 chars for "https"). Left in, a future CW_/WU_ schema added
+// validates its own outgoing WU_PLAYER_LOADED message here -- all WU_/UW_
+// messages are described in shared/server/protocol/worlduser.js, which
+// allows up to 5 chars for "https". Left in, a future CW_/WU_ schema added
 // here that reused this name would silently inherit a bound too narrow for
 // the protocol strings this codebase actually sends.
 
 const userBansTotal = 1000;
 // REMOVED: banDateMin/banDateMax. Unused in this file -- WU_SAVE_USER_BANS
-// is an outgoing message (gameserver -> userserver) validated on the
-// *receiving* side by userserver/js/format.js's own banDateMin/banDateMax,
-// not here.
+// is a gameserver -> userserver message, described (banDateMin/banDateMax
+// included) in shared/server/protocol/worlduser.js, not here.
 
 const serverDateMin = 1730000000000;
 

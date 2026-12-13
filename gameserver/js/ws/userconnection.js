@@ -21,6 +21,7 @@
 import io_client from 'socket.io-client';
 import { Connection } from '../../shared/server/ws/index.js';
 import Utils from '../utils.js';
+import protocol from '../protocol.js';
 
 export default class UserConnection extends Connection {
     constructor(id, connection, server) {
@@ -120,7 +121,15 @@ export default class UserConnection extends Connection {
         this.connectionUserCallback = callback;
     }
 
-    // send() lives on the shared Connection base class now.
+    // Every message to the userserver is checked against the shared
+    // protocol first (shared/server/protocol/worlduser.js): a mismatch is
+    // logged here, naming the field, and the message is still sent (the
+    // userserver rejects it too). Encoding and sending is the shared
+    // Connection.send().
+    send(message) {
+        protocol.checkOutgoing(message, 'UserConnection');
+        super.send(message);
+    }
 
     disconnect() {
         console.info('USER CONNECTION - DISCONNECT.');

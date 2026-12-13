@@ -33,6 +33,7 @@ import { rewardInviteIfDue } from './invites.js';
 // and Utils are both static, already-resolved exports from common.js with
 // no import cycle back to this file.
 import { Types, Utils } from './common.js';
+import worldUserProtocol from './protocol.js';
 // Runtime state filled in by main.js at startup (see context.js).
 import { MainConfig, DBLogic, worldHandlers, users } from './context.js';
 
@@ -188,7 +189,12 @@ class WorldHandler {
         this.connection.listen(this.listener);
     }
 
+    // Everything sent to the gameserver goes through here and is checked
+    // against the shared protocol first (shared/server/protocol/worlduser.js):
+    // a mismatch is logged, naming the field, and the message is still sent
+    // (the gameserver rejects it too).
     send(message) {
+        worldUserProtocol.checkOutgoing(message, 'WorldHandler');
         this.connection.send(message);
     }
 
@@ -208,7 +214,7 @@ class WorldHandler {
     }
 
     sendMessage(message) {
-        this.connection.send(message.serialize());
+        this.send(message.serialize());
     }
 
     handleSavePlayersList(msg) {
@@ -302,7 +308,7 @@ class WorldHandler {
             'WorldHandler: gameserver authentication failed (' + reason + '), disconnecting.'
         );
         try {
-            this.connection.send([Types.UserMessages.UW_AUTH_FAILED, reason]);
+            this.send([Types.UserMessages.UW_AUTH_FAILED, reason]);
         } catch (err) {
             console.warn('rejectAuth: send failed: ' + err.message);
         }

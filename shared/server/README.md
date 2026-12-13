@@ -20,3 +20,4 @@ from the server instead -- e.g. `configureWs({ IoServer })` in
 | `productionconfig.js` | Loads an optional `production_hosts/<name>.js` override. |
 | `serverutils.js` | Server-only additions to `shared/js/utils.js` (`sanitize`, `cleanText`, `captureStack`). |
 | `ws/` | socket.io transport: `WebsocketServer`, `SocketioConnection`, and the `sServer`/`Connection` base classes. |
+| `protocol/worlduser.js` | The gameserver <-> userserver messages (`WU_*`, `UW_*`): every message's shape, checked by the sender and the receiver. Built with `createWorldUserProtocol(z)` (each server's `js/protocol.js`). |
