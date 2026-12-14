@@ -23,7 +23,7 @@
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { Types, Utils } from '../common.js';
-import { MainConfig, DBH, DBLogic, worldHandlers, users } from '../context.js';
+import { MainConfig, DBLogic, worldHandlers, users } from '../context.js';
 import {
     safeCompare,
     legacyNameCandidates,
@@ -120,7 +120,7 @@ class LoginHandler {
             return;
         }
         this.authPending = true;
-        DBH.useLoginToken(name, tokenHash(token), LOGIN_TOKEN_TTL, (ok) => {
+        DBLogic.useLoginToken(name, tokenHash(token), LOGIN_TOKEN_TTL, (ok) => {
             if (!ok) {
                 this.endAuthAttempt();
                 recordLoginFailure(loginKey(this));
@@ -146,7 +146,7 @@ class LoginHandler {
         if (this.isGuest || !this.name || this.madeLoginToken) return;
         this.madeLoginToken = true; // one per connection
         const token = crypto.randomBytes(32).toString('hex');
-        DBH.saveLoginToken(this.name, tokenHash(token), LOGIN_TOKEN_TTL, (ok) => {
+        DBLogic.saveLoginToken(this.name, tokenHash(token), LOGIN_TOKEN_TTL, (ok) => {
             if (ok) this.connection.send([Types.UserMessages.UC_ERROR, 'logintoken', token]);
         });
     }

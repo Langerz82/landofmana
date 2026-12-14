@@ -23,7 +23,7 @@ import crypto from 'crypto';
 import { teeConsoleToFile } from '../shared/server/logging.js';
 import {
     setMainConfig,
-    DBH,
+    DBLogic,
     setDatabase,
     worldHandlers,
     removeWorldHandler,
@@ -163,10 +163,10 @@ async function main(config) {
         const DatabaseHandlerClass = selectorModule.default || selectorModule;
 
         const dbh = new DatabaseHandlerClass(config);
-        setDatabase(dbh, new DatabaseLogic(dbh));
+        setDatabase(new DatabaseLogic(dbh));
         console.log('REDIS SERVER CREATED!!!!!!!!!!!!!');
 
-        // migrateGoldFields() (redis.js) starts running the instant DBH is
+        // migrateGoldFields() (redis.js) starts running the instant the handler is
         // constructed above -- await its migrationReady promise here so
         // nothing past this point (including migrationComplete below) runs
         // until every player's legacy "gold" field has been split into
@@ -178,7 +178,7 @@ async function main(config) {
         console.info(
             'Running startup data migrations (ending with the readable storage format)...'
         );
-        await DBH.migrationReady;
+        await DBLogic.migrationReady;
         console.info(
             'Startup data migrations complete -- now accepting connections.'
         );

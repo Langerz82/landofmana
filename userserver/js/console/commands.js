@@ -21,7 +21,7 @@
 // wipequests, xplevels, storageformat, replay, save, exit/quit, forcequit.
 
 import bcrypt from 'bcrypt';
-import { DBH, DBLogic, worldHandlers } from '../context.js';
+import { DBLogic, worldHandlers } from '../context.js';
 import { replayPacket } from '../replay.js';
 
 function changePassword(args) {
@@ -66,12 +66,12 @@ function changePassword(args) {
 // running once, hence no automatic wiring into migrationReady (redis.js)
 // the way the real "looks2" -> "looks_b64" migration has.
 function fixLegacyLooks() {
-    if (!DBH) {
+    if (!DBLogic) {
         console.error('fixlegacylooks: database not ready yet.');
         return;
     }
     console.info('fixlegacylooks: starting...');
-    DBH.resetLegacyLooksToDefault((err) => {
+    DBLogic.resetLegacyLooksToDefault((err) => {
         if (err) {
             console.error(
                 'fixlegacylooks: finished with errors -- see log above.'
@@ -94,12 +94,12 @@ function fixLegacyLooks() {
 // quest/NPC data. See database/redis/migrations/quests.js's wipeAllNewQuests() for the full
 // rationale.
 function wipeNewQuests() {
-    if (!DBH) {
+    if (!DBLogic) {
         console.error('wipenewquests: database not ready yet.');
         return;
     }
     console.info('wipenewquests: starting...');
-    DBH.wipeAllNewQuests((err) => {
+    DBLogic.wipeAllNewQuests((err) => {
         if (err) {
             console.error(
                 'wipenewquests: finished with errors -- see log above.'
@@ -119,7 +119,7 @@ function wipeNewQuests() {
 // its next save would write them straight back. `wipequests force` runs it
 // anyway (those players keep their quests).
 function wipeQuests(args) {
-    if (!DBH) {
+    if (!DBLogic) {
         console.error('wipequests: database not ready yet.');
         return;
     }
@@ -137,7 +137,7 @@ function wipeQuests(args) {
         return;
     }
     console.info('wipequests: starting...');
-    DBH.wipeAllQuests((err) => {
+    DBLogic.wipeAllQuests((err) => {
         if (err) {
             console.error('wipequests: finished with errors -- see log above.');
             return;
@@ -197,7 +197,7 @@ function setAdmin(args) {
 //                                (Redis key migrations:xplevels_on_startup)
 let xpLevelsBusy = false;
 function xpLevels(args) {
-    if (!DBH) {
+    if (!DBLogic) {
         console.error('xplevels: database not ready yet.');
         return;
     }
@@ -223,7 +223,7 @@ function xpLevels(args) {
     switch (sub) {
         case 'dry':
             xpLevelsBusy = true;
-            DBH.migrateXpLevels('dry', isOnline, done);
+            DBLogic.migrateXpLevels('dry', isOnline, done);
             break;
         case 'run':
             if (onlineCount > 0 && opt !== 'force') {
@@ -235,7 +235,7 @@ function xpLevels(args) {
                 return;
             }
             xpLevelsBusy = true;
-            DBH.migrateXpLevels('run', isOnline, done);
+            DBLogic.migrateXpLevels('run', isOnline, done);
             break;
         case 'undo':
             if (opt !== 'confirm' && opt !== 'force') {
@@ -253,20 +253,20 @@ function xpLevels(args) {
                 return;
             }
             xpLevelsBusy = true;
-            DBH.undoXpLevels(isOnline, done);
+            DBLogic.undoXpLevels(isOnline, done);
             break;
         case 'clearbackup':
-            DBH.clearXpLevelsBackup();
+            DBLogic.clearXpLevelsBackup();
             break;
         case 'startup': {
             const key = 'migrations:xplevels_on_startup';
             if (opt === 'on' || opt === 'off') {
-                DBH.setXpLevelsStartup(opt === 'on', (err) => {
+                DBLogic.setXpLevelsStartup(opt === 'on', (err) => {
                     if (err) console.error('xplevels: could not set ' + key + ': ' + err.message);
                     else console.info('xplevels: ' + key + ' = ' + (opt === 'on' ? 'true -- runs once at the next start.' : 'false -- will not run at startup.'));
                 });
             } else {
-                DBH.getXpLevelsStartup((err, v) => {
+                DBLogic.getXpLevelsStartup((err, v) => {
                     if (err) console.error('xplevels: could not read ' + key + ': ' + err.message);
                     else console.info('xplevels: ' + key + ' = ' + (v === null ? 'not set (runs at the next start)' : v === 'false' ? 'false (will not run at startup)' : v + ' (runs at the next start)'));
                 });
@@ -283,7 +283,7 @@ function xpLevels(args) {
 // rolling back to a build from before it.
 let storageFormatBusy = false;
 function storageFormat(args) {
-    if (!DBH) {
+    if (!DBLogic) {
         console.error('storageformat: database not ready yet.');
         return;
     }
@@ -304,11 +304,11 @@ function storageFormat(args) {
     switch (sub) {
         case 'status':
             storageFormatBusy = true;
-            DBH.storageFormatStatus(done);
+            DBLogic.storageFormatStatus(done);
             break;
         case 'run':
             storageFormatBusy = true;
-            DBH.migrateToReadableFormat(done);
+            DBLogic.migrateToReadableFormat(done);
             break;
         case 'down':
             if (opt !== 'confirm') {
@@ -329,7 +329,7 @@ function storageFormat(args) {
                 return;
             }
             storageFormatBusy = true;
-            DBH.migrateToLegacyFormat(done);
+            DBLogic.migrateToLegacyFormat(done);
             break;
         default:
             console.info('usage: storageformat [status|run|down confirm]');

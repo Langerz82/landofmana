@@ -52,7 +52,7 @@
 
 import crypto from 'crypto';
 import { mailConfigured, sendMail } from './mailer.js';
-import { DBH, MainConfig } from './context.js';
+import { DBLogic, MainConfig } from './context.js';
 
 const DEFAULT_INVITE_URL = 'https://www.landofmana.com/play/index.html';
 const INVITE_WINDOW_MS = 60 * 60 * 1000;
@@ -124,7 +124,7 @@ export function createInvite(inviter, email, done) {
     const code = makeCode();
     const limit = invitesPerHour();
     const now = Date.now();
-    DBH.reserveInviteSlot(inviter, now, INVITE_WINDOW_MS, limit, code, (allowed, count, oldest) => {
+    DBLogic.reserveInviteSlot(inviter, now, INVITE_WINDOW_MS, limit, code, (allowed, count, oldest) => {
         if (count < 0) {
             done('invitefail');
             return;
@@ -135,9 +135,9 @@ export function createInvite(inviter, email, done) {
             return;
         }
         const fields = { inviter, email: email || '', created: now };
-        DBH.saveInvite(code, fields, inviteExpireDays() * 24 * 60 * 60, (ok) => {
+        DBLogic.saveInvite(code, fields, inviteExpireDays() * 24 * 60 * 60, (ok) => {
             if (!ok) {
-                DBH.releaseInviteSlot(inviter, code);
+                DBLogic.releaseInviteSlot(inviter, code);
                 done('invitefail');
                 return;
             }
@@ -167,14 +167,14 @@ export function createInvite(inviter, email, done) {
 export function redeemInvite(newName, rawCode, ip) {
     const code = normalizeInviteCode(rawCode);
     if (!code) return;
-    DBH.takeInvite(code, (invite) => {
+    DBLogic.takeInvite(code, (invite) => {
         if (!invite) {
             console.info('Invite ' + code + ' (used by ' + newName + '): unknown, used or expired');
             return;
         }
         const inviter = String(invite.inviter);
         if (inviter === newName) return;
-        DBH.loadInviterInfo(inviter, (info) => {
+        DBLogic.loadInviterInfo(inviter, (info) => {
             if (!info || info.guest) {
                 console.info('Invite ' + code + ': inviter ' + inviter + ' no longer exists');
                 return;
@@ -182,7 +182,7 @@ export function redeemInvite(newName, rawCode, ip) {
             const knownIps = info.ipAddresses.map((s) => s.trim()).filter(Boolean);
             if (ip && knownIps.includes(ip)) {
                 console.info('Invite ' + code + ': ' + newName + ' joined from inviter ' + inviter + "'s own IP - no reward");
-                DBH.addUserNotice(
+                DBLogic.addUserNotice(
                     inviter,
                     newName + ' joined from your invite, but from the same internet connection as your account, so no gems were given.'
                 );
@@ -193,14 +193,14 @@ export function redeemInvite(newName, rawCode, ip) {
             // (a VPN, mobile data) farmed them. Remember who invited this
             // account; rewardInviteIfDue() pays once one of its characters
             // reaches inviteRewardLevel().
-            DBH.setUserFields(newName, { invitedBy: inviter }, (ok) => {
+            DBLogic.setUserFields(newName, { invitedBy: inviter }, (ok) => {
                 if (!ok) {
                     console.warn('Invite ' + code + ': could not record ' + inviter + ' as inviter of ' + newName);
                     return;
                 }
                 inviteChecked.delete(newName);
                 const gems = inviteRewardGems();
-                DBH.addUserNotice(
+                DBLogic.addUserNotice(
                     inviter,
                     'Your friend ' + newName + ' joined from your invite! You will get ' + gems +
                         ' gems when their character reaches level ' + inviteRewardLevel() + '.'
@@ -222,12 +222,12 @@ export function rewardInviteIfDue(username, level) {
     if (!username || !(level >= inviteRewardLevel())) return;
     if (inviteChecked.has(username)) return;
     inviteChecked.add(username);
-    DBH.takeInviteReward(username, (inviter) => {
+    DBLogic.takeInviteReward(username, (inviter) => {
         if (!inviter) return;
         const gems = inviteRewardGems();
-        if (gems > 0) DBH.addUserGemsOffline(inviter, gems);
-        DBH.addInviteJoined(inviter);
-        DBH.addUserNotice(
+        if (gems > 0) DBLogic.addUserGemsOffline(inviter, gems);
+        DBLogic.addInviteJoined(inviter);
+        DBLogic.addUserNotice(
             inviter,
             'Your friend ' + username + ' reached level ' + inviteRewardLevel() + '! ' + gems +
                 ' gems have been added to your account.'

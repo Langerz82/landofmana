@@ -33,13 +33,12 @@ export function setMainConfig(config) {
     MainConfig = config;
 }
 
-// The database handler (database/redis/redis.js) and the account/player
-// logic on top of it (database/databaselogic.js). null until main() has
-// connected.
-export let DBH = null;
+// The account/player logic (database/databaselogic.js) -- every database
+// call goes through it; the database handler underneath
+// (database/redis/redis.js) is only reached from there. null until main()
+// has connected.
 export let DBLogic = null;
-export function setDatabase(dbh, dbLogic) {
-    DBH = dbh;
+export function setDatabase(dbLogic) {
     DBLogic = dbLogic;
 }
 

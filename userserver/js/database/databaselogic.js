@@ -766,9 +766,10 @@ class DatabaseLogic {
         this.dbh.savePlayerInfo(playerName, data, callback);
     }
 
-    // REFACTOR: thin passthroughs added so every DBH.* call site elsewhere in
-    // this codebase (worldhandler.js, user/user.js, main.js) routes through this
-    // class instead of reaching around it to the `DBH` global directly --
+    // REFACTOR: thin passthroughs, so every database call elsewhere in the
+    // userserver goes through this class -- context.js no longer exports
+    // DatabaseHandler itself, only this class (DBLogic) -- instead of
+    // reaching around it to the database handler directly --
     // matching the constructor-injection convention documented on the class
     // above (this class only ever talks to Redis through DatabaseHandler's
     // public methods), and keeping a single seam here if any of these ever
@@ -879,6 +880,109 @@ class DatabaseLogic {
 
     loadItems(playerName, type, storeType, callback) {
         this.dbh.loadItems(playerName, type, storeType, callback);
+    }
+
+    // Resolves once the startup data migrations have finished (rejects if
+    // one failed) -- main.js waits for it before accepting connections.
+    get migrationReady() {
+        return this.dbh.migrationReady;
+    }
+
+    // Remember-me tokens (user/loginhandler.js handleMakeLoginToken /
+    // handleLoginToken).
+    saveLoginToken(username, tokenHash, ttlSeconds, callback) {
+        this.dbh.saveLoginToken(username, tokenHash, ttlSeconds, callback);
+    }
+
+    useLoginToken(username, tokenHash, ttlSeconds, callback) {
+        this.dbh.useLoginToken(username, tokenHash, ttlSeconds, callback);
+    }
+
+    // Invites (invites.js).
+    reserveInviteSlot(username, now, windowMs, limit, member, callback) {
+        this.dbh.reserveInviteSlot(username, now, windowMs, limit, member, callback);
+    }
+
+    releaseInviteSlot(username, member) {
+        this.dbh.releaseInviteSlot(username, member);
+    }
+
+    saveInvite(code, fields, ttlSeconds, callback) {
+        this.dbh.saveInvite(code, fields, ttlSeconds, callback);
+    }
+
+    takeInvite(code, callback) {
+        this.dbh.takeInvite(code, callback);
+    }
+
+    loadInviterInfo(username, callback) {
+        this.dbh.loadInviterInfo(username, callback);
+    }
+
+    takeInviteReward(username, callback) {
+        this.dbh.takeInviteReward(username, callback);
+    }
+
+    addInviteJoined(username) {
+        this.dbh.addInviteJoined(username);
+    }
+
+    addUserGemsOffline(username, amount) {
+        this.dbh.addUserGemsOffline(username, amount);
+    }
+
+    addUserNotice(username, text) {
+        this.dbh.addUserNotice(username, text);
+    }
+
+    setUserFields(username, fields, callback) {
+        this.dbh.setUserFields(username, fields, callback);
+    }
+
+    // Data maintenance from the userserver console (console/commands.js);
+    // the migrations themselves are in database/redis/migrations/.
+    resetLegacyLooksToDefault(callback) {
+        this.dbh.resetLegacyLooksToDefault(callback);
+    }
+
+    wipeAllNewQuests(callback) {
+        this.dbh.wipeAllNewQuests(callback);
+    }
+
+    wipeAllQuests(callback) {
+        this.dbh.wipeAllQuests(callback);
+    }
+
+    migrateXpLevels(mode, isOnline, callback) {
+        this.dbh.migrateXpLevels(mode, isOnline, callback);
+    }
+
+    undoXpLevels(isOnline, callback) {
+        this.dbh.undoXpLevels(isOnline, callback);
+    }
+
+    clearXpLevelsBackup(callback) {
+        this.dbh.clearXpLevelsBackup(callback);
+    }
+
+    getXpLevelsStartup(callback) {
+        this.dbh.getXpLevelsStartup(callback);
+    }
+
+    setXpLevelsStartup(enabled, callback) {
+        this.dbh.setXpLevelsStartup(enabled, callback);
+    }
+
+    storageFormatStatus(callback) {
+        this.dbh.storageFormatStatus(callback);
+    }
+
+    migrateToReadableFormat(callback) {
+        this.dbh.migrateToReadableFormat(callback);
+    }
+
+    migrateToLegacyFormat(callback) {
+        this.dbh.migrateToLegacyFormat(callback);
     }
 }
 
