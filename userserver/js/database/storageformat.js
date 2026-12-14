@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
-import { Utils, AppearanceData } from '../../common.js';
+import { Utils, AppearanceData } from '../common.js';
 
 
 // JSON STORAGE FORMAT (storage format 2).

@@ -23,7 +23,7 @@ import {
     appearancesCodec,
     appearancesField,
     legacyLooksField
-} from '../storageformat.js';
+} from '../../storageformat.js';
 import { Utils, AppearanceData } from '../../../common.js';
 import { client, forEachLimit } from './deps.js';
 

@@ -18,7 +18,7 @@
 
 // Per-character banks -> one shared account bank. Startup; safe to re-run.
 
-import { nameListCodec, itemsCodec } from '../storageformat.js';
+import { nameListCodec, itemsCodec } from '../../storageformat.js';
 import { client, forEachLimit, parallel } from './deps.js';
 
 // Bank capacity -- matches userserver/js/format.js's getItemSlots(1) (type

@@ -31,7 +31,7 @@
 // withLock(key, (release) => { ...; release(); }) -- call release() exactly
 // once, when the last write has finished (also on an error path).
 
-import { keepCallbackErrors } from './redis/redisclient.js';
+import { keepCallbackErrors, catchCallbackErrors, currentCallbackErrors } from './redis/redisclient.js';
 
 // A lock held this long is probably stuck (a path that never called
 // release()); it is logged, not broken.
@@ -49,7 +49,26 @@ export function withLock(key, fn) {
         queue = [];
         queues.set(key, queue);
     }
-    queue.push((release) => run(fn, release));
+    queue.push((release) =>
+        run(() => {
+            // FIX: an exception thrown anywhere down the holder's callback
+            // chain (a database callback, an encoder...) used to leave the
+            // lock held for good -- main.js logs uncaught exceptions and
+            // carries on -- so every later change to that account or
+            // character waited forever. It now releases the lock, then
+            // goes on exactly as before: to the caller's own handler if
+            // there is one, else it is thrown (uncaught, logged).
+            const outer = currentCallbackErrors();
+            catchCallbackErrors(
+                (err) => {
+                    release();
+                    if (outer) outer(err);
+                    else throw err;
+                },
+                () => fn(release)
+            );
+        })
+    );
     if (queue.length === 1) start(key, queue);
 }
 

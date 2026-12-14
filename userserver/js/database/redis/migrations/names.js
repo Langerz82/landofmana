@@ -19,7 +19,7 @@
 // Poisoned usernames and player names: renamed to plain letters/digits, with
 // a notice (and an optional e-mail) for each affected account. Startup.
 
-import { nameListCodec, auctionCodec } from '../storageformat.js';
+import { nameListCodec, auctionCodec } from '../../storageformat.js';
 import { client, bans } from './deps.js';
 import { catchCallbackErrors, keepCallbackErrors } from '../redisclient.js';
 

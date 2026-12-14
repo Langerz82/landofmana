@@ -19,7 +19,7 @@
 // Inventory shrank from 50 to 30 slots: re-slots items past the end.
 // Startup; safe to re-run.
 
-import { nameListCodec, itemsCodec } from '../storageformat.js';
+import { nameListCodec, itemsCodec } from '../../storageformat.js';
 import { client, forEachLimit } from './deps.js';
 import { bankSlots } from './bank.js';
 

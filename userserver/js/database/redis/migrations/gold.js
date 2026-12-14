@@ -19,7 +19,7 @@
 // Gold field migrations: per-character gold -> gold_0/gold_1, gold_1 ->
 // account-level, gold_1 -> bank_gold. Startup; safe to re-run.
 
-import { nameListCodec } from '../storageformat.js';
+import { nameListCodec } from '../../storageformat.js';
 import { client, playerGoldMax, forEachLimit, parallel } from './deps.js';
 
 // Runs once at every server startup -- kicked off unconditionally from

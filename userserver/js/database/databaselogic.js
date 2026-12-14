@@ -16,16 +16,15 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-
 // REFACTOR: split out of redis.js's DatabaseHandler class. This is the
-// account/player *business logic* layer -- registration and login
-// orchestration, player creation, and data sanitization decisions -- as
-// opposed to redis.js, which is now just the data store/retrieval layer
-// (plain Redis reads/writes, plus the Redis-native atomic primitives this
-// class calls into rather than reimplementing). See the REFACTOR comment
-// at the top of redis.js for the full split rationale, especially why a
-// few operations (username/player-name reservation, gold updates) stay as
-// atomic primitives in redis.js instead of moving here.
+// whole account/player data layer the rest of the userserver uses (as
+// context.js's DBLogic): registration and login orchestration, player
+// creation, the game rules on stored data (caps, bans, invites, locks), and
+// -- in the STORAGE section at the bottom -- which collections and fields
+// hold what and how values are encoded. The database itself is reached only
+// through the generic calls of redis/redis.js (records, values, sets,
+// sorted sets, batches), which knows nothing about the game; another
+// database would replace that file and leave this one alone.
 //
 // NOTE: this class used to also own offline-gold-transfer sequencing as a
 // separate method (transferOfflineGold(), calling redis.js's
@@ -37,16 +36,31 @@
 // of save time (see that function's FIX comment, and the REFACTOR comment
 // further down this file where transferOfflineGold() used to live).
 //
-// Instantiated once in main.js (right after `DBH` is created, and published
-// as context.js's DBLogic), taking the `DBH` instance via constructor
-// injection so it only ever talks to Redis through DatabaseHandler's public
-// methods -- never a raw client.
+// Instantiated once in main.js, right after the database handler, taking it
+// via constructor injection -- it never touches a raw Redis client.
 
 import { Types, Utils, AppearanceData } from '../common.js';
 import { worldHandlers, users } from '../context.js';
 import { redeemInvite } from '../invites.js';
 import { recordAccountFrom } from '../user/limits.js';
-import { SPRITE_FIELDS } from './redis/storageformat.js';
+import {
+    SPRITE_FIELDS,
+    PLAYER_FIELD_CODECS,
+    shortcutsCodec,
+    completeQuestsCodec,
+    nameListCodec,
+    ipListCodec,
+    itemsCodec,
+    appearancesCodec,
+    userLooksFromStored,
+    userRecordFromStored,
+    appearancesField,
+    legacyLooksField,
+    auctionCodec,
+    pricesCodec,
+    expsCodec,
+    pStatsCodec
+} from './storageformat.js';
 import { PLAYER_GOLD_MAX, GEMS_MAX } from './limits.js';
 import { withLock } from './keylock.js';
 
@@ -79,6 +93,10 @@ const storedInt = (v) => {
     return /^-?\d+$/.test(String(v)) ? parseInt(v, 10) : null;
 };
 const clamp = (v, max) => Math.max(0, Math.min(v, max));
+
+// One stored character field, decoded / encoded (storageformat.js).
+const readPlayerField = (field, raw) => PLAYER_FIELD_CODECS[field].read(raw);
+const writePlayerField = (field, value) => PLAYER_FIELD_CODECS[field].write(value);
 
 // Per-key locks (keylock.js) for the read-then-write steps below. Every
 // write to a locked value goes through its lock: an account's gems and
@@ -116,8 +134,10 @@ function nameTaken(has, list, name, callback) {
 }
 
 class DatabaseLogic {
-    constructor(dbh) {
-        this.dbh = dbh;
+    constructor(db) {
+        // The database handler (redis/redis.js): generic calls only -- see
+        // the STORAGE section at the bottom of this class.
+        this.db = db;
     }
 
     // FIX: this whole method was check-then-act -- ExistsUsername() (an
@@ -150,7 +170,7 @@ class DatabaseLogic {
                 return;
             }
 
-            this.dbh.reserveUsername(user.name, (name, added, err) => {
+            this.reserveUsername(user.name, (name, added, err) => {
                 if (err) {
                     console.error(
                         'DatabaseLogic.createUser - usr SADD failed: ' +
@@ -172,8 +192,8 @@ class DatabaseLogic {
                     // The account record didn't save: undo the half-made
                     // account (so the name isn't left taken) and tell the client.
                     if (err) {
-                        this.dbh.deleteUserRecord(user.name);
-                        this.dbh.unreserveUsername(user.name);
+                        this.deleteUserRecord(user.name);
+                        this.unreserveUsername(user.name);
                         user.endAuthAttempt();
                         user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
                         return;
@@ -256,23 +276,23 @@ class DatabaseLogic {
                 user.handleUsernameTaken();
                 return;
             }
-            this.dbh.reserveUsername(newName, (name, added, err) => {
+            this.reserveUsername(newName, (name, added, err) => {
                 if (err || !added) {
                     user.handleUsernameTaken();
                     return;
                 }
-                this.dbh.renameUserRecord(oldName, newName, (renamed, err2) => {
+                this.renameUserRecord(oldName, newName, (renamed, err2) => {
                     if (!renamed) {
                         console.error(
                             'DatabaseLogic.upgradeGuest - rename ' + oldName +
                                 ' -> ' + newName + ' failed: ' + JSON.stringify(err2)
                         );
-                        this.dbh.unreserveUsername(newName);
+                        this.unreserveUsername(newName);
                         done('upgradefail');
                         return;
                     }
-                    this.dbh.unreserveUsername(oldName);
-                    this.dbh.setUserFields(
+                    this.unreserveUsername(oldName);
+                    this.setUserFields(
                         newName,
                         {
                             username: newName,
@@ -321,11 +341,11 @@ class DatabaseLogic {
 
     // Settings window (user/accounthandler.js handleUpdateEmail): callback(ok).
     saveUserEmail(username, email, callback) {
-        this.dbh.setUserEmail(username, email, (name, ok) => callback(ok));
+        this.setUserEmail(username, email, (name, ok) => callback(ok));
     }
 
     removeUser(user) {
-        this.dbh.loadUserInfo(user.name, (username, data) => {
+        this.loadUserInfo(user.name, (username, data) => {
             if (data === null) {
                 user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
                 user.connection.close();
@@ -348,10 +368,10 @@ class DatabaseLogic {
                     // (`players` unset).
                     const playerNames = (data.players || []).filter(Boolean);
                     for (let i = 0; i < playerNames.length; ++i) {
-                        this.dbh.deletePlayerRecord(playerNames[i]);
+                        this.deletePlayerRecord(playerNames[i]);
                     }
-                    this.dbh.deleteUserRecord(user.name);
-                    this.dbh.unreserveUsername(user.name);
+                    this.deleteUserRecord(user.name);
+                    this.unreserveUsername(user.name);
                     // Free the deleted characters' guild places (and any
                     // leadership) straight away on every online world.
                     if (playerNames.length > 0) {
@@ -388,7 +408,7 @@ class DatabaseLogic {
                 return;
             }
 
-            this.dbh.loadUserInfo(user.name, (username, data) => {
+            this.loadUserInfo(user.name, (username, data) => {
                 // Database error (or the record vanished): answer the client
                 // instead of leaving the login waiting.
                 if (data === null) {
@@ -436,9 +456,9 @@ class DatabaseLogic {
                     // data.ipAddresses is an array (redis.js loadUserInfo()).
                     const known = data.ipAddresses || [];
                     if (!known.includes(ipAddress)) {
-                        this.dbh.setUserIpAddresses(user.name, known.concat(ipAddress));
+                        this.setUserIpAddresses(user.name, known.concat(ipAddress));
                     }
-                    this.dbh.setUserLastLoginTime(
+                    this.setUserLastLoginTime(
                         user.name,
                         new Date().getTime()
                     );
@@ -512,7 +532,7 @@ class DatabaseLogic {
         // migrateLooksToBase64() has already converted to "looks_b64" (the new
         // bit-packed-then-base64 Utils.BinArrayToBase64()/Base64ToBinArray()
         // format, shared/js/utils.js) for every account by the time this can
-        // run -- main.js awaits DBH.migrationReady before accepting
+        // run -- main.js awaits DBLogic.migrationReady before accepting
         // connections.
         const len = AppearanceData.Data.length;
         data.looks = new Uint8Array(len);
@@ -543,37 +563,37 @@ class DatabaseLogic {
 
     // True if playerName is in this account's saved player list.
     userOwnsPlayer(username, playerName, callback) {
-        this.dbh.getUserPlayerNames(username, (username, reply) => {
+        this.getUserPlayerNames(username, (username, reply) => {
             callback(Array.isArray(reply) && reply.includes(playerName));
         });
     }
 
+    // Adds a character to the account's list (if it isn't there yet) -- a
+    // read-then-write, so under the account's lock. callback() once done.
     createPlayerNameInUser(username, playerName, callback) {
-        // Create Player Name in User account.
-        this.dbh.getUserPlayerNames(username, (username, reply) => {
-            // Couldn't read the list: don't save one holding only the new
-            // character over the account's real list.
-            if (reply === null) {
-                console.error(
-                    'DatabaseLogic.createPlayerNameInUser: could not read ' + username +
-                        "'s characters -- " + playerName + ' not added to the list.'
-                );
+        lockUser(username, (release) => {
+            const done = () => {
+                release();
                 if (callback) callback();
-                return;
-            }
-            const db_players = reply.slice();
-            if (!db_players.includes(playerName)) {
-                db_players.push(playerName);
-                this.dbh.setUserPlayerNames(username, db_players);
-            }
-            if (callback) {
-                callback();
-            }
+            };
+            this.getUserPlayerNames(username, (username, reply) => {
+                // Couldn't read the list: don't save one holding only the new
+                // character over the account's real list.
+                if (reply === null) {
+                    console.error(
+                        'DatabaseLogic.createPlayerNameInUser: could not read ' + username +
+                            "'s characters -- " + playerName + ' not added to the list.'
+                    );
+                    return done();
+                }
+                if (reply.includes(playerName)) return done();
+                this.setUserPlayerNames(username, reply.concat(playerName), () => done());
+            });
         });
     }
 
     sendPlayers(user) {
-        this.dbh.getUserPlayerNames(user.name, (username, reply) => {
+        this.getUserPlayerNames(user.name, (username, reply) => {
             // Couldn't read the character list. The account is already
             // logged in on this connection (in `users`), so a retry on it
             // would get "already logged in": close it instead -- that also
@@ -603,7 +623,7 @@ class DatabaseLogic {
                 }
             };
             playerNames.forEach((listedName, i) => {
-                this.dbh.getPlayerSummaryFields(listedName, (playerName, err, reply) => {
+                this.getPlayerSummaryFields(listedName, (playerName, err, reply) => {
                     if (err || !reply || !reply[0]) {
                         console.info(
                             'DatabaseLogic.sendPlayers: no record for ' + listedName +
@@ -651,7 +671,7 @@ class DatabaseLogic {
                 return;
             }
 
-            this.dbh.reservePlayerNameLock(
+            this.reservePlayerNameLock(
                 playerName,
                 60,
                 (name, acquired, err) => {
@@ -710,7 +730,7 @@ class DatabaseLogic {
     // account with no stored appearance yet goes straight to "looks_b64"
     // (via savePlayerUserInfo(), redis.js) without ever touching "looks2".
     loadPlayerUserInfo(user, callback) {
-        this.dbh.loadPlayerUserInfo(user.name, (username, data) => {
+        this.readPlayerUserInfo(user.name, (username, data) => {
             if (data === null) {
                 if (callback) callback(username, null);
                 return;
@@ -767,7 +787,7 @@ class DatabaseLogic {
         // JSON: `raw` is the player object (redis.js loadPlayerInfo()); the
         // gold fields come back as stored strings and "goldOffline" is
         // folded into gold and dropped before this goes to the gameserver.
-        this.dbh.loadPlayerInfo(username, playerName, (playername, raw) => {
+        this.readPlayerInfo(username, playerName, (playername, raw) => {
             if (raw === null) {
                 if (callback) callback(playername, null);
                 return;
@@ -807,22 +827,15 @@ class DatabaseLogic {
     // player's lock, since it writes gold_0 (see modifyGold()).
     savePlayerInfo(playerName, data, callback) {
         lockPlayer(playerName, (release) => {
-            this.dbh.savePlayerInfo(playerName, data, (...args) => {
+            this.writePlayerInfo(playerName, data, (...args) => {
                 release();
                 if (callback) callback(...args);
             });
         });
     }
 
-    // REFACTOR: thin passthroughs, so every database call elsewhere in the
-    // userserver goes through this class -- context.js no longer exports
-    // DatabaseHandler itself, only this class (DBLogic) -- instead of
-    // reaching around it to the database handler directly --
-    // matching the constructor-injection convention documented on the class
-    // above (this class only ever talks to Redis through DatabaseHandler's
-    // public methods), and keeping a single seam here if any of these ever
-    // need real business logic later, the way savePlayerInfo()/
-    // loadPlayerInfo() above already do.
+    // Every database call elsewhere in the userserver goes through this class
+    // (context.js exports only DBLogic, not the database handler).
     // Remember-me tokens (user/loginhandler.js handleLoginToken / handleMakeLoginToken):
     // logs out every device that remembered this account. Called when the
     // password is changed or reset, not when it's only re-hashed.
@@ -831,38 +844,26 @@ class DatabaseLogic {
         // moment (saveLoginToken()) can't slip between the read and the
         // delete and survive.
         lockTokens(username, (release) => {
-            this.dbh.listLoginTokens(username, (err, hashes) => {
-                this.dbh.deleteLoginTokens(username, err ? [] : hashes || [], () => release());
+            this.listLoginTokens(username, (err, hashes) => {
+                this.deleteLoginTokens(username, err ? [] : hashes || [], () => release());
             });
         });
-    }
-
-    savePassword(username, hash, salt) {
-        this.dbh.savePassword(username, hash, salt);
     }
 
     // Under the account's lock: it can clear "notices" (see addUserNotice()).
     clearUserFields(username, fields, callback) {
         lockUser(username, (release) => {
-            this.dbh.clearUserFields(username, fields, (...args) => {
+            this.deleteUserFields(username, fields, (...args) => {
                 release();
                 if (callback) callback(...args);
             });
         });
     }
 
-    loadRenameEmailQueue(callback) {
-        this.dbh.loadRenameEmailQueue(callback);
-    }
-
-    removeFromRenameEmailQueue(username, callback) {
-        this.dbh.removeFromRenameEmailQueue(username, callback);
-    }
-
     // callback(email, notices): the account's e-mail ('' if none) and its
     // pending notices (array of strings).
     loadUserEmailAndNotices(username, callback) {
-        this.dbh.readUserEmailAndNotices(username, (err, reply) => {
+        this.readUserEmailAndNotices(username, (err, reply) => {
             if (err || !Array.isArray(reply)) {
                 callback('', []);
                 return;
@@ -876,12 +877,12 @@ class DatabaseLogic {
     // can't create a stray account record holding nothing but the flag.
     // callback(username, ok, err).
     setUserAdmin(username, flag, callback) {
-        this.dbh.userExists(username, (err, exists) => {
+        this.userExists(username, (err, exists) => {
             if (err || !exists) {
                 if (callback) callback(username, false, err);
                 return;
             }
-            this.dbh.setUserAdminFlag(username, flag, (err2) => {
+            this.setUserAdminFlag(username, flag, (err2) => {
                 if (callback) callback(username, !err2, err2);
             });
         });
@@ -891,8 +892,8 @@ class DatabaseLogic {
     // callback(name, taken).
     ExistsUsername(name, callback) {
         nameTaken(
-            (n, cb) => this.dbh.hasUsername(n, cb),
-            (cb) => this.dbh.listUsernames(cb),
+            (n, cb) => this.hasUsername(n, cb),
+            (cb) => this.listUsernames(cb),
             name,
             callback
         );
@@ -900,8 +901,8 @@ class DatabaseLogic {
 
     ExistsPlayerName(name, callback) {
         nameTaken(
-            (n, cb) => this.dbh.hasPlayerName(n, cb),
-            (cb) => this.dbh.listPlayerNames(cb),
+            (n, cb) => this.hasPlayerName(n, cb),
+            (cb) => this.listPlayerNames(cb),
             name,
             callback
         );
@@ -930,12 +931,12 @@ class DatabaseLogic {
                 done();
             };
             if (!Number.isInteger(golddiff)) return fail('not a whole number: ' + golddiff);
-            this.dbh.readPlayerGold(playerName, type, (err, stored) => {
+            this.readPlayerGold(playerName, type, (err, stored) => {
                 if (err) return fail(err);
                 const current = storedInt(stored);
                 if (current === null) return fail('gold_' + type + ' is not a whole number');
                 const total = current + golddiff;
-                this.dbh.writePlayerGold(playerName, type, clamp(total, PLAYER_GOLD_MAX), (err2) => {
+                this.writePlayerGold(playerName, type, clamp(total, PLAYER_GOLD_MAX), (err2) => {
                     if (err2) return fail(err2);
                     release();
                     console.info('modifyGold.gold: ' + total);
@@ -955,24 +956,16 @@ class DatabaseLogic {
                 release();
                 console.warn('modifyGems: save error ' + err);
             };
-            this.dbh.readUserGems(username, (err, stored) => {
+            this.readUserGems(username, (err, stored) => {
                 if (err) return fail(err);
                 const current = storedInt(stored);
                 if (current === null) return fail('gems is not a whole number');
-                this.dbh.writeUserGems(username, clamp(current + diff, GEMS_MAX), (err2) => {
+                this.writeUserGems(username, clamp(current + diff, GEMS_MAX), (err2) => {
                     if (err2) return fail(err2);
                     release();
                 });
             });
         });
-    }
-
-    saveAuctions(worldKey, data, callback) {
-        this.dbh.saveAuctions(worldKey, data, callback);
-    }
-
-    saveLooks(worldKey, looks, callback) {
-        this.dbh.saveLooks(worldKey, looks, callback);
     }
 
     // [{ username, banTime }, ...] from a gameserver (format-checked). A
@@ -997,7 +990,7 @@ class DatabaseLogic {
         }
         // FIX: the callback always runs -- without it the world's "bans
         // saved" flag never got set and a shutdown waited out its timeout.
-        this.dbh.writeBans(active, lifted, (err, count) => {
+        this.writeBans(active, lifted, (err, count) => {
             if (callback) callback(count, err || null);
         });
     }
@@ -1005,7 +998,7 @@ class DatabaseLogic {
     // Under the account's lock: it writes gems (see modifyGems()).
     savePlayerUserInfo(username, playerName, data, callback) {
         lockUser(username, (release) => {
-            this.dbh.savePlayerUserInfo(username, playerName, data, (...args) => {
+            this.writePlayerUserInfo(username, playerName, data, (...args) => {
                 release();
                 if (callback) callback(...args);
             });
@@ -1016,23 +1009,11 @@ class DatabaseLogic {
     // gems). callback(username, data, err).
     saveUserInfo(username, data, callback) {
         lockUser(username, (release) => {
-            this.dbh.saveUserInfo(username, data, (...args) => {
+            this.writeUserInfo(username, data, (...args) => {
                 release();
                 if (callback) callback(...args);
             });
         });
-    }
-
-    saveQuests(playerName, data, callback) {
-        this.dbh.saveQuests(playerName, data, callback);
-    }
-
-    saveAchievements(playerName, data, callback) {
-        this.dbh.saveAchievements(playerName, data, callback);
-    }
-
-    saveItems(playerName, type, storeType, data, callback) {
-        this.dbh.saveItems(playerName, type, storeType, data, callback);
     }
 
     // Saves to the shared bank if the account has one, else to this
@@ -1045,7 +1026,7 @@ class DatabaseLogic {
                 release();
                 if (callback) callback(username, err || null);
             };
-            this.dbh.readAccountBank(username, (err, shared) => {
+            this.readAccountBank(username, (err, shared) => {
                 // A read error writes nothing: the wrong bank must never be
                 // written for an account on the shared bank.
                 if (err) {
@@ -1053,8 +1034,8 @@ class DatabaseLogic {
                     return done(err);
                 }
                 const write = shared !== null
-                    ? (cb) => this.dbh.writeAccountBank(username, data, cb)
-                    : (cb) => this.dbh.writeCharacterBank(playerName, data, cb);
+                    ? (cb) => this.writeAccountBank(username, data, cb)
+                    : (cb) => this.writeCharacterBank(playerName, data, cb);
                 write((err2) => {
                     if (err2) console.error('saveUserBank ' + username + ': ' + err2);
                     done(err2);
@@ -1072,7 +1053,7 @@ class DatabaseLogic {
     // database error (the login is then abandoned rather than falling back to
     // a character bank that may be stale or empty).
     loadUserBank(username, playerName, callback) {
-        this.dbh.readAccountBank(username, (err, shared) => {
+        this.readAccountBank(username, (err, shared) => {
             if (err) {
                 console.error('loadUserBank ' + username + ': ' + err);
                 if (callback) callback(username, null);
@@ -1082,7 +1063,7 @@ class DatabaseLogic {
                 if (callback) callback(username, shared);
                 return;
             }
-            this.dbh.readCharacterBank(playerName, (err2, own) => {
+            this.readCharacterBank(playerName, (err2, own) => {
                 if (err2) {
                     console.error('loadUserBank (character bank) ' + playerName + ': ' + err2);
                     if (callback) callback(username, null);
@@ -1094,7 +1075,7 @@ class DatabaseLogic {
     }
 
     loadAuctions(worldKey, callback) {
-        this.dbh.readAuctions(worldKey, (err, auctions) => {
+        this.readAuctions(worldKey, (err, auctions) => {
             if (err) {
                 retryWorldLoad('loadAuctions ' + worldKey, err, () => this.loadAuctions(worldKey, callback));
                 return;
@@ -1106,7 +1087,7 @@ class DatabaseLogic {
     // No callback when no prices are saved yet: the gameserver keeps its
     // default prices.
     loadLooks(worldKey, callback) {
-        this.dbh.readLooks(worldKey, (err, prices) => {
+        this.readLooks(worldKey, (err, prices) => {
             if (err) {
                 retryWorldLoad('loadLooks ' + worldKey, err, () => this.loadLooks(worldKey, callback));
                 return;
@@ -1116,7 +1097,7 @@ class DatabaseLogic {
     }
 
     loadGuilds(worldKey, callback) {
-        this.dbh.readGuilds(worldKey, (err, json) => {
+        this.readGuilds(worldKey, (err, json) => {
             if (err) {
                 retryWorldLoad('loadGuilds ' + worldKey, err, () => this.loadGuilds(worldKey, callback));
                 return;
@@ -1125,15 +1106,11 @@ class DatabaseLogic {
         });
     }
 
-    saveGuilds(worldKey, json, callback) {
-        this.dbh.saveGuilds(worldKey, json, callback);
-    }
-
     // Every ban still in force: callback([{ username, banTime }, ...]) -- the
     // format the gameserver's BanManager expects. Expired bans are removed
     // from the database here.
     loadBans(callback) {
-        this.dbh.readBans((err, bans) => {
+        this.readBans((err, bans) => {
             if (err) {
                 retryWorldLoad('loadBans', err, () => this.loadBans(callback));
                 return;
@@ -1149,7 +1126,7 @@ class DatabaseLogic {
                 }
                 data.push({ username, banTime });
             }
-            if (expired.length > 0) this.dbh.deleteBans(expired);
+            if (expired.length > 0) this.deleteBans(expired);
             if (callback) callback(data);
         });
     }
@@ -1160,7 +1137,7 @@ class DatabaseLogic {
     // are pStats[0]/pStats[1] (PvP kills/deaths), each a whole number >= 0.
     // On an error, callback(null).
     loadLeaderboardData(callback) {
-        this.dbh.readPlayerRankStats((err, entries) => {
+        this.readPlayerRankStats((err, entries) => {
             if (err) {
                 console.warn('loadLeaderboardData: ' + JSON.stringify(err));
                 if (callback) callback(null);
@@ -1180,26 +1157,10 @@ class DatabaseLogic {
         });
     }
 
-    addPlayerGoldOffline(playerName, goldAmount) {
-        this.dbh.addPlayerGoldOffline(playerName, goldAmount);
-    }
-
-    loadQuests(playerName, callback) {
-        this.dbh.loadQuests(playerName, callback);
-    }
-
-    loadAchievements(playerName, callback) {
-        this.dbh.loadAchievements(playerName, callback);
-    }
-
-    loadItems(playerName, type, storeType, callback) {
-        this.dbh.loadItems(playerName, type, storeType, callback);
-    }
-
     // Resolves once the startup data migrations have finished (rejects if
     // one failed) -- main.js waits for it before accepting connections.
     get migrationReady() {
-        return this.dbh.migrationReady;
+        return this.db.migrationReady;
     }
 
     // Remember-me tokens (user/loginhandler.js handleMakeLoginToken /
@@ -1207,7 +1168,7 @@ class DatabaseLogic {
     // revokeLoginTokens()).
     saveLoginToken(username, tokenHash, ttlSeconds, callback) {
         lockTokens(username, (release) => {
-            this.dbh.saveLoginToken(username, tokenHash, ttlSeconds, (ok) => {
+            this.writeLoginToken(username, tokenHash, ttlSeconds, (ok) => {
                 release();
                 callback(ok);
             });
@@ -1217,12 +1178,12 @@ class DatabaseLogic {
     // callback(ok): the token belongs to `username` -- it is then renewed for
     // another ttlSeconds.
     useLoginToken(username, tokenHash, ttlSeconds, callback) {
-        this.dbh.getLoginTokenOwner(tokenHash, (err, owner) => {
+        this.getLoginTokenOwner(tokenHash, (err, owner) => {
             if (err || owner !== username) {
                 callback(false);
                 return;
             }
-            this.dbh.refreshLoginToken(username, tokenHash, ttlSeconds, () => {
+            this.refreshLoginToken(username, tokenHash, ttlSeconds, () => {
                 callback(true);
             });
         });
@@ -1240,7 +1201,7 @@ class DatabaseLogic {
                 console.warn('reserveInviteSlot: ' + err);
                 callback(false, -1, 0);
             };
-            this.dbh.readInviteLog(username, now - windowMs, (err, entries) => {
+            this.readInviteLog(username, now - windowMs, (err, entries) => {
                 if (err) return fail(err);
                 const count = entries.length;
                 if (count >= limit) {
@@ -1248,7 +1209,7 @@ class DatabaseLogic {
                     callback(false, count, count > 0 ? entries[0][1] : 0);
                     return;
                 }
-                this.dbh.addToInviteLog(username, member, now, windowMs, (err2) => {
+                this.addToInviteLog(username, member, now, windowMs, (err2) => {
                     if (err2) return fail(err2);
                     release();
                     callback(true, count + 1, 0);
@@ -1261,36 +1222,16 @@ class DatabaseLogic {
     // saved).
     releaseInviteSlot(username, member) {
         lockInvites(username, (release) => {
-            this.dbh.releaseInviteSlot(username, member, () => release());
+            this.removeFromInviteLog(username, member, () => release());
         });
-    }
-
-    saveInvite(code, fields, ttlSeconds, callback) {
-        this.dbh.saveInvite(code, fields, ttlSeconds, callback);
     }
 
     // Uses up an invite code: callback(fields) for a real invite (one with an
     // inviter), else callback(null).
     takeInvite(code, callback) {
-        this.dbh.takeInvite(code, (data) => {
+        this.takeInviteRecord(code, (data) => {
             callback(data && typeof data === 'object' && data.inviter ? data : null);
         });
-    }
-
-    loadInviterInfo(username, callback) {
-        this.dbh.loadInviterInfo(username, callback);
-    }
-
-    takeInviteReward(username, callback) {
-        this.dbh.takeInviteReward(username, callback);
-    }
-
-    addInviteJoined(username) {
-        this.dbh.addInviteJoined(username);
-    }
-
-    addUserGemsOffline(username, amount) {
-        this.dbh.addUserGemsOffline(username, amount);
     }
 
     // Appends one line to the account's notices (shown once at the next
@@ -1298,7 +1239,7 @@ class DatabaseLogic {
     // a notice added at the same moment by something else isn't lost.
     addUserNotice(username, text) {
         lockUser(username, (release) => {
-            this.dbh.readNotices(username, (err, raw) => {
+            this.readNotices(username, (err, raw) => {
                 if (err) {
                     release();
                     console.warn('addUserNotice: ' + err);
@@ -1306,7 +1247,7 @@ class DatabaseLogic {
                 }
                 const notices = readNoticeList(raw);
                 notices.push(text);
-                this.dbh.writeNotices(username, notices, (err2) => {
+                this.writeNotices(username, notices, (err2) => {
                     release();
                     if (err2) console.warn('addUserNotice: ' + err2);
                 });
@@ -1314,54 +1255,763 @@ class DatabaseLogic {
         });
     }
 
-    setUserFields(username, fields, callback) {
-        this.dbh.setUserFields(username, fields, callback);
-    }
-
     // Data maintenance from the userserver console (console/commands.js);
     // the migrations themselves are in database/redis/migrations/.
     resetLegacyLooksToDefault(callback) {
-        this.dbh.resetLegacyLooksToDefault(callback);
+        this.db.resetLegacyLooksToDefault(callback);
     }
 
     wipeAllNewQuests(callback) {
-        this.dbh.wipeAllNewQuests(callback);
+        this.db.wipeAllNewQuests(callback);
     }
 
     wipeAllQuests(callback) {
-        this.dbh.wipeAllQuests(callback);
+        this.db.wipeAllQuests(callback);
     }
 
     migrateXpLevels(mode, isOnline, callback) {
-        this.dbh.migrateXpLevels(mode, isOnline, callback);
+        this.db.migrateXpLevels(mode, isOnline, callback);
     }
 
     undoXpLevels(isOnline, callback) {
-        this.dbh.undoXpLevels(isOnline, callback);
+        this.db.undoXpLevels(isOnline, callback);
     }
 
     clearXpLevelsBackup(callback) {
-        this.dbh.clearXpLevelsBackup(callback);
+        this.db.clearXpLevelsBackup(callback);
     }
 
     getXpLevelsStartup(callback) {
-        this.dbh.getXpLevelsStartup(callback);
+        this.db.getXpLevelsStartup(callback);
     }
 
     setXpLevelsStartup(enabled, callback) {
-        this.dbh.setXpLevelsStartup(enabled, callback);
+        this.db.setXpLevelsStartup(enabled, callback);
     }
 
     storageFormatStatus(callback) {
-        this.dbh.storageFormatStatus(callback);
+        this.db.storageFormatStatus(callback);
     }
 
     migrateToReadableFormat(callback) {
-        this.dbh.migrateToReadableFormat(callback);
+        this.db.migrateToReadableFormat(callback);
     }
 
     migrateToLegacyFormat(callback) {
-        this.dbh.migrateToLegacyFormat(callback);
+        this.db.migrateToLegacyFormat(callback);
+    }
+
+    // ------------------------------------------------------------------
+    // STORAGE -- which collections and fields hold what, and how values are
+    // encoded (./storageformat.js). Everything above reaches the database
+    // through these methods; they use only the generic calls of the
+    // database handler (redis/redis.js), so another database needs only
+    // those calls. Collections: user, player, invite, worldLooks, bans
+    // (records); worldAuctions, worldGuilds, loginToken, playerNameLock
+    // (values); usernames, playerNames, userLoginTokens, renameEmailQueue,
+    // worldAuctionsLegacy (sets); inviteLog (sorted set).
+
+    // --- names: "usernames" / "playerNames" sets of every account / character.
+    hasUsername(name, callback) {
+        this.db.setHas('usernames', null, name, callback);
+    }
+
+    listUsernames(callback) {
+        this.db.setMembers('usernames', null, callback);
+    }
+
+    hasPlayerName(name, callback) {
+        this.db.setHas('playerNames', null, name, callback);
+    }
+
+    listPlayerNames(callback) {
+        this.db.setMembers('playerNames', null, callback);
+    }
+
+    // Claims a username (only one account can add it). callback(name, ok, err).
+    reserveUsername(name, callback) {
+        this.db.setAdd('usernames', null, name, (err, added) => {
+            if (callback) callback(name, !err && !!added, err);
+        });
+    }
+
+    unreserveUsername(name, callback) {
+        this.db.setRemove('usernames', null, name, (err) => {
+            if (callback) callback(name, !err, err);
+        });
+    }
+
+    // Short-lived claim on a new character name while it is being created
+    // (case-insensitive). callback(name, ok, err).
+    reservePlayerNameLock(name, ttlSeconds, callback) {
+        this.db.setValue(
+            'playerNameLock',
+            name.toLowerCase(),
+            '1',
+            { onlyIfNew: true, ttlMs: ttlSeconds * 1000 },
+            (err, stored) => {
+                if (callback) callback(name, !err && !!stored, err);
+            }
+        );
+    }
+
+    // --- account records ("user")
+    // A new account's whole record (data: see createUserValues()).
+    // callback(username, data, err).
+    writeUserInfo(username, data, callback) {
+        this.db.batch(
+            [
+                ['setAdd', 'usernames', null, username],
+                ['setFields', 'user', username, {
+                    username: username,
+                    hash: data[0],
+                    salt: data[1],
+                    banTime: data[2],
+                    banDuration: data[3],
+                    lastLoginTime: data[4],
+                    membership: data[5],
+                    players: nameListCodec.write(data[6] || []),
+                    gems: data[7],
+                    [appearancesField]: appearancesCodec.encode(data[8]),
+                    ipAddresses: ipListCodec.write(data[9] || []),
+                    bank_gold: data[10],
+                    bank: itemsCodec.write(data[11] || []),
+                    email: data[12] || '',
+                    guest: data[13] ? 1 : 0
+                }]
+            ],
+            (err) => {
+                if (err) console.error('writeUserInfo u:' + username + ': ' + err);
+                if (callback) callback(username, data, err || null);
+            }
+        );
+    }
+
+    // The account part of a gameserver save: [gems, looks, bank gold].
+    // callback(username, playerName, data, err).
+    writePlayerUserInfo(username, playerName, data, callback) {
+        this.db.batch(
+            [
+                ['setAdd', 'usernames', null, username],
+                ['setFields', 'user', username, {
+                    gems: data[0],
+                    [appearancesField]: appearancesCodec.encode(data[1])
+                }],
+                ['deleteFields', 'user', username, [legacyLooksField]],
+                ['setFields', 'user', username, { bank_gold: data[2] }]
+            ],
+            (err) => {
+                if (err) console.error('writePlayerUserInfo u:' + username + ': ' + err);
+                if (callback) callback(username, playerName, data, err || null);
+            }
+        );
+    }
+
+    // The whole account record, decoded (userRecordFromStored()), with the
+    // staged "gemsoffline" credit cleared (loadUser() folds it into gems) and
+    // the account's entry in the userserver-wide ban list as userBanTime.
+    // callback(username, data), or callback(username, null) on an error or
+    // a missing record.
+    loadUserInfo(username, callback) {
+        this.db.batch(
+            [
+                ['getRecord', 'user', username],
+                ['deleteFields', 'user', username, ['gemsoffline']],
+                ['getField', 'bans', null, username]
+            ],
+            (err, raw) => {
+                if (err || !Array.isArray(raw)) {
+                    console.error('loadUserInfo ' + username + ': ' + err);
+                    if (callback) callback(username, null);
+                    return;
+                }
+                const data = userRecordFromStored(raw[0]);
+                if (data === null || !(typeof data === 'object')) {
+                    if (callback) callback(username, null);
+                    return;
+                }
+                data.userBanTime = raw[2];
+                if (callback) callback(username, data);
+            }
+        );
+    }
+
+    // [gems, looks, admin] for a gameserver load; callback(username, data),
+    // or callback(username, null) on an error.
+    readPlayerUserInfo(username, callback) {
+        this.db.getFields('user', username, ['gems', appearancesField, 'admin', legacyLooksField], (err, raw) => {
+            if (err || !Array.isArray(raw)) {
+                console.error('readPlayerUserInfo ' + username + ': ' + err);
+                if (callback) callback(username, null);
+                return;
+            }
+            if (callback) callback(username, [raw[0], userLooksFromStored(raw[1], raw[3]), raw[2]]);
+        });
+    }
+
+    savePassword(username, hash, salt) {
+        this.db.setFields('user', username, { hash: hash, salt: salt });
+    }
+
+    userExists(username, callback) {
+        this.db.exists('user', username, callback);
+    }
+
+    setUserAdminFlag(username, flag, callback) {
+        if (flag) this.db.setFields('user', username, { admin: '1' }, callback);
+        else this.db.deleteFields('user', username, ['admin'], callback);
+    }
+
+    deleteUserRecord(username, callback) {
+        this.db.remove('user', username, (err) => {
+            if (callback) callback(username, !err, err);
+        });
+    }
+
+    renameUserRecord(oldName, newName, callback) {
+        this.db.rename('user', oldName, newName, (err, renamed) => {
+            if (callback) callback(!err && renamed, err);
+        });
+    }
+
+    // The account's characters: callback(username, names) -- null on an
+    // error (not []: an empty list would look like an account with no
+    // characters, and createPlayerNameInUser() would then save a list
+    // holding only the new one).
+    getUserPlayerNames(username, callback) {
+        this.db.getField('user', username, 'players', (err, reply) => {
+            if (err) {
+                console.error('getUserPlayerNames ' + username + ': ' + err);
+                if (callback) callback(username, null);
+                return;
+            }
+            if (callback) callback(username, nameListCodec.toArray(reply));
+        });
+    }
+
+    setUserPlayerNames(username, names, callback) {
+        this.db.setFields('user', username, { players: nameListCodec.write(names) }, (err) => {
+            if (callback) callback(username, !err, err);
+        });
+    }
+
+    setUserIpAddresses(username, addresses, callback) {
+        this.db.setFields('user', username, { ipAddresses: ipListCodec.write(addresses) }, (err) => {
+            if (callback) callback(username, !err, err);
+        });
+    }
+
+    setUserEmail(username, email, callback) {
+        this.db.setFields('user', username, { email: email }, (err) => {
+            if (callback) callback(username, !err, err);
+        });
+    }
+
+    setUserLastLoginTime(username, value, callback) {
+        this.db.setFields('user', username, { lastLoginTime: value }, (err) => {
+            if (callback) callback(username, !err, err);
+        });
+    }
+
+    // Sets several account fields together. callback(ok, err).
+    setUserFields(username, fields, callback) {
+        this.db.batch([['setFields', 'user', username, fields]], (err) => {
+            if (callback) callback(!err, err);
+        });
+    }
+
+    deleteUserFields(username, fields, callback) {
+        this.db.deleteFields('user', username, fields, (err) => {
+            if (callback) callback(!err, err);
+        });
+    }
+
+    // [email, notices] as stored.
+    readUserEmailAndNotices(username, callback) {
+        this.db.getFields('user', username, ['email', 'notices'], callback);
+    }
+
+    readNotices(username, callback) {
+        this.db.getField('user', username, 'notices', callback);
+    }
+
+    writeNotices(username, notices, callback) {
+        this.db.setFields('user', username, { notices: JSON.stringify(notices) }, callback);
+    }
+
+    readUserGems(username, callback) {
+        this.db.getField('user', username, 'gems', callback);
+    }
+
+    writeUserGems(username, value, callback) {
+        this.db.setFields('user', username, { gems: value }, callback);
+    }
+
+    // Staged gems credit/debit (folded into gems at the next login): one
+    // atomic increment of "gemsoffline", left unclamped -- it's a signed
+    // delta, not a balance.
+    addUserGemsOffline(username, amount) {
+        console.info('addUserGemsOffline: ' + username + ' ' + amount);
+        this.db.incrementField('user', username, 'gemsoffline', amount, (err) => {
+            if (err) console.warn('addUserGemsOffline: save error, ' + JSON.stringify(err));
+        });
+    }
+
+    // Accounts renamed by the name cleanup, waiting for their e-mail
+    // (renamenotices.js). callback(names).
+    loadRenameEmailQueue(callback) {
+        this.db.setMembers('renameEmailQueue', null, (err, names) => {
+            callback(err ? [] : names || []);
+        });
+    }
+
+    removeFromRenameEmailQueue(username, callback) {
+        this.db.setRemove('renameEmailQueue', null, username, () => {
+            if (callback) callback();
+        });
+    }
+
+    // --- character records ("player")
+    deletePlayerRecord(playerName, callback) {
+        this.db.batch(
+            [
+                ['remove', 'player', playerName],
+                ['setRemove', 'playerNames', null, playerName]
+            ],
+            (err) => {
+                if (callback) callback(playerName, !err, err);
+            }
+        );
+    }
+
+    // The character-select summary: callback(playerName, err, [name, map,
+    // exps, colors, sprites]) -- all but the name decoded.
+    getPlayerSummaryFields(playerName, callback) {
+        const fields = ['name', 'map', 'exps', 'colors', 'sprites'];
+        this.db.getFields('player', playerName, fields, (err, reply) => {
+            if (Array.isArray(reply)) {
+                reply = reply.map((v, i) => (i === 0 ? v : readPlayerField(fields[i], v)));
+            }
+            if (callback) callback(playerName, err, reply);
+        });
+    }
+
+    // The character record for a gameserver load, decoded, with the staged
+    // "goldoffline" credit taken out (cleared) and the account's bank gold.
+    // callback(playerName, data) or callback(playerName, null) on an error.
+    readPlayerInfo(username, playerName, callback) {
+        this.db.deleteFields('player', playerName, ['skillSlots']);
+
+        this.db.batch(
+            [
+                ['getFields', 'player', playerName, ['name', 'map', 'stats', 'exps', 'gold_0']],
+                ['getField', 'user', username, 'bank_gold'],
+                ['takeField', 'player', playerName, 'goldoffline'],
+                ['getFields', 'player', playerName, ['skills', 'pStats', 'sprites', 'colors', 'shortcuts', 'completeQuests']]
+            ],
+            (err, raw) => {
+                if (err || !Array.isArray(raw)) {
+                    console.error('readPlayerInfo ' + playerName + ': ' + err);
+                    if (callback) callback(playerName, null);
+                    return;
+                }
+                const [[name, map, stats, exps, gold0], bankGold, goldOffline, [skills, pStats, sprites, colors, shortcuts, completeQuests]] = raw;
+                const result = {
+                    name,
+                    map: readPlayerField('map', map),
+                    stats: readPlayerField('stats', stats),
+                    exps: readPlayerField('exps', exps),
+                    gold: gold0,
+                    bankGold: bankGold,
+                    skills: readPlayerField('skills', skills),
+                    pStats: readPlayerField('pStats', pStats),
+                    sprites: readPlayerField('sprites', sprites),
+                    colors: readPlayerField('colors', colors),
+                    shortcuts: shortcutsCodec.read(shortcuts),
+                    completeQuests: completeQuestsCodec.read(completeQuests),
+                    goldOffline
+                };
+                if (callback) callback(playerName, result);
+            }
+        );
+    }
+
+    // The character part of a gameserver save. callback(playerName, err).
+    writePlayerInfo(playerName, info, callback) {
+        this.db.batch(
+            [
+                ['setAdd', 'playerNames', null, info.name],
+                ['setFields', 'player', playerName, {
+                    name: info.name,
+                    map: writePlayerField('map', info.map),
+                    stats: writePlayerField('stats', info.stats),
+                    exps: writePlayerField('exps', info.exps),
+                    gold_0: info.gold,
+                    skills: writePlayerField('skills', info.skills),
+                    pStats: writePlayerField('pStats', info.pStats),
+                    sprites: writePlayerField('sprites', info.sprites),
+                    colors: writePlayerField('colors', info.colors),
+                    shortcuts: shortcutsCodec.write(info.shortcuts),
+                    completeQuests: completeQuestsCodec.write(info.completeQuests)
+                }]
+            ],
+            (err) => {
+                if (err) console.error('writePlayerInfo p:' + playerName + ': ' + err);
+                if (callback) callback(playerName, err || null);
+            }
+        );
+    }
+
+    readPlayerGold(playerName, type, callback) {
+        this.db.getField('player', playerName, 'gold_' + type, callback);
+    }
+
+    writePlayerGold(playerName, type, value, callback) {
+        this.db.setFields('player', playerName, { ['gold_' + type]: value }, callback);
+    }
+
+    // Staged gold credit (an auction sale while the seller was away), folded
+    // into gold_0 at the next load (loadPlayerInfo()): one atomic increment
+    // of "goldoffline", left unclamped -- it's a delta, not a balance.
+    addPlayerGoldOffline(playerName, goldAmount) {
+        console.info('addPlayerGoldOffline: ' + playerName + ' ' + goldAmount);
+        this.db.incrementField('player', playerName, 'goldoffline', goldAmount, (err) => {
+            if (err) console.warn('addPlayerGoldOffline: save error, ' + JSON.stringify(err));
+        });
+    }
+
+    // Inventory (storeType "inventory") or equipment ("equipment").
+    // callback(playerName, items), or null on an error (an empty list would
+    // be saved back over the real items).
+    loadItems(playerName, type, storeType, callback) {
+        this.db.getField('player', playerName, storeType, (err, data) => {
+            if (err) {
+                console.error('loadItems p:' + playerName + ' ' + storeType + ': ' + err);
+                if (callback) callback(playerName, null);
+                return;
+            }
+            if (!data || data === '') data = '[]';
+            if (callback) callback(playerName, readPlayerField(storeType, data));
+        });
+    }
+
+    // callback(playerName, err) always runs.
+    saveItems(playerName, type, storeType, data, callback) {
+        console.info('saveItems: p:' + playerName + ' ' + storeType);
+        this.db.setFields('player', playerName, { [storeType]: writePlayerField(storeType, data) }, (err) => {
+            if (err) console.error('saveItems p:' + playerName + ' ' + storeType + ': ' + err);
+            if (callback) callback(playerName, err || null);
+        });
+    }
+
+    saveQuests(playerName, data, callback) {
+        this.db.setFields('player', playerName, { newquests: writePlayerField('newquests', data) }, (err) => {
+            if (err) console.error('saveQuests p:' + playerName + ': ' + err);
+            if (callback) callback(playerName, err || null);
+        });
+    }
+
+    // callback(playerName, quests), or null on an error.
+    loadQuests(playerName, callback) {
+        this.db.getField('player', playerName, 'newquests', (err, data) => {
+            if (err) {
+                console.error('loadQuests p:' + playerName + ': ' + err);
+                if (callback) callback(playerName, null);
+                return;
+            }
+            if (!data || data === '') data = '[]';
+            if (callback) callback(playerName, readPlayerField('newquests', data));
+        });
+    }
+
+    saveAchievements(playerName, data, callback) {
+        this.db.setFields('player', playerName, { achievements: writePlayerField('achievements', data) }, (err) => {
+            if (err) console.error('saveAchievements p:' + playerName + ': ' + err);
+            if (callback) callback(playerName, err || null);
+        });
+    }
+
+    // callback(playerName, achievements), or null on an error.
+    loadAchievements(playerName, callback) {
+        this.db.getField('player', playerName, 'achievements', (err, data) => {
+            if (err) {
+                console.error('loadAchievements p:' + playerName + ': ' + err);
+                if (callback) callback(playerName, null);
+                return;
+            }
+            if (callback) callback(playerName, readPlayerField('achievements', data));
+        });
+    }
+
+    // --- banks: the account's shared bank, or (accounts the bank merge
+    // left alone) each character's own -- see loadUserBank().
+    // callback(err, items or null) -- null when the account has no shared bank.
+    readAccountBank(username, callback) {
+        this.db.getField('user', username, 'bank', (err, data) => {
+            if (err) return callback(err);
+            callback(null, data != null ? itemsCodec.read(data) : null);
+        });
+    }
+
+    // callback(err, items) -- [] when the character has none.
+    readCharacterBank(playerName, callback) {
+        this.db.getField('player', playerName, 'bank', (err, data) => {
+            if (err) return callback(err);
+            callback(null, itemsCodec.read(data));
+        });
+    }
+
+    writeAccountBank(username, items, callback) {
+        this.db.setFields('user', username, { bank: itemsCodec.write(items) }, callback);
+    }
+
+    writeCharacterBank(playerName, items, callback) {
+        this.db.setFields('player', playerName, { bank: itemsCodec.write(items) }, callback);
+    }
+
+    // --- remember-me tokens: "loginToken" (token hash -> username, expires)
+    // and "userLoginTokens" (an account's token hashes).
+    writeLoginToken(username, tokenHash, ttlSeconds, callback) {
+        this.db.batch(
+            [
+                ['setValue', 'loginToken', tokenHash, username, { ttlMs: ttlSeconds * 1000 }],
+                ['setAdd', 'userLoginTokens', username, tokenHash],
+                ['expire', 'userLoginTokens', username, ttlSeconds * 1000]
+            ],
+            (err) => callback(!err)
+        );
+    }
+
+    getLoginTokenOwner(tokenHash, callback) {
+        this.db.getValue('loginToken', tokenHash, callback);
+    }
+
+    refreshLoginToken(username, tokenHash, ttlSeconds, callback) {
+        this.db.batch(
+            [
+                ['expire', 'loginToken', tokenHash, ttlSeconds * 1000],
+                ['expire', 'userLoginTokens', username, ttlSeconds * 1000]
+            ],
+            () => callback()
+        );
+    }
+
+    listLoginTokens(username, callback) {
+        this.db.setMembers('userLoginTokens', username, callback);
+    }
+
+    deleteLoginTokens(username, tokenHashes, callback) {
+        this.db.batch(
+            [
+                ...tokenHashes.map((h) => ['remove', 'loginToken', h]),
+                ['remove', 'userLoginTokens', username]
+            ],
+            () => callback()
+        );
+    }
+
+    // --- invites: "invite" records (expire), each account's "inviteLog" of
+    // send times (the rate limit), and fields on the account.
+    // fields: { inviter, ... }. callback(ok).
+    saveInvite(code, fields, ttlSeconds, callback) {
+        this.db.batch(
+            [
+                ['setFields', 'invite', code, fields],
+                ['expire', 'invite', code, ttlSeconds * 1000]
+            ],
+            (err) => callback(!err)
+        );
+    }
+
+    // Reads and deletes the invite together, so it can only be used once.
+    // callback(fields as stored, or null).
+    takeInviteRecord(code, callback) {
+        this.db.takeRecord('invite', code, (err, data) => {
+            callback(err ? null : data);
+        });
+    }
+
+    // The inviter's details for the invite checks (invites.js):
+    // callback({ username, ipAddresses, guest }) or callback(null).
+    loadInviterInfo(username, callback) {
+        this.db.getFields('user', username, ['username', 'ipAddresses', 'guest'], (err, reply) => {
+            if (err || !Array.isArray(reply) || !reply[0]) {
+                callback(null);
+                return;
+            }
+            callback({
+                username: String(reply[0]),
+                ipAddresses: ipListCodec.toArray(reply[1]),
+                guest: String(reply[2]) === '1'
+            });
+        });
+    }
+
+    addInviteJoined(username) {
+        this.db.incrementField('user', username, 'invites_joined', 1);
+    }
+
+    // Takes (reads and clears) who invited this account: callback(inviter or
+    // null). Cleared, so the reward is only given once.
+    takeInviteReward(username, callback) {
+        this.db.takeField('user', username, 'invitedBy', (err, inviter) => {
+            if (err) {
+                console.warn('takeInviteReward: ' + JSON.stringify(err));
+                callback(null);
+                return;
+            }
+            callback(inviter ? String(inviter) : null);
+        });
+    }
+
+    // The account's sends after dropping those at or before olderThan:
+    // callback(err, [[code, time], ...]) oldest first.
+    readInviteLog(username, olderThan, callback) {
+        this.db.batch(
+            [
+                ['sortedRemoveUpTo', 'inviteLog', username, olderThan],
+                ['sortedRange', 'inviteLog', username]
+            ],
+            (err, results) => {
+                if (err) return callback(err);
+                callback(null, results[1]);
+            }
+        );
+    }
+
+    addToInviteLog(username, member, time, ttlMs, callback) {
+        this.db.batch(
+            [
+                ['sortedAdd', 'inviteLog', username, time, member],
+                ['expire', 'inviteLog', username, ttlMs]
+            ],
+            (err) => callback(err)
+        );
+    }
+
+    removeFromInviteLog(username, member, callback) {
+        this.db.sortedRemove('inviteLog', username, member, callback);
+    }
+
+    // --- world data, per world key
+    // callback(err, auctions) -- the readable list, or the old set of
+    // comma-joined records if that's all there is.
+    readAuctions(worldKey, callback) {
+        this.db.getValue('worldAuctions', worldKey, (err, raw) => {
+            if (err) return callback(err);
+            if (typeof raw === 'string') return callback(null, auctionCodec.read(raw));
+            this.db.setMembers('worldAuctionsLegacy', worldKey, (err2, reply) => {
+                if (err2) return callback(err2);
+                callback(null, reply.map((rec) => auctionCodec.fromCsv(rec)));
+            });
+        });
+    }
+
+    // Replaces the world's auction list (and drops the old set).
+    // callback(worldKey, results, err).
+    saveAuctions(worldKey, data, callback) {
+        console.info('saveAuctions: ' + JSON.stringify(data));
+        this.db.batch(
+            [
+                ['setValue', 'worldAuctions', worldKey, auctionCodec.write(data)],
+                ['remove', 'worldAuctionsLegacy', worldKey]
+            ],
+            (err, results) => {
+                if (err) console.error('saveAuctions: ' + JSON.stringify(err));
+                if (callback) callback(worldKey, results, err || null);
+            }
+        );
+    }
+
+    // callback(err, prices or null when none are saved).
+    readLooks(worldKey, callback) {
+        this.db.getField('worldLooks', worldKey, 'prices', (err, reply) => {
+            if (err) return callback(err);
+            callback(null, reply ? pricesCodec.read(reply) : null);
+        });
+    }
+
+    // callback(worldKey, number of new fields, err).
+    saveLooks(worldKey, looks, callback) {
+        this.db.batch(
+            [
+                ['remove', 'worldLooks', worldKey],
+                ['setFields', 'worldLooks', worldKey, { prices: pricesCodec.write(looks) }]
+            ],
+            (err, results) => {
+                if (err) console.error('saveLooks: ' + JSON.stringify(err));
+                if (callback) callback(worldKey, err ? null : results[1], err || null);
+            }
+        );
+    }
+
+    // callback(err, json) -- '' when the world has none saved.
+    readGuilds(worldKey, callback) {
+        this.db.getValue('worldGuilds', worldKey, (err, reply) => {
+            if (err) return callback(err);
+            callback(null, typeof reply === 'string' ? reply : '');
+        });
+    }
+
+    // callback(worldKey, stored, err).
+    saveGuilds(worldKey, json, callback) {
+        this.db.setValue('worldGuilds', worldKey, json, (err, stored) => {
+            if (err) console.error('saveGuilds: ' + JSON.stringify(err));
+            if (callback) callback(worldKey, stored, err || null);
+        });
+    }
+
+    // --- ranking stats: callback(err, [[name, exps list, pStats list], ...])
+    // for every character with a record. Read in batches of 500 so one huge
+    // batch doesn't hold the database for the whole player base at once.
+    readPlayerRankStats(callback) {
+        const BATCH = 500;
+        this.db.setMembers('playerNames', null, (err, names) => {
+            if (err || !Array.isArray(names)) return callback(err || new Error('no character list'));
+            const entries = [];
+            const next = (start) => {
+                if (start >= names.length) return callback(null, entries);
+                const batch = names.slice(start, start + BATCH);
+                const calls = [];
+                for (const name of batch) {
+                    calls.push(['getField', 'player', name, 'exps']);
+                    calls.push(['getField', 'player', name, 'pStats']);
+                }
+                this.db.batch(calls, (err2, replies) => {
+                    if (err2 || !Array.isArray(replies)) return callback(err2 || new Error('no replies'));
+                    for (let i = 0; i < batch.length; ++i) {
+                        const exps = replies[i * 2];
+                        if (exps === null || typeof exps === 'undefined') continue; // no record
+                        entries.push([batch[i], expsCodec.toArray(exps) || [], pStatsCodec.toArray(replies[i * 2 + 1]) || []]);
+                    }
+                    next(start + BATCH);
+                });
+            };
+            next(0);
+        });
+    }
+
+    // --- bans: one "bans" record, username -> ban end time (ms).
+    readBans(callback) {
+        this.db.getRecord('bans', null, callback);
+    }
+
+    deleteBans(usernames) {
+        this.db.deleteFields('bans', null, usernames);
+    }
+
+    // active: [[username, banTime], ...], lifted: [username, ...] -- in one
+    // batch. callback(err, number of new bans).
+    writeBans(active, lifted, callback) {
+        const calls = [];
+        if (active.length > 0) {
+            calls.push(['setFields', 'bans', null, Object.fromEntries(active.map(([u, t]) => [u, String(t)]))]);
+        }
+        if (lifted.length > 0) calls.push(['deleteFields', 'bans', null, lifted]);
+        this.db.batch(calls, (err, results) => {
+            if (err) console.error('writeBans: ' + JSON.stringify(err));
+            callback(err || null, !err && active.length > 0 ? results[0] : 0);
+        });
     }
 }
 

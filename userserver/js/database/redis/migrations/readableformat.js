@@ -64,7 +64,7 @@ import {
     itemsCodec,
     questsCodec,
     parseJson
-} from '../storageformat.js';
+} from '../../storageformat.js';
 
 const LOG = 'storageformat';
 const BATCH = 200;

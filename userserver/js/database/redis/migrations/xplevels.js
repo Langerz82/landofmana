@@ -80,7 +80,7 @@ import {
     nameListCodec,
     toNamed,
     STAT_FIELDS
-} from '../storageformat.js';
+} from '../../storageformat.js';
 import { Types } from '../../../common.js';
 import { to } from '../redisclient.js';
 

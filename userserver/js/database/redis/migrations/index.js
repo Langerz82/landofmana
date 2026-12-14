@@ -164,6 +164,10 @@ export function startMigrations(dbh, config) {
     // runs once the rename has finished -- otherwise it could wipe
     // auction/looks data before it was moved.
     const keyPrefixMigration = step('migrateKeyPrefixes');
+    // Folds the old per-world ban sets (b:bans-*) into the userserver-wide
+    // ban list -- after the key renames, which move b:userbans there. (Used
+    // to run on the first ban load; the ban reads are generic calls now.)
+    const legacyBansMigration = keyPrefixMigration.then(() => step('migrateLegacyBans'));
 
     if (config.remove_old_values === 1) {
         keyPrefixMigration.then(
@@ -245,7 +249,8 @@ export function startMigrations(dbh, config) {
         questIdWipe,
         startupQuestWipe,
         looksMigration,
-        keyPrefixMigration
+        keyPrefixMigration,
+        legacyBansMigration
     ])
         .then(() => step('sanitizeNames'))
         .then(() => step('migrateToReadableFormat'))

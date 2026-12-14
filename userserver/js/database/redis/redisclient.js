@@ -138,6 +138,11 @@ export function catchCallbackErrors(handler, fn) {
     return callbackErrors.run(handler, fn);
 }
 
+// The catchCallbackErrors() handler in force here, or undefined.
+export function currentCallbackErrors() {
+    return callbackErrors.getStore();
+}
+
 // Returns run(fn, ...args), which calls fn with the handler in force now --
 // for a loop helper's final done(), which is called from inside the last
 // item's callback but belongs to the code that started the loop.
@@ -228,7 +233,22 @@ class Multi {
             sent.push(i);
         });
         if (sent.length === 0) return results;
-        const replies = await m.exec();
+        let replies;
+        try {
+            replies = await m.exec();
+        } catch (err) {
+            // node-redis 6 reports "N commands failed, see .replies ..."; put
+            // the first real Redis error in the message so logs say what broke
+            // (.replies and .errorIndexes are kept on the error).
+            if (Array.isArray(err.errorIndexes) && Array.isArray(err.replies)) {
+                const first = err.replies[err.errorIndexes[0]];
+                if (first && first.message) {
+                    const n = err.errorIndexes.length;
+                    err.message = first.message + (n > 1 ? ' (' + n + ' commands failed)' : '');
+                }
+            }
+            throw err;
+        }
         sent.forEach((i, k) => {
             results[i] = transform(this.queued[i][0], replies[k]);
         });
