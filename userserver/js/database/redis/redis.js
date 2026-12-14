@@ -23,6 +23,7 @@
 // moved out to database/databaselogic.js's DatabaseLogic class (see the REFACTOR
 // comment below); this file's own job is now just plain Redis reads/writes.
 import { RedisClient } from './redisclient.js';
+import { PLAYER_GOLD_MAX } from '../limits.js';
 
 // Data migrations (startup and console) live in migrations/ -- see
 // migrations/index.js. Their methods are mixed onto DatabaseHandler.prototype
@@ -65,28 +66,10 @@ const writePlayerField = (field, value) => PLAYER_FIELD_CODECS[field].write(valu
 
 let client;
 
-// Gold cap -- matches userserver/js/format.js's playerGoldMax, the same
-// bound WU_SAVE_PLAYER_DATA's numberField(0, playerGoldMax) enforces on
-// every gold_0/gold_1 save. Duplicated here rather than imported since this
-// file already duplicates small cross-cutting constants like this rather
-// than reaching into format.js's validation layer (which is a different
-// concern -- payload shape/range checking -- from this file's plain Redis
-// reads/writes). Used below by modifyGold()/addPlayerGoldOffline(), and
-// handed into migrations/deps.js's initMigrations() (see the constructor) for
-// migrateGold1ToUser() to clamp combined per-account totals to the same cap.
-//
-// Note: bankSlots, the equivalent cap for bank items, used to be duplicated
-// here too -- it moved to migrations/bank.js along with migrateBankToUser(), its
-// only remaining caller.
-const playerGoldMax = 999999999;
-
-// Gems cap -- unlike gold, there's no format.js wire-level validation for
-// gems (no client message ever submits a raw "gems" value directly; it only
-// ever moves via modifyGems()'s atomic HINCRBY below, driven server-side by
-// staged "gemsoffline" credits/debits). Chosen to match playerGoldMax's
-// value/style for consistency. Used by modifyGems() below to clamp the
-// persisted "gems" balance into range after every increment.
-const gemsMax = 999999999;
+// The gold cap, for the gold migrations (handed to migrations/deps.js's
+// initMigrations() in the constructor). The caps for live updates are
+// applied by databaselogic.js; both come from ../limits.js.
+const playerGoldMax = PLAYER_GOLD_MAX;
 
 // hgetarray() and scanKeys() are methods of the client now
 // (redisclient.js).
@@ -97,22 +80,28 @@ const gemsMax = 999999999;
 // (createUser, removeUser, loadUser, createPlayer, createPlayerNameInUser,
 // sendPlayers, transferOfflineGold, and the "gold" field sanitization
 // decision) mixed in with plain Redis reads/writes. That logic now lives in
-// database/databaselogic.js's DatabaseLogic class (exposed as the global `DBLogic`,
-// set up in main.js next to `DBH`), which calls back into the primitives
-// below rather than touching `client` directly. DatabaseHandler here is
-// meant to be just the data store/retrieval layer: given fixed parameters,
-// do a Redis read or write and hand back the (mostly) raw result.
+// database/databaselogic.js's DatabaseLogic class (context.js's `DBLogic`,
+// the only thing the rest of the userserver calls), which calls back into
+// the primitives below rather than touching `client` directly.
+// DatabaseHandler here is meant to be just the data store/retrieval layer:
+// given fixed parameters, do a Redis read or write and hand back the
+// (mostly) raw result. Since then the remaining rules moved over too: the
+// case-insensitive name check, the admin-flag and login-token checks, the
+// gold/gems caps, which bans are active, expired or lifted, the leaderboard
+// rows, and retrying a failed world-data load. What stays here is the
+// storage itself -- key names, field layout and encoding (storageformat.js),
+// the legacy per-character bank layout, and the data migrations.
 //
-// One category of exception, left in this file on purpose: Redis-native
-// *atomic* operations (modifyGold()'s HINCRBY, addPlayerGoldOffline()'s
-// HINCRBY, reserveUsername()/reservePlayerNameLock()'s SADD/SET NX) -- these
-// exist specifically to avoid race conditions that were real,
-// previously-fixed bugs in this codebase (see the FIX comments on each).
-// Their correctness depends on running as a single Redis-side operation;
-// pulling the surrounding computation out into a separate JS-side "logic"
-// layer that does a plain get-then-set would silently reintroduce those
-// races. The *decision to call* them still lives in DatabaseLogic -- only
-// the atomic primitive itself stays here.
+// Read-then-write steps (adding to gold/gems, appending a notice, the
+// invite rate limit) used to be Lua scripts here, so they ran atomically
+// inside Redis. They are now plain reads and writes, which DatabaseLogic
+// runs under per-key locks (../keylock.js) -- safe because one userserver is
+// the only writer to its Redis.
+//
+// What stays here are operations that are a single Redis command anyway,
+// and so atomic on their own: addPlayerGoldOffline()/addUserGemsOffline()'s
+// HINCRBY, reserveUsername()'s SADD, reservePlayerNameLock()'s SET NX, and
+// MULTI blocks such as takeInvite()'s read-and-delete.
 //
 // REFACTOR: this file used to also keep the bulk key-housekeeping/migration
 // scripts (replaceSkills, removeOldValues, insertMissingPlayerKeys,
@@ -131,34 +120,7 @@ const gemsMax = 999999999;
 // Userserver-wide bans (see loadBans()/saveBans() on DatabaseHandler).
 const BANS_KEY = 'us:userbans';
 
-// HINCRBY a hash field, then clamp the result into [0, max], as one atomic
-// step. FIX: modifyGold()/modifyGems() used to do the clamp as a separate
-// HSET after the HINCRBY, so another HINCRBY landing between the two was
-// overwritten by the clamped value. Returns [total before clamping,
-// stored value].
-const INCR_CLAMP_SCRIPT =
-    "local v = redis.call('HINCRBY', KEYS[1], ARGV[1], ARGV[2]) " +
-    "local max = tonumber(ARGV[3]) " +
-    "if v < 0 then redis.call('HSET', KEYS[1], ARGV[1], 0) return {v, 0} end " +
-    "if v > max then redis.call('HSET', KEYS[1], ARGV[1], max) return {v, max} end " +
-    'return {v, v}';
-// callback(err, [total before clamping, stored value]).
-const incrClamped = (key, field, diff, max, callback) =>
-    client.eval(INCR_CLAMP_SCRIPT, 1, key, field, diff, max, callback);
 
-// World data -- auctions, guilds, appearance prices, bans -- is held by the
-// gameserver and saved back whole. If loading it failed and the gameserver
-// carried on with nothing, its next save wrote "nothing" over the real data;
-// so a load that hits a Redis error is retried after this long (and logged)
-// until it succeeds.
-const WORLD_LOAD_RETRY_MS = 5000;
-const retryWorldLoad = (what, err, retry) => {
-    console.error(
-        'redis.' + what + ' failed (' + err + ') -- retrying in ' +
-            WORLD_LOAD_RETRY_MS / 1000 + 's.'
-    );
-    setTimeout(retry, WORLD_LOAD_RETRY_MS).unref();
-};
 
 
 // [{ username, banTime }, ...] -> [username, banTime, ...] for HSET,
@@ -220,58 +182,24 @@ class DatabaseHandler {
     }
 
 
-    ExistsUsername(name, callback) {
-        return this.isNameInSet('usr', name, callback);
+    // Account ("usr") and character ("player") name sets. hasX(name,
+    // callback(err, 1|0)) is an exact SISMEMBER; listX(callback(err, names))
+    // reads the whole set. DatabaseLogic.ExistsUsername()/ExistsPlayerName()
+    // combine them into the case-insensitive "is this name taken" check.
+    hasUsername(name, callback) {
+        client.sismember('usr', name, callback);
     }
 
-    ExistsPlayerName(name, callback) {
-        return this.isNameInSet('player', name, callback);
+    listUsernames(callback) {
+        client.smembers('usr', callback);
     }
 
-    // PERF: this used to unconditionally SMEMBERS the *entire* set --
-    // every registered username, or every existing player name in the
-    // game -- on every single call, then walk the full result in JS to
-    // do a case-insensitive match. Both callers (ExistsUsername/
-    // ExistsPlayerName above) sit on the hottest paths in this server:
-    // ExistsUsername runs on every login and every registration attempt,
-    // ExistsPlayerName on every character-creation attempt. Redis is
-    // single-threaded, so SMEMBERS on a keyspace-sized set blocks every
-    // other client's command for the duration of the fetch, and that cost
-    // only grows as the account/character count grows -- unlike a normal
-    // key lookup, this doesn't stay flat with player-base size.
-    //
-    // SISMEMBER against the exact, as-given name is an O(1) Redis-side
-    // check and covers the overwhelmingly common case cheaply: a login
-    // for an existing username, or a "name already taken" retry during
-    // registration/character-creation, is normally checking a name in
-    // exactly the case it was originally stored under (SADD is
-    // case-sensitive; both callers already normalize case before this is
-    // ever reached -- user/user.js lowercases usernames, and reservePlayerNameLock
-    // above already keys its own lock off name.toLowerCase() for the same
-    // reason). Only the genuine "name truly doesn't exist yet" path
-    // (successful new registration/creation, the far less frequent case)
-    // or a differently-cased legacy record falls through to the full
-    // case-insensitive SMEMBERS scan below -- kept exactly as it was, as
-    // the defense-in-depth check it already served as, just no longer
-    // paid on every call.
-    isNameInSet(setName, name, callback) {
-        const nameLower = name.toLowerCase();
+    hasPlayerName(name, callback) {
+        client.sismember('player', name, callback);
+    }
 
-        client.sismember(setName, name, (err, exact) => {
-            if (!err && exact) {
-                if (callback) {
-                    callback(name, true);
-                }
-                return;
-            }
-
-            client.smembers(setName, (err2, reply) => {
-                reply = (reply || []).map((rec) => rec.toLowerCase());
-                if (callback) {
-                    callback(name, reply.includes(nameLower));
-                }
-            });
-        });
+    listPlayerNames(callback) {
+        client.smembers('player', callback);
     }
 
     // FIX: extracted straight out of createUser() (formerly in this file, now
@@ -409,24 +337,18 @@ class DatabaseHandler {
         client.hset(uKey, 'hash', hash, 'salt', salt);
     }
 
-    // ADMIN: sets (flag truthy) or clears (flag falsy) the account-level
-    // "admin" field read by loadPlayerUserInfo() above. Only touches an
-    // account that already exists, so a typo'd username can't create a
-    // stray u:<name> hash holding nothing but an admin flag.
-    setUserAdmin(username, flag, callback) {
-        const uKey = 'u:' + username;
+    // callback(err, 1|0): whether the account record u:<username> exists.
+    userExists(username, callback) {
+        client.exists('u:' + username, callback);
+    }
 
-        client.exists(uKey, (err, exists2) => {
-            if (err || !exists2) {
-                if (callback) callback(username, false, err);
-                return;
-            }
-            const done = (err2) => {
-                if (callback) callback(username, !err2, err2);
-            };
-            if (flag) client.hset(uKey, 'admin', '1', done);
-            else client.hdel(uKey, 'admin', done);
-        });
+    // ADMIN: sets (flag truthy) or clears (flag falsy) the account-level
+    // "admin" field read by loadPlayerUserInfo() above. callback(err).
+    // DatabaseLogic.setUserAdmin() only calls it for an existing account.
+    setUserAdminFlag(username, flag, callback) {
+        const uKey = 'u:' + username;
+        if (flag) client.hset(uKey, 'admin', '1', callback);
+        else client.hdel(uKey, 'admin', callback);
     }
 
     deleteUserRecord(username, callback) {
@@ -593,23 +515,10 @@ class DatabaseHandler {
         });
     }
 
-    // callback(email, notices): the account's e-mail ('' if none) and its
-    // pending notices (array of strings).
-    loadUserEmailAndNotices(username, callback) {
-        client.hgetarray('u:' + username, ['email', 'notices'], (err, reply) => {
-            if (err || !Array.isArray(reply)) {
-                callback('', []);
-                return;
-            }
-            let notices = [];
-            try {
-                const parsed = reply[1] ? JSON.parse(reply[1]) : [];
-                if (Array.isArray(parsed)) notices = parsed.map(String);
-            } catch (e) {
-                notices = [];
-            }
-            callback(reply[0] ? String(reply[0]) : '', notices);
-        });
+    // callback(err, [email, notices]) -- both as stored (null if unset);
+    // DatabaseLogic.loadUserEmailAndNotices() reads the notices list.
+    readUserEmailAndNotices(username, callback) {
+        client.hgetarray('u:' + username, ['email', 'notices'], callback);
     }
 
     // Deletes fields of u:<username> (e.g. "notices", "legacy_name").
@@ -923,7 +832,7 @@ class DatabaseHandler {
     // "gems" balance, not a balance in its own right, so there's nothing
     // wrong with it sitting negative in between (it simply means net
     // debits are currently staged). Clamping the actual account balance
-    // into [0, gemsMax] happens once, at the point that balance is really
+    // into [0, GEMS_MAX] happens once, at the point that balance is really
     // written -- modifyGems() below -- rather than being (redundantly, and
     // incorrectly) enforced on this intermediate delta too.
     addUserGemsOffline(userName, amount) {
@@ -946,45 +855,36 @@ class DatabaseHandler {
     // INVITES - BEGIN. Primitives for the invite-a-friend feature; the rules
     // (limits, reward, who gets credited) live in ../../invites.js.
 
-    // Rate limit for sending invites: invlog:<username> is a sorted set of send
-    // times. Drops entries older than windowMs, and if fewer than `limit`
-    // remain, records this send (member = the invite code) -- all in one Lua
-    // script so two sends at once can't both squeeze past the limit.
-    // callback(allowed, countInWindow, oldestTimeInWindow).
-    reserveInviteSlot(username, now, windowMs, limit, member, callback) {
-        const script =
-            "redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', tonumber(ARGV[1]) - tonumber(ARGV[2])) " +
-            "local n = redis.call('ZCARD', KEYS[1]) " +
-            "if n >= tonumber(ARGV[3]) then " +
-            "  local o = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES') " +
-            "  return {0, n, o[2] or '0'} " +
-            "end " +
-            "redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4]) " +
-            "redis.call('PEXPIRE', KEYS[1], ARGV[2]) " +
-            "return {1, n + 1, '0'}";
+    // Rate limit for sending invites: invlog:<username> is a sorted set of
+    // send times (member = the invite code). readInviteLog drops the entries
+    // at or before `olderThan` and gives the rest, oldest first:
+    // callback(err, [[member, time], ...]). addToInviteLog records one send
+    // and keeps the set for ttlMs. DatabaseLogic.reserveInviteSlot() does the
+    // check-then-record under its per-account lock.
+    readInviteLog(username, olderThan, callback) {
+        const key = 'invlog:' + username;
+        client
+            .multi()
+            .zremrangebyscore(key, '-inf', olderThan)
+            .zrange(key, 0, -1, 'WITHSCORES')
+            .exec((err, replies) => {
+                if (err) return callback(err);
+                const flat = replies[1] || [];
+                const entries = [];
+                for (let i = 0; i < flat.length; i += 2) entries.push([flat[i], Number(flat[i + 1])]);
+                callback(null, entries);
+            });
+    }
 
-        client.eval(
-            script,
-            1,
-            'invlog:' + username,
-            now,
-            windowMs,
-            limit,
-            member,
-            (err, reply) => {
-                if (err || !Array.isArray(reply)) {
-                    console.warn('redis.reserveInviteSlot: ' + JSON.stringify(err));
-                    callback(false, -1, 0);
-                    return;
-                }
-                callback(Number(reply[0]) === 1, Number(reply[1]), Number(reply[2]) || 0);
-            }
-        );
+    addToInviteLog(username, member, time, ttlMs, callback) {
+        const key = 'invlog:' + username;
+        client.multi().zadd(key, time, member).pexpire(key, ttlMs).exec((err) => callback(err));
     }
 
     // Gives back a slot taken by reserveInviteSlot (the invite couldn't be saved).
-    releaseInviteSlot(username, member) {
-        client.zrem('invlog:' + username, member);
+    // callback(err) is optional.
+    releaseInviteSlot(username, member, callback) {
+        client.zrem('invlog:' + username, member, callback || (() => {}));
     }
 
     // Saves an invite as inv:<code> { inviter, email, created }, expiring after
@@ -1004,7 +904,8 @@ class DatabaseHandler {
 
     // Reads and deletes inv:<code> in one MULTI, so an invite can only ever be
     // used once even if two new accounts try it at the same moment.
-    // callback(fields | null).
+    // callback(fields | null) -- as stored; DatabaseLogic.takeInvite() checks
+    // it is a real invite.
     takeInvite(code, callback) {
         const key = 'inv:' + code;
 
@@ -1013,8 +914,7 @@ class DatabaseHandler {
                 callback(null);
                 return;
             }
-            const data = replies[0];
-            callback(data && typeof data === 'object' && data.inviter ? data : null);
+            callback(replies[0]);
         });
     }
 
@@ -1038,24 +938,16 @@ class DatabaseHandler {
         );
     }
 
-    // Appends one line to the u:<username> "notices" JSON array (shown once at
-    // the next login -- user/loginhandler.js sendNotices). Done in Lua so it can't lose a
-    // notice added at the same moment by something else.
-    addUserNotice(username, text) {
-        const script =
-            "local raw = redis.call('HGET', KEYS[1], 'notices') " +
-            "local list = {} " +
-            "if raw and raw ~= '' then " +
-            "  local ok, parsed = pcall(cjson.decode, raw) " +
-            "  if ok and type(parsed) == 'table' then list = parsed end " +
-            "end " +
-            "table.insert(list, ARGV[1]) " +
-            "redis.call('HSET', KEYS[1], 'notices', cjson.encode(list)) " +
-            "return #list";
+    // The u:<username> "notices" field (a JSON array of lines, shown once at
+    // the next login -- user/loginhandler.js sendNotices): callback(err, raw
+    // stored text or null). DatabaseLogic.addUserNotice() appends under its
+    // per-account lock.
+    readNotices(username, callback) {
+        client.hget('u:' + username, 'notices', callback);
+    }
 
-        client.eval(script, 1, 'u:' + username, text, (err) => {
-            if (err) console.warn('redis.addUserNotice: ' + JSON.stringify(err));
-        });
+    writeNotices(username, notices, callback) {
+        client.hset('u:' + username, 'notices', JSON.stringify(notices), callback);
     }
 
     // Counts friends who joined from this account's invites (u:<name> "invites_joined").
@@ -1099,136 +991,57 @@ class DatabaseHandler {
             });
     }
 
-    // callback(ok): the token belongs to `username` (and is renewed for
-    // another ttlSeconds).
-    useLoginToken(username, tokenHash, ttlSeconds, callback) {
-        const key = 'ltok:' + tokenHash;
+    // callback(err, username or null): who a remember-me token belongs to.
+    getLoginTokenOwner(tokenHash, callback) {
+        client.get('ltok:' + tokenHash, callback);
+    }
 
-        client.get(key, (err, owner) => {
-            if (err || owner !== username) {
-                callback(false);
-                return;
-            }
-
-            client.multi().expire(key, ttlSeconds).expire('ltoks:' + username, ttlSeconds).exec(() => {
-                callback(true);
+    // Renews a remember-me token (and the account's token list) for another
+    // ttlSeconds. callback() when done.
+    refreshLoginToken(username, tokenHash, ttlSeconds, callback) {
+        client
+            .multi()
+            .expire('ltok:' + tokenHash, ttlSeconds)
+            .expire('ltoks:' + username, ttlSeconds)
+            .exec(() => {
+                callback();
             });
-        });
     }
 
-    revokeLoginTokens(username) {
-        const setKey = 'ltoks:' + username;
+    // The account's remember-me tokens: callback(err, [tokenHash, ...]).
+    listLoginTokens(username, callback) {
+        client.smembers('ltoks:' + username, callback);
+    }
 
-        client.smembers(setKey, (err, hashes) => {
-            const multi = client.multi();
-            for (const h of hashes || []) multi.del('ltok:' + h);
-            multi.del(setKey);
-            multi.exec(() => {});
-        });
+    // Deletes these tokens and the account's token list. callback() when done.
+    deleteLoginTokens(username, tokenHashes, callback) {
+        const multi = client.multi();
+        for (const h of tokenHashes) multi.del('ltok:' + h);
+        multi.del('ltoks:' + username);
+        multi.exec(() => callback());
     }
 
 
-    // FIX: was hget -> compute new CSV string in JS -> hset, a classic
-    // read-modify-write race. Two concurrent modifyGold calls for the same
-    // player (e.g. two auction settlements landing close together) could both
-    // read the same starting "gold" string and the second write clobbers the
-    // first's change -- a lost update that silently drops gold instead of
-    // adding/subtracting it. This originally needed a Lua script instead of a
-    // plain HINCRBY because both currency types were packed into one
-    // comma-separated "gold" field, and HINCRBY can't target "just type 1"
-    // inside a packed string.
-    //
-    // REFACTOR: now that each type is its own real storage field
-    // (gold_0/gold_1 -- see the REFACTOR comment on loadPlayerInfo() above),
-    // HINCRBY is natively atomic in Redis on its own -- same guarantee as the
-    // Lua script (no other client's command can interleave with a single
-    // Redis command any more than it could with a Lua script), one round
-    // trip, no scripting, and no CSV parsing left to get wrong (the Lua
-    // gmatch `*`-vs-`+` bug this used to have a FIX comment about is no
-    // longer possible -- there's no string to split/join here at all).
-    //
-    // FIX: this used to leave gold_0/gold_1 completely unbounded here --
-    // same gap modifyGems() above used to have, and fixed the same way. A
-    // large enough negative golddiff could push the field below 0 (this is
-    // now the *only* thing keeping that guarantee: addPlayerGoldOffline()'s
-    // own floor clamp on "goldoffline" was removed -- see that function's
-    // NOTE comment -- specifically because this clamp now covers it,
-    // including the case DatabaseLogic.loadPlayerInfo() (database/databaselogic.js)
-    // relies on, where a possibly-negative "goldoffline" value is folded in
-    // straight through this function), and nothing capped the high end
-    // either -- a large enough offline credit could push gold_0 above
-    // playerGoldMax with nothing catching it until this player's next full
-    // save, which would then fail format.js's WU_SAVE_PLAYER_DATA
-    // validation and close the whole connection. The increment and the
-    // clamp into [0, playerGoldMax] now run as one Lua script
-    // (incrClamped(), top of this file), so no other increment can land in
-    // between and be overwritten by the clamp.
-    modifyGold(playerName, golddiff, type, callback) {
-        console.info('redis.modifyGold: playerName:' + playerName);
-        console.info('golddiff:' + golddiff);
-        console.info('type:' + type);
-
-        type = type || 0;
-        golddiff = parseInt(golddiff);
-        const pKey = 'p:' + playerName;
-        const field = 'gold_' + type;
-
-        incrClamped(pKey, field, golddiff, playerGoldMax, (err, reply) => {
-            if (err) {
-                console.warn(
-                    'redis.modifyGold: save gold error ' + JSON.stringify(err)
-                );
-                if (callback) {
-                    callback(playerName, golddiff, type);
-                }
-                return;
-            }
-
-            // NOTE: unlike the old Lua version's `if not data ... return nil`
-            // check, HINCRBY on a field that doesn't exist yet simply creates it
-            // starting from 0 rather than reporting "no record" -- gold_0/gold_1
-            // are always created by savePlayerInfo()/loadPlayerInfo()'s migration
-            // path before a real player ever reaches this call, so this is a
-            // behavior improvement (self-heals a missing field instead of
-            // silently no-op'ing the update) rather than a loss of a check that
-            // was actually relied on.
-            console.info('modifyGold.gold: ' + JSON.stringify(reply[0]));
-
-            if (callback) {
-                callback(playerName, golddiff, type);
-            }
-        });
+    // The player's gold of `type` (gold_0 carried, gold_1 bank):
+    // callback(err, stored value or null). DatabaseLogic.modifyGold() reads,
+    // adds and clamps, and writes back under its per-player lock.
+    readPlayerGold(playerName, type, callback) {
+        client.hget('p:' + playerName, 'gold_' + type, callback);
     }
 
-    // FIX: was hget -> compute new value in JS -> hset, the same
-    // read-modify-write race already fixed for modifyGold()/
-    // addPlayerGoldOffline() above (see those FIX comments) -- two
-    // concurrent modifyGems() calls for the same user could both read the
-    // same starting "gems" value, and the second write clobbers the
-    // first's change, silently dropping a gems credit/debit instead of
-    // applying it. HINCRBY is atomic in Redis, so use it instead of a
-    // manual get-then-set round trip; also self-heals a missing "gems"
-    // field by creating it at `diff` rather than producing NaN from
-    // parseInt(null).
-    //
-    // FIX: this used to leave "gems" completely unbounded -- a large enough
-    // negative `diff` (an over-eager admin debit, or some future purchase
-    // path) could push it below 0, and nothing capped it on the high end
-    // either. The increment and the clamp into [0, gemsMax] run as one Lua
-    // script (incrClamped(), top of this file), so no other increment can
-    // land in between and be overwritten by the clamp.
-    modifyGems(username, diff) {
-        const uKey = 'u:' + username;
-        diff = parseInt(diff, 10) || 0;
+    writePlayerGold(playerName, type, value, callback) {
+        client.hset('p:' + playerName, 'gold_' + type, value, callback);
+    }
 
-        incrClamped(uKey, 'gems', diff, gemsMax, (err) => {
-            if (err) {
-                console.warn(
-                    'redis.modifyGems: save error ' + JSON.stringify(err)
-                );
-                return;
-            }
-        });
+    // The account's gems: callback(err, stored value or null).
+    // DatabaseLogic.modifyGems() reads, adds and clamps, and writes back under
+    // its per-account lock.
+    readUserGems(username, callback) {
+        client.hget('u:' + username, 'gems', callback);
+    }
+
+    writeUserGems(username, value, callback) {
+        client.hset('u:' + username, 'gems', value, callback);
     }
 
     // ITEMS - BEGIN. New item store functions.
@@ -1301,106 +1114,34 @@ class DatabaseHandler {
         });
     }
 
-    // BANK -- account-level (u:<username> "bank" field) for accounts
-    // migrateBankToUser() (migrations/bank.js) was able to merge, not
-    // per-character. A user can have up to maxPlayersPerUser (format.js)
-    // characters, and bank is meant to be shared across all of them rather
-    // than siloed per character the way inventory/equipment (loadItems()/
-    // saveItems() above) still are. See migrateBankToUser() (migrations/bank.js)
-    // for the one-time migration that consolidates each account's existing
-    // per-character bank contents into this shared field, and
-    // worldhandler.js's createPlayerToWorld()/sendPlayerToWorld()/
-    // handleSavePlayerData() for the call sites.
+    // BANK -- an account's shared bank is the u:<username> "bank" field; an
+    // account migrateBankToUser() (migrations/bank.js) couldn't merge keeps
+    // each character's own p:<playerName> "bank" field instead.
+    // DatabaseLogic.loadUserBank()/saveUserBank() decide which one to use.
     //
-    // Not every account necessarily ends up on the shared field, though:
-    // migrateBankToUser() refuses to merge (and leaves the "bank" field
-    // unset) for an account whose characters' combined bank items don't fit
-    // in one shared bank -- see the FIX comment on mergeAndWrite() there
-    // (migrations/).
-    // loadUserBank()/saveUserBank() both need `playerName` (in addition to
-    // `username`) so they can fall back to that one character's own
-    // p:<playerName> "bank" field in that case -- the account keeps working
-    // exactly as it did before this refactor, just without the
-    // shared-across-characters convenience.
-    //
-    // NOTE: this can legitimately be called for a brand-new user account with
-    // no "bank" field yet (the very first character ever created on that
-    // account, in createPlayerToWorld()). Always calls back, defaulting to an
-    // empty bank rather than treating "no bank yet" as an error -- the same
-    // defensive convention loadItems()/loadAchievements() (see their own FIX
-    // comments) were brought in line with after the same missing-field/hang
-    // bug turned out to affect them too.
-    loadUserBank(username, playerName, callback) {
-        const uKey = 'u:' + username;
-
-        client.hget(uKey, 'bank', (err, data) => {
-            // A Redis error -> null (the login is abandoned) rather than falling
-            // back to a per-character bank that may be stale or empty.
-            if (err) {
-                console.error('redis.loadUserBank ' + uKey + ': ' + err);
-                if (callback) callback(username, null);
-                return;
-            }
-
-            if (data != null) {
-                // Migrated -- the shared account-level bank is the source of
-                // truth for this account.
-                if (callback) {
-                    callback(username, itemsCodec.read(data));
-                }
-                return;
-            }
-
-            // No account-level bank yet: either this account hasn't been
-            // migrated (migrateBankToUser() runs at every startup, so in
-            // practice this means it just aborted the merge for this account --
-            // see the FIX comment on mergeAndWrite() below), or this is a
-            // brand-new account with no characters at all yet. Either way, this
-            // character's own pre-existing p:<playerName> "bank" field is the
-            // right place to read from, so nothing appears to have vanished.
-            const pKey = 'p:' + playerName;
-
-            client.hget(pKey, 'bank', (err2, legacyData) => {
-                if (err2) {
-                    console.error('redis.loadUserBank (per-character bank) ' + pKey + ': ' + err2);
-                    if (callback) callback(username, null);
-                    return;
-                }
-                if (callback) {
-                    callback(username, itemsCodec.read(legacyData));
-                }
-            });
+    // callback(err, items or null) -- null when the account has no shared
+    // bank (not migrated, or a brand-new account).
+    readAccountBank(username, callback) {
+        client.hget('u:' + username, 'bank', (err, data) => {
+            if (err) return callback(err);
+            callback(null, data != null ? itemsCodec.read(data) : null);
         });
     }
 
-    saveUserBank(username, playerName, data, callback) {
-        const uKey = 'u:' + username;
-
-        client.hget(uKey, 'bank', (err, existing) => {
-            // FIX: on a read error this used to carry on and write the bank to
-            // the per-character key -- the wrong place for an account on the
-            // shared bank. Nothing is written now.
-            if (err) {
-                console.error('redis.saveUserBank ' + uKey + ': ' + err);
-                if (callback) callback(username, err);
-                return;
-            }
-
-            const key = existing != null ? uKey : 'p:' + playerName;
-
-            console.info('saveUserBank: ' + data);
-
-            client.hset(key, 'bank', itemsCodec.write(data), (err2) => {
-                // FIX: the callback now always runs (the error, if any, is passed
-                // as an extra argument) -- returning without it left the caller's
-                // save bookkeeping waiting, and a logout or shutdown waited out its
-                // timeout.
-                if (err2) console.error('redis.saveUserBank ' + key + ': ' + err2);
-                if (callback) {
-                    callback(username, err2 || null);
-                }
-            });
+    // callback(err, items) -- [] when the character has no bank field.
+    readCharacterBank(playerName, callback) {
+        client.hget('p:' + playerName, 'bank', (err, data) => {
+            if (err) return callback(err);
+            callback(null, itemsCodec.read(data));
         });
+    }
+
+    writeAccountBank(username, items, callback) {
+        client.hset('u:' + username, 'bank', itemsCodec.write(items), callback);
+    }
+
+    writeCharacterBank(playerName, items, callback) {
+        client.hset('p:' + playerName, 'bank', itemsCodec.write(items), callback);
     }
 
 
@@ -1516,31 +1257,16 @@ class DatabaseHandler {
     // gs:auctions-<world> holds the world's whole auction list as one JSON
     // array (see storageformat.js). It replaces the old gs:auction-<world>
     // set of comma-joined records, which is still read if the new key isn't
-    // there yet. callback(worldKey, auctions) -- an array of
+    // there yet. callback(err, auctions) -- an array of
     // { seller, price, item: { kind, count, durability, durabilityMax,
-    // experience } }.
-    loadAuctions(worldKey, callback) {
+    // experience } }. (DatabaseLogic.loadAuctions() retries on an error.)
+    readAuctions(worldKey, callback) {
         client.get(auctionsKey(worldKey), (err, raw) => {
-            if (err) {
-                retryWorldLoad('loadAuctions ' + worldKey, err, () => this.loadAuctions(worldKey, callback));
-                return;
-            }
-            if (typeof raw === 'string') {
-                if (callback) {
-                    callback(worldKey, auctionCodec.read(raw));
-                }
-                return;
-            }
-            const key = legacyAuctionsKey(worldKey);
-
-            client.smembers(key, (err2, reply) => {
-                if (err2) {
-                    retryWorldLoad('loadAuctions ' + worldKey, err2, () => this.loadAuctions(worldKey, callback));
-                    return;
-                }
-                if (callback) {
-                    callback(worldKey, reply.map((rec) => auctionCodec.fromCsv(rec)));
-                }
+            if (err) return callback(err);
+            if (typeof raw === 'string') return callback(null, auctionCodec.read(raw));
+            client.smembers(legacyAuctionsKey(worldKey), (err2, reply) => {
+                if (err2) return callback(err2);
+                callback(null, reply.map((rec) => auctionCodec.fromCsv(rec)));
             });
         });
     }
@@ -1569,24 +1295,13 @@ class DatabaseHandler {
 
     // START LOOKS DB CALLS.
     // gs:looks-<world> "prices": JSON array of prices by appearance index
-    // (was comma-joined). callback(worldKey, prices) -- an array of numbers.
-    loadLooks(worldKey, callback) {
-        const key = 'gs:looks-' + worldKey;
-
-        client.hget(key, 'prices', (err, reply) => {
-            if (err) {
-                retryWorldLoad('loadLooks ' + worldKey, err, () => this.loadLooks(worldKey, callback));
-                return;
-            }
-            // None saved yet: the gameserver keeps its default prices.
-            if (!reply || reply === '') {
-                return;
-            }
-            if (reply) {
-                if (callback) {
-                    callback(worldKey, pricesCodec.read(reply));
-                }
-            }
+    // (was comma-joined). callback(err, prices) -- an array of numbers, or
+    // null when none are saved yet. (DatabaseLogic.loadLooks() retries on an
+    // error.)
+    readLooks(worldKey, callback) {
+        client.hget('gs:looks-' + worldKey, 'prices', (err, reply) => {
+            if (err) return callback(err);
+            callback(null, reply ? pricesCodec.read(reply) : null);
         });
     }
 
@@ -1609,17 +1324,13 @@ class DatabaseHandler {
     // GUILD DB CALLS.
     // Every guild on a world, stored as the one JSON string the gameserver
     // builds (gameserver/js/world/guildmanager.js), under gs:guilds-<world>
-    // next to that world's auctions and looks. callback(worldKey, json),
-    // json is '' when the world has no saved guilds yet.
-    loadGuilds(worldKey, callback) {
-        const key = 'gs:guilds-' + worldKey;
-
-        client.get(key, (err, reply) => {
-            if (err) {
-                retryWorldLoad('loadGuilds ' + worldKey, err, () => this.loadGuilds(worldKey, callback));
-                return;
-            }
-            if (callback) callback(worldKey, typeof reply === 'string' ? reply : '');
+    // next to that world's auctions and looks. callback(err, json) -- json
+    // is '' when the world has no saved guilds yet. (DatabaseLogic.
+    // loadGuilds() retries on an error.)
+    readGuilds(worldKey, callback) {
+        client.get('gs:guilds-' + worldKey, (err, reply) => {
+            if (err) return callback(err);
+            callback(null, typeof reply === 'string' ? reply : '');
         });
     }
 
@@ -1634,31 +1345,19 @@ class DatabaseHandler {
     // END GUILD DB CALLS.
 
     // LEADERBOARD
-    // Every player's ranking stats, for leaderboard.js: callback(rows) with
-    // rows = [[name, exp, pk, pd], ...]. exp is the base exp (exps[0]); pk/pd
-    // are pStats[0]/pStats[1] (PvP kills/deaths). Names come from the
-    // "player" set (every player record; deletePlayerRecord() SREMs from it).
-    // The hash reads go out in batches so one huge MULTI doesn't hold Redis
-    // for the whole player base at once. On an error, callback(null).
-    loadLeaderboardData(callback) {
+    // Every player's stored ranking stats: callback(err, entries) with
+    // entries = [[name, exps list, pStats list], ...] for every name in the
+    // "player" set that has a record. The reads go out in batches so one huge
+    // MULTI doesn't hold Redis for the whole player base at once.
+    // DatabaseLogic.loadLeaderboardData() turns them into ranking rows.
+    readPlayerRankStats(callback) {
         const BATCH = 500;
 
         client.smembers('player', (err, names) => {
-            if (err || !Array.isArray(names)) {
-                console.warn('loadLeaderboardData - smembers: ' + JSON.stringify(err));
-                if (callback) callback(null);
-                return;
-            }
-            const rows = [];
-            const toInt = (v) => {
-                const n = parseInt(v, 10);
-                return Number.isFinite(n) && n > 0 ? n : 0;
-            };
+            if (err || !Array.isArray(names)) return callback(err || new Error('no player set'));
+            const entries = [];
             const next = (start) => {
-                if (start >= names.length) {
-                    if (callback) callback(rows);
-                    return;
-                }
+                if (start >= names.length) return callback(null, entries);
                 const batch = names.slice(start, start + BATCH);
                 const m = client.multi();
                 for (const name of batch) {
@@ -1667,21 +1366,14 @@ class DatabaseHandler {
                 }
 
                 m.exec((err2, replies) => {
-                    if (err2 || !Array.isArray(replies)) {
-                        console.warn('loadLeaderboardData - exec: ' + JSON.stringify(err2));
-                        if (callback) callback(null);
-                        return;
-                    }
+                    if (err2 || !Array.isArray(replies)) return callback(err2 || new Error('no replies'));
                     for (let i = 0; i < batch.length; ++i) {
                         const exps = replies[i * 2];
                         if (exps === null || typeof exps === 'undefined') continue; // no record
-                        const expList = expsCodec.toArray(exps) || [];
-                        const pStats = pStatsCodec.toArray(replies[i * 2 + 1]) || [];
-                        rows.push([
+                        entries.push([
                             batch[i],
-                            toInt(expList[0]),
-                            toInt(pStats[0]),
-                            toInt(pStats[1])
+                            expsCodec.toArray(exps) || [],
+                            pStatsCodec.toArray(replies[i * 2 + 1]) || []
                         ]);
                     }
                     next(start + BATCH);
@@ -1700,67 +1392,34 @@ class DatabaseHandler {
     // us:userbans -- field = username, value = ban end time (ms) -- shared by
     // every gameserver attached to this userserver. (Not the old 'b:bans'
     // name: migrations/cleanup.js's removeOldValues() still deletes that key on
-    // startup.)
+    // startup.) Bans are HSET one by one, so a gameserver's save never wipes
+    // bans issued on another gameserver.
     //
-    // saveBans() HSETs each ban into the hash rather than del'ing and
-    // rewriting the whole key, so a gameserver's save never wipes bans
-    // issued on another gameserver. A re-ban overwrites the user's end time.
-    // Expired bans are pruned on load.
-    loadBans(callback) {
-        const key = BANS_KEY;
+    // callback(err, { username: banTime string, ... } or null) -- every
+    // stored ban, expired ones included (after folding in the old per-world
+    // sets once, migrations/bans.js).
+    readBans(callback) {
         this.migrateLegacyBans(() => {
-            client.hgetall(key, (err, reply) => {
-                if (err) {
-                    retryWorldLoad('loadBans', err, () => this.loadBans(callback));
-                    return;
-                }
-                // Returns { username, banTime } records (the format the
-                // gameserver's BanManager expects). Expired fields are
-                // HDEL'd here.
-                const now = Date.now();
-                const data = [];
-                const expired = [];
-                for (const username in reply || {}) {
-                    const banTime = parseInt(reply[username], 10);
-                    if (!(banTime > now)) {
-                        expired.push(username);
-                        continue;
-                    }
-                    data.push({ username, banTime });
-                }
-                if (expired.length > 0) client.hdel(key, expired);
-                if (callback) callback(data);
-            });
+            client.hgetall(BANS_KEY, callback);
         });
     }
 
-    saveBans(data, callback) {
-        console.info('redis - saveBans: ' /*+JSON.stringify(data)*/);
-        const args = parseBanRecords(data);
-        // NEW: a record whose banTime is not in the future lifts that ban
-        // (gameserver "unbanuser"); before, those were just ignored, so a
-        // ban could never be lifted or shortened.
-        const now = Date.now();
-        const lifted = [];
-        for (const rec of Array.isArray(data) ? data : []) {
-            if (!rec || typeof rec !== 'object') continue;
-            if (typeof rec.username !== 'string' || rec.username === '') continue;
-            if (!(parseInt(rec.banTime, 10) > now)) lifted.push(rec.username);
-        }
-        if (args.length === 0 && lifted.length === 0) {
-            if (callback) callback(0);
-            return;
-        }
+    // Removes these usernames' bans.
+    deleteBans(usernames) {
+        client.hdel(BANS_KEY, usernames);
+    }
+
+    // Stores bans and lifts others in one MULTI: `active` is
+    // [[username, banTime], ...], `lifted` a list of usernames.
+    // callback(err, number of new bans).
+    writeBans(active, lifted, callback) {
         const m = client.multi();
-        if (args.length > 0) m.hset(BANS_KEY, ...args);
+        if (active.length > 0) m.hset(BANS_KEY, ...active.map(([u, t]) => [u, String(t)]));
         if (lifted.length > 0) m.hdel(BANS_KEY, lifted);
 
         m.exec((err, replies) => {
-            // FIX: the callback now always runs -- without it the world's
-            // "bans saved" flag never got set and a shutdown waited out its
-            // timeout.
-            if (err) console.error('redis - saveBans: ' + JSON.stringify(err));
-            if (callback) callback(err ? 0 : args.length > 0 ? replies[0] : 0, err || null);
+            if (err) console.error('redis - writeBans: ' + JSON.stringify(err));
+            callback(err || null, !err && active.length > 0 ? replies[0] : 0);
         });
     }
     // END BANNED USERS

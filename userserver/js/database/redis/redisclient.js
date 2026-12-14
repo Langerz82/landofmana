@@ -81,6 +81,10 @@ const COMMANDS = [
     'smembers',
     'sismember',
     'zrem',
+    'zadd',
+    'zrange',
+    'zremrangebyscore',
+    'pexpire',
     'scan',
     'eval'
 ];

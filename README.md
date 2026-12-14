@@ -73,6 +73,8 @@ https://play.google.com/store/apps/details?id=com.landofmana.godot
 ## HOST YOUR OWN SERVER
 Simply git clone this repository.
 
+**One userserver per Redis database.** Each userserver needs a Redis database of its own (any number of gameservers can connect to it). The userserver keeps its locks for gold, gems, notices and invites in memory, so a second userserver on the same database, or editing those values with redis-cli while it runs, can lose updates.
+
 ### For Web Client:
 Copy the client directory to an HTTP server in the root directory, then to access in your browser enter http://localhost/client, for example.
 If you need to change the server's address, in client/config/config_build.json, then enter the IP address or hostname of your server and modify as needed.

@@ -47,23 +47,73 @@ import { worldHandlers, users } from '../context.js';
 import { redeemInvite } from '../invites.js';
 import { recordAccountFrom } from '../user/limits.js';
 import { SPRITE_FIELDS } from './redis/storageformat.js';
-
-// Gems cap -- matches redis.js's gemsMax (see that constant's comment for
-// why gems has no format.js wire-level equivalent to source this from, the
-// way playerGoldMax there does). Duplicated here rather than reached into
-// redis.js for the same reason redis.js's own small cross-cutting constants
-// stay local to each file. Used by loadUserData() below to keep the
-// in-memory gems value this method hands back within range.
-const gemsMax = 999999999;
+import { PLAYER_GOLD_MAX, GEMS_MAX } from './limits.js';
+import { withLock } from './keylock.js';
 
 // Free gems a new account starts with. Guest accounts get them when they're
 // saved as a real account instead (upgradeGuest below).
 const NEW_ACCOUNT_GEMS = 2000;
 
-// Gold cap -- matches redis.js's/format.js's playerGoldMax. Duplicated here
-// for the same reason gemsMax above is. Used by loadPlayerInfo() below to
-// keep the in-memory gold_0 value this method hands back within range.
-const playerGoldMax = 999999999;
+// World data -- auctions, guilds, appearance prices, bans -- is held by the
+// gameserver and saved back whole. If loading it failed and the gameserver
+// carried on with nothing, its next save wrote "nothing" over the real data;
+// so a load that hits a database error is retried after this long (and
+// logged) until it succeeds.
+const WORLD_LOAD_RETRY_MS = 5000;
+const retryWorldLoad = (what, err, retry) => {
+    console.error(
+        what + ' failed (' + err + ') -- retrying in ' + WORLD_LOAD_RETRY_MS / 1000 + 's.'
+    );
+    setTimeout(retry, WORLD_LOAD_RETRY_MS).unref();
+};
+
+// "Is this name taken": an exact match first (one cheap set lookup -- the
+// usual case), then, only if that misses, every name compared
+// case-insensitively, so "Bob" can't be registered next to "bob" (or a
+// differently-cased old record). has(name, cb(err, found)) and
+// list(cb(err, names)) are the DatabaseHandler set reads.
+// A stored whole number (null/missing counts as 0), or null if it isn't one
+// -- the values Redis's HINCRBY would refuse to add to.
+const storedInt = (v) => {
+    if (v === null || v === undefined) return 0;
+    return /^-?\d+$/.test(String(v)) ? parseInt(v, 10) : null;
+};
+const clamp = (v, max) => Math.max(0, Math.min(v, max));
+
+// Per-key locks (keylock.js) for the read-then-write steps below. Every
+// write to a locked value goes through its lock: an account's gems and
+// notices ("user:"), a character's gold ("player:"), an account's invite
+// rate limit ("invites:"). Each wrapper releases the lock before calling
+// its caller back, so a callback can take the same lock again.
+const lockUser = (username, fn) => withLock('user:' + username, fn);
+const lockPlayer = (playerName, fn) => withLock('player:' + playerName, fn);
+const lockInvites = (username, fn) => withLock('invites:' + username, fn);
+const lockTokens = (username, fn) => withLock('tokens:' + username, fn);
+
+// An account's stored notices text -> the list (anything unreadable counts
+// as no notices).
+const readNoticeList = (raw) => {
+    try {
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+};
+
+function nameTaken(has, list, name, callback) {
+    const nameLower = name.toLowerCase();
+    has(name, (err, exact) => {
+        if (!err && exact) {
+            if (callback) callback(name, true);
+            return;
+        }
+        list((err2, names) => {
+            const lower = (names || []).map((n) => n.toLowerCase());
+            if (callback) callback(name, lower.includes(nameLower));
+        });
+    });
+}
 
 class DatabaseLogic {
     constructor(dbh) {
@@ -88,7 +138,7 @@ class DatabaseLogic {
     // case-sensitive, but usernames are expected to already be lowercased
     // by the caller, user/accounthandler.js's handleCreateUser.)
     createUser(user) {
-        this.dbh.ExistsUsername(user.name, (name, res) => {
+        this.ExistsUsername(user.name, (name, res) => {
             if (res) {
                 // FIX: was closing the connection on the very first "username taken" hit, so a
                 // player who fat-fingered or picked an already-registered name got booted back to a
@@ -118,7 +168,7 @@ class DatabaseLogic {
 
                 const data = this.createUserValues(user);
 
-                this.dbh.saveUserInfo(user.name, data, (username, data, err) => {
+                this.saveUserInfo(user.name, data, (username, data, err) => {
                     // The account record didn't save: undo the half-made
                     // account (so the name isn't left taken) and tell the client.
                     if (err) {
@@ -201,7 +251,7 @@ class DatabaseLogic {
     // attempts left), and done is not called.
     upgradeGuest(user, newName, hash, email, done) {
         const oldName = user.name;
-        this.dbh.ExistsUsername(newName, (name, exists) => {
+        this.ExistsUsername(newName, (name, exists) => {
             if (exists) {
                 user.handleUsernameTaken();
                 return;
@@ -240,8 +290,8 @@ class DatabaseLogic {
                                 done('upgradefail');
                                 return;
                             }
-                            this.dbh.modifyGems(newName, NEW_ACCOUNT_GEMS);
-                            user.gems = Math.min(user.gems + NEW_ACCOUNT_GEMS, gemsMax);
+                            this.modifyGems(newName, NEW_ACCOUNT_GEMS);
+                            user.gems = Math.min(user.gems + NEW_ACCOUNT_GEMS, GEMS_MAX);
                             done(null);
                         }
                     );
@@ -254,7 +304,7 @@ class DatabaseLogic {
     // account's stored e-mail ('' if it has none), or callback(null) if there is no
     // such account.
     getUserEmail(username, callback) {
-        this.dbh.ExistsUsername(username, (name, res) => {
+        this.ExistsUsername(username, (name, res) => {
             if (!res) {
                 callback(null);
                 return;
@@ -263,7 +313,7 @@ class DatabaseLogic {
             // "gemsoffline" credit (it's meant for logins, which fold it into
             // "gems") -- so a forgot-password request silently threw away any
             // gems waiting for the account (admin credits, invite rewards).
-            this.dbh.loadUserEmailAndNotices(username, (email) => {
+            this.loadUserEmailAndNotices(username, (email) => {
                 callback(email ? String(email) : '');
             });
         });
@@ -328,7 +378,7 @@ class DatabaseLogic {
 
     // TODO load created Player summaries too.
     loadUser(user) {
-        this.dbh.ExistsUsername(user.name, (name, res) => {
+        this.ExistsUsername(user.name, (name, res) => {
             if (!res) {
                 user.endAuthAttempt();
                 user.connection.send([
@@ -438,14 +488,14 @@ class DatabaseLogic {
         const offlineGems = parseInt(data.gemsoffline, 10) || 0;
         if (offlineGems !== 0) {
             data.gems += offlineGems;
-            this.dbh.modifyGems(user.name, offlineGems);
+            this.modifyGems(user.name, offlineGems);
         }
 
-        // FIX: clamp the in-memory gems value into [0, gemsMax] here.
-        // redis.js's modifyGems() (just called above) already self-corrects
-        // the persisted "gems" field the same way once its HINCRBY comes
-        // back out of range, but that correction is a separate
-        // fire-and-forget write landing asynchronously -- without also
+        // FIX: clamp the in-memory gems value into [0, GEMS_MAX] here.
+        // modifyGems() (just called above) already keeps the persisted
+        // "gems" field in range (its increment and clamp are one atomic
+        // step in redis.js), but that write lands asynchronously, after
+        // this method returns -- without also
         // clamping `data.gems`, this method could still hand back (and this
         // session could act on immediately, or later re-persist via
         // saveUserInfo()/savePlayerUserInfo() in redis.js, which write
@@ -454,7 +504,7 @@ class DatabaseLogic {
         // lands, or whenever `data.gems` starts out-of-range for a reason
         // other than this `offlineGems` fold (e.g. a value written directly
         // to Redis some other way).
-        data.gems = Math.max(0, Math.min(data.gems, gemsMax));
+        data.gems = Math.max(0, Math.min(data.gems, GEMS_MAX));
 
         // REFACTOR: reads "looks_b64" now, not "looks2" -- redis.js's
         // loadUserInfo() (this method's caller, via loadUser() above) HGETALLs
@@ -593,7 +643,7 @@ class DatabaseLogic {
     // own sadd("player", data[0]) is still the real, permanent reservation
     // once creation actually succeeds; this just closes the gap before that.
     createPlayer(playerName, callback) {
-        this.dbh.ExistsPlayerName(playerName, (name, res) => {
+        this.ExistsPlayerName(playerName, (name, res) => {
             if (res) {
                 if (callback) {
                     callback(playerName, false);
@@ -690,14 +740,14 @@ class DatabaseLogic {
     //     with a negative gold value fails that check and the whole
     //     connection gets closed, so the negative value never reaches Redis
     //     at all.
-    //   - The other direct mutation path, redis.js's modifyGold() HINCRBY, is
+    //   - The other direct mutation path, modifyGold()'s clamped HINCRBY, is
     //     now called from this class's own loadPlayerInfo() below (persisting
     //     whatever was staged in "goldoffline" -- addPlayerGoldOffline() --
     //     straight to gold_0 once it's read back out at load time). The
     //     amount passed there can be negative ("goldoffline" is an
     //     unclamped signed staging delta -- see that function's NOTE
     //     comment), but that no longer matters: modifyGold() now clamps
-    //     gold_0/gold_1 into [0, playerGoldMax] itself after every HINCRBY
+    //     gold_0/gold_1 into [0, PLAYER_GOLD_MAX] itself after every HINCRBY
     //     (see its own FIX comment), so the persisted field can't go
     //     negative (or over the cap) regardless of what delta fed it.
     // (The gameserver-side race this used to guard against -- two
@@ -730,21 +780,21 @@ class DatabaseLogic {
             const offlineGold = parseInt(raw.goldOffline, 10) || 0;
             if (offlineGold !== 0) {
                 data.gold += offlineGold;
-                this.dbh.modifyGold(playername, offlineGold, 0, () => {});
+                this.modifyGold(playername, offlineGold, 0, () => {});
             }
 
-            // FIX: clamp the in-memory gold_0 value into [0, playerGoldMax]
+            // FIX: clamp the in-memory gold_0 value into [0, PLAYER_GOLD_MAX]
             // here, mirroring loadUserData()'s equivalent data.gems clamp
-            // above. redis.js's modifyGold() (just called above) already
-            // self-corrects the persisted gold_0 field the same way once
-            // its HINCRBY comes back out of range, but that correction is a
-            // separate fire-and-forget write landing asynchronously --
+            // above. modifyGold() (just called above) already keeps the
+            // persisted gold_0 field in range (its increment and clamp are
+            // one atomic step in redis.js), but that write lands
+            // asynchronously, after this method returns --
             // without also clamping `data[4]`, this method could still hand
             // back an out-of-range value for the window before that
             // correction lands, and that value is what worldhandler.js
             // forwards straight onto the WU_SAVE_PLAYER_DATA wire as this
             // session's starting gold_0 (see the REFACTOR comment above).
-            data.gold = Math.max(0, Math.min(data.gold, playerGoldMax));
+            data.gold = Math.max(0, Math.min(data.gold, PLAYER_GOLD_MAX));
 
             if (callback) {
                 callback(playername, data);
@@ -752,18 +802,16 @@ class DatabaseLogic {
         });
     }
 
-    // FIX: replaced a broken first attempt at this that referenced two
-    // variables -- `index`, `colors` -- that didn't exist anywhere in this
-    // function's scope, so calling it threw a ReferenceError immediately. It
-    // also called the bare `DBH` global instead of the constructor-injected
-    // `this.dbh` every other method in this class goes through (see the
-    // class-level comment above -- the whole point of injecting `dbh` is that
-    // this class never touches a raw client/global directly).
-    //
     // `data` is the player object from WU_SAVE_PLAYER_DATA (format.js has
-    // checked its shape), passed straight through to redis.js.
+    // checked its shape), passed straight through to redis.js -- under the
+    // player's lock, since it writes gold_0 (see modifyGold()).
     savePlayerInfo(playerName, data, callback) {
-        this.dbh.savePlayerInfo(playerName, data, callback);
+        lockPlayer(playerName, (release) => {
+            this.dbh.savePlayerInfo(playerName, data, (...args) => {
+                release();
+                if (callback) callback(...args);
+            });
+        });
     }
 
     // REFACTOR: thin passthroughs, so every database call elsewhere in the
@@ -779,15 +827,28 @@ class DatabaseLogic {
     // logs out every device that remembered this account. Called when the
     // password is changed or reset, not when it's only re-hashed.
     revokeLoginTokens(username) {
-        this.dbh.revokeLoginTokens(username);
+        // Under the account's token lock, so a token being made at the same
+        // moment (saveLoginToken()) can't slip between the read and the
+        // delete and survive.
+        lockTokens(username, (release) => {
+            this.dbh.listLoginTokens(username, (err, hashes) => {
+                this.dbh.deleteLoginTokens(username, err ? [] : hashes || [], () => release());
+            });
+        });
     }
 
     savePassword(username, hash, salt) {
         this.dbh.savePassword(username, hash, salt);
     }
 
+    // Under the account's lock: it can clear "notices" (see addUserNotice()).
     clearUserFields(username, fields, callback) {
-        this.dbh.clearUserFields(username, fields, callback);
+        lockUser(username, (release) => {
+            this.dbh.clearUserFields(username, fields, (...args) => {
+                release();
+                if (callback) callback(...args);
+            });
+        });
     }
 
     loadRenameEmailQueue(callback) {
@@ -798,12 +859,112 @@ class DatabaseLogic {
         this.dbh.removeFromRenameEmailQueue(username, callback);
     }
 
+    // callback(email, notices): the account's e-mail ('' if none) and its
+    // pending notices (array of strings).
     loadUserEmailAndNotices(username, callback) {
-        this.dbh.loadUserEmailAndNotices(username, callback);
+        this.dbh.readUserEmailAndNotices(username, (err, reply) => {
+            if (err || !Array.isArray(reply)) {
+                callback('', []);
+                return;
+            }
+            callback(reply[0] ? String(reply[0]) : '', readNoticeList(reply[1]).map(String));
+        });
     }
 
+    // ADMIN: sets (flag truthy) or clears (flag falsy) the account's admin
+    // flag. Only for an account that already exists, so a typo'd username
+    // can't create a stray account record holding nothing but the flag.
+    // callback(username, ok, err).
     setUserAdmin(username, flag, callback) {
-        this.dbh.setUserAdmin(username, flag, callback);
+        this.dbh.userExists(username, (err, exists) => {
+            if (err || !exists) {
+                if (callback) callback(username, false, err);
+                return;
+            }
+            this.dbh.setUserAdminFlag(username, flag, (err2) => {
+                if (callback) callback(username, !err2, err2);
+            });
+        });
+    }
+
+    // Whether an account / character name is taken, whatever its case:
+    // callback(name, taken).
+    ExistsUsername(name, callback) {
+        nameTaken(
+            (n, cb) => this.dbh.hasUsername(n, cb),
+            (cb) => this.dbh.listUsernames(cb),
+            name,
+            callback
+        );
+    }
+
+    ExistsPlayerName(name, callback) {
+        nameTaken(
+            (n, cb) => this.dbh.hasPlayerName(n, cb),
+            (cb) => this.dbh.listPlayerNames(cb),
+            name,
+            callback
+        );
+    }
+
+    // Adds golddiff (a number or numeric string) to the player's gold of
+    // `type` (0 = carried, default; 1 = bank), kept within [0,
+    // PLAYER_GOLD_MAX] -- read, add and write back under the player's lock,
+    // so two changes at once can't lose one. callback(playerName, golddiff,
+    // type) either way.
+    modifyGold(playerName, golddiff, type, callback) {
+        console.info('modifyGold: playerName:' + playerName);
+        console.info('golddiff:' + golddiff);
+        console.info('type:' + type);
+
+        type = type || 0;
+        golddiff = parseInt(golddiff);
+        const done = () => {
+            if (callback) callback(playerName, golddiff, type);
+        };
+
+        lockPlayer(playerName, (release) => {
+            const fail = (err) => {
+                release();
+                console.warn('modifyGold: save gold error ' + err);
+                done();
+            };
+            if (!Number.isInteger(golddiff)) return fail('not a whole number: ' + golddiff);
+            this.dbh.readPlayerGold(playerName, type, (err, stored) => {
+                if (err) return fail(err);
+                const current = storedInt(stored);
+                if (current === null) return fail('gold_' + type + ' is not a whole number');
+                const total = current + golddiff;
+                this.dbh.writePlayerGold(playerName, type, clamp(total, PLAYER_GOLD_MAX), (err2) => {
+                    if (err2) return fail(err2);
+                    release();
+                    console.info('modifyGold.gold: ' + total);
+                    done();
+                });
+            });
+        });
+    }
+
+    // Adds diff to the account's gems, kept within [0, GEMS_MAX] -- read, add
+    // and write back under the account's lock.
+    modifyGems(username, diff) {
+        diff = parseInt(diff, 10) || 0;
+
+        lockUser(username, (release) => {
+            const fail = (err) => {
+                release();
+                console.warn('modifyGems: save error ' + err);
+            };
+            this.dbh.readUserGems(username, (err, stored) => {
+                if (err) return fail(err);
+                const current = storedInt(stored);
+                if (current === null) return fail('gems is not a whole number');
+                this.dbh.writeUserGems(username, clamp(current + diff, GEMS_MAX), (err2) => {
+                    if (err2) return fail(err2);
+                    release();
+                });
+            });
+        });
     }
 
     saveAuctions(worldKey, data, callback) {
@@ -814,12 +975,52 @@ class DatabaseLogic {
         this.dbh.saveLooks(worldKey, looks, callback);
     }
 
+    // [{ username, banTime }, ...] from a gameserver (format-checked). A
+    // banTime in the future is a ban (a re-ban overwrites the end time); one
+    // that isn't lifts that user's ban (the gameserver's "unbanuser" sends
+    // banTime = now). callback(number of new bans, err).
     saveBans(data, callback) {
-        this.dbh.saveBans(data, callback);
+        console.info('saveBans');
+        const now = Date.now();
+        const active = [];
+        const lifted = [];
+        for (const rec of Array.isArray(data) ? data : []) {
+            if (!rec || typeof rec !== 'object') continue;
+            if (typeof rec.username !== 'string' || rec.username === '') continue;
+            const banTime = parseInt(rec.banTime, 10);
+            if (banTime > now) active.push([rec.username, banTime]);
+            else lifted.push(rec.username);
+        }
+        if (active.length === 0 && lifted.length === 0) {
+            if (callback) callback(0);
+            return;
+        }
+        // FIX: the callback always runs -- without it the world's "bans
+        // saved" flag never got set and a shutdown waited out its timeout.
+        this.dbh.writeBans(active, lifted, (err, count) => {
+            if (callback) callback(count, err || null);
+        });
     }
 
+    // Under the account's lock: it writes gems (see modifyGems()).
     savePlayerUserInfo(username, playerName, data, callback) {
-        this.dbh.savePlayerUserInfo(username, playerName, data, callback);
+        lockUser(username, (release) => {
+            this.dbh.savePlayerUserInfo(username, playerName, data, (...args) => {
+                release();
+                if (callback) callback(...args);
+            });
+        });
+    }
+
+    // A new account's whole record, under the account's lock (it writes
+    // gems). callback(username, data, err).
+    saveUserInfo(username, data, callback) {
+        lockUser(username, (release) => {
+            this.dbh.saveUserInfo(username, data, (...args) => {
+                release();
+                if (callback) callback(...args);
+            });
+        });
     }
 
     saveQuests(playerName, data, callback) {
@@ -834,36 +1035,149 @@ class DatabaseLogic {
         this.dbh.saveItems(playerName, type, storeType, data, callback);
     }
 
+    // Saves to the shared bank if the account has one, else to this
+    // character's own bank (see loadUserBank()) -- under the account's lock,
+    // since it reads before it writes. callback(username, err) always runs.
     saveUserBank(username, playerName, data, callback) {
-        this.dbh.saveUserBank(username, playerName, data, callback);
+        console.info('saveUserBank: ' + data);
+        lockUser(username, (release) => {
+            const done = (err) => {
+                release();
+                if (callback) callback(username, err || null);
+            };
+            this.dbh.readAccountBank(username, (err, shared) => {
+                // A read error writes nothing: the wrong bank must never be
+                // written for an account on the shared bank.
+                if (err) {
+                    console.error('saveUserBank ' + username + ': ' + err);
+                    return done(err);
+                }
+                const write = shared !== null
+                    ? (cb) => this.dbh.writeAccountBank(username, data, cb)
+                    : (cb) => this.dbh.writeCharacterBank(playerName, data, cb);
+                write((err2) => {
+                    if (err2) console.error('saveUserBank ' + username + ': ' + err2);
+                    done(err2);
+                });
+            });
+        });
     }
 
+    // BANK -- account-level (the shared bank, one for every character on the
+    // account) for accounts migrateBankToUser() (redis/migrations/bank.js)
+    // was able to merge. An account whose characters' combined bank items
+    // didn't fit in one shared bank was left unmerged: each character keeps
+    // its own bank, so `playerName` is needed too. callback(username, items)
+    // -- [] for a brand-new account -- or callback(username, null) on a
+    // database error (the login is then abandoned rather than falling back to
+    // a character bank that may be stale or empty).
     loadUserBank(username, playerName, callback) {
-        this.dbh.loadUserBank(username, playerName, callback);
+        this.dbh.readAccountBank(username, (err, shared) => {
+            if (err) {
+                console.error('loadUserBank ' + username + ': ' + err);
+                if (callback) callback(username, null);
+                return;
+            }
+            if (shared !== null) {
+                if (callback) callback(username, shared);
+                return;
+            }
+            this.dbh.readCharacterBank(playerName, (err2, own) => {
+                if (err2) {
+                    console.error('loadUserBank (character bank) ' + playerName + ': ' + err2);
+                    if (callback) callback(username, null);
+                    return;
+                }
+                if (callback) callback(username, own);
+            });
+        });
     }
 
     loadAuctions(worldKey, callback) {
-        this.dbh.loadAuctions(worldKey, callback);
+        this.dbh.readAuctions(worldKey, (err, auctions) => {
+            if (err) {
+                retryWorldLoad('loadAuctions ' + worldKey, err, () => this.loadAuctions(worldKey, callback));
+                return;
+            }
+            if (callback) callback(worldKey, auctions);
+        });
     }
 
+    // No callback when no prices are saved yet: the gameserver keeps its
+    // default prices.
     loadLooks(worldKey, callback) {
-        this.dbh.loadLooks(worldKey, callback);
+        this.dbh.readLooks(worldKey, (err, prices) => {
+            if (err) {
+                retryWorldLoad('loadLooks ' + worldKey, err, () => this.loadLooks(worldKey, callback));
+                return;
+            }
+            if (prices && callback) callback(worldKey, prices);
+        });
     }
 
     loadGuilds(worldKey, callback) {
-        this.dbh.loadGuilds(worldKey, callback);
+        this.dbh.readGuilds(worldKey, (err, json) => {
+            if (err) {
+                retryWorldLoad('loadGuilds ' + worldKey, err, () => this.loadGuilds(worldKey, callback));
+                return;
+            }
+            if (callback) callback(worldKey, json);
+        });
     }
 
     saveGuilds(worldKey, json, callback) {
         this.dbh.saveGuilds(worldKey, json, callback);
     }
 
+    // Every ban still in force: callback([{ username, banTime }, ...]) -- the
+    // format the gameserver's BanManager expects. Expired bans are removed
+    // from the database here.
     loadBans(callback) {
-        this.dbh.loadBans(callback);
+        this.dbh.readBans((err, bans) => {
+            if (err) {
+                retryWorldLoad('loadBans', err, () => this.loadBans(callback));
+                return;
+            }
+            const now = Date.now();
+            const data = [];
+            const expired = [];
+            for (const username in bans || {}) {
+                const banTime = parseInt(bans[username], 10);
+                if (!(banTime > now)) {
+                    expired.push(username);
+                    continue;
+                }
+                data.push({ username, banTime });
+            }
+            if (expired.length > 0) this.dbh.deleteBans(expired);
+            if (callback) callback(data);
+        });
     }
 
+    // LEADERBOARD
+    // Every player's ranking stats, for leaderboard.js: callback(rows) with
+    // rows = [[name, exp, pk, pd], ...]. exp is the base exp (exps[0]); pk/pd
+    // are pStats[0]/pStats[1] (PvP kills/deaths), each a whole number >= 0.
+    // On an error, callback(null).
     loadLeaderboardData(callback) {
-        this.dbh.loadLeaderboardData(callback);
+        this.dbh.readPlayerRankStats((err, entries) => {
+            if (err) {
+                console.warn('loadLeaderboardData: ' + JSON.stringify(err));
+                if (callback) callback(null);
+                return;
+            }
+            const toInt = (v) => {
+                const n = parseInt(v, 10);
+                return Number.isFinite(n) && n > 0 ? n : 0;
+            };
+            const rows = entries.map(([name, exps, pStats]) => [
+                name,
+                toInt(exps[0]),
+                toInt(pStats[0]),
+                toInt(pStats[1])
+            ]);
+            if (callback) callback(rows);
+        });
     }
 
     addPlayerGoldOffline(playerName, goldAmount) {
@@ -889,30 +1203,78 @@ class DatabaseLogic {
     }
 
     // Remember-me tokens (user/loginhandler.js handleMakeLoginToken /
-    // handleLoginToken).
+    // handleLoginToken). Made under the account's token lock (see
+    // revokeLoginTokens()).
     saveLoginToken(username, tokenHash, ttlSeconds, callback) {
-        this.dbh.saveLoginToken(username, tokenHash, ttlSeconds, callback);
+        lockTokens(username, (release) => {
+            this.dbh.saveLoginToken(username, tokenHash, ttlSeconds, (ok) => {
+                release();
+                callback(ok);
+            });
+        });
     }
 
+    // callback(ok): the token belongs to `username` -- it is then renewed for
+    // another ttlSeconds.
     useLoginToken(username, tokenHash, ttlSeconds, callback) {
-        this.dbh.useLoginToken(username, tokenHash, ttlSeconds, callback);
+        this.dbh.getLoginTokenOwner(tokenHash, (err, owner) => {
+            if (err || owner !== username) {
+                callback(false);
+                return;
+            }
+            this.dbh.refreshLoginToken(username, tokenHash, ttlSeconds, () => {
+                callback(true);
+            });
+        });
     }
 
-    // Invites (invites.js).
+    // Invite rate limit: drops sends older than windowMs, and if fewer than
+    // `limit` remain, records this one (member = the invite code) -- the
+    // check and the record under the account's invite lock, so two sends at
+    // once can't both squeeze past the limit. callback(allowed,
+    // countInWindow, oldestTimeInWindow); (false, -1, 0) on an error.
     reserveInviteSlot(username, now, windowMs, limit, member, callback) {
-        this.dbh.reserveInviteSlot(username, now, windowMs, limit, member, callback);
+        lockInvites(username, (release) => {
+            const fail = (err) => {
+                release();
+                console.warn('reserveInviteSlot: ' + err);
+                callback(false, -1, 0);
+            };
+            this.dbh.readInviteLog(username, now - windowMs, (err, entries) => {
+                if (err) return fail(err);
+                const count = entries.length;
+                if (count >= limit) {
+                    release();
+                    callback(false, count, count > 0 ? entries[0][1] : 0);
+                    return;
+                }
+                this.dbh.addToInviteLog(username, member, now, windowMs, (err2) => {
+                    if (err2) return fail(err2);
+                    release();
+                    callback(true, count + 1, 0);
+                });
+            });
+        });
     }
 
+    // Gives back a slot taken by reserveInviteSlot() (the invite couldn't be
+    // saved).
     releaseInviteSlot(username, member) {
-        this.dbh.releaseInviteSlot(username, member);
+        lockInvites(username, (release) => {
+            this.dbh.releaseInviteSlot(username, member, () => release());
+        });
     }
 
     saveInvite(code, fields, ttlSeconds, callback) {
         this.dbh.saveInvite(code, fields, ttlSeconds, callback);
     }
 
+    // Uses up an invite code: callback(fields) for a real invite (one with an
+    // inviter), else callback(null).
     takeInvite(code, callback) {
-        this.dbh.takeInvite(code, callback);
+        this.dbh.takeInvite(code, (data) => {
+            callback(data && typeof data === 'object' && data.inviter ? data : null);
+        });
     }
 
     loadInviterInfo(username, callback) {
@@ -931,8 +1293,25 @@ class DatabaseLogic {
         this.dbh.addUserGemsOffline(username, amount);
     }
 
+    // Appends one line to the account's notices (shown once at the next
+    // login -- user/loginhandler.js sendNotices), under the account's lock so
+    // a notice added at the same moment by something else isn't lost.
     addUserNotice(username, text) {
-        this.dbh.addUserNotice(username, text);
+        lockUser(username, (release) => {
+            this.dbh.readNotices(username, (err, raw) => {
+                if (err) {
+                    release();
+                    console.warn('addUserNotice: ' + err);
+                    return;
+                }
+                const notices = readNoticeList(raw);
+                notices.push(text);
+                this.dbh.writeNotices(username, notices, (err2) => {
+                    release();
+                    if (err2) console.warn('addUserNotice: ' + err2);
+                });
+            });
+        });
     }
 
     setUserFields(username, fields, callback) {
