@@ -170,6 +170,23 @@ to `*.json` because the maps and data tables are plain JSON read at runtime.
 For the Web export the page must reach the servers over `ws://` (or `wss://`
 when the page is served over https).
 
+The Web preset leaves the music out of the .pck (`assets/audio/music/*` in
+its exclude filter); on the web the game downloads each map's track from
+`music/<track>.ogg` next to index.html when that map first plays
+(`scripts/world/audio_manager.gd`). After exporting the Web preset, run
+`web-package-linux.sh` / `web-package-win.bat` (set `GODOT` to the Godot 4.7
+editor to export too). They copy the music to `build/web/music/`, write
+`build/web/index.pck.gz` and copy `web/htaccess` to `build/web/.htaccess`,
+which makes Apache serve the gzipped .pck to browsers that accept gzip (needs
+AllowOverride, mod_rewrite, mod_headers and mod_mime). Upload all of
+`build/web`, including `.htaccess`, `index.pck.gz` and `music/`.
+
+Exporting the Web or CrazyGames preset from the editor runs its package script
+by itself afterwards (`addons/web_package`, enabled in Project Settings ->
+Plugins; `-win.bat` on Windows, `-linux.sh` elsewhere) when the preset is
+exported to its default `build/web/index.html` / `build/crazygames/index.html`.
+The output appears in the editor's Output panel.
+
 ## CrazyGames export
 
 The **CrazyGames** preset (`export_presets.cfg`) is the Web preset plus:

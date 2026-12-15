@@ -1,0 +1,30 @@
+# Apache settings for the CrazyGames build (copied to .htaccess next to
+# index.html by crazygames-package-linux.sh / -win.bat). Needs AllowOverride
+# for this folder, and mod_rewrite, mod_headers and mod_mime.
+#
+# 1. index.pck is ~40 MB; the package scripts also write index.pck.gz (~25 MB).
+#    Browsers that accept gzip get that instead, so the first download stays
+#    under CrazyGames' 50 MB limit (the wasm/js/html are gzipped by mod_deflate).
+# 2. Timing-Allow-Origin lets CrazyGames' QA tool measure the download size
+#    of an externally hosted (iframe) game.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP:Accept-Encoding} gzip
+    RewriteCond %{REQUEST_FILENAME}.gz -f
+    RewriteRule ^(.+)\.pck$ $1.pck.gz [L]
+</IfModule>
+
+<FilesMatch "\.pck\.gz$">
+    ForceType application/octet-stream
+    <IfModule mod_headers.c>
+        Header set Content-Encoding gzip
+        Header append Vary Accept-Encoding
+    </IfModule>
+    # Already compressed: don't let mod_deflate compress it again.
+    SetEnv no-gzip 1
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header set Timing-Allow-Origin "*"
+</IfModule>

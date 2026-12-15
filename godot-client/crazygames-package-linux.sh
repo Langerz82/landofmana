@@ -11,8 +11,13 @@ set -e
 cd "$(dirname "$0")"
 OUT=build/crazygames
 mkdir -p "$OUT"
-if [ -n "$GODOT" ]; then
-    "$GODOT" --headless --path . --export-release CrazyGames "$OUT/index.html"
+# Keep Godot from importing build/ (the music copied there would be packed again).
+: > build/.gdignore
+# --no-export: package what is already exported (the editor's Web Package
+# plugin runs this after exporting the preset). LOM_PACKAGING stops that
+# plugin packaging again during the headless export below.
+if [ -n "$GODOT" ] && [ "$1" != "--no-export" ]; then
+    LOM_PACKAGING=1 "$GODOT" --headless --path . --export-release CrazyGames "$OUT/index.html"
 fi
 if [ ! -f "$OUT/index.html" ]; then
     echo "No $OUT/index.html: export the CrazyGames preset first (or set GODOT)." >&2
@@ -20,9 +25,14 @@ if [ ! -f "$OUT/index.html" ]; then
 fi
 mkdir -p "$OUT/music"
 cp assets/audio/music/map*.ogg "$OUT/music/"
+# index.pck pre-gzipped (served by .htaccess to browsers that accept gzip),
+# so the first download stays under CrazyGames' 50 MB limit.
+gzip -9 -k -f "$OUT/index.pck"
+cp crazygames/htaccess "$OUT/.htaccess"
 rm -f build/crazygames.zip
 (cd "$OUT" && zip -qr ../crazygames.zip .)
-echo "Upload build/crazygames.zip (or every file in $OUT) to CrazyGames as an HTML5 game."
-for f in index.pck index.wasm; do
+echo "Upload every file in $OUT -- including .htaccess and index.pck.gz -- to the game's folder on the web server"
+echo "(or build/crazygames.zip to CrazyGames as an HTML5 game)."
+for f in index.pck index.pck.gz index.wasm; do
     [ -f "$OUT/$f" ] && echo "  $f: $(( $(stat -c%s "$OUT/$f") / 1048576 )) MB, gzipped $(( $(gzip -6 -c "$OUT/$f" | wc -c) / 1048576 )) MB"
 done

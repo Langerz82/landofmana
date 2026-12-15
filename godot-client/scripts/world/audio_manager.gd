@@ -72,10 +72,11 @@ var _current_music := ""
 var _tween: Tween                   # death fade-out
 var _loop_tween: Tween              # loop crossfade
 var _fading_out := false
-## CrazyGames build: the music isn't in the .pck (it would push the first
-## download over their 50 MB limit). Each track is fetched from music/<track>.ogg
-## next to index.html the first time its map plays (crazygames-package scripts
-## put the files there) and kept here.
+## Web and CrazyGames builds: the music isn't in the .pck (it would make the
+## first download much bigger, and push CrazyGames' over their 50 MB limit).
+## Each track is fetched from music/<track>.ogg next to index.html the first
+## time its map plays (web-package / crazygames-package scripts put the files
+## there) and kept here.
 var _remote_music: Dictionary = {}    # track -> AudioStream
 var _fetching: Dictionary = {}        # track -> HTTPRequest
 
@@ -169,9 +170,9 @@ func _start_track(stream: AudioStream) -> void:
 	_music.play()
 
 
-## CrazyGames build only: download music/<track>.ogg (relative to the page).
+## Web builds only: download music/<track>.ogg (relative to the page).
 func _fetch_music(track: String) -> void:
-	if not OS.has_feature("web") or not CrazySDK.is_build() or _fetching.has(track):
+	if not OS.has_feature("web") or _fetching.has(track):
 		return
 	var url = JavaScriptBridge.eval("new URL('music/%s.ogg', document.baseURI).href" % track, true)
 	if url == null or str(url) == "":

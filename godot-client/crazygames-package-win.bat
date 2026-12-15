@@ -12,16 +12,28 @@ setlocal
 cd /d "%~dp0"
 set OUT=build\crazygames
 if not exist %OUT% mkdir %OUT%
+rem Keep Godot from importing build\ (the music copied there would be packed again).
+type nul > build\.gdignore
+rem --no-export: package what is already exported (the editor's Web Package
+rem plugin runs this after exporting the preset). LOM_PACKAGING stops that
+rem plugin packaging again during the headless export below.
+if "%~1"=="--no-export" goto package
 if defined GODOT (
+    set LOM_PACKAGING=1
     "%GODOT%" --headless --path . --export-release CrazyGames %OUT%\index.html
 )
+:package
 if not exist %OUT%\index.html (
     echo No %OUT%\index.html: export the CrazyGames preset first, or set GODOT.
     exit /b 1
 )
 if not exist %OUT%\music mkdir %OUT%\music
 copy /Y assets\audio\music\map*.ogg %OUT%\music\ >nul
+rem index.pck pre-gzipped (served by .htaccess to browsers that accept gzip),
+rem so the first download stays under CrazyGames' 50 MB limit.
+powershell -NoProfile -Command "$i=[IO.File]::OpenRead('%OUT%\index.pck'); $o=[IO.File]::Create('%OUT%\index.pck.gz'); $g=New-Object IO.Compression.GZipStream($o,[IO.Compression.CompressionLevel]::Optimal); $i.CopyTo($g); $g.Dispose(); $o.Dispose(); $i.Dispose()"
+copy /Y crazygames\htaccess %OUT%\.htaccess >nul
 if exist build\crazygames.zip del build\crazygames.zip
 powershell -NoProfile -Command "Compress-Archive -Path '%OUT%\*' -DestinationPath 'build\crazygames.zip'"
-echo Upload build\crazygames.zip (or every file in %OUT%) to CrazyGames as an HTML5 game.
+echo Upload every file in %OUT% -- including .htaccess and index.pck.gz -- to the game folder on the web server.
 endlocal
