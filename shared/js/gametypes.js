@@ -115,6 +115,14 @@ const Types = {
         // Tokens last 60 days from their last use and are revoked when the password
         // changes or is reset.
         CU_MAKE_LOGIN_TOKEN: 14,
+        // [CrazyGames user token, create 0/1] from the Godot client's CrazyGames
+        // build: logs in to the account linked to that CrazyGames user (or, with
+        // create = 1, makes and links a new one). userserver/js/user/crazygames.js.
+        CU_LOGIN_CRAZYGAMES: 15,
+        // [CrazyGames user token], once logged in: links this account to that
+        // CrazyGames user (a guest account made before the player signed in to
+        // CrazyGames). Answered 'cglinked' / 'cglinkfail' / 'cginvalid'.
+        CU_LINK_CRAZYGAMES: 16,
 
         UC_WORLD_READY: 101,
         UC_WORLDS: 102,

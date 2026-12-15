@@ -37,6 +37,7 @@ func _ready() -> void:
 
 
 func _show_login() -> void:
+	CrazySDK.gameplay_stop()
 	_teardown_world()
 	login_layer = CanvasLayer.new()
 	login_layer.layer = 20
@@ -65,7 +66,10 @@ func _on_enter_world(info: Dictionary) -> void:
 	hud.world = world
 	add_child(hud)
 	world.hud = hud
-	hud.respawn_pressed.connect(func(): world.respawn_player())
+	# Respawn is a natural break: CrazyGames midgame ad first, when ads are on.
+	hud.respawn_pressed.connect(func(): CrazySDK.midgame_break(func():
+		if world:
+			world.respawn_player()))
 	hud.back_to_login.connect(_show_login)
 	world.start(info)
 

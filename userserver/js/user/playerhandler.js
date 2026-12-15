@@ -24,6 +24,7 @@ import { Types, Utils } from '../common.js';
 import { DBLogic, worldHandlers, users } from '../context.js';
 import { inviteRewardGems } from '../invites.js';
 import { MAX_PLAYERS_PER_USER } from './limits.js';
+import { isProfaneName } from '../../shared/server/profanity.js';
 
 class PlayerSummary {
     constructor(index, db_player) {
@@ -93,7 +94,9 @@ class PlayerHandler {
 
         tmpPlayer.name = tmpPlayer.name.substr(0, 16).trim();
 
-        if (!Utils.checkInputName(tmpPlayer.name)) {
+        // Bad words in a character name are refused like any other invalid
+        // name (moderation of player-made names: shared/server/profanity.js).
+        if (!Utils.checkInputName(tmpPlayer.name) || isProfaneName(tmpPlayer.name)) {
             this.connection.send([Types.UserMessages.UC_ERROR, 'invalidname']); // Fixed: was `user.`
             return;
         }

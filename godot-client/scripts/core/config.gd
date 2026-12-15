@@ -24,6 +24,9 @@ extends Node
 
 const BUILD_PATH := "res://assets/config/config_build.json"
 const SETTINGS_PATH := "user://settings.cfg"
+## Merged over BUILD_PATH in the CrazyGames export (custom feature "crazygames"):
+## the live server, and CrazyGames-only switches ("accountlogin").
+const CRAZYGAMES_PATH := "res://assets/config/config_build_crazygames.json"
 
 var build: Dictionary = {
 	"host": "127.0.0.1",
@@ -48,6 +51,12 @@ func _ready() -> void:
 			build.merge(parsed, true)
 	else:
 		push_warning("Config: could not read %s, using defaults" % BUILD_PATH)
+	if OS.has_feature("crazygames"):
+		var crazy = JSON.parse_string(FileAccess.get_file_as_string(CRAZYGAMES_PATH))
+		if crazy is Dictionary:
+			build.merge(crazy, true)
+		else:
+			push_warning("Config: could not read %s" % CRAZYGAMES_PATH)
 	settings.load(SETTINGS_PATH)
 	# Older builds saved the typed host, which then overrode config_build.json's
 	# host on every later run -- drop it so the build's host is used.
@@ -90,6 +99,8 @@ func get_version() -> int:
 ## Where players get a new client build: config_build.json's "updatepage-android"
 ## on Android, else its "updatepage" ("" if there's none for this platform).
 func get_update_page() -> String:
+	if OS.has_feature("crazygames"):
+		return ""   # no links out of the game on CrazyGames (reloading the page updates it)
 	var keys := ["updatepage-android", "updatepage"] if OS.get_name() == "Android" else ["updatepage"]
 	for key in keys:
 		var url := str(build.get(key, "")).strip_edges()
@@ -111,6 +122,26 @@ func open_update_page() -> bool:
 		if at >= 0 and OS.shell_open("market://details?" + url.substr(at + marker.length())) == OK:
 			return true
 	return OS.shell_open(url) == OK
+
+
+## CrazyGames: "accountlogin": false (the default there) offers guest play only --
+## no own username/password login, account creation or "Save account", as their
+## account rules require until CrazyGames accounts are verified on the server
+## (user module getUserToken()). Everywhere else accounts are always on.
+func account_login_allowed() -> bool:
+	if not OS.has_feature("crazygames"):
+		return true
+	return bool(build.get("accountlogin", false))
+
+
+## Privacy Policy page (config_build.json "privacyurl"): Settings -> Privacy Policy,
+## and the notice new players get the first time they enter the world.
+func get_privacy_url() -> String:
+	return str(build.get("privacyurl", "https://www.landofmana.com/play/privacy.html"))
+
+
+func open_privacy_policy() -> void:
+	OS.shell_open(get_privacy_url())
 
 
 func is_debug() -> bool:

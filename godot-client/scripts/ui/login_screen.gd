@@ -88,6 +88,24 @@ var _account_btn: Button      # "Settings" (hidden for a guest account)
 var _invite_btn: Button       # "Invite friends" (hidden for a guest account)
 var _save_btn: Button         # "Save account" on the character list (guest accounts)
 var _connect_btn: Button
+var _server_row: HBoxContainer
+## CrazyGames guest-only mode (Config.account_login_allowed() false): the guest
+## account starts by itself once the user server is ready, and the last played
+## character is entered by itself once per page load, so new players are in the
+## game with no or one click (CrazyGames gameplay requirements).
+static var _auto_played := false
+## CrazyGames sign-in (guest-only mode): the signed-in CrazyGames user ({} for a
+## guest), what's being waited for ("login": CU_LOGIN_CRAZYGAMES's answer,
+## "link": link the device's guest account once logged in to it), and the
+## "Log in with CrazyGames" button on the character list.
+var _cg_user: Dictionary = {}
+var _cg_phase := ""
+var _cg_switch := false   # "Log in with CrazyGames" pressed: on "cglinkfail" switch to that user's account
+var _cg_btn: Button
+## The first character, made by itself in guest-only mode (named after the
+## CrazyGames username, so friends recognise each other): tries so far.
+var _auto_creating := false
+var _auto_name_tries := 0
 var _status: Label
 var _update_btn: Button     # shown when the server runs a newer client version
 ## Login box: log in, links to Create account / Forgot password, Play guest.
@@ -257,6 +275,7 @@ func _ready() -> void:
 	apply_ui_scale()
 	get_viewport().size_changed.connect(apply_ui_scale)
 	panel.minimum_size_changed.connect(apply_ui_scale, CONNECT_DEFERRED)
+	CrazySDK.auth_changed.connect(_on_cg_auth_changed)
 	connect_user_server()
 
 
@@ -333,10 +352,18 @@ func _build_login() -> void:
 	_connect_btn = Button.new()
 	_connect_btn.text = "Connect"
 	_connect_btn.pressed.connect(func():
-		Config.set_server(_host.text.strip_edges(), int(_port.text))
+		if not CrazySDK.is_build():
+			Config.set_server(_host.text.strip_edges(), int(_port.text))
 		connect_user_server())
 	server_row.add_child(_connect_btn)
 	_login_box.add_child(server_row)
+	_server_row = server_row
+	if CrazySDK.is_build():
+		sl.visible = false
+		_host.visible = false
+		_port.visible = false
+		_connect_btn.text = "Reconnect"
+		server_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_user = _field(_login_box, "Username")
 	Types.filter_name_input(_user)
 	_user.placeholder_text = "Username"
@@ -383,6 +410,11 @@ func _build_login() -> void:
 	_login_box.add_child(_guest_btn)
 	_update_guest_btn()
 	_set_login_enabled(false)
+	if not Config.account_login_allowed():
+		# Guest only: no own username / password login (CrazyGames account rules).
+		for c in _login_box.get_children():
+			if c != server_row and c != _guest_btn:
+				(c as CanvasItem).visible = false
 
 
 ## The continue box: shown first on a device that remembers a login ("login":
@@ -640,6 +672,14 @@ func _build_players() -> void:
 	_save_btn.visible = false
 	_save_btn.pressed.connect(_show_upgrade)
 	_player_box.add_child(_save_btn)
+	# CrazyGames guests: optional, never the main button (CrazyGames account rules).
+	_cg_btn = Button.new()
+	_cg_btn.text = "Log in with CrazyGames"
+	_cg_btn.flat = true
+	_cg_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_cg_btn.visible = false
+	_cg_btn.pressed.connect(_cg_log_in)
+	_player_box.add_child(_cg_btn)
 	# Account buttons, side by side (non-guest accounts; guests get Save account).
 	var account_row := HBoxContainer.new()
 	account_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -682,6 +722,8 @@ func connect_user_server() -> void:
 	_invite_box.visible = false
 	_invite_pending = false
 	_player_box.visible = false
+	if CrazySDK.is_build():
+		_server_row.visible = false   # back after an error, as a Reconnect button
 	_show_start()
 	uc = UserClient.new()
 	uc.name = "UserClient"
@@ -696,6 +738,9 @@ func connect_user_server() -> void:
 	uc.ready_for_login.connect(func():
 		_ready_for_login = true
 		_set_login_enabled(true)
+		CrazySDK.loading_stop()
+		if not Config.account_login_allowed():
+			_auto_start.call_deferred()
 		# Nothing is focused automatically (no on-screen keyboard popping up);
 		# the player clicks the username / password box.
 		_status.text = "Connected to %s:%d" % [Config.get_host(), Config.get_port()])
@@ -764,9 +809,22 @@ func _guest_msg(key: String, args = null) -> String:
 	return msg
 
 
+## CrazyGames Data module key for the guest account ({name, pw} as JSON).
+const CRAZY_GUEST_KEY := "lom_guest"
+
+
+## On CrazyGames the guest account is also kept in the SDK's Data module, which
+## follows the player's CrazyGames login across devices; it wins over the copy in
+## the settings file, and a guest made before the SDK was ready is copied there.
 func _guest_creds() -> Dictionary:
 	var n := str(Config.get_setting("guest", "username", ""))
 	var pw := str(Config.get_setting("guest", "password", ""))
+	if CrazySDK.active:
+		var saved = JSON.parse_string(CrazySDK.data_get(CRAZY_GUEST_KEY))
+		if saved is Dictionary and str(saved.get("name", "")) != "" and str(saved.get("pw", "")) != "":
+			return {"name": str(saved.name), "pw": str(saved.pw)}
+		if n != "" and pw != "":
+			CrazySDK.data_set(CRAZY_GUEST_KEY, JSON.stringify({"name": n, "pw": pw}))
 	return {"name": n, "pw": pw} if n != "" and pw != "" else {}
 
 
@@ -774,10 +832,14 @@ func _guest_creds() -> Dictionary:
 func _set_guest_creds(creds: Dictionary) -> void:
 	Config.set_setting("guest", "username", creds.get("name", ""))
 	Config.set_setting("guest", "password", creds.get("pw", ""))
+	CrazySDK.data_set(CRAZY_GUEST_KEY, JSON.stringify({"name": creds.name, "pw": creds.pw}) if creds.has("name") else "")
 	_update_guest_btn()
 
 
 func _update_guest_btn() -> void:
+	if not Config.account_login_allowed():
+		_guest_btn.text = "Play"
+		return
 	_guest_btn.text = "Play guest" if _guest_creds().is_empty() else "Continue guest"
 
 
@@ -847,9 +909,13 @@ func _end_upgrade() -> void:
 ## A guest account gets "Save account" instead of "Settings" and "Invite friends".
 func _update_account_btn() -> void:
 	var guest: bool = uc != null and uc.is_guest
-	_account_btn.visible = not guest
-	_invite_btn.visible = not guest  # Save account first (user server "inviteguest")
-	_save_btn.visible = guest
+	var accounts := Config.account_login_allowed()
+	_account_btn.visible = not guest and accounts
+	# Save account first (user server "inviteguest"). Not on CrazyGames: invite
+	# links there go through the SDK (game.inviteLink), not landofmana.com.
+	_invite_btn.visible = not guest and not CrazySDK.is_build()
+	_save_btn.visible = guest and accounts
+	_cg_btn.visible = not accounts and CrazySDK.user_account_available and _cg_user.is_empty()
 
 
 ## Opens the create-account window in place of the login box, carrying over
@@ -909,6 +975,7 @@ func _show_start() -> void:
 	else:
 		_show_sign_in()
 		return
+	_start_other.visible = Config.account_login_allowed()
 	_login_box.visible = false
 	_start_box.visible = true
 	_status.text = ""
@@ -1310,9 +1377,18 @@ func _on_players(players: Array) -> void:
 		_player_list.select(sel)
 		_status.text = "Choose a character."
 		_play_btn.grab_focus()
-	if uc.is_guest:
+	if uc.is_guest and Config.account_login_allowed():
 		_status.text += "\n" + _guest_msg("GUEST_NOTICE")
 	_update_create_btn()
+	if _cg_phase == "link":
+		_cg_phase = ""
+		_cg_link()
+	if not Config.account_login_allowed() and not _auto_played:
+		_auto_played = true
+		if not players.is_empty():
+			_play.call_deferred()
+		else:
+			_auto_create_character.call_deferred()
 
 
 func _world_index() -> int:
@@ -1362,6 +1438,124 @@ func _update_create_btn() -> void:
 	_create_btn.disabled = _create_pending or not _can_create(_new_name.text.strip_edges())
 
 
+# ------------------------------------------------- CrazyGames (guest-only mode)
+
+## Once the user server is ready: a player signed in to CrazyGames logs in to
+## their linked account (new players: their guest account on this device gets
+## linked, or a new account is made); everyone else plays the device's guest.
+func _auto_start() -> void:
+	if not CrazySDK.active:
+		_try_guest()
+		return
+	_set_login_enabled(false)
+	_status.text = "Starting..."
+	CrazySDK.get_user(func(user: Dictionary):
+		_cg_user = user
+		if user.is_empty() or not _ready_for_login:
+			_try_guest()
+			return
+		CrazySDK.get_user_token(func(token: String):
+			if token == "" or not _ready_for_login:
+				_try_guest()
+				return
+			_cg_phase = "login"
+			uc.send_login_crazygames(token, _guest_creds().is_empty())))
+
+
+## CrazyGames answers; true when handled here.
+func _on_cg_info(code: String) -> bool:
+	if code == "cgaccount":
+		return true   # (UserClient set Game.username) the player list follows
+	if _cg_phase == "login":
+		_cg_phase = ""
+		if code == "cgnotlinked":
+			# New to this game on CrazyGames, with a guest account on this
+			# device: play that and link it, so its characters are kept.
+			_cg_phase = "link"
+			_try_guest()
+			return true
+		if code == "cginvalid":
+			_try_guest()   # CrazyGames sign-in didn't work out: play as a guest
+			return true
+	match code:
+		"cglinked":
+			_cg_switch = false
+			_update_account_btn()
+			_status.text = "Your game is saved to your CrazyGames account."
+			return true
+		"cglinkfail":
+			if _cg_switch:
+				# That CrazyGames user already plays here: switch to their account.
+				_cg_switch = false
+				connect_user_server()
+			return true
+		"cginvalid", "cgnotlinked":
+			_cg_switch = false
+			return true
+	return false
+
+
+## Link the account logged in now to the signed-in CrazyGames user.
+func _cg_link() -> void:
+	CrazySDK.get_user_token(func(token: String):
+		if token != "" and uc:
+			uc.send_link_crazygames(token))
+
+
+## "Log in with CrazyGames" on the character list (guests).
+func _cg_log_in() -> void:
+	CrazySDK.show_auth_prompt(func(user: Dictionary):
+		if user.is_empty():
+			return
+		_cg_user = user
+		_cg_btn.visible = false
+		_cg_switch = true
+		_cg_link())
+
+
+## Signed in / out on the CrazyGames site while at the login screen: start over
+## with that account. (The prompt above reports the same user first: ignored.)
+func _on_cg_auth_changed(user: Dictionary) -> void:
+	if Config.account_login_allowed() or _cg_switch:
+		return
+	if str(user.get("username", "")) == str(_cg_user.get("username", "")):
+		return
+	_cg_user = user
+	connect_user_server()
+
+
+## A brand-new player's first character, so they're in the game straight away:
+## named after their CrazyGames username (letters and digits), else "Hero" and
+## four digits; a taken or refused name gets digits added (_retry_auto_create).
+func _auto_create_character() -> void:
+	var base := ""
+	for ch in str(_cg_user.get("username", "")):
+		if (ch >= "a" and ch <= "z") or (ch >= "A" and ch <= "Z") or (ch >= "0" and ch <= "9"):
+			base += ch
+	base = base.substr(0, 16)
+	if base.length() < 2:
+		base = "Hero%d" % randi_range(1000, 9999)
+	_auto_creating = true
+	_auto_name_tries = 1
+	_new_name.text = base
+	_update_create_btn()
+	_create()
+
+
+func _retry_auto_create() -> bool:
+	_auto_name_tries += 1
+	if _auto_name_tries > 4:
+		_auto_creating = false
+		return false
+	var base := _new_name.text.substr(0, 12)
+	if base.length() < 2 or _auto_name_tries > 2:
+		base = "Hero"
+	_new_name.text = "%s%d" % [base, randi_range(1000, 9999)]
+	_update_create_btn()
+	_create()
+	return true
+
+
 func _create() -> void:
 	var n := _new_name.text.strip_edges()
 	# Enter in the name field lands here too, whatever the button's state.
@@ -1383,6 +1577,14 @@ func _create() -> void:
 
 func _on_info(code: String) -> void:
 	_set_login_enabled(_ready_for_login)
+	if _on_cg_info(code):
+		return
+	if _auto_creating and code in ["playerexists", "invalidname"]:
+		_create_pending = false
+		if code == "playerexists":
+			_taken_names[_pending_name.to_lower()] = true
+		if _retry_auto_create():
+			return
 	if code == "logintoken":
 		# "Remember me": Continue logs in with this next time.
 		Config.set_setting("login", "token", uc.login_token)
@@ -1500,4 +1702,9 @@ func _on_error(text: String) -> void:
 	_invite_pending = false
 	_player_box.visible = false
 	_start_box.visible = false
-	_status.text = text + "\nCheck the server address and press Connect."
+	CrazySDK.loading_stop()
+	if CrazySDK.is_build():
+		_server_row.visible = true
+		_status.text = text + "\nPress Reconnect to try again."
+	else:
+		_status.text = text + "\nCheck the server address and press Connect."

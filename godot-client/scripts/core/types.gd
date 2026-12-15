@@ -37,6 +37,8 @@ const UserMessages := {
 	CU_SEND_INVITE = 12,     # invite window: [friend's e-mail] ("" = just a link)
 	CU_LOGIN_TOKEN = 13,     # Continue: [username, remember-me token]
 	CU_MAKE_LOGIN_TOKEN = 14, # "Remember me": [] -> "logintoken" [token]
+	CU_LOGIN_CRAZYGAMES = 15, # CrazyGames build: [CrazyGames user token, create 0/1]
+	CU_LINK_CRAZYGAMES = 16,  # logged in: [CrazyGames user token] -> "cglinked" / "cglinkfail"
 	UC_WORLD_READY = 101,
 	UC_WORLDS = 102,
 	UC_VERSION = 103,

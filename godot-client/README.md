@@ -170,6 +170,82 @@ to `*.json` because the maps and data tables are plain JSON read at runtime.
 For the Web export the page must reach the servers over `ws://` (or `wss://`
 when the page is served over https).
 
+The Web preset leaves the music out of the .pck (`assets/audio/music/*` in
+its exclude filter); on the web the game downloads each map's track from
+`music/<track>.ogg` next to index.html when that map first plays
+(`scripts/world/audio_manager.gd`). After exporting the Web preset, run
+`web-package-linux.sh` / `web-package-win.bat` (set `GODOT` to the Godot 4.7
+editor to export too). They copy the music to `build/web/music/`, write
+`build/web/index.pck.gz` and copy `web/htaccess` to `build/web/.htaccess`,
+which makes Apache serve the gzipped .pck to browsers that accept gzip (needs
+AllowOverride, mod_rewrite, mod_headers and mod_mime). Upload all of
+`build/web`, including `.htaccess`, `index.pck.gz` and `music/`.
+
+Exporting the Web or CrazyGames preset from the editor runs its package script
+by itself afterwards (`addons/web_package`, enabled in Project Settings ->
+Plugins; `-win.bat` on Windows, `-linux.sh` elsewhere) when the preset is
+exported to its default `build/web/index.html` / `build/crazygames/index.html`.
+The output appears in the editor's Output panel.
+
+## CrazyGames export
+
+The **CrazyGames** preset (`export_presets.cfg`) is the Web preset plus:
+
+* custom feature `crazygames` (checked with `CrazySDK.is_build()`),
+* Head Include: the CrazyGames HTML5 SDK v3 script, `user-select: none`, and
+  arrow / Space / Page keys kept from scrolling the CrazyGames page,
+* single-threaded (no SharedArrayBuffer / cross-origin isolation needed in their iframe),
+* left out of the .pck: the music, and art nothing uses (`img/common/tilesets/`,
+  `ts-1-2/3.png`, `og-image.jpg`, the Android icons) -- about 35 MB to download
+  (gzipped) instead of about 55 MB; CrazyGames' limit is 50 MB.
+
+Build the upload with `crazygames-package-linux.sh` / `crazygames-package-win.bat`
+(set `GODOT` to the Godot 4.7 editor to export too, or export the preset to
+`build/crazygames/index.html` first). They add `music/` next to index.html --
+the game downloads each map's track when that map first plays -- and make
+`build/crazygames.zip`.
+
+`scripts/core/crazy_sdk.gd` (autoload `CrazySDK`) wraps the SDK and does
+nothing outside a CrazyGames page. It reports loading (boot -> login screen
+ready) and gameplay start / stop (in the world; stopped when dead,
+disconnected, back at the character list or during an ad), applies the
+site's `muteAudio` (mutes the Master bus) and `disableChat` (chat log, chat
+input and speech bubbles hidden), gives `UiStyle.is_mobile()` the SDK's device
+type, and wraps ads, the user module and the Data module.
+
+`assets/config/config_build_crazygames.json` is merged over `config_build.json`
+in that build:
+
+* the live server (wss), with no server field on the login screen,
+* `"accountlogin": false` -> no own username / password login, account creation,
+  "Save account" or account settings (CrazyGames account rules). Instead:
+  * a player signed in to CrazyGames logs in to the account linked to their
+    CrazyGames user (userserver `user/crazygames.js`; set
+    `"crazygames_game_id"` in `userserver/config.json` -- without it the user
+    server refuses CrazyGames logins and everyone plays as a guest);
+  * someone new to the game there gets this device's guest account linked (so
+    its characters are kept), or a new account;
+  * everyone else plays a guest account (also kept in the SDK's Data module --
+    select "Progress Save" when submitting);
+  * guests have a small "Log in with CrazyGames" link on the character list
+    (never shown on its own), which links their guest account;
+  * the last character is entered by itself once per page load, and a new
+    player's first character is made by itself, named after their CrazyGames
+    username (else "Hero" and four digits);
+* `"ads": false` -> set to `true` after Full Launch: a midgame ad when Respawn
+  is pressed after dying, at most every 3 minutes (no ads on Basic Launch),
+* no Fullscreen setting (the site has its own), no gem shop (external PayPal
+  page -- CrazyGames purchases need their invite-only Xsolla programme), no
+  "Invite friends", no update link, Escape doesn't open Settings (it leaves
+  fullscreen there), and Settings -> "Log out" reads "Change character".
+
+Chat, whispers and guild chat are filtered for bad words on the game server
+(`shared/server/profanity.js`), and character and guild names with bad words
+are refused -- for every client, not just this build.
+
+Test locally with `?useLocalSdk=true` (and `&muteAudio=true` / `&disableChat=true`),
+or upload the build to the CrazyGames QA Tool as an HTML5 game.
+
 ## Tests
 
 With redis, the user server and the game server running locally:

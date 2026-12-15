@@ -20,6 +20,7 @@ import Messages from '../message.js';
 import Utils from '../utils.js';
 import { Types } from '../common.js';
 import { logChat } from '../chatlog.js';
+import { censor } from '../../shared/server/profanity.js';
 
 // CW_GUILD: [action, text|null, number|null] -- see the comment on CW_GUILD
 // in shared/js/gametypes.js. Same constructor(packetHandler) convention as
@@ -79,7 +80,7 @@ class GuildHandler {
         }
         const msg = Utils.cleanText(text).substr(0, 256);
         if (!msg) return;
-        this.guilds.chat(p, msg);
+        this.guilds.chat(p, censor(msg));
         logChat(p, 'guild', msg);
     }
 }

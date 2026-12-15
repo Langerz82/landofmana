@@ -775,6 +775,21 @@ func _reveal_map() -> void:
 	await get_tree().process_frame
 	if token == _reveal_token and map_status >= 2 and hud:
 		hud.set_blackout(false)
+		if player and not player.is_dead:
+			CrazySDK.gameplay_start()
+		_privacy_notice_once()
+
+
+## The first time this device enters the world: a short notice that playing
+## means agreeing to the Privacy Policy (CrazyGames user-consent requirement:
+## the servers keep chat and connection logs). Not a blocking pop-up.
+func _privacy_notice_once() -> void:
+	if hud == null or bool(Config.get_setting("privacy", "notice_shown", false)):
+		return
+	Config.set_setting("privacy", "notice_shown", true)
+	# On screen (also when CrazyGames hides chat) and in the chat log with the link.
+	hud.announce("By playing you agree to our Privacy Policy (Menu > Settings)", 8000)
+	hud.add_chat("", "By playing Land of Mana you agree to our Privacy Policy: Menu > Settings > Privacy Policy, or %s" % Config.get_privacy_url(), Color(0.7, 0.85, 1.0))
 
 
 func _init_player(died: bool) -> void:
@@ -1084,6 +1099,7 @@ func respawn_player() -> void:
 	_init_player(true)
 	started = true
 	client.send_player_revive()
+	CrazySDK.gameplay_start()
 	if hud:
 		hud.update_bars(player)
 
@@ -1641,6 +1657,7 @@ func _register_handlers() -> void:
 
 func _on_disconnected(message: String) -> void:
 	started = false
+	CrazySDK.gameplay_stop()
 	_show_error(message)
 	disconnected.emit(message)
 
@@ -2163,13 +2180,13 @@ func _on_chat(d: Array) -> void:
 			return
 	var e = entities.get(id)
 	if e != null:
-		if is_visible_entity(e):
+		if is_visible_entity(e) and not CrazySDK.disable_chat:
 			bubble(e, msg)
 		if hud:
 			hud.add_chat(e.ename, msg, Color(1, 1, 0))
 	elif hud:
 		hud.add_chat(str(d[1]), msg, Color(0.65, 1, 0.98))
-	if audio:
+	if audio and not CrazySDK.disable_chat:
 		audio.play_sound("chat")
 
 
@@ -2690,7 +2707,7 @@ func _on_guild(d: Array) -> void:
 	if d.size() >= 3 and Types.to_int(d[0]) == 3:
 		if hud:
 			hud.add_chat("[Guild] " + str(d[1]), str(d[2]), Color(0.47, 1, 0.55))
-		if audio:
+		if audio and not CrazySDK.disable_chat:
 			audio.play_sound("chat")
 		return
 	data.apply_guild(d)

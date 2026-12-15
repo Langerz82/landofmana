@@ -40,5 +40,6 @@
   "invite_reward_gems": 1000,
   "invite_expire_days": 14,
   "leaderboard_file": "",
-  "leaderboard_file_top": 100
+  "leaderboard_file_top": 100,
+  "crazygames_game_id": ""
 }
