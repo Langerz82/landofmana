@@ -18,6 +18,7 @@
 
 import Messages from '../message.js';
 import Utils from '../utils.js';
+import { isProfaneName } from '../../shared/server/profanity.js';
 
 // Guilds: named, persistent groups of players. Unlike parties (playergroup.js,
 // which only live while their members are online) a guild is kept across
@@ -52,6 +53,7 @@ export function cleanGuildName(name) {
     const n = name.trim().replace(/\s+/g, ' ');
     if (n.length < GUILD_NAME_MIN || n.length > GUILD_NAME_MAX) return null;
     if (!GUILD_NAME_RE.test(n)) return null;
+    if (isProfaneName(n.replace(/ /g, ''))) return null; // moderation (profanity.js)
     return n;
 }
 

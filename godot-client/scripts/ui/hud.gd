@@ -69,6 +69,7 @@ var _chat_times: Array = []   # ms tick each _chat_lines entry was added
 ## Admin mode: the chat log keeps every line (no MAX_CHAT_LINES cap, no
 ## CHAT_LINE_LIFETIME_MS expiry) and scrolls with the mouse wheel.
 var _keep_chat := false
+var _chat_wanted := true   # Settings -> Chat log (shown unless CrazyGames disables chat)
 var _root: Control
 var windows: Dictionary = {}     # name -> GameWindow
 var modals: Modals
@@ -128,6 +129,7 @@ var _landscape = null   # last screen orientation seen on mobile (null = not kno
 
 func _ready() -> void:
 	layer = 10
+	CrazySDK.settings_changed.connect(_on_crazy_settings)
 	_phone = UiStyle.is_mobile() and not UiStyle.is_tablet()
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -703,6 +705,7 @@ func hide_dialogue() -> void:
 
 func show_died() -> void:
 	_died_panel.visible = true
+	CrazySDK.gameplay_stop()
 
 
 func show_error(message: String) -> void:
@@ -715,6 +718,8 @@ func is_chat_open() -> bool:
 
 
 func open_chat(open: bool) -> void:
+	if CrazySDK.disable_chat:
+		open = false   # CrazyGames "disable chat" setting
 	_chat_input.visible = open
 	if open:
 		_chat_input.grab_focus()
@@ -1057,6 +1062,12 @@ func toggle_window(wname: String) -> void:
 ## [window, icon x, icon y, tooltip, hotkey] for a menu window name, or []
 ## (rankings only when the leaderboard is available).
 func _menu_entry(wname: String) -> Array:
+	# CrazyGames: no external (PayPal) gem shop -- purchases there must go through
+	# their in-game purchases programme -- and no chat button when chat is disabled.
+	if wname == "gemshop" and CrazySDK.is_build():
+		return []
+	if wname == "chat" and CrazySDK.disable_chat:
+		return []
 	if wname == "rankings":
 		return RANKINGS_ENTRY if LeaderboardWindow.available() else []
 	for m in MENU:
@@ -1354,8 +1365,17 @@ func _process(_d: float) -> void:
 # ------------------------------------------------------------- settings
 
 func set_chat_visible(v: bool) -> void:
+	_chat_wanted = v
 	if _chat_log:
-		_chat_log.visible = v
+		_chat_log.visible = v and not CrazySDK.disable_chat
+
+
+## CrazyGames settings changed (disable chat can be switched while playing).
+func _on_crazy_settings() -> void:
+	set_chat_visible(_chat_wanted)
+	if CrazySDK.disable_chat and is_chat_open():
+		_chat_input.text = ""
+		open_chat(false)
 
 
 func set_joystick_visible(v: bool) -> void:
@@ -1994,7 +2014,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode == KEY_ESCAPE:
 		if any_window_open():
 			close_all_windows()
-		else:
+		elif not CrazySDK.is_build():
+			# (Not on CrazyGames: there Escape leaves fullscreen -- Settings is
+			# in the menu.)
 			toggle_window("settings")
 		get_viewport().set_input_as_handled()
 		return

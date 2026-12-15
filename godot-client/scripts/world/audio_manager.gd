@@ -72,6 +72,12 @@ var _current_music := ""
 var _tween: Tween                   # death fade-out
 var _loop_tween: Tween              # loop crossfade
 var _fading_out := false
+## CrazyGames build: the music isn't in the .pck (it would push the first
+## download over their 50 MB limit). Each track is fetched from music/<track>.ogg
+## next to index.html the first time its map plays (crazygames-package scripts
+## put the files there) and kept here.
+var _remote_music: Dictionary = {}    # track -> AudioStream
+var _fetching: Dictionary = {}        # track -> HTTPRequest
 
 
 func _ready() -> void:
@@ -150,10 +156,44 @@ func play_map_music(index: int) -> void:
 	_stop_music()
 	var stream: AudioStream = GameData.get_resource(MUSIC_DIR + track + ".ogg")
 	if stream == null:
+		stream = _remote_music.get(track)
+	if stream == null:
+		_fetch_music(track)   # plays when it arrives, if still on that map
 		return
+	_start_track(stream)
+
+
+func _start_track(stream: AudioStream) -> void:
 	_music.stream = stream
 	_music.volume_db = music_db()
 	_music.play()
+
+
+## CrazyGames build only: download music/<track>.ogg (relative to the page).
+func _fetch_music(track: String) -> void:
+	if not OS.has_feature("web") or not CrazySDK.is_build() or _fetching.has(track):
+		return
+	var url = JavaScriptBridge.eval("new URL('music/%s.ogg', document.baseURI).href" % track, true)
+	if url == null or str(url) == "":
+		return
+	var http := HTTPRequest.new()
+	add_child(http)
+	_fetching[track] = http
+	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray):
+		_fetching.erase(track)
+		http.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+			push_warning("AudioManager: could not download music %s (result %d, HTTP %d)" % [track, result, code])
+			return
+		var stream := AudioStreamOggVorbis.load_from_buffer(body)
+		if stream == null:
+			return
+		_remote_music[track] = stream
+		if track == _current_music and music_on and not _fading_out and not _music.playing:
+			_start_track(stream))
+	if http.request(str(url)) != OK:
+		_fetching.erase(track)
+		http.queue_free()
 
 
 func fade_out_music() -> void:

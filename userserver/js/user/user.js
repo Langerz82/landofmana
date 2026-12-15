@@ -22,6 +22,7 @@
 //   accounthandler.js  create account/guest, invites, password, e-mail, delete
 //   loginhandler.js    password and token logins
 //   playerhandler.js   character list, create character, enter a gameserver
+//   crazygames.js      CrazyGames account login / linking
 // and are copied onto User.prototype at the bottom of this file, so they're
 // called as this.handleX() exactly as before.
 
@@ -31,6 +32,7 @@ import { MainConfig, users } from '../context.js';
 import AccountHandler from './accounthandler.js';
 import LoginHandler from './loginhandler.js';
 import PlayerHandler from './playerhandler.js';
+import CrazyGamesHandler from './crazygames.js';
 
 const isDebug = () => !!(MainConfig && MainConfig.debug);
 
@@ -132,6 +134,9 @@ class User {
                 case Types.UserMessages.CU_LOGIN_TOKEN:
                     self.handleLoginToken(message);
                     return;
+                case Types.UserMessages.CU_LOGIN_CRAZYGAMES:
+                    self.handleLoginCrazyGames(message);
+                    return;
             }
 
             if (!self.loadedUser) {
@@ -163,6 +168,9 @@ class User {
                     return;
                 case Types.UserMessages.CU_MAKE_LOGIN_TOKEN:
                     self.handleMakeLoginToken();
+                    return;
+                case Types.UserMessages.CU_LINK_CRAZYGAMES:
+                    self.handleLinkCrazyGames(message);
                     return;
             }
 
@@ -223,7 +231,7 @@ class User {
     }
 }
 
-for (const Part of [AccountHandler, LoginHandler, PlayerHandler]) {
+for (const Part of [AccountHandler, LoginHandler, PlayerHandler, CrazyGamesHandler]) {
     for (const name of Object.getOwnPropertyNames(Part.prototype)) {
         if (name === 'constructor') continue;
         Object.defineProperty(

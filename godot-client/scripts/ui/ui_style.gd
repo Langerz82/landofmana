@@ -180,7 +180,19 @@ static func shortcut_style() -> String:
 
 
 static func is_mobile() -> bool:
+	# CrazyGames: the SDK's systemInfo decides (their requirements: don't guess
+	# mobile controls from the browser / touch support).
+	var dt := _crazy_device_type()
+	if dt != "":
+		return dt == "mobile" or dt == "tablet"
 	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+
+## CrazySDK.device_type ("desktop", "tablet", "mobile"), "" when unknown.
+static func _crazy_device_type() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sdk = tree.root.get_node_or_null("CrazySDK") if tree else null
+	return str(sdk.device_type) if sdk else ""
 
 
 ## Tablet: a mobile device whose shortest screen side is at least
@@ -188,6 +200,9 @@ static func is_mobile() -> bool:
 ## CSS px is used; an iPad's Safari reports itself as a Mac, so a "Mac" with
 ## a multi-touch screen counts too.
 static func is_tablet() -> bool:
+	var dt := _crazy_device_type()
+	if dt != "":
+		return dt == "tablet"
 	if OS.has_feature("web"):
 		if not (is_mobile() or OS.has_feature("web_macos")):
 			return false

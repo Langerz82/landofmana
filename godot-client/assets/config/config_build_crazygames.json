@@ -1,0 +1,8 @@
+{
+    "host": "www.landofmana.com",
+    "port": 1340,
+    "protocol": "https",
+    "debug": 0,
+    "accountlogin": false,
+    "ads": false
+}

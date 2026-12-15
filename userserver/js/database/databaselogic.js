@@ -202,6 +202,13 @@ class DatabaseLogic {
                     user.hasLoggedIn = true;
                     users.set(user.name, user);
 
+                    // Made by a CrazyGames login (user/crazygames.js): link it.
+                    if (user.crazyGamesId) {
+                        this.linkCrazyGames(user.crazyGamesId, user.name, (ok) => {
+                            if (!ok) console.warn('createUser: could not link ' + user.name + ' to its CrazyGames user');
+                        });
+                    }
+
                     this.sendPlayers(user);
 
                     // Created with an invite code: reward the inviter. Guest
@@ -292,6 +299,7 @@ class DatabaseLogic {
                         return;
                     }
                     this.unreserveUsername(oldName);
+                    this.relinkCrazyGames(newName);
                     this.setUserFields(
                         newName,
                         {
@@ -370,6 +378,7 @@ class DatabaseLogic {
                     for (let i = 0; i < playerNames.length; ++i) {
                         this.deletePlayerRecord(playerNames[i]);
                     }
+                    this.unlinkCrazyGames(user.name);
                     this.deleteUserRecord(user.name);
                     this.unreserveUsername(user.name);
                     // Free the deleted characters' guild places (and any
@@ -1767,6 +1776,54 @@ class DatabaseLogic {
 
     writeCharacterBank(playerName, items, callback) {
         this.db.setFields('player', playerName, { bank: itemsCodec.write(items) }, callback);
+    }
+
+    // --- CrazyGames accounts (user/crazygames.js): "crazyGamesUser" (CrazyGames
+    // userId -> username) and the account's "crazygames" field (that userId).
+
+    // callback(username or null, err)
+    getCrazyGamesAccount(cgUserId, callback) {
+        this.db.getValue('crazyGamesUser', cgUserId, (err, name) => {
+            callback(err ? null : name || null, err);
+        });
+    }
+
+    // Links only when neither the CrazyGames user nor the account is linked
+    // yet. callback(ok)
+    linkCrazyGames(cgUserId, username, callback) {
+        this.db.getField('user', username, 'crazygames', (err, existing) => {
+            if (err || existing) {
+                callback(false);
+                return;
+            }
+            this.db.setValue('crazyGamesUser', cgUserId, username, { onlyIfNew: true }, (err2, stored) => {
+                if (err2 || !stored) {
+                    callback(false);
+                    return;
+                }
+                this.db.setFields('user', username, { crazygames: cgUserId }, (err3) => {
+                    if (err3) this.db.remove('crazyGamesUser', cgUserId, () => {});
+                    callback(!err3);
+                });
+            });
+        });
+    }
+
+    // After the account was renamed (SAVE ACCOUNT): point its CrazyGames link
+    // at the new name.
+    relinkCrazyGames(username) {
+        this.db.getField('user', username, 'crazygames', (err, cgUserId) => {
+            if (!err && cgUserId) this.db.setValue('crazyGamesUser', cgUserId, username, {}, () => {});
+        });
+    }
+
+    // Before the account is deleted: free its CrazyGames user (who gets a new
+    // account on their next CrazyGames login). Read before the delete, which
+    // the single Redis connection runs after this read.
+    unlinkCrazyGames(username) {
+        this.db.getField('user', username, 'crazygames', (err, cgUserId) => {
+            if (!err && cgUserId) this.db.remove('crazyGamesUser', cgUserId, () => {});
+        });
     }
 
     // --- remember-me tokens: "loginToken" (token hash -> username, expires)

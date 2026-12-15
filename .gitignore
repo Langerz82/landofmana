@@ -31,3 +31,5 @@ userserver/config_local.json
 
 # Server runtime logs (console.log, chat.log, reject.log, ...)
 *.log
+
+Claude outputs/

@@ -55,8 +55,10 @@ func build() -> void:
 	_toggle("Chat log", "ui", "chat", true, func(v): hud.set_chat_visible(v))
 	_toggle("Joystick", "ui", "joystick", UiStyle.is_mobile(), func(v): hud.set_joystick_visible(v))
 	_toggle("Touch buttons", "ui", "touchbuttons", UiStyle.is_mobile(), func(v): hud.set_touch_buttons_visible(v))
-	_toggle("Fullscreen", "ui", "fullscreen", false, func(v):
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v else DisplayServer.WINDOW_MODE_WINDOWED))
+	# CrazyGames has its own fullscreen button; in-game ones are not allowed there.
+	if not CrazySDK.is_build():
+		_toggle("Fullscreen", "ui", "fullscreen", false, func(v):
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v else DisplayServer.WINDOW_MODE_WINDOWED))
 	# Zoom: a number field in steps of 0.1; lower = closer, higher = further.
 	var zoom := SpinBox.new()
 	zoom.min_value = World.ZOOM_MIN
@@ -73,7 +75,9 @@ func build() -> void:
 	content.add_child(UiStyle.button("UI Settings", open_ui_settings))
 	content.add_child(UiStyle.button("Sound Settings", open_sound_settings))
 	content.add_child(HSeparator.new())
-	content.add_child(UiStyle.button("Log out", func(): hud.back_to_login.emit()))
+	# Guest-only (CrazyGames): back to the character list, there's no other account to log in to.
+	var leave := "Log out" if Config.account_login_allowed() else "Change character"
+	content.add_child(UiStyle.button(leave, func(): hud.back_to_login.emit()))
 
 
 ## The zoom can also change by pinching the map: show the current one.

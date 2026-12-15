@@ -51,6 +51,8 @@ const userEmailLenMax = 254;
 // for a code typed with spaces or dashes; its real shape is checked there.
 const inviteCodeLenMax = 20;
 const maxWorldCount = 10;
+// A CrazyGames user token (JWT); real ones are about 1 KB.
+const crazyGamesTokenLenMax = 8192;
 const maxPlayersPerUser = 20;
 
 class FormatChecker {
@@ -101,6 +103,15 @@ class FormatChecker {
             stringField(64, 64)
         ]);
         this.formats[Types.UserMessages.CU_MAKE_LOGIN_TOKEN] = tupleField([]);
+        // [CrazyGames JWT, create 0/1] / [CrazyGames JWT] -- verified in
+        // user/crazygames.js; only the length is checked here.
+        this.formats[Types.UserMessages.CU_LOGIN_CRAZYGAMES] = tupleField([
+            stringField(20, crazyGamesTokenLenMax),
+            numberField(0, 1)
+        ]);
+        this.formats[Types.UserMessages.CU_LINK_CRAZYGAMES] = tupleField([
+            stringField(20, crazyGamesTokenLenMax)
+        ]);
         // [friend's e-mail] ('' = just make an invite link). Only accepted once
         // logged in (user/accounthandler.js handleSendInvite), which checks the e-mail's format.
         this.formats[Types.UserMessages.CU_SEND_INVITE] = tupleField([

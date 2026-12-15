@@ -59,6 +59,8 @@ var invite_reward_gems := 1000
 var invite_result := {}
 ## The remember-me token from the last "logintoken" answer.
 var login_token := ""
+## The account a CrazyGames login opened ("cgaccount" [username]).
+var cg_account := ""
 var worlds: Array = []
 ## The last login's typed name and password, kept only to answer 'legacyname'
 ## (an account renamed by the server's name cleanup -- see _on_error).
@@ -151,6 +153,20 @@ func send_upgrade_guest(username: String, password: String, new_email := "", inv
 func send_login_token(username: String, token: String) -> void:
 	Game.username = username.to_lower()
 	send([Types.UserMessages.CU_LOGIN_TOKEN, Game.username, token])
+
+
+## CrazyGames build: log in to the account linked to the CrazyGames user whose
+## token this is. create: make (and link) a new account when there's none,
+## else the answer is "cgnotlinked". Answered "cgaccount" [username] and then
+## like a login, or "cginvalid" (userserver/js/user/crazygames.js).
+func send_login_crazygames(token: String, create: bool) -> void:
+	send([Types.UserMessages.CU_LOGIN_CRAZYGAMES, token, 1 if create else 0])
+
+
+## Once logged in: link this account to the CrazyGames user whose token this is.
+## Answered "cglinked", "cglinkfail" (either is linked already) or "cginvalid".
+func send_link_crazygames(token: String) -> void:
+	send([Types.UserMessages.CU_LINK_CRAZYGAMES, token])
 
 
 ## Once logged in with "Remember me" ticked: asks for a remember-me token.
@@ -335,6 +351,9 @@ func _on_error(data: Array) -> void:
 			"left": Types.to_int(data[3]), "mailed": Types.to_int(data[4]) == 1}
 	if code == "logintoken":
 		login_token = str(data[1]) if data.size() > 1 else ""
+	if code == "cgaccount":
+		cg_account = str(data[1]) if data.size() > 1 else ""
+		Game.username = cg_account
 	if code == "invitelimit":
 		invite_result = {"minutes": Types.to_int(data[1]) if data.size() > 1 else 60}
 	# The account was renamed by the server's name cleanup and its password was
@@ -353,7 +372,8 @@ func _on_error(data: Array) -> void:
 		"invalidemail", "passwordfail", "passwordreset", "resetwait", "mailunavailable", \
 		"emailupdated", "emailfail", \
 		"invitesent", "invitelimit", "inviteguest", "inviteself", "invitefail", \
-		"invalidtoken", "logintoken", "servererror":
+		"invalidtoken", "logintoken", "servererror", \
+		"cgaccount", "cgnotlinked", "cginvalid", "cglinked", "cglinkfail":
 			info.emit(code)
 		_:
 			error.emit(GameData.tr_lang(code))

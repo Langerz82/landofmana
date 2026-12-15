@@ -24,6 +24,7 @@ import Utils from '../utils.js';
 import { G_TILESIZE, G_DEBUG } from '../constants.js';
 import { logChat } from '../chatlog.js';
 import AdminCommands from './admincommands.js';
+import { censor } from '../../shared/server/profanity.js';
 
 // Split out of packethandler.js -- the remaining world-interaction packets
 // that don't fit combat/movement/skills/items: chat, quest accept/reject,
@@ -94,7 +95,10 @@ class WorldActionHandler {
                 case '/whisper':
                     this.handleWhisper(msg);
                     break;
-                default:
+                default: {
+                    // Bad words masked for everyone else (chat.log keeps the
+                    // original, for moderation) -- shared/server/profanity.js.
+                    const shown = censor(msg);
                     // FIX: Messages.Chat's constructor is (player, group,
                     // message) and serialize() sends [WC_CHAT, playerId, group,
                     // message] -- but this call only passed 2 args, so `msg`
@@ -103,12 +107,13 @@ class WorldActionHandler {
                     // was malformed. This is a single world-wide channel here,
                     // so pass "world" as the group and the real text as message.
                     this.world.sendWorld(
-                        new Messages.Chat(this.player, 'world', msg)
+                        new Messages.Chat(this.player, 'world', shown)
                     );
                     // Separate chat.log (date/time, username, player, IP) --
                     // see chatlog.js.
                     logChat(this.player, 'world', msg);
                     break;
+                }
             }
         }
     }
@@ -135,7 +140,8 @@ class WorldActionHandler {
         // message body (everything after it).
         const spaceIdx = rest.indexOf(' ');
         const targetName = spaceIdx === -1 ? rest : rest.substring(0, spaceIdx);
-        const body = spaceIdx === -1 ? '' : rest.substring(spaceIdx + 1).trim();
+        const rawBody = spaceIdx === -1 ? '' : rest.substring(spaceIdx + 1).trim();
+        const body = censor(rawBody);
 
         if (!targetName || !body) {
             this.ph.send([Types.Messages.WC_NOTIFY, 'CHAT', 'WHISPER_USAGE']);
@@ -178,7 +184,7 @@ class WorldActionHandler {
                 '(whisper to ' + target.name + ') ' + body
             )
         );
-        logChat(this.player, 'whisper to=' + target.name, body);
+        logChat(this.player, 'whisper to=' + target.name, rawBody);
     }
 
     handleQuest(msg) {

@@ -27,7 +27,7 @@
 //                                                     worldLooks, bans
 //   values        one stored text, may expire         worldAuctions,
 //                                                     worldGuilds, loginToken,
-//                                                     playerNameLock
+//                                                     playerNameLock, crazyGamesUser
 //   sets          unordered unique members            usernames, playerNames,
 //                                                     userLoginTokens,
 //                                                     renameEmailQueue,
@@ -112,7 +112,8 @@ const KEYS = {
     usernames: () => 'usr',
     playerNames: () => 'player',
     renameEmailQueue: () => RENAME_EMAIL_QUEUE,
-    inviteLog: (id) => 'invlog:' + id
+    inviteLog: (id) => 'invlog:' + id,
+    crazyGamesUser: (id) => 'cg:' + id
 };
 
 const keyOf = (collection, id) => {
