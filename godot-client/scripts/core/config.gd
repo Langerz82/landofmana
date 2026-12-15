@@ -134,6 +134,16 @@ func account_login_allowed() -> bool:
 	return bool(build.get("accountlogin", false))
 
 
+## Privacy Policy page (config_build.json "privacyurl"): Settings -> Privacy Policy,
+## and the notice new players get the first time they enter the world.
+func get_privacy_url() -> String:
+	return str(build.get("privacyurl", "https://www.landofmana.com/play/privacy.html"))
+
+
+func open_privacy_policy() -> void:
+	OS.shell_open(get_privacy_url())
+
+
 func is_debug() -> bool:
 	return int(build.get("debug", 0)) != 0
 

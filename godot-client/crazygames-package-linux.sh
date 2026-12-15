@@ -29,10 +29,15 @@ cp assets/audio/music/map*.ogg "$OUT/music/"
 # so the first download stays under CrazyGames' 50 MB limit.
 gzip -9 -k -f "$OUT/index.pck"
 cp crazygames/htaccess "$OUT/.htaccess"
-rm -f build/crazygames.zip
-(cd "$OUT" && zip -qr ../crazygames.zip .)
+# Upload for CrazyGames hosting (HTML5): without the web-server-only files.
+rm -f build/crazygames.zip build/crazygames-upload.zip
+(cd "$OUT" && zip -qr ../crazygames-upload.zip . -x .htaccess -x index.pck.gz -x '*.import')
+# The same files as a folder, for the developer portal's "Select folder".
+rm -rf build/crazygames-upload
+mkdir -p build/crazygames-upload
+(cd build/crazygames-upload && unzip -q ../crazygames-upload.zip)
 echo "Upload every file in $OUT -- including .htaccess and index.pck.gz -- to the game's folder on the web server"
-echo "(or build/crazygames.zip to CrazyGames as an HTML5 game)."
+echo "To let CrazyGames host it (recommended), upload build/crazygames-upload (Select folder) or build/crazygames-upload.zip as a Godot game."
 for f in index.pck index.pck.gz index.wasm; do
     [ -f "$OUT/$f" ] && echo "  $f: $(( $(stat -c%s "$OUT/$f") / 1048576 )) MB, gzipped $(( $(gzip -6 -c "$OUT/$f" | wc -c) / 1048576 )) MB"
 done

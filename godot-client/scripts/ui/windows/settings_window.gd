@@ -74,6 +74,7 @@ func build() -> void:
 	_zoom = zoom
 	content.add_child(UiStyle.button("UI Settings", open_ui_settings))
 	content.add_child(UiStyle.button("Sound Settings", open_sound_settings))
+	content.add_child(UiStyle.button("Privacy Policy", func(): Config.open_privacy_policy()))
 	content.add_child(HSeparator.new())
 	# Guest-only (CrazyGames): back to the character list, there's no other account to log in to.
 	var leave := "Log out" if Config.account_login_allowed() else "Change character"

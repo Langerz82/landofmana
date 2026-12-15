@@ -777,6 +777,19 @@ func _reveal_map() -> void:
 		hud.set_blackout(false)
 		if player and not player.is_dead:
 			CrazySDK.gameplay_start()
+		_privacy_notice_once()
+
+
+## The first time this device enters the world: a short notice that playing
+## means agreeing to the Privacy Policy (CrazyGames user-consent requirement:
+## the servers keep chat and connection logs). Not a blocking pop-up.
+func _privacy_notice_once() -> void:
+	if hud == null or bool(Config.get_setting("privacy", "notice_shown", false)):
+		return
+	Config.set_setting("privacy", "notice_shown", true)
+	# On screen (also when CrazyGames hides chat) and in the chat log with the link.
+	hud.announce("By playing you agree to our Privacy Policy (Menu > Settings)", 8000)
+	hud.add_chat("", "By playing Land of Mana you agree to our Privacy Policy: Menu > Settings > Privacy Policy, or %s" % Config.get_privacy_url(), Color(0.7, 0.85, 1.0))
 
 
 func _init_player(died: bool) -> void:
