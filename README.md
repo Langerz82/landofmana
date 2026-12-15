@@ -32,8 +32,8 @@ Land Of Mana is a free browser MMORPG inspired by Secret of Mana and classic Zel
 ![Land of Mana Godot client in play](screenshots/godot-client.png)
 
 ## PLAY FREE IN YOUR BROWSER NO DOWNLOAD REQUIRED:
+* Godot Web client: https://landofmana.com/play-godot/index.html
 * Web client: https://www.landofmana.com/play/index.html
-* Godot client: https://landofmana.com/play-godot/index.html
 
 ## ANDROID RELEASE ON MOBILES, TABLETS AND SMART TV/BOXES (WITH A GAME CONTROLLER):
 Godot client:
