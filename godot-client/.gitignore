@@ -1,5 +1,7 @@
 .godot/
 build/
+crazygames/
+
 *.tmp
 
 # Android release signing key - keep a private backup, never commit

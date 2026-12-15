@@ -1,7 +1,7 @@
 # Builds the release zips for RetroRPG Online 2 into tools\zips\output.
 #   client.zip  <- client\                  (zip contains client\...)
 #   shared.zip  <- shared\                  (zip contains shared\...)
-#   web.zip     <- godot-client\build\web\  (zip contains web\...)
+#   web.zip     <- godot-client\build\web\  (zip contains web\...; excludes index.pck -- .htaccess serves index.pck.gz)
 #   crazygames.zip <- godot-client\build\crazygames\  (zip contains crazygames\...)
 #   game.zip    <- contents of gameserver\  (excludes node_modules, chat.log, console.log, package-lock.json, config.json)
 #   user.zip    <- contents of userserver\  (excludes node_modules, config.json, console.log, package-lock.json, reject.log)
@@ -67,8 +67,10 @@ try {
 
     New-Zip -Source 'client' -Destination "$OutDir\client.zip" -Prefix 'client'
     New-Zip -Source 'shared' -Destination "$OutDir\shared.zip" -Prefix 'shared'
-    New-Zip -Source 'godot-client\build\web' -Destination "$OutDir\web.zip" -Prefix 'web'
-    New-Zip -Source 'godot-client\build\crazygames' -Destination "$OutDir\crazygames.zip" -Prefix 'crazygames'
+    New-Zip -Source 'godot-client\build\web' -Destination "$OutDir\web.zip" -Prefix 'web' `
+        -Exclude 'index.pck'   # served as index.pck.gz via .htaccess rewrite
+    New-Zip -Source 'godot-client\build\crazygames-upload' -Destination "$OutDir\crazygames.zip" -Prefix 'crazygames' `
+        -Exclude 'index.pck'   # served as index.pck.gz via .htaccess rewrite
 
     New-Zip -Source 'gameserver' -Destination "$OutDir\gameserver.zip" `
         -Exclude 'node_modules', 'chat.log', 'console.log', 'package-lock.json', 'config.json'
