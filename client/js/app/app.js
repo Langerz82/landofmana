@@ -61,7 +61,7 @@ export default class App {
         // - Continue window (#start_window): a device that remembers a login (savedLogin,
         //   {name, token} - CONTINUE logs in with the remember-me token) or has a guest
         //   account (CONTINUE plays it). Its link opens the login window.
-        // - Login window (#user_window) otherwise: log in, PLAY GUEST, and links to the
+        // - Welcome window (#user_window) otherwise: PLAY NOW (guest), LOGIN, REGISTER, and links to the
         //   create-account and forgot-password windows.
         this.jqStartWindow = $('#start_window');
         this.jqStartText = $('#start_text');
@@ -77,6 +77,11 @@ export default class App {
         // is this device's guest account ({name, pw}, from localforage below) or null;
         // isGuest is whether the logged-in account is a guest one (UC_USER_INFO).
         this.jqUserGuest = $('#user_guest');
+        // Welcome window: LOGIN shows the login form, BACK the three buttons again
+        // (appui.js setLoginMode).
+        this.jqUserLoginOpen = $('#user_login_open');
+        this.jqUserLoginBack = $('#user_login_back');
+        this.jqUserHeading = $('#userHeading');
         this.guestCreds = null;
         this.guestPending = false;
         this.guestCreating = false;
@@ -969,6 +974,12 @@ export default class App {
         this.jqUserGuest.click(function () {
             if (self.jqUserGuest.hasClass('loading')) return;
             self.tryGuestPlay();
+        });
+        this.jqUserLoginOpen.click(function () {
+            self.setLoginMode(true);
+        });
+        this.jqUserLoginBack.click(function () {
+            self.setLoginMode(false);
         });
         this.jqRegisterSubmit.click(function () {
             if (!self.userReady) return;

@@ -383,7 +383,13 @@ export function installMainInput() {
     jqUserWindow.keydown(function (e) {
         if (e.which === 13 && app.userReady) {
             jqInput.blur(); // exit keyboard on mobile
-            app.tryUserAction(1);
+            // The welcome window's buttons: Enter means PLAY NOW (guest play); its
+            // login form (after LOGIN): log in.
+            if (jqUserWindow.hasClass('login-mode')) {
+                app.tryUserAction(1);
+            } else if (!app.jqUserGuest.hasClass('loading')) {
+                app.tryGuestPlay();
+            }
             return false;
         }
     });

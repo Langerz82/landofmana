@@ -577,6 +577,16 @@ export function installAppValidation(proto) {
     };
 
     proto.addValidationError = function (field, errorText) {
+        // An error for a login field (wrong password, log in again...) while the
+        // welcome window shows its buttons: show the login form first.
+        if (
+            field &&
+            this.jqUserWindow.is(':visible') &&
+            !this.jqUserWindow.hasClass('login-mode') &&
+            (field.is(this.jqUsernameInput) || field.is(this.jqUserPasswordInput))
+        ) {
+            this.setLoginMode(true);
+        }
         // this.jqValidationSummary cached once in App's constructor (app.js).
         this.jqValidationSummary.html('');
         $('<span/>', {

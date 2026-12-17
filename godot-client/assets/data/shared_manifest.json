@@ -1,11 +1,11 @@
 {
- "hash": "1d1132cbc27f26afb1dc7916dae5e3772526dd8d",
+ "hash": "4eea192a6f1c7d81ec4b26dd865d8b09f382dc2e",
  "files": {
   "data/appearance.json": "a9237ad1d4cbfa682cc74ba3da64149ed383bc46",
   "data/craft.json": "ec0566c1983ad8a993343ea0d51fb906a7b635e2",
   "data/itemloot.json": "ec4e9d6a3e339296a1bfaf5cbcf840428d03e6a3",
   "data/items2.json": "c1a66783f638b40f43b3ee28ddcb995750565637",
-  "data/lang.json": "d95f793321c006ca3538bea8f262961f47ff9f26",
+  "data/lang.json": "cf6fe456308746c01b8f4d0cd603b71971fca0ff",
   "data/missing_sprites.json": "045d1663d9be1b997ee339d32fcbfa4b7093dd65",
   "data/mobs.json": "4d34a9eb1aa7057bd989655ec0cfd51c93ddb996",
   "data/mobs_speech.json": "822a482bb921d9013c18f2b3681cfa237708a968",

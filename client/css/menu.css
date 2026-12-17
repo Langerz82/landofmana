@@ -148,50 +148,89 @@
     top: 235px;
 }
 
-/* Login window (#user_window), shown first on a new device: log in, then "Create
-   account" / "Forgot password?" links, and PLAY GUEST at the bottom. Taller than
-   the other account windows (its size is set after the shared rule above). */
+/* Welcome window (#user_window), shown first on a new device. Two modes:
+   - choices (default): PLAY NOW (guest play), LOGIN and REGISTER buttons;
+   - "login-mode" (LOGIN pressed, appui.js setLoginMode): the login form, LOG IN,
+     "Forgot password?" and BACK.
+   Each mode hides the other's parts. Its size is set after the shared rule above. */
 #user_window {
     display: none;
-    height: 440px;
-    margin-top: -220px;
+    height: 330px;
+    margin-top: -165px;
+}
+#user_window.login-mode {
+    height: 380px;
+    margin-top: -190px;
 }
 #user_window .validation-summary {
+    top: 245px;
+}
+#user_window.login-mode .validation-summary {
     top: 240px;
 }
-#user_or {
-    position: absolute;
-    top: 300px;
-    left: 0;
-    right: 0;
-    text-align: center;
-    font-family: "GraphicPixel";
-    font-size: 16px;
-    opacity: 0.75;
+#user_window.login-mode #user_guest,
+#user_window.login-mode #user_guest_hint,
+#user_window.login-mode #user_login_open,
+#user_window.login-mode #user_register,
+#user_window:not(.login-mode) #lbl_user_name,
+#user_window:not(.login-mode) #lbl_user_password,
+#user_window:not(.login-mode) #lbl_user_remember,
+#user_window:not(.login-mode) form,
+#user_window:not(.login-mode) #user_load,
+#user_window:not(.login-mode) #user_forgot,
+#user_window:not(.login-mode) #user_login_back {
+    display: none;
 }
 #user_guest {
     position: absolute;
-    bottom: 0;
+    top: 10px;
     left: 50%;
-    width: 240px;
-    margin-left: -120px;
-    height: 50px;
-    line-height: 40px;
+    width: 280px;
+    margin-left: -140px;
+    height: 60px;
+    line-height: 54px;
+    font-size: 26px;
+    background-color: #3cb043;
     cursor: pointer;
 }
 #user_guest.loading {
     opacity: 0.5;
     cursor: default;
 }
-#user_register {
+#user_guest_hint {
     position: absolute;
-    top: 205px;
-    left: 10px;
-    width: 160px;
+    top: 78px;
+    left: 0;
+    right: 0;
     text-align: center;
     font-family: "GraphicPixel";
     font-size: 16px;
-    text-decoration: underline;
+    opacity: 0.85;
+}
+#user_login_open,
+#user_register {
+    position: absolute;
+    left: 50%;
+    width: 240px;
+    margin-left: -120px;
+    height: 48px;
+    line-height: 42px;
+    cursor: pointer;
+}
+#user_login_open {
+    top: 120px;
+}
+#user_register {
+    top: 180px;
+}
+#user_login_back {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 140px;
+    margin-left: -70px;
+    height: 44px;
+    line-height: 38px;
     cursor: pointer;
 }
 
@@ -639,8 +678,8 @@
 #user_forgot {
     position: absolute;
     top: 205px;
-    right: 10px;
-    width: 160px;
+    left: 0;
+    right: 0;
     text-align: center;
     font-family: "GraphicPixel";
     font-size: 16px;

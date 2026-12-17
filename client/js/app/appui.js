@@ -645,7 +645,7 @@ export function installAppUI(proto) {
      * The login window (#user_window): shown first on a new device, from the continue
      * window's link, and by BACK on the create-account and forgot-password windows.
      */
-    proto.showLoginWindow = function () {
+    proto.showLoginWindow = function (loginForm) {
         this.clearValidationErrors();
         this.continueMode = null;
         this.jqStartWindow.hide();
@@ -653,6 +653,23 @@ export function installAppUI(proto) {
         this.jqForgotWindow.hide();
         this.jqUserWindow.show();
         this.jqAboutButton.show();
+        this.setLoginMode(!!loginForm);
+    };
+
+    /**
+     * The welcome window's two modes: the three buttons (PLAY NOW, LOGIN, REGISTER), or
+     * (on = true, after LOGIN) the login form with BACK. menu.css #user_window.login-mode.
+     */
+    proto.setLoginMode = function (on) {
+        this.clearValidationErrors();
+        this.jqUserWindow.toggleClass('login-mode', on);
+        this.jqUserHeading.text(on ? 'LOGIN' : 'WELCOME');
+        if (!on) {
+            // The window itself, not a field, so phones don't pop the keyboard up
+            // (Enter on it plays as a guest, maininput.js).
+            this.jqUserWindow.focus();
+            return;
+        }
         (this.jqUsernameInput.val() ? this.jqUserPasswordInput : this.jqUsernameInput).focus();
     };
 
@@ -881,8 +898,8 @@ export function installAppUI(proto) {
         if (this.jqRegisterName.val()) this.jqUsernameInput.val(this.jqRegisterName.val());
         this.jqRegisterPassword.val('');
         this.jqRegisterPassword2.val('');
-        // Opened from the login window's "Create account" - back there.
-        this.showLoginWindow();
+        // Opened from the welcome window's REGISTER - back to its buttons.
+        this.showLoginWindow(false);
     };
 
     proto.resizeUi = function () {
@@ -900,6 +917,7 @@ export function installAppUI(proto) {
         app.userReady = true;
         app.jqUserCreate.removeClass('loading');
         app.jqUserLoad.removeClass('loading');
+        if (!app.guestPending) app.jqUserGuest.removeClass('loading');
         app.jqLoginInfo.text('Connected.');
         app.jqStartInfo.text('');
         app.jqStartContinue.removeClass('loading');

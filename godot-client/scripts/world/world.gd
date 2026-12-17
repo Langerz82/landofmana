@@ -2192,11 +2192,20 @@ func _on_chat(d: Array) -> void:
 
 ## One tutorial tip (a lang.json key) as a yellow "[TUTORIAL]: ..." chat line. Phones and tablets get
 ## the "<key>_TOUCH" version when there is one (Quest.lang_variant).
+## TUTORIAL_WELCOME also pops up in the alarm box, like an achievement, so a new
+## player can't miss it (the chat line stays, to read again later).
+const TUTORIAL_ALARM_MS := 7000
 func _show_tutorial_tip(key: String) -> void:
 	if hud and is_instance_valid(hud):
 		if Quest.is_touch_ui() and GameData.lang.has(key + "_TOUCH"):
 			key += "_TOUCH"
-		hud.add_game_notification("[" + GameData.tr_lang("TUTORIAL") + "]", GameData.tr_lang(key))
+		var text := GameData.tr_lang(key)
+		hud.add_game_notification("[" + GameData.tr_lang("TUTORIAL") + "]", text)
+		if key.begins_with("TUTORIAL_WELCOME"):
+			var title := GameData.tr_lang("TUTORIAL_WELCOME_TITLE")
+			if title == "TUTORIAL_WELCOME_TITLE":
+				title = "Welcome!"   # cached shared data older than this key
+			hud.alarm(title + "\n" + text, TUTORIAL_ALARM_MS, "quest")
 
 
 func _on_notify(pkt: Array) -> void:

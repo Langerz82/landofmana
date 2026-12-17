@@ -798,7 +798,7 @@ const GUEST_MSG_FALLBACK := {
 	"GUEST_UPGRADE_INFO": "Choose a username and password to keep your characters.",
 	"GUEST_UPGRADED": "Account saved! Log in as {0} from now on.",
 	"GUEST_NAME_RESERVED": "Names like guest1234abcd are kept for guest accounts. Please choose another.",
-	"GUEST_NOT_FOUND": "Your guest account could not be found. Press Play guest to start a new one.",
+	"GUEST_NOT_FOUND": "Your guest account could not be found. Press Play now to start a new one.",
 }
 
 
@@ -840,7 +840,7 @@ func _update_guest_btn() -> void:
 	if not Config.account_login_allowed():
 		_guest_btn.text = "Play"
 		return
-	_guest_btn.text = "Play guest" if _guest_creds().is_empty() else "Continue guest"
+	_guest_btn.text = "Play now" if _guest_creds().is_empty() else "Continue guest"
 
 
 static func _random_chars(chars: String, count: int) -> String:
