@@ -1544,6 +1544,7 @@ func show_dialogue() -> void:
 	var speaker = e if int(line[0]) == 0 else p
 	var text := str(line[1])
 	bubble(speaker, text)
+	_on_talk_to(e)   # talking to the beginner NPC ends the welcome tips
 	if audio:
 		audio.play_sound("npc")
 	if hud:
@@ -1771,17 +1772,21 @@ func _on_player_load() -> void:
 	player.idle(player.orientation)
 	# New players get a few chat tips pointing them at Guide Aria, whose quests teach the rest (the
 	# server sends those tips as WC_NOTIFY group "TUTORIAL" -- gameserver tutorial.js).
-	if player.level <= 2 and hud:
-		# A brand-new character (no exp yet, checked now, before the tips' delay) also gets
-		# the welcome tip as a pop-up.
-		var exps = player.stats.get("exp", {})
-		var brand_new: bool = exps is Dictionary and Types.to_int(exps.get("base", 0)) == 0
+	# Only for a brand-new character (no exp yet, checked now, before the tips'
+	# delay), so they don't come back on every login. The welcome tip is also
+	# shown as a pop-up.
+	var exps = player.stats.get("exp", {})
+	var brand_new: bool = exps is Dictionary and Types.to_int(exps.get("base", 0)) == 0
+	if brand_new and hud:
 		var tut_keys := ["TUTORIAL_WELCOME", "TUTORIAL_1", "TUTORIAL_TALK"]
+		_cancel_tutorial_tips()
 		for i in range(tut_keys.size()):
 			var key: String = tut_keys[i]
-			var popup: bool = brand_new and key == "TUTORIAL_WELCOME"
-			Game.after(3000 + 6000 * i, func():
-				_show_tutorial_tip(key, popup))
+			var popup: bool = key == "TUTORIAL_WELCOME"
+			# Kept so talking to the beginner NPC can cancel the ones not shown yet
+			# (_on_talk_to).
+			_tutorial_tip_delays.append(Game.after(3000 + 6000 * i, func():
+				_show_tutorial_tip(key, popup)))
 
 
 # ------------------------------------------------------------ spawning
@@ -2195,6 +2200,31 @@ func _on_chat(d: Array) -> void:
 		audio.play_sound("chat")
 
 
+## The beginner NPC (gameserver/data/maps/map1/entity.json), whom the welcome
+## tips point new players to. Same in the web client (gameui.js).
+const TUTORIAL_GUIDE_NAME := "Guide Aria"
+## The welcome tips waiting to show (Game.after delays).
+var _tutorial_tip_delays: Array = []
+
+
+func _cancel_tutorial_tips() -> void:
+	for d in _tutorial_tip_delays:
+		if d:
+			d.cancel()
+	_tutorial_tip_delays.clear()
+
+
+## A conversation with `entity` started (show_dialogue): if it's the beginner
+## NPC, the welcome is done -- take away the welcome alert (showing or waiting)
+## and the welcome tips not shown yet, which tell the player to go and find her.
+func _on_talk_to(entity) -> void:
+	if entity == null or str(entity.ename) != TUTORIAL_GUIDE_NAME:
+		return
+	if hud:
+		hud.remove_alarms("welcome")
+	_cancel_tutorial_tips()
+
+
 ## One tutorial tip (a lang.json key) as a yellow "[TUTORIAL]: ..." chat line. Phones and tablets get
 ## the "<key>_TOUCH" version when there is one (Quest.lang_variant).
 ## `popup`: also show it in the alarm box, like an achievement, so it can't be missed
@@ -2211,7 +2241,7 @@ func _show_tutorial_tip(key: String, popup := false) -> void:
 			var title := GameData.tr_lang("TUTORIAL_WELCOME_TITLE")
 			if title == "TUTORIAL_WELCOME_TITLE":
 				title = "Welcome!"   # cached shared data older than this key
-			hud.alarm(title + "\n" + text, TUTORIAL_ALARM_MS, "quest")
+			hud.alarm(title + "\n" + text, TUTORIAL_ALARM_MS, "quest", null, "welcome")
 
 
 func _on_notify(pkt: Array) -> void:

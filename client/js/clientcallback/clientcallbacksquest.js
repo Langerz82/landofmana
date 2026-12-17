@@ -72,6 +72,11 @@ export function installClientCallbacksQuest(proto) {
         if (quest.status === QuestStatus.COMPLETE && quest.hasReward)
             game.questReturn[quest.npcQuestId] = true;
 
+        // The "Quest Found" / "Quest Completed" alert comes once, as in the Godot
+        // client (world.gd _on_quest): when the quest's NPC is talking, at the
+        // end of that dialogue (gamedialogue.js); otherwise straight away.
+        // (It used to be queued here as well as at the dialogue's end, so a
+        // quest given by an NPC showed "Quest Found" twice.)
         if (
             npc &&
             game.player.canInteract(npc) &&
@@ -79,6 +84,7 @@ export function installClientCallbacksQuest(proto) {
             quest.desc.length > 0
         ) {
             this.questSpeech(quest);
+            game.questhandler.handleQuest(quest, false); // the quest log only
         } else {
             // Not talking to the quest's NPC (no dialogue): log the change
             // in the chat instead, like the Godot client.
@@ -87,18 +93,7 @@ export function installClientCallbacksQuest(proto) {
             game.chathandler.addNotification(
                 state + ': ' + quest.summary + ' (' + quest.progressText() + ')'
             );
-        }
-
-        if (quest.status === 0) {
             game.questhandler.handleQuest(quest);
-        }
-
-        if (quest.status === QuestStatus.COMPLETE) {
-            if (
-                quest.type === QuestType.KILLMOBKIND ||
-                quest.type === QuestType.KILLMOBS
-            )
-                game.questhandler.handleQuest(quest);
         }
     };
 

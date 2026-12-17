@@ -99,7 +99,7 @@ var _alarm: PanelContainer
 var _alarm_icon: TextureRect
 var _alarm_title: Label
 var _alarm_text: Label
-var _alarm_queue: Array = []   # [title, text, kind, ms, icon]
+var _alarm_queue: Array = []   # [title, text, kind, ms, icon, tag]
 var _alarm_current: Array = []
 var _alarm_until := 0          # >0 while an alert is showing
 var _alarm_ready_at := 0       # earliest time the next alert may show
@@ -407,7 +407,9 @@ func _build_center_texts(root: Control) -> void:
 
 
 func _build_dialogue(root: Control) -> void:
-	# #npcDialog: speaker portrait + text, centred above the shortcut bar.
+	# #npcDialog: speaker portrait + text, centred above the shortcut bar. Same
+	# layout as the alarm box (_build_alarm): the portrait in a gold frame, the
+	# speaker's name as a gold title, the line under it.
 	# It ignores the mouse like the HTML one, so clicks reach the world
 	# (a click next to the NPC shows the next line).
 	_dialogue_panel = PanelContainer.new()
@@ -431,8 +433,8 @@ func _build_dialogue(root: Control) -> void:
 	_dialogue_panel.add_child(h)
 	var frame := PanelContainer.new()
 	var fsb := StyleBoxFlat.new()
-	fsb.bg_color = Color(1, 1, 1, 0.9)
-	fsb.border_color = Color.BLACK
+	fsb.bg_color = Color(0, 0, 0, 0.35)
+	fsb.border_color = Color(1, 0.85, 0.3)
 	fsb.set_border_width_all(2)
 	frame.add_theme_stylebox_override("panel", fsb)
 	frame.custom_minimum_size = Vector2(72, 72)
@@ -450,9 +452,7 @@ func _build_dialogue(root: Control) -> void:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(v)
-	_dialogue_name = _label("", 16)
-	_dialogue_name.add_theme_font_override("font", KOMIKA)
-	_dialogue_name.add_theme_color_override("font_color", Color(1, 1, 0.55))
+	_dialogue_name = _label("", 16, KOMIKA, Color(1, 0.85, 0.3))
 	v.add_child(_dialogue_name)
 	_dialogue_text = _label("", 16)
 	_dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -680,7 +680,18 @@ func _bottom_clearance() -> float:
 	return bottom
 
 
-## First idle frame of an entity's body sprite, facing down.
+## The dialogue portrait (NPCs and the player): the upper half of the entity in
+## its first idle frame facing down, zoomed to fill the frame.
+## Where the character is in its frame is found from its pixels (frames have
+## empty space around the character, different for players and NPCs): exactly
+## the character's upper half (its whole width, top half of its height). Same
+## crop as the web client (appui.js npcDialoguePic).
+static var _bust_cache := {}
+## How much of the character, from the top, the portrait shows: down to the
+## waist (the sprites have big heads, so half the height ends at the chin).
+## Same in appui.js.
+const PORTRAIT_UPPER_BODY := 0.8
+
 static func portrait(entity) -> Texture2D:
 	if entity == null or not is_instance_valid(entity) or entity.sprites.is_empty():
 		return null
@@ -693,10 +704,50 @@ static func portrait(entity) -> Texture2D:
 			a = def.animations[k]
 			break
 	var s := GameData.SPRITE_SCALE
+	var frame := Rect2i(
+		int(a.get("col", 0)) * def.width * s,
+		int(a.get("row", 0)) * def.height * s,
+		def.width * s, def.height * s)
+	var key := str(def.texture.get_rid().get_id()) + ":" + str(frame)
+	if not _bust_cache.has(key):
+		_bust_cache[key] = _bust_region(def.texture, frame)
 	var at := AtlasTexture.new()
 	at.atlas = def.texture
-	at.region = Rect2(int(a.get("col", 0)) * def.width * s, int(a.get("row", 0)) * def.height * s, def.width * s, def.height * s)
+	at.region = _bust_cache[key]
 	return at
+
+
+## The upper half of the character in `frame` of `tex` (see portrait()).
+static func _bust_region(tex: Texture2D, frame: Rect2i) -> Rect2:
+	var used := Rect2i(Vector2i.ZERO, frame.size)   # the character, inside the frame
+	var img := tex.get_image()
+	if img != null:
+		if img.is_compressed():
+			img.decompress()
+		# Pixels more than faintly visible (alpha > 16, as the web client), so a
+		# soft shadow doesn't count as the character.
+		var part := img.get_region(frame)
+		var x1 := part.get_width()
+		var y1 := part.get_height()
+		var x2 := -1
+		var y2 := -1
+		for y in range(part.get_height()):
+			for x in range(part.get_width()):
+				if part.get_pixel(x, y).a8 > 16:
+					x1 = mini(x1, x)
+					x2 = maxi(x2, x)
+					y1 = mini(y1, y)
+					y2 = maxi(y2, y)
+		if x2 >= x1 and y2 >= y1:
+			used = Rect2i(x1, y1, x2 - x1 + 1, y2 - y1 + 1)
+	# The character's upper body: its whole width, from the top of its head down
+	# to the waist (PORTRAIT_UPPER_BODY of its height). The TextureRect (keep aspect, centred)
+	# zooms it to fill the frame.
+	return Rect2(
+		frame.position.x + used.position.x,
+		frame.position.y + used.position.y,
+		maxi(1, used.size.x),
+		maxi(1, roundi(used.size.y * PORTRAIT_UPPER_BODY)))
 
 
 func hide_dialogue() -> void:
@@ -1283,14 +1334,25 @@ func _build_alarm(root: Control) -> void:
 ## ("Quest Found", "Achievement Completed"...), the rest the message.
 ## `kind` picks the icon ("quest", "achievement", "levelup" = the menu
 ## bar's player icon); `ms` 0 = ALARM_SHOW_MS. `icon`, when given, replaces the
-## icon picked by `kind` (e.g. a skill's icon).
+## icon picked by `kind` (e.g. a skill's icon). `tag` names the alert so
+## remove_alarms(tag) can take it away again.
 ## Alerts show one at a time, ALARM_DELAY_MS apart, never while an NPC
 ## dialogue (or a map change) is on screen.
-func alarm(text: String, ms := 0, kind := "", icon: Texture2D = null) -> void:
+func alarm(text: String, ms := 0, kind := "", icon: Texture2D = null, tag := "") -> void:
 	var lines := text.split("\n", false, 1)
 	var title: String = lines[0] if lines.size() > 1 else ""
 	var body: String = lines[1] if lines.size() > 1 else text
-	_alarm_queue.append([title, body, kind, ms if ms > 0 else ALARM_SHOW_MS, icon])
+	_alarm_queue.append([title, body, kind, ms if ms > 0 else ALARM_SHOW_MS, icon, tag])
+
+
+## Takes away the alerts tagged `tag`: waiting ones, and the one showing.
+func remove_alarms(tag: String) -> void:
+	if tag == "":
+		return
+	_alarm_queue = _alarm_queue.filter(func(a): return a.size() <= 5 or str(a[5]) != tag)
+	if _alarm_until > 0 and _alarm_current.size() > 5 and str(_alarm_current[5]) == tag:
+		_hide_alarm()
+		_alarm_ready_at = Time.get_ticks_msec() + ALARM_DELAY_MS
 
 
 func is_alarm_showing() -> bool:

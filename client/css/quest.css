@@ -64,31 +64,64 @@
     font-family: "GraphicPixel";
 }
 
+/* The game's alert box (useralarm.js), like the Godot client's alarm box: a
+   dark panel with the window border, a gold-framed icon on the left, a gold
+   title over the message. Centred where the NPC dialogue box sits. */
 #useralarm {
-    background: rgba(0, 0, 0, 0.4);
-    text-align: center;
-    color: rgba(255, 255, 255, 1);
     display: none;
     position: absolute;
     top: 75%;
     left: 50%;
-    margin-left: -220px;
-    margin-top: -75px;
-    width: 440px;
-    height: 150px;
+    transform: translate(-50%, -50%);
+    width: 540px;
+    max-width: calc(100% - 16px);
+    box-sizing: border-box;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 6px 8px;
+    background: rgba(15, 13, 26, 0.85);
+    border: 2px solid #38a7df;
+    border-radius: 6px;
+    color: #fff;
+    text-align: left;
     cursor: none;
-    padding: 6px 12px 6px 12px;
-    border-radius: 12px;
     pointer-events: none;
+    z-index: 20;
 }
-
-#useralarm * {
+#useralarm .useralarm-frame {
+    flex: 0 0 auto;
+    width: 68px;
+    height: 68px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 2px solid #ffd94d;
+}
+#useralarm .useralarm-icon {
+    width: 68px;
+    height: 68px;
+    background-repeat: no-repeat;
+    image-rendering: pixelated;
+}
+#useralarm .useralarm-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-top: 2px;
+}
+#useralarm .useralarm-title,
+#useralarm .useralarm-text {
+    text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000;
+    overflow-wrap: break-word;
+}
+#useralarm .useralarm-title {
+    font-family: "KomikaHand";
+    font-size: 20px;
+    color: #ffd94d;
+    margin-bottom: 4px;
+}
+#useralarm .useralarm-text {
     font-family: "GraphicPixel";
-    font-size: 21px;
-}
-
-#useralarm h2 {
-    font-size: 24px;
+    font-size: 20px;
+    line-height: 1.2;
 }
 
 #questLogInfo {

@@ -325,6 +325,7 @@ export default class Game {
 
         this.jqDialogueWindow = $('#npcDialog');
         this.jqNpcText = $('#npcText');
+        this.jqNpcName = $('#npcName');
 
         // NOTE: cached here (rather than lazily in game/gamecallbacks.js, where they're
         // used) since gamecallbacks.js's proto.onVersionGame/onPlayerLoad are mixed onto

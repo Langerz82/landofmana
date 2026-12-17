@@ -18,7 +18,7 @@
 
 // Mixin extracted from clientcallbacks.js: Skill load/XP/effects callbacks.
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
-/* global game */
+/* global Types, game */
 
 export function installClientCallbacksSkills(proto) {
     proto.onSkillLoad = function (datas) {
@@ -27,7 +27,9 @@ export function installClientCallbacksSkills(proto) {
 
         // FIX: missing var - was an implicit global
         const skillLevel = Types.getSkillLevel(skillExp);
-        game.player.skillHandler.setSkill(skillIndex, skillExp);
+        // FIX: was game.player.skillHandler.setSkill(), which doesn't exist
+        // (SkillHandler has add(); Player.setSkill() calls it) -- it threw.
+        game.player.setSkill(skillIndex, skillExp);
         // FIX: `game.skillsDialog` does not exist (game.js only sets up `game.skillDialog`,
         // see clientcallbacksplayerstate.js's onPlayer using `game.skillDialog.page.setSkills`)
         // -- this threw "Cannot read properties of undefined" on every WC_SKILLLOAD packet.
@@ -39,11 +41,25 @@ export function installClientCallbacksSkills(proto) {
 
         if (skillCount === 0) return;
 
+        const sh = game.player.skillHandler;
         for (let i = 0; i < skillCount; ++i) {
-            game.player.skillHandler.setSkill(
-                Number(data[i * 2]),
-                Number(data[i * 2 + 1])
-            );
+            const index = Number(data[i * 2]);
+            const before = sh.skills[index] ? sh.skills[index].getLevel() : Types.getSkillLevel(0);
+            // FIX: was sh.setSkill(), which doesn't exist -- it threw.
+            game.player.setSkill(index, Number(data[i * 2 + 1]));
+            const skill = sh.skills[index];
+            const after = skill ? skill.getLevel() : 0;
+            // A skill levelled up: text over the player and an alert with the
+            // skill's icon, as the Godot client does (world.gd _on_skill_xp).
+            if (skill && after > before && this.levelAlarm) {
+                const name = (skill.data && skill.data.name) || 'Skill';
+                this.levelInfo('lsu' + game.player.id + '_' + index + '_' + after, name + ' Level ' + after, 3500, 'minorLevelUp');
+                const off = skill.data && skill.data.iconOffset;
+                const icon = off
+                    ? { url: 'img/3/misc/skillicons.png', x: off[0] * 72, y: off[1] * 72, size: 72, sheetW: 1080, sheetH: 1008 }
+                    : null;
+                this.levelAlarm(name + ' skill level ' + after, icon);
+            }
         }
     };
 

@@ -30,6 +30,7 @@ export function installGameDialogue(proto) {
             clearTimeout(game.destroyMessageTimeout);
             game.destroyMessage();
             self.jqNpcText.html('');
+            self.jqNpcName.html('');
             self.jqDialogueWindow.hide();
             game.userAlarm.hide();
 
@@ -86,20 +87,21 @@ export function installGameDialogue(proto) {
 
         this.bubbleManager.create(msgEntity, msg);
         this.audioManager.playSound('npc');
+        this.onTalkTo(entity); // talking to the beginner NPC ends the welcome tips
         if (data[0] === 0) {
             this.chathandler.addNormalChat(
                 { name: '[NPC] ' + msgEntity.name },
                 msg
             );
-            // .text(): names and dialogue are never parsed as HTML
-            this.jqNpcText.text(msgEntity.name + ': ' + msg);
         } else {
             game.chathandler.addNormalChat(p, msg);
-            // .text(): names and dialogue are never parsed as HTML
-            this.jqNpcText.text(p.name + ': ' + msg);
         }
+        // Speaker's name as the title, the line under it (index.html #npcDialog).
+        // .text(): names and dialogue are never parsed as HTML
+        this.jqNpcName.text(msgEntity.name || '');
+        this.jqNpcText.text(msg);
         game.app.npcDialoguePic(msgEntity);
-        this.jqDialogueWindow.show();
+        this.jqDialogueWindow.css('display', 'flex');
     };
 
     proto.destroyMessage = function () {
@@ -116,6 +118,7 @@ export function installGameDialogue(proto) {
 
         this.audioManager.playSound('npc-end');
         this.jqNpcText.html('');
+        this.jqNpcName.html('');
         this.jqDialogueWindow.hide();
     };
 }

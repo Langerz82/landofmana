@@ -69,14 +69,9 @@ export default class AchievementHandler {
     }
 
     handleAchievement(achievement) {
-        let htmlStr = '';
 
         if (achievement.count === achievement.objectCount) {
-            htmlStr =
-                '<p><h2>Achievement Completed</h2></p><p>' +
-                achievement.summary +
-                '</p>';
-            game.userAlarm.alarm(htmlStr, this.hideDelay);
+            game.userAlarm.alert('Achievement Completed', achievement.summary, 'achievement');
         }
         // FIX (perf): was rebuilding the entire achievement log table (DOM
         // remove + re-append per achievement) every single time any

@@ -137,15 +137,18 @@ export function installGameCallbacks(proto) {
         // group "TUTORIAL" -- gameserver tutorial.js). Levels start at 1
         // (Types.getLevel), so the old `level === 0` check never showed
         // anything.
-        if (player.level <= 2) {
-            // A brand-new character (no exp yet, checked now, before the tips'
-            // delay) also gets the welcome tip as a pop-up.
-            const exp = player.stats && player.stats.exp;
-            const brandNew = !!exp && (Number(exp.base) || 0) === 0;
+        // Only for a brand-new character (no exp yet, checked now, before the
+        // tips' delay), so they don't come back on every login. The welcome tip
+        // is also shown as a pop-up.
+        const exp = player.stats && player.stats.exp;
+        const brandNew = !!exp && (Number(exp.base) || 0) === 0;
+        if (brandNew) {
             const tutKeys = ['TUTORIAL_WELCOME', 'TUTORIAL_1', 'TUTORIAL_TALK'];
-            tutKeys.forEach(function (key, i) {
-                setTimeout(function () {
-                    game.showTutorialTip(key, brandNew && key === 'TUTORIAL_WELCOME');
+            // Kept so talking to the beginner NPC can cancel the ones not shown
+            // yet (gameui.js onTalkTo).
+            game.tutorialTipTimers = tutKeys.map(function (key, i) {
+                return setTimeout(function () {
+                    game.showTutorialTip(key, key === 'TUTORIAL_WELCOME');
                 }, 3000 + 6000 * i);
             });
         }

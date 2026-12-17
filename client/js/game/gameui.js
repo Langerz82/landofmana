@@ -139,13 +139,24 @@ export function installGameUI(proto) {
             tip
         );
         if (popup && this.userAlarm) {
-            const esc = (t) => $('<div/>').text(t).html();
             const title = lang.data['TUTORIAL_WELCOME_TITLE'] || 'Welcome!';
-            this.userAlarm.alarm(
-                '<p><h2>' + esc(title) + '</h2></p><p>' + esc(tip) + '</p>',
-                7000
-            );
+            this.userAlarm.alert(title, tip, 'quest', 7000, null, 'welcome');
         }
+    };
+
+    // The beginner NPC (gameserver/data/maps/map1/entity.json), whom the welcome
+    // tips point new players to. Same in the Godot client (world.gd).
+    const TUTORIAL_GUIDE_NAME = 'Guide Aria';
+
+    // A conversation with `entity` started (gamedialogue.js createMessage): if
+    // it's the beginner NPC, the welcome is done -- take away the welcome alert
+    // (showing or waiting) and the welcome tips not shown yet, which tell the
+    // player to go and find her.
+    proto.onTalkTo = function (entity) {
+        if (!entity || entity.name !== TUTORIAL_GUIDE_NAME) return;
+        if (this.userAlarm) this.userAlarm.remove('welcome');
+        (this.tutorialTipTimers || []).forEach((t) => clearTimeout(t));
+        this.tutorialTipTimers = [];
     };
 
     proto.showNotification = function (data) {

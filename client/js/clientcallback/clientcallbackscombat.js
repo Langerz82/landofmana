@@ -20,7 +20,7 @@
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
 import HoveringInfo from '../hoveringinfo.js';
 import Player from '../entity/player/player.js';
-/* global Types, Utils, log, game */
+/* global Types, ItemTypes, Utils, log, game */
 
 export function installClientCallbacksCombat(proto) {
     proto.onCharacterDamage = function (data) {
@@ -113,106 +113,54 @@ export function installClientCallbacksCombat(proto) {
         }
     };
 
+    // Level-up text over the player, and an alert (useralarm.js) -- as the
+    // Godot client does (world.gd _on_level_up). Always shown: the server only
+    // sends this on a level up, and WC_STAT exp.base usually sets p.level
+    // first, which used to hide the "Level N" text.
+    const capitalize = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
+
+    const levelInfo = function (id, text, ms, kind) {
+        const p = game.player;
+        game.infoManager.addInfo(new HoveringInfo(id, text, p.x, p.y, ms, kind));
+    };
+
+    const levelAlarm = function (text, icon) {
+        game.userAlarm.alert('Level Up!', text, 'levelup', 0, icon);
+    };
+    proto.levelAlarm = levelAlarm;
+    proto.levelInfo = levelInfo;
+
     proto.onPlayerLevelUp = function (data) {
-        const type = data[0];
+        const type = String(data[0]);
         const level = Number(data[1]);
         const exp = Number(data[2]);
         const p = game.player;
+        const id = p.id;
 
-        const scale = game.renderer.scale;
-        let x = p.x,
-            y = p.y,
-            id = p.id;
-        if (type === 'base' && p.level !== level) {
-            id = 'lu' + id + '_' + level;
-            const info = new HoveringInfo(
-                id,
-                'Level ' + level,
-                x,
-                y,
-                5000,
-                'levelUp'
-            );
-            game.infoManager.addInfo(info);
+        if (type === 'base') {
+            levelInfo('lu' + id + '_' + level, 'Level ' + level, 5000, 'levelUp');
+            levelAlarm('You reached level ' + level + '!');
             p.level = level;
             return;
-        } else if (type === 'attack') {
-            const curLevel = Types.getAttackLevel(p.stats.exp.attack);
-            if (curLevel !== level) {
-                id = 'lau' + id + '_' + level;
-                const info = new HoveringInfo(
-                    id,
-                    'Attack Level ' + level,
-                    x,
-                    y,
-                    3500,
-                    'minorLevelUp'
-                );
-                game.infoManager.addInfo(info);
-            }
-        } else if (type === 'defense') {
-            const curLevel = Types.getDefenseLevel(p.stats.exp.defense);
-            if (curLevel !== level) {
-                id = 'ldu' + id + '_' + level;
-                const info = new HoveringInfo(
-                    id,
-                    'Defense Level ' + level,
-                    x,
-                    y,
-                    3500,
-                    'minorLevelUp'
-                );
-                game.infoManager.addInfo(info);
-            }
-        } else if (p.stats.exp.hasOwnProperty(type)) {
-            const curLevel = Types.getWeaponLevel(p.stats.exp[type]);
-            if (curLevel !== level) {
-                id = 'wu' + id + '_' + level;
-                const info = new HoveringInfo(
-                    id,
-                    type + ' Level ' + level,
-                    x,
-                    y,
-                    3500,
-                    'minorLevelUp'
-                );
-                game.infoManager.addInfo(info);
-            }
+        }
+        levelInfo('l' + type + 'u' + id + '_' + level, capitalize(type) + ' Level ' + level, 3500, 'minorLevelUp');
+        levelAlarm(capitalize(type) + ' level ' + level);
+        if (p.stats.exp && p.stats.exp.hasOwnProperty(type) && !isNaN(exp)) {
             p.stats.exp[type] = exp;
         }
     };
 
+    // [equipment slot, item level, item exp]: an equipped item levelled up
+    // (gameserver items/equipment.js). Named like the Godot client: "<item> +N".
     proto.onPlayerItemLevelUp = function (data) {
-        const type = Number(data[0]);
+        const slot = Number(data[0]);
         const level = Number(data[1]);
-        const exp = Number(data[2]);
-
-        let x = game.player.x,
-            y = game.player.y,
-            id = game.player.id;
-        if (type === 0) {
-            id = 'laru' + id + '_' + level;
-            const info = new HoveringInfo(
-                id,
-                'Armor Level ' + level,
-                x,
-                y,
-                3500,
-                'minorLevelUp'
-            );
-            game.infoManager.addInfo(info);
-        } else if (type === 1) {
-            id = 'lweu' + id + '_' + level;
-            const info = new HoveringInfo(
-                id,
-                'Weapon Level ' + level,
-                x,
-                y,
-                3500,
-                'minorLevelUp'
-            );
-            game.infoManager.addInfo(info);
-        }
+        const eh = game.equipmentHandler;
+        const item = eh && eh.rooms ? eh.rooms[slot] : null;
+        let name = item && item.itemKind >= 0 ? ItemTypes.getName(item.itemKind) : '';
+        if (!name) name = eh && slot === eh.weaponSlot ? 'Weapon' : 'Armor';
+        levelInfo('liu' + game.player.id + '_' + slot + '_' + level, name + ' +' + level, 3500, 'minorLevelUp');
+        levelAlarm(name + ' is now +' + level);
     };
 
     proto.onStatInfo = function (data) {

@@ -326,7 +326,10 @@
     		<div class="frame-new-button" id="respawn">RESPAWN</div>
     	</div>
     </div>
-    <div class="frame-panel" id="npcDialog"><div id="npcDialoguePic"></div><div id="npcText"></div></div>
+    <!-- NPC dialogue box: same layout as the alert box (#useralarm, useralarm.js) and the
+         Godot client's dialogue box -- portrait in a gold frame, the speaker's name as a gold
+         title, the line under it. Filled by gamedialogue.js createMessage. -->
+    <div id="npcDialog"><div class="npcdialog-frame"><div id="npcDialoguePic"></div></div><div class="npcdialog-body"><div id="npcName"></div><div id="npcText"></div><div class="npcdialog-hint">Space / click to continue</div></div></div>
   	<div id="menucontainer" class="frame-panel menufadeout">
   	    <div id="inventorybutton"></div><div class="frame-stroke" id="inventorytext">EQUIPMENT</div>
   	    <div class="menugroup" id="menugroupcharacter"><div class="menugroupicon"></div><div class="frame-stroke menugrouptext">CHARACTER</div></div>

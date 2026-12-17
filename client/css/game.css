@@ -1,34 +1,72 @@
+/* NPC dialogue box: the same layout as the alert box (quest.css #useralarm)
+   and the Godot client's dialogue box (hud.gd _build_dialogue): a dark panel
+   with the window border, the speaker's portrait in a gold frame on the left,
+   their name as a gold title, the line under it and a small hint. */
 #npcDialog {
-    position: absolute;
-    width: 440px;
-    height: 200px;
-    left: 50%;
-    top: 75%;
-    margin-left: -220px;
-    margin-top: -100px;
-    padding: 0;
-    opacity: 0.5;
     display: none;
-    pointer-events: none;
-}
-
-#npcText {
     position: absolute;
-    left: 120px;
-    top: 4px;
-    font-family: "GraphicPixel";
-    font-size: 21px;
-    color: white;
+    top: 75%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 540px;
+    max-width: calc(100% - 16px);
+    box-sizing: border-box;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 6px 8px;
+    background: rgba(15, 13, 26, 0.85);
+    border: 2px solid #38a7df;
+    border-radius: 6px;
+    color: #fff;
+    text-align: left;
+    pointer-events: none;
+    z-index: 19;
 }
-
+#npcDialog .npcdialog-frame {
+    position: relative;
+    flex: 0 0 auto;
+    width: 68px;
+    height: 68px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.35);
+    border: 2px solid #ffd94d;
+}
 #npcDialoguePic {
     position: absolute;
-    left: 20px;
-    top: 20px;
-    width: 64px;
-    height: 64px;
-    border: 2px solid black;
-    background-color: white;
+    left: 0;
+    top: 0;
+    background-repeat: no-repeat;
+    transform-origin: 0 0;
+    image-rendering: pixelated;
+}
+#npcDialog .npcdialog-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-top: 2px;
+}
+#npcName,
+#npcText {
+    text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000;
+    overflow-wrap: break-word;
+}
+#npcName {
+    font-family: "KomikaHand";
+    font-size: 20px;
+    color: #ffd94d;
+    margin-bottom: 4px;
+}
+#npcText {
+    font-family: "GraphicPixel";
+    font-size: 20px;
+    line-height: 1.2;
+}
+#npcDialog .npcdialog-hint {
+    font-family: "GraphicPixel";
+    font-size: 14px;
+    text-align: right;
+    opacity: 0.55;
+    margin-top: 2px;
 }
 
 /*#dialogue * {

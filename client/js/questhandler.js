@@ -193,19 +193,17 @@ export default class QuestHandler {
         this.jqCloseButton.css('display', 'none');
     }
 
-    handleQuest(quest) {
+    // A quest started / changed: the "Quest Found" / "Quest Completed" alert
+    // (unless alarm is false) and the quest log.
+    handleQuest(quest, alarm = true) {
         this.quests = this.game.player.quests;
         const type = quest.status;
-        let htmlStr = '';
 
         if (type === 0) {
-            htmlStr = '<p><h2>Quest Found</h2></p><p>' + quest.summary + '</p>';
-            game.userAlarm.alarm(htmlStr, this.hideDelay);
+            if (alarm) game.userAlarm.alert('Quest Found', quest.summary, 'quest');
             this.questReloadLog();
         } else if (type === 2) {
-            htmlStr =
-                '<p><h2>Quest Completed</h2></p><p>' + quest.summary + '</p>';
-            game.userAlarm.alarm(htmlStr, this.hideDelay);
+            if (alarm) game.userAlarm.alert('Quest Completed', quest.summary, 'quest');
             quest = null;
             this.questReloadLog();
         }

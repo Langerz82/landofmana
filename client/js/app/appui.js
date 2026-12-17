@@ -24,6 +24,66 @@ import MobData from '../data/mobdata.js';
 import PlayerAnim from '../playeranim.js';
 /* global Utils, log, game, app, lang */
 
+// The upper half of the character in one sprite frame (appui.js npcDialoguePic):
+// done({ x, y, w, h }) in sheet pixels. Reads the frame's pixels once per frame
+// (cached) to find the character in it; if they can't be read, uses the top
+// of the frame.
+const dialoguePicCache = {};
+// How much of the character, from the top, the portrait shows: down to the
+// waist (the sprites have big heads, so half the height ends at the chin).
+// Same in hud.gd.
+const PORTRAIT_UPPER_BODY = 0.8;
+function dialoguePicRegion(url, fx, fy, fw, fh, done) {
+    const key = url + '|' + fx + '|' + fy;
+    if (dialoguePicCache[key]) {
+        done(dialoguePicCache[key]);
+        return;
+    }
+    const finish = function (used) {
+        // The character's upper body: its whole width, from the top of its head
+        // down to the waist (PORTRAIT_UPPER_BODY of its height).
+        const r = {
+            x: fx + used.x,
+            y: fy + used.y,
+            w: Math.max(1, used.w),
+            h: Math.max(1, Math.round(used.h * PORTRAIT_UPPER_BODY))
+        };
+        dialoguePicCache[key] = r;
+        done(r);
+    };
+    const img = new Image();
+    img.onload = function () {
+        let used = { x: 0, y: 0, w: fw, h: fh };
+        try {
+            const c = document.createElement('canvas');
+            c.width = fw;
+            c.height = fh;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, fx, fy, fw, fh, 0, 0, fw, fh);
+            const px = ctx.getImageData(0, 0, fw, fh).data;
+            let x1 = fw, y1 = fh, x2 = -1, y2 = -1;
+            for (let y = 0; y < fh; ++y) {
+                for (let x = 0; x < fw; ++x) {
+                    if (px[(y * fw + x) * 4 + 3] > 16) {
+                        if (x < x1) x1 = x;
+                        if (x > x2) x2 = x;
+                        if (y < y1) y1 = y;
+                        if (y > y2) y2 = y;
+                    }
+                }
+            }
+            if (x2 >= x1 && y2 >= y1) used = { x: x1, y: y1, w: x2 - x1 + 1, h: y2 - y1 + 1 };
+        } catch (e) {
+            // pixels not readable (e.g. a cross-origin image): top of the frame
+        }
+        finish(used);
+    };
+    img.onerror = function () {
+        finish({ x: 0, y: 0, w: fw, h: fh });
+    };
+    img.src = url;
+}
+
 export function installAppUI(proto) {
     proto.center = function () {
         window.scrollTo(0, 1);
@@ -110,33 +170,51 @@ export function installAppUI(proto) {
         }
     };
 
+    // The speaker's portrait in the dialogue box (NPCs and the player): the upper
+    // half of the character in its first idle frame facing down, zoomed to fill
+    // the 68px gold frame. Where the character is in its frame is found
+    // from its pixels (frames have empty space around the character, different
+    // for players and NPCs): exactly the character's upper half (its whole
+    // width, top half of its height). Same crop as the Godot
+    // client (hud.gd portrait()).
     proto.npcDialoguePic = function (entity) {
-        const scale = 2;
+        const scale = 2; // the sprite sheets' scale (img/2/...)
+        const box = 68;
 
         const sprite = entity.getSprite();
         // FIX: sprite.animations was dereferenced before the sprite-null checks below ran,
         // so a falsy sprite (e.g. not loaded yet) threw instead of no-oping like the rest
         // of this function was clearly designed to handle
-        if (!sprite) return;
+        if (!sprite || !sprite.animations) return;
 
-        const anim = sprite.animations['idle_down'];
-        const oc = anim.col * anim.width * scale;
-        const or = anim.row * anim.height * scale;
-        const width2 = sprite.width * scale;
-        const height2 = sprite.height * scale;
+        const anim = sprite.animations['idle_down'] || Object.values(sprite.animations)[0];
+        if (!anim) return;
+        // One frame, in sheet pixels. FIX: player sprites have no "col" (only "row"),
+        // which made the old position NaN.
+        const fw = (anim.width || sprite.width) * scale;
+        const fh = (anim.height || sprite.height) * scale;
+        const fx = (anim.col || 0) * fw;
+        const fy = (anim.row || 0) * fh;
 
-        app.jqNpcDialoguePic.css('width', '' + ~~width2 + 'px');
-        app.jqNpcDialoguePic.css('height', '' + ~~(height2 * 0.75) + 'px');
-        app.jqNpcDialoguePic.css(
-            'background-position',
-            '-' + ~~oc + 'px -' + ~~or + 'px'
-        );
-        app.jqNpcDialoguePic.css('transform', 'scale(1.5)');
-
-        app.jqNpcDialoguePic.css(
-            'background-image',
-            'url("' + sprite.filepath + '")'
-        );
+        const jq = app.jqNpcDialoguePic;
+        const key = sprite.filepath + '|' + fx + '|' + fy;
+        app.npcDialoguePicKey = key;
+        jq.css('visibility', 'hidden'); // until the crop is known (cached after the first time)
+        dialoguePicRegion(sprite.filepath, fx, fy, fw, fh, function (r) {
+            if (app.npcDialoguePicKey !== key) return; // another speaker since
+            // Zoomed so it fills the frame (its wider side), centred.
+            const k = box / Math.max(r.w, r.h);
+            jq.css({
+                width: r.w + 'px',
+                height: r.h + 'px',
+                left: Math.round((box - r.w * k) / 2) + 'px',
+                top: Math.round((box - r.h * k) / 2) + 'px',
+                transform: 'scale(' + k + ')',
+                'background-image': 'url("' + sprite.filepath + '")',
+                'background-position': -r.x + 'px ' + -r.y + 'px',
+                visibility: 'visible'
+            });
+        });
     };
 
     //Init the hud that makes it show what creature you are mousing over and attacking
