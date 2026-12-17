@@ -285,12 +285,22 @@ export function createWorldUserProtocol(z) {
         )
     });
 
+    // [{ index, total }]: one running total per achievement (the rank is
+    // worked out from it, shared/js/achievementtotals.js). The old
+    // { index, rank, count } form is still accepted, from a gameserver not yet
+    // updated -- the userserver saves it as a total (storageformat.js).
     const achievementsSchema = arrayField(
-        z.strictObject({
-            index: numberField(0, L.achievementIndexMax),
-            rank: numberField(0, L.achievementRankMax),
-            count: numberField(0, L.achievementCountMax)
-        }),
+        z.union([
+            z.strictObject({
+                index: numberField(0, L.achievementIndexMax),
+                total: numberField(0, L.achievementCountMax)
+            }),
+            z.strictObject({
+                index: numberField(0, L.achievementIndexMax),
+                rank: numberField(0, L.achievementRankMax),
+                count: numberField(0, L.achievementCountMax)
+            })
+        ]),
         0,
         L.achievementIndexMax
     );
@@ -500,7 +510,8 @@ export function createWorldUserProtocol(z) {
         [UM.UW_WORLD_CLOSE]: anyArray,
         // [reason]
         [UM.UW_AUTH_FAILED]: anyArray,
-        // [[[name, exp, pk, pd], ...]] -- rows are checked in Leaderboard.load().
+        // [[[name, exp, pk, pd, [achievement totals]], ...]] -- rows are checked
+        // in Leaderboard.load().
         [UM.UW_LEADERBOARD]: tupleField([anyArray]),
         // [json] -- '' when nothing is saved yet.
         [UM.UW_LOAD_GUILDS]: tupleField([z.string()]),

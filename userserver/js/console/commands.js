@@ -18,7 +18,8 @@
 
 // The userserver's console admin commands (typed at the "Command:" prompt
 // main.js shows): setpass, setadmin, fixlegacylooks, wipenewquests,
-// wipequests, xplevels, storageformat, replay, funnel, save, exit/quit, forcequit.
+// wipequests, xplevels, storageformat, achievementtotals, replay, funnel, save,
+// exit/quit, forcequit.
 
 import bcrypt from 'bcrypt';
 import { DBLogic, worldHandlers } from '../context.js';
@@ -385,6 +386,18 @@ export function runCommand(cmd, server) {
             }
             break;
         }
+        case 'achievementtotals':
+            // "achievementtotals down confirm": saved achievements back to
+            // rank + count, for rolling back to a build from before running
+            // totals (database/redis/migrations/achievementtotals.js).
+            if (args[0] === 'down' && args[1] === 'confirm' && DBLogic) {
+                DBLogic.achievementTotalsDown((err) => {
+                    if (err) console.error('achievementtotals down failed: ' + (err.stack || err));
+                });
+            } else {
+                console.info('usage: achievementtotals down confirm   (rollback only -- see migrations/achievementtotals.js)');
+            }
+            break;
         case 'funnel': {
             // Drop-off counters (funnel.js): "funnel" = last 14 days, "funnel 30" ...
             const days = Math.min(Math.max(parseInt(args[0], 10) || 14, 1), 90);

@@ -18,7 +18,14 @@
 
 import EntityMoving from '../entity/entitymoving/entitymoving.js';
 import Messages from '../message.js';
-import AchievementJson from '../../data/achievements.json' with { type: 'json' };
+// Achievements are kept as one running total each; the rank is worked out
+// from it (shared/js/achievementtotals.js, which also holds the definitions,
+// shared/data/achievements.json).
+import {
+    ACHIEVEMENTS as AchievementJson,
+    ACHIEVEMENT_TOTAL_MAX,
+    achievementProgress
+} from '../../shared/js/achievementtotals.js';
 import { Types } from '../common.js';
 // FIX: processAchievement() below calls Utils.getNumShortHand() but Utils
 // was never imported -- threw ReferenceError every time a player completed
@@ -28,55 +35,54 @@ import Utils from '../utils.js';
 
 //var AchievementData = AchievementJson;
 
+// An achievement: { index, total, data } -- total is the running total
+// (everything counted towards it, ever), data its definition. The rank and the
+// progress in it are worked out from total (achievementProgress).
 export function getAchievementObject(arr) {
     const self = {};
-    self.toArray = function (obj) {
+    // view: { rank, count } to send instead of the current progress (a rank's
+    // completion, see processAchievement).
+    self.toArray = function (obj, view) {
+        const p = view || achievementProgress(obj.index, obj.total);
         return [
             obj.index,
             obj.data.type,
-            obj.rank,
+            p.rank,
             obj.data.objectType,
             obj.data.objectKind,
-            obj.count,
-            obj.data.objectCount[obj.rank]
+            p.count,
+            obj.data.objectCount[p.rank]
         ];
     };
-    self.toClient = function (obj) {
-        return obj.toArray(obj);
+    // The client still gets [index, type, rank, objectType, objectKind,
+    // count in that rank, that rank's objectCount], as before totals.
+    self.toClient = function (obj, view) {
+        return obj.toArray(obj, view);
     };
+    // Saved: [index, total].
     self.toRedis = function (obj) {
-        return [obj.index, obj.rank, obj.count];
+        return [obj.index, obj.total];
     };
 
     if (!arr) return self;
     self.index = parseInt(arr[0]);
-    self.rank = parseInt(arr[1]);
-    self.count = parseInt(arr[2]);
-    self.data = arr[3];
+    self.total = Math.max(0, parseInt(arr[1]) || 0);
+    self.data = arr[2];
     return self;
 }
 
-// NOTE: `data` was a bare (undeclared) assignment in the original CommonJS
-// source, which created an implicit global there; declared with `var` here
-// since ES modules are always strict mode and forbid implicit globals.
+// A saved achievement: [index, total].
 export function getSavedAchievement(arr) {
-    const data = [arr[0], arr[1], arr[2], AchievementJson[arr[0]]];
-    const achievement = Object.assign(getAchievementObject(data), null);
-    return achievement;
+    const data = [arr[0], arr[1], AchievementJson[arr[0]]];
+    return getAchievementObject(data);
 }
 
-// NOTE: `data` was a bare (undeclared) assignment in the original CommonJS
-// source, which created an implicit global there; declared with `var` here
-// since ES modules are always strict mode and forbid implicit globals.
 export function getInitAchievements() {
     const achievements = [];
     const len = AchievementJson.length;
     for (let i = 0; i < len; ++i) {
-        const data = [i, 0, 0, AchievementJson[i]];
-        const achievement = Object.assign(getAchievementObject(data), null);
-        achievements.push(achievement);
+        achievements.push(getAchievementObject([i, 0, AchievementJson[i]]));
     }
-    console.info('achievements: ' + JSON.stringify(achievements));
     return achievements;
 }
 
@@ -238,6 +244,11 @@ class TaskHandler {
         }
     }
 
+    // Adds this event to the achievement's running total, and for every rank
+    // that completes: the completion message, the chat line and the XP (as
+    // before totals -- same ranks, same thresholds, same order). Counting
+    // carries on past the last rank (the leaderboard score); a maxed
+    // achievement just sends nothing more.
     processAchievement(
         player,
         event,
@@ -250,114 +261,41 @@ class TaskHandler {
 
         if (!condition(achievement, event, player)) return;
 
-        // FIX: was `ti < 0 || ti >= achievement.data.objectCount.length` --
-        // `ti` is this achievement's index in the player's whole
-        // achievement *list* (from the .entries() loop above), which has
-        // nothing to do with `achievement.data.objectCount`, the per-rank
-        // threshold array for this one achievement. The very next line
-        // indexes that same array with `achievement.rank`, which is
-        // clearly what this bounds check is meant to guard -- comparing
-        // the unrelated `ti` instead only avoided throwing by coincidence
-        // (every achievement so far happens to sit at a list index smaller
-        // than its own objectCount.length). Any achievement added later
-        // whose objectCount array is shorter than its position in the
-        // list would have silently stopped processing forever; any
-        // achievement whose `rank` legitimately reached objectCount.length
-        // would throw here instead of being caught.
-        if (
-            achievement.rank < 0 ||
-            achievement.rank >= achievement.data.objectCount.length
-        )
-            return;
+        const add = Number(event.count);
+        if (!(add > 0)) return;
 
-        let count = event.count;
-        let objectCount = achievement.data.objectCount[achievement.rank];
-        const rankCount = achievement.data.objectCount.length;
+        const before = achievementProgress(achievement.index, achievement.total);
+        achievement.total = Math.min(
+            ACHIEVEMENT_TOTAL_MAX,
+            Math.floor(achievement.total + add)
+        );
+        const after = achievementProgress(achievement.index, achievement.total);
 
-        if (achievement.count + count < objectCount) {
-            achievement.count += count;
-        } else {
-            if (
-                achievement.rank === rankCount - 1 &&
-                achievement.count === objectCount
-            ) {
-                return;
-            }
+        if (before.maxed) return; // already complete: only the total grows
 
-            // FIX: this loop used to recompute `diff` from `achievement.count`
-            // (which, past the first iteration, could still be holding the
-            // *previous* rank's already-spent, clamped-to-threshold value --
-            // it was only ever reset to a fresh value in the `if (count <
-            // objectCount)` branch at the bottom, which is skipped whenever a
-            // single event completes more than one rank in one call, e.g. a
-            // big killing blow's raw damage feeding isDamageAchievement).
-            // That stale `prevCount` inflated `diff` on the next iteration,
-            // double-counting progress already spent completing the prior
-            // rank -- over-awarding a rank/XP the player hadn't actually
-            // earned via net progress, and in the degenerate case of
-            // closely-spaced thresholds could keep `achievement.rank`
-            // incrementing without `count` ever converging to <= 0. Once
-            // `achievement.rank` walked past the last valid index,
-            // `achievement.data.objectCount[achievement.rank]` was
-            // `undefined`, so `Math.min(diff, undefined)` set
-            // `achievement.count` to `NaN` -- silently, permanently
-            // bricking further progress on that achievement (the bounds
-            // check at the top of this function would reject all future
-            // calls) and sending the client a `NaN` achievement count.
-            //
-            // Rewritten so each iteration explicitly decides, from a
-            // correctly-reset `achievement.count`, whether *this* rank
-            // actually completes (`diff >= objectCount`) before awarding
-            // anything or advancing `achievement.rank` -- and resets
-            // `achievement.count` to 0 the moment a rank completes, so the
-            // next iteration's `prevCount` (via `achievement.count`) is
-            // never stale. The genuinely-last-rank case also now returns
-            // immediately on completion, before ever incrementing `rank`
-            // past `rankCount - 1`, so the array-index/NaN corruption above
-            // can no longer happen at all -- any leftover `count` past the
-            // final rank's threshold is simply discarded (the achievement is
-            // maxed out) instead of being carried into an out-of-bounds
-            // index.
-            while (count > 0) {
-                objectCount = achievement.data.objectCount[achievement.rank];
-                const prevCount = achievement.count;
-                const diff = prevCount + count;
+        for (let r = before.completed; r < after.completed; ++r) {
+            const objectCount = achievement.data.objectCount[r];
+            // Rank r complete (the client shows "Achievement Completed").
+            player.sendPlayer(
+                new Messages.Achievement(achievement, { rank: r, count: objectCount })
+            );
 
-                if (diff < objectCount) {
-                    // Not enough left to complete this rank -- record the
-                    // partial progress and stop; nothing below here (rank
-                    // advance, XP, completion notify) has been earned yet.
-                    achievement.count = diff;
-                    count = 0;
-                    break;
-                }
+            const xp = ~~(objectCount * expMultiplier);
+            const chatAchievement = 'ACHIEVEMENTS_' + ti + '_COMPLETE';
+            const objectCountFmt = Utils.getNumShortHand(objectCount, 0);
 
-                achievement.count = objectCount;
-                count = diff - objectCount;
-
-                player.sendPlayer(new Messages.Achievement(achievement));
-
-                const xp = ~~(objectCount * expMultiplier);
-                const chatAchievement = 'ACHIEVEMENTS_' + ti + '_COMPLETE';
-                const objectCountFmt = Utils.getNumShortHand(objectCount, 0);
-
-                player.incExp(xp);
-                player.sendPlayer(
-                    new Messages.Notify('CHAT', chatAchievement, [
-                        objectCountFmt,
-                        xp
-                    ])
-                );
-
-                if (achievement.rank === rankCount - 1) {
-                    return;
-                }
-
-                achievement.rank++;
-                achievement.count = 0;
-            }
+            player.incExp(xp);
+            player.sendPlayer(
+                new Messages.Notify('CHAT', chatAchievement, [
+                    objectCountFmt,
+                    xp
+                ])
+            );
         }
-        player.sendPlayer(new Messages.Achievement(achievement));
+
+        // The progress now -- unless the last rank just completed (that
+        // message above already shows it complete).
+        if (!after.maxed) player.sendPlayer(new Messages.Achievement(achievement));
     }
 }
 

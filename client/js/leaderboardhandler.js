@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types */
+/* global Types, lang */
 
 // RANKINGS window. The data comes from the game server: CW_REQUEST 4 asks,
 // WC_LEADERBOARD answers with, per category, the top 100 [name, value] rows
@@ -88,7 +88,31 @@ export default class LeaderboardHandler {
                 value: c[3]
             };
         }
+        this.addAchievementOptions();
         this.render(true);
+    }
+
+    // One category per achievement ("ach<index>", gameserver
+    // shared/js/leaderboardrank.js), ranked by its running total: added to the
+    // CATEGORY list the first time the server sends them, named from lang.json
+    // ACHIEVEMENTS_<index>_RANKING.
+    addAchievementOptions() {
+        const keys = Object.keys(this.data).filter((k) => /^ach\d+$/.test(k));
+        if (keys.length === 0) return;
+        let group = this.jqLbSelect.find('optgroup.lbachievements');
+        if (group.length === 0) {
+            group = $('<optgroup>', { class: 'lbachievements', label: 'Achievements' });
+            this.jqLbSelect.append(group);
+        }
+        keys.sort((a, b) => parseInt(a.slice(3), 10) - parseInt(b.slice(3), 10));
+        for (const key of keys) {
+            if (this.jqLbSelect.find('option[value="' + key + '"]').length) continue;
+            const n = key.slice(3);
+            const name =
+                (typeof lang !== 'undefined' && lang.data && lang.data['ACHIEVEMENTS_' + n + '_RANKING']) ||
+                'Achievement ' + n;
+            group.append($('<option>').val(key).text(name));
+        }
     }
 
     renderMessage(text) {

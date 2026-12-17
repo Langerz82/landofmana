@@ -28,18 +28,27 @@
 // plain text.
 
 import Types from './gametypes.js';
+import { ACHIEVEMENTS } from './achievementtotals.js';
+
+// Rows (from the userserver, database/databaselogic.js loadLeaderboardData):
+//   [name, exp, pk, pd, [achievement totals by index]]
+// The totals list is optional (rows from an older userserver have none).
 
 const kd = (r) => (r[2] > 0 ? r[2] / Math.max(1, r[3]) : 0);
+const achTotal = (i) => (r) => r[4][i] || 0;
 
-// [key, display value, sort key]
+// [key, value shown, sort value]. One "ach<index>" category per achievement
+// (shared/data/achievements.json), ranked by its running total -- the clients
+// name them from lang.json ACHIEVEMENTS_<index>_RANKING.
 export const LEADERBOARD_CATEGORIES = [
     ['xp', (r) => Types.getLevel(r[1]), (r) => r[1]],
     ['pk', (r) => r[2], (r) => r[2]],
     ['pd', (r) => r[3], (r) => r[3]],
     ['pkd', (r) => Math.round(kd(r) * 100) / 100, kd]
-];
+].concat(ACHIEVEMENTS.map((a, i) => ['ach' + i, achTotal(i), achTotal(i)]));
 
-// Drops malformed rows and coerces the numbers.
+const toCount = (v) => Math.max(0, parseInt(v, 10) || 0);
+
 export function cleanLeaderboardRows(rows) {
     const clean = [];
     if (!Array.isArray(rows)) return clean;
@@ -47,14 +56,14 @@ export function cleanLeaderboardRows(rows) {
         if (!Array.isArray(r) || r.length < 4 || typeof r[0] !== 'string') continue;
         clean.push([
             r[0],
-            Math.max(0, parseInt(r[1], 10) || 0),
-            Math.max(0, parseInt(r[2], 10) || 0),
-            Math.max(0, parseInt(r[3], 10) || 0)
+            toCount(r[1]),
+            toCount(r[2]),
+            toCount(r[3]),
+            Array.isArray(r[4]) ? r[4].map(toCount) : []
         ]);
     }
     return clean;
 }
-
 export function rankLeaderboard(rows) {
     const clean = cleanLeaderboardRows(rows);
     return LEADERBOARD_CATEGORIES.map(([key, valueOf, sortOf]) => ({

@@ -58,6 +58,7 @@ import {
     initMigrations,
     initXpLevelMigration,
     initFormatMigration,
+    initAchievementTotalsMigration,
     migrationMethods,
     startMigrations,
     RENAME_EMAIL_QUEUE
@@ -265,6 +266,7 @@ class DatabaseHandler {
         });
         initXpLevelMigration({ client });
         initFormatMigration({ client });
+        initAchievementTotalsMigration({ client });
 
         // Resolves once the startup data migrations have finished.
         this.migrationReady = startMigrations(this, config);

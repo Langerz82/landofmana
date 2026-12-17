@@ -49,7 +49,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const ACCOUNT_KEEP_MS = 60 * DAY_MS;
 // A day's visitor hashes are only needed to count each visitor once that day.
 const VISITORS_KEEP_MS = 2 * DAY_MS;
-// The kill counter's achievement (gameserver/data/achievements.json entry 0,
+// The kill counter's achievement (shared/data/achievements.json entry 0,
 // type 1 = kill monsters).
 const KILL_ACHIEVEMENT_INDEX = 0;
 
@@ -144,13 +144,13 @@ export function funnelEnterWorld(username) {
 }
 
 // A character save (gameserver WU_SAVE_PLAYER_DATA): its level and its
-// achievements list ([{ index, rank, count }, ...]).
+// achievements list ([{ index, total }, ...] -- running totals).
 export function funnelSave(username, level, achievements) {
     safely('save', () => {
         let killed = false;
         if (Array.isArray(achievements)) {
             const a = achievements.find((x) => x && Number(x.index) === KILL_ACHIEVEMENT_INDEX);
-            killed = !!a && (Number(a.count) > 0 || Number(a.rank) > 0);
+            killed = !!a && Number(a.total) > 0;
         }
         if (level >= 2) killed = true; // level 2 takes kills (also if the counter is missing)
         if (killed) funnelStep(username, 'kill');

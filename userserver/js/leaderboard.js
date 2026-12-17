@@ -42,6 +42,7 @@ import fs from 'fs';
 import path from 'path';
 import UserMessages from './usermessage.js';
 import { rankLeaderboard } from '../shared/js/leaderboardrank.js';
+import LangJson from '../shared/data/lang.json' with { type: 'json' };
 import { DBLogic, worldHandlers, MainConfig } from './context.js';
 
 const REFRESH_MS = 5 * 60 * 1000;
@@ -80,10 +81,19 @@ function writePublicFile(result) {
         categories[key] = list.slice(0, top);
         for (const r of list) ranked.add(r[0]);
     }
+    // Names for the achievement categories ("ach<index>"), for the public page
+    // (client/leaderboard.html), from lang.json ACHIEVEMENTS_<index>_RANKING.
+    const lang = (LangJson && LangJson.EN) || {};
+    const labels = {};
+    for (const key of Object.keys(categories)) {
+        const m = /^ach(\d+)$/.exec(key);
+        if (m) labels[key] = lang['ACHIEVEMENTS_' + m[1] + '_RANKING'] || 'Achievement ' + m[1];
+    }
     const json = JSON.stringify({
         updated: new Date().toISOString(),
         players: ranked.size,
-        categories
+        categories,
+        labels
     });
 
     const tmp = path.join(

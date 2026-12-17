@@ -163,7 +163,8 @@ const Types = {
         // the userserver disconnects right after sending this.
         UW_AUTH_FAILED: 607,
         // userserver -> gameserver: player rankings rebuilt from the database
-        // every few minutes (userserver/js/leaderboard.js); [[name, exp, pk, pd], ...]
+        // every few minutes (userserver/js/leaderboard.js);
+        // [[name, exp, pk, pd, [achievement totals]], ...]
         UW_LEADERBOARD: 608,
         // userserver -> gameserver: this world's saved guilds, sent once the
         // gameserver has authenticated; [json] ('' when none saved yet)

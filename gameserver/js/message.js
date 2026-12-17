@@ -230,13 +230,15 @@ Messages.Quest = class extends Message {
     }
 };
 
+// view: { rank, count } to send instead of the current progress (taskhandler.js).
 Messages.Achievement = class extends Message {
-    constructor(achievement) {
+    constructor(achievement, view) {
         super();
         this.achievement = achievement;
+        this.view = view || null;
     }
     serialize() {
-        const arr = this.achievement.toClient(this.achievement);
+        const arr = this.achievement.toClient(this.achievement, this.view);
         return [Types.Messages.WC_ACHIEVEMENT].concat(arr);
     }
 };

@@ -186,7 +186,23 @@
     var fromHash = location.hash.replace('#', '');
     CATEGORIES.forEach(function (c) { if (c.key === fromHash) current = c.key; });
 
-    CATEGORIES.forEach(function (c) {
+    CATEGORIES.forEach(addTab);
+
+    // The achievement categories ("ach<index>") come with the file, named in
+    // its "labels" (userserver leaderboard.js) -- one tab each, added once.
+    function addAchievementTabs(json) {
+        var labels = (json && json.labels) || {};
+        Object.keys((json && json.categories) || {}).forEach(function (key) {
+            if (!/^ach\d+$/.test(key)) return;
+            if (CATEGORIES.some(function (c) { return c.key === key; })) return;
+            var c = { key: key, label: labels[key] || key, score: 'Total' };
+            CATEGORIES.push(c);
+            addTab(c);
+            if (key === fromHash) current = key;
+        });
+    }
+
+    function addTab(c) {
         var b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('role', 'tab');
@@ -199,7 +215,7 @@
             render();
         });
         tabs.appendChild(b);
-    });
+    }
 
     search.addEventListener('input', function () { page = 1; render(); });
     prev.addEventListener('click', function () { page--; render(); });
@@ -269,6 +285,7 @@
             })
             .then(function (json) {
                 data = json;
+                addAchievementTabs(json);
                 render();
             })
             .catch(function () {

@@ -30,6 +30,11 @@ var _mode: OptionButton
 var _page: SpinBox
 var _table: Label
 var _data: Dictionary = {}   # key -> {top, rank, value}
+## The categories in the list: MODES, then one per achievement ("ach<index>",
+## gameserver shared/js/leaderboardrank.js, ranked by its running total), added
+## the first time the server sends them and named from lang.json
+## ACHIEVEMENTS_<index>_RANKING.
+var _modes: Array = MODES.duplicate(true)
 var _loaded := false
 
 
@@ -43,7 +48,7 @@ static func available() -> bool:
 
 func build() -> void:
 	_mode = OptionButton.new()
-	for m in MODES:
+	for m in _modes:
 		_mode.add_item(m[0])
 	_mode.item_selected.connect(func(_i):
 		_page.value = 0
@@ -72,16 +77,40 @@ func _on_leaderboard(d: Array) -> void:
 	for c in d[0]:
 		if c is Array and c.size() >= 4 and c[1] is Array:
 			_data[str(c[0])] = {"top": c[1], "rank": Types.to_int(c[2]), "value": c[3]}
+	_add_achievement_modes()
 	_loaded = true
 	_page.value = 0
 	_render()
+
+
+func _add_achievement_modes() -> void:
+	var nums: Array = []
+	for key in _data.keys():
+		var k := str(key)
+		if k.begins_with("ach") and k.substr(3).is_valid_int():
+			nums.append(int(k.substr(3)))
+	nums.sort()
+	for n in nums:
+		var key := "ach%d" % n
+		var known := false
+		for m in _modes:
+			if m[1] == key:
+				known = true
+				break
+		if known:
+			continue
+		var title := GameData.tr_lang("ACHIEVEMENTS_%d_RANKING" % n)
+		if title == "ACHIEVEMENTS_%d_RANKING" % n:
+			title = "Achievement %d" % n
+		_modes.append([title, key])
+		_mode.add_item(title)
 
 
 func _render() -> void:
 	if not _loaded:
 		_table.text = "Loading..."
 		return
-	var cat: Dictionary = _data.get(MODES[_mode.selected][1], {})
+	var cat: Dictionary = _data.get(_modes[maxi(_mode.selected, 0)][1], {})
 	var top: Array = cat.get("top", [])
 	if top.is_empty():
 		_table.text = "No rankings yet."

@@ -1145,9 +1145,10 @@ class DatabaseLogic {
 
     // LEADERBOARD
     // Every player's ranking stats, for leaderboard.js: callback(rows) with
-    // rows = [[name, exp, pk, pd], ...]. exp is the base exp (exps[0]); pk/pd
-    // are pStats[0]/pStats[1] (PvP kills/deaths), each a whole number >= 0.
-    // On an error, callback(null).
+    // rows = [[name, exp, pk, pd, [achievement totals by index]], ...]. exp is
+    // the base exp (exps[0]); pk/pd are pStats[0]/pStats[1] (PvP kills/deaths),
+    // each a whole number >= 0; the totals are the running achievement totals
+    // (shared/js/leaderboardrank.js ranks each one). On an error, callback(null).
     loadLeaderboardData(callback) {
         this.readPlayerRankStats((err, entries) => {
             if (err) {
@@ -1159,12 +1160,12 @@ class DatabaseLogic {
                 const n = parseInt(v, 10);
                 return Number.isFinite(n) && n > 0 ? n : 0;
             };
-            const rows = entries.map(([name, exps, pStats]) => [
-                name,
-                toInt(exps[0]),
-                toInt(pStats[0]),
-                toInt(pStats[1])
-            ]);
+            const rows = entries.map(([name, exps, pStats, achievements]) => {
+                const totals = [];
+                for (const a of achievements) totals[a.index] = toInt(a.total);
+                for (let i = 0; i < totals.length; ++i) totals[i] = totals[i] || 0;
+                return [name, toInt(exps[0]), toInt(pStats[0]), toInt(pStats[1]), totals];
+            });
             if (callback) callback(rows);
         });
     }
@@ -1311,6 +1312,12 @@ class DatabaseLogic {
 
     migrateToLegacyFormat(callback) {
         this.db.migrateToLegacyFormat(callback);
+    }
+
+    // Rollback only: saved achievements from running totals back to rank +
+    // count (database/redis/migrations/achievementtotals.js).
+    achievementTotalsDown(callback) {
+        this.db.achievementTotalsDown(callback);
     }
 
     // ------------------------------------------------------------------
@@ -2021,7 +2028,8 @@ class DatabaseLogic {
         });
     }
 
-    // --- ranking stats: callback(err, [[name, exps list, pStats list], ...])
+    // --- ranking stats: callback(err, [[name, exps list, pStats list,
+    // achievements ([{ index, total }])], ...])
     // for every character with a record. Read in batches of 500 so one huge
     // batch doesn't hold the database for the whole player base at once.
     readPlayerRankStats(callback) {
@@ -2036,13 +2044,25 @@ class DatabaseLogic {
                 for (const name of batch) {
                     calls.push(['getField', 'player', name, 'exps']);
                     calls.push(['getField', 'player', name, 'pStats']);
+                    calls.push(['getField', 'player', name, 'achievements']);
                 }
                 this.db.batch(calls, (err2, replies) => {
                     if (err2 || !Array.isArray(replies)) return callback(err2 || new Error('no replies'));
                     for (let i = 0; i < batch.length; ++i) {
-                        const exps = replies[i * 2];
+                        const exps = replies[i * 3];
                         if (exps === null || typeof exps === 'undefined') continue; // no record
-                        entries.push([batch[i], expsCodec.toArray(exps) || [], pStatsCodec.toArray(replies[i * 2 + 1]) || []]);
+                        let achievements = [];
+                        try {
+                            achievements = readPlayerField('achievements', replies[i * 3 + 2]);
+                        } catch (e) {
+                            achievements = []; // unreadable: no achievement rankings for this one
+                        }
+                        entries.push([
+                            batch[i],
+                            expsCodec.toArray(exps) || [],
+                            pStatsCodec.toArray(replies[i * 3 + 1]) || [],
+                            achievements
+                        ]);
                     }
                     next(start + BATCH);
                 });

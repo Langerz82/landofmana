@@ -423,7 +423,6 @@ class Player extends Character {
             ++achieveIndex
         ) {
             const achievement = achievements[achieveIndex];
-            console.info(JSON.stringify(achievement));
             sendMessage = sendMessage.concat(achievement.toClient(achievement));
         }
 

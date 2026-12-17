@@ -32,6 +32,7 @@ import {
     getInitAchievements,
     getSavedAchievement
 } from '../world/taskhandler.js';
+import { toAchievementTotal } from '../../shared/js/achievementtotals.js';
 import { G_DEBUG } from '../constants.js';
 import protocol from '../protocol.js';
 
@@ -440,18 +441,18 @@ class UserHandler {
             );
         const player = this.player;
 
-        // msg: array of { index, rank, count }.
+        // msg: array of { index, total } (running totals). An old
+        // { index, rank, count } record is turned into its total.
         const achievements = getInitAchievements();
-        const saved = (Array.isArray(msg) ? msg : []).filter(
-            (a) => a && typeof a === 'object'
-        );
-        const len = saved.length;
+        const saved = (Array.isArray(msg) ? msg : [])
+            .map(toAchievementTotal)
+            .filter((a) => a && a.index < achievements.length);
+        // One per achievement, in order; any the save doesn't have start at 0.
         for (const a of saved) {
-            const achievement = getSavedAchievement([a.index, a.rank, a.count]);
-            player.achievements.push(achievement);
+            achievements[a.index] = getSavedAchievement([a.index, a.total]);
         }
-        for (let i = len; i < achievements.length; ++i) {
-            player.achievements.push(achievements[i]);
+        for (const achievement of achievements) {
+            player.achievements.push(achievement);
         }
     }
 

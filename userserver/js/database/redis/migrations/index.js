@@ -73,10 +73,12 @@ import { migrateKeyPrefixes } from './keyprefixes.js';
 import { sanitizeNames } from './names.js';
 import { xpLevelsOnStartup, xpLevelMigrationMethods } from './xplevels.js';
 import { formatMigrationMethods } from './readableformat.js';
+import { achievementTotalsMigrationMethods } from './achievementtotals.js';
 
 export { initMigrations } from './deps.js';
 export { initXpLevelMigration } from './xplevels.js';
 export { initFormatMigration } from './readableformat.js';
+export { initAchievementTotalsMigration } from './achievementtotals.js';
 export {
     RENAME_EMAIL_QUEUE,
     stripName,
@@ -106,7 +108,8 @@ export const migrationMethods = {
     xpLevelsOnStartup,
     sanitizeNames,
     ...xpLevelMigrationMethods,
-    ...formatMigrationMethods
+    ...formatMigrationMethods,
+    ...achievementTotalsMigrationMethods
 };
 
 // Starts every startup migration; returns a promise that resolves once all
@@ -254,5 +257,8 @@ export function startMigrations(dbh, config) {
     ])
         .then(() => step('sanitizeNames'))
         .then(() => step('migrateToReadableFormat'))
+        // Achievements to running totals -- after the readable format, which
+        // has already turned any old CSV achievements into totals.
+        .then(() => step('migrateAchievementTotals'))
         .finally(() => clearInterval(progress));
 }

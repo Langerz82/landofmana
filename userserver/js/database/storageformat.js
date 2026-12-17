@@ -15,6 +15,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 import { Utils, AppearanceData } from '../common.js';
+import { toAchievementTotal, toAchievementRankCount } from '../../shared/js/achievementtotals.js';
 
 
 // JSON STORAGE FORMAT (storage format 2).
@@ -54,7 +55,11 @@ import { Utils, AppearanceData } from '../common.js';
 //                  "data1":..,"data2":..,"object":{"type":..,"kind":..,
 //                  "count":..,"chance":..,"minLevel":..,"maxLevel":..},
 //                  "object2":{...}}, ...]
-//   achievements [{"index":0,"rank":1,"count":25}, ...]
+//   achievements [{"index":0,"total":35}, ...]   running total per achievement;
+//                the rank is worked out from it (shared/js/achievementtotals.js).
+//                Older saves held {"index","rank","count"} (count = progress
+//                in the rank): read() turns those into totals, and
+//                migrations/achievementtotals.js rewrites them.
 // u:<username>:
 //   players      ["Alice","Bob"]
 //   ipAddresses  ["1.2.3.4","5.6.7.8"]
@@ -325,11 +330,16 @@ export const questsCodec = codec({
 
 // ------------------------------------------------------------- achievements
 
-// gameserver taskhandler.js: index, rank, count -- repeated.
+// The old comma-joined form (and the JSON before running totals): index,
+// rank, count -- repeated. Read into running totals ({ index, total }).
 export const ACHIEVEMENT_FIELDS = ['index', 'rank', 'count'];
+
+const achievementTotals = (list) =>
+    (Array.isArray(list) ? list : []).map(toAchievementTotal).filter((a) => a !== null);
 
 export const achievementsCodec = codec({
     isStored: (raw) => startsWith(raw, '[') && Array.isArray(parseJson(raw)),
+    // Old CSV -> [{ index, rank, count }] (read() makes them totals).
     fromLegacy(csv) {
         const values = splitCsv(csv).map(toValue);
         const out = [];
@@ -338,17 +348,27 @@ export const achievementsCodec = codec({
         }
         return out;
     },
+    // Totals (or old records) -> the old CSV of index, rank, count (rollback).
     toLegacy(arr) {
         const values = [];
-        for (const a of Array.isArray(arr) ? arr : []) {
-            if (isPlainObject(a)) values.push(...fromNamed(ACHIEVEMENT_FIELDS, a));
+        for (const a of achievementTotals(arr)) {
+            values.push(...fromNamed(ACHIEVEMENT_FIELDS, toAchievementRankCount(a)));
         }
         return joinCsv(values);
     },
+    // -> [{ index, total }], whichever form was stored.
     read(raw) {
         if (raw === null || raw === undefined || raw === '') return [];
-        if (this.isStored(raw)) return parseJson(raw);
-        return this.fromLegacy(raw);
+        return achievementTotals(this.isStored(raw) ? parseJson(raw) : this.fromLegacy(raw));
+    },
+    // Stored as [{ index, total }].
+    write(arr) {
+        return JSON.stringify(achievementTotals(arr));
+    },
+    // True for a stored value still holding rank + count records.
+    hasRankCount(raw) {
+        if (!this.isStored(raw)) return raw !== null && raw !== undefined && raw !== '';
+        return parseJson(raw).some((a) => a && typeof a === 'object' && a.total === undefined);
     }
 });
 

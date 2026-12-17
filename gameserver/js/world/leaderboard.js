@@ -33,7 +33,8 @@ class Leaderboard {
         this.updated = 0;
     }
 
-    // rows: [[name, exp, pk, pd], ...] from the userserver.
+    // rows: [[name, exp, pk, pd, [achievement totals]], ...] from the
+    // userserver; one category per achievement too (shared/js/leaderboardrank.js).
     load(rows) {
         if (!Array.isArray(rows)) return;
         this.categories = rankLeaderboard(rows).map(({ key, ranked }) => {
