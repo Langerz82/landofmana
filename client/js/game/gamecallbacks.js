@@ -138,10 +138,14 @@ export function installGameCallbacks(proto) {
         // (Types.getLevel), so the old `level === 0` check never showed
         // anything.
         if (player.level <= 2) {
+            // A brand-new character (no exp yet, checked now, before the tips'
+            // delay) also gets the welcome tip as a pop-up.
+            const exp = player.stats && player.stats.exp;
+            const brandNew = !!exp && (Number(exp.base) || 0) === 0;
             const tutKeys = ['TUTORIAL_WELCOME', 'TUTORIAL_1', 'TUTORIAL_TALK'];
             tutKeys.forEach(function (key, i) {
                 setTimeout(function () {
-                    game.showTutorialTip(key);
+                    game.showTutorialTip(key, brandNew && key === 'TUTORIAL_WELCOME');
                 }, 3000 + 6000 * i);
             });
         }

@@ -128,13 +128,24 @@ export function installGameUI(proto) {
     // line.
     // Phones and tablets get the "<key>_TOUCH" version when there is one
     // (quest.js langVariant).
-    proto.showTutorialTip = function (key) {
+    // popup: also show it in the alert box, like an achievement, so it can't be
+    // missed (the chat line stays, to read again later) -- the welcome tip for
+    // a character with 0 exp (gamecallbacks.js).
+    proto.showTutorialTip = function (key, popup) {
         const tip = langVariant(lang.data, key);
         if (!tip || !this.chathandler) return;
         this.chathandler.addGameNotification(
             '[' + lang.data['TUTORIAL'] + ']',
             tip
         );
+        if (popup && this.userAlarm) {
+            const esc = (t) => $('<div/>').text(t).html();
+            const title = lang.data['TUTORIAL_WELCOME_TITLE'] || 'Welcome!';
+            this.userAlarm.alarm(
+                '<p><h2>' + esc(title) + '</h2></p><p>' + esc(tip) + '</p>',
+                7000
+            );
+        }
     };
 
     proto.showNotification = function (data) {

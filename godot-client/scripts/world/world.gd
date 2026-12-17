@@ -1772,11 +1772,16 @@ func _on_player_load() -> void:
 	# New players get a few chat tips pointing them at Guide Aria, whose quests teach the rest (the
 	# server sends those tips as WC_NOTIFY group "TUTORIAL" -- gameserver tutorial.js).
 	if player.level <= 2 and hud:
+		# A brand-new character (no exp yet, checked now, before the tips' delay) also gets
+		# the welcome tip as a pop-up.
+		var exps = player.stats.get("exp", {})
+		var brand_new: bool = exps is Dictionary and Types.to_int(exps.get("base", 0)) == 0
 		var tut_keys := ["TUTORIAL_WELCOME", "TUTORIAL_1", "TUTORIAL_TALK"]
 		for i in range(tut_keys.size()):
 			var key: String = tut_keys[i]
+			var popup: bool = brand_new and key == "TUTORIAL_WELCOME"
 			Game.after(3000 + 6000 * i, func():
-				_show_tutorial_tip(key))
+				_show_tutorial_tip(key, popup))
 
 
 # ------------------------------------------------------------ spawning
@@ -2192,16 +2197,17 @@ func _on_chat(d: Array) -> void:
 
 ## One tutorial tip (a lang.json key) as a yellow "[TUTORIAL]: ..." chat line. Phones and tablets get
 ## the "<key>_TOUCH" version when there is one (Quest.lang_variant).
-## TUTORIAL_WELCOME also pops up in the alarm box, like an achievement, so a new
-## player can't miss it (the chat line stays, to read again later).
+## `popup`: also show it in the alarm box, like an achievement, so it can't be missed
+## (the chat line stays, to read again later) -- the welcome tip for a character with
+## 0 exp (see the tips on entering the world).
 const TUTORIAL_ALARM_MS := 7000
-func _show_tutorial_tip(key: String) -> void:
+func _show_tutorial_tip(key: String, popup := false) -> void:
 	if hud and is_instance_valid(hud):
 		if Quest.is_touch_ui() and GameData.lang.has(key + "_TOUCH"):
 			key += "_TOUCH"
 		var text := GameData.tr_lang(key)
 		hud.add_game_notification("[" + GameData.tr_lang("TUTORIAL") + "]", text)
-		if key.begins_with("TUTORIAL_WELCOME"):
+		if popup:
 			var title := GameData.tr_lang("TUTORIAL_WELCOME_TITLE")
 			if title == "TUTORIAL_WELCOME_TITLE":
 				title = "Welcome!"   # cached shared data older than this key
