@@ -63,6 +63,7 @@ import {
 } from './storageformat.js';
 import { PLAYER_GOLD_MAX, GEMS_MAX } from './limits.js';
 import { withLock } from './keylock.js';
+import { funnelNewAccount, funnelGuestSaved } from '../funnel.js';
 
 // Free gems a new account starts with. Guest accounts get them when they're
 // saved as a real account instead (upgradeGuest below).
@@ -199,6 +200,7 @@ class DatabaseLogic {
                         return;
                     }
                     if (!user.isGuest) recordAccountFrom(user.remoteIp());
+                    funnelNewAccount(user.name, user.isGuest); // drop-off counters (funnel.js)
                     user.hasLoggedIn = true;
                     users.set(user.name, user);
 
@@ -320,6 +322,7 @@ class DatabaseLogic {
                             }
                             this.modifyGems(newName, NEW_ACCOUNT_GEMS);
                             user.gems = Math.min(user.gems + NEW_ACCOUNT_GEMS, GEMS_MAX);
+                            funnelGuestSaved(oldName, newName); // drop-off counters (funnel.js)
                             done(null);
                         }
                     );
@@ -2069,6 +2072,54 @@ class DatabaseLogic {
             if (err) console.error('writeBans: ' + JSON.stringify(err));
             callback(err || null, !err && active.length > 0 ? results[0] : 0);
         });
+    }
+
+    // --- drop-off counters (../funnel.js, which holds the rules): a
+    // "funnelDay" record per day (step -> count), a "funnelAccount" record per
+    // new account (day -> the day it was made, step -> the day it got there)
+    // and a "funnelVisitors" set per day (hashed addresses).
+
+    // A visitor's hashed address on `day`; callback(err, true if it is the
+    // first visit that day). The day's set is deleted after keepMs.
+    funnelAddVisitor(day, visitorId, keepMs, callback) {
+        this.db.setAdd('funnelVisitors', day, visitorId, (err, added) => {
+            if (err) return callback(err);
+            if (added > 0) this.db.expire('funnelVisitors', day, keepMs);
+            callback(null, added > 0);
+        });
+    }
+
+    // Adds 1 to each of `steps` on `day`.
+    funnelCount(day, steps) {
+        this.db.batch(steps.map((step) => ['incrementField', 'funnelDay', day, step, 1]));
+    }
+
+    // callback(err, the day the account was made or null, the day it reached `step` or null)
+    funnelAccountStep(username, step, callback) {
+        this.db.getFields('funnelAccount', username, ['day', step], (err, r) => {
+            if (err) return callback(err);
+            callback(null, r[0] || null, r[1] || null);
+        });
+    }
+
+    // Marks `step` reached on `day`; callback(err, true if it wasn't already).
+    // The record is deleted after keepMs (counted from when it was made).
+    funnelSetAccountStep(username, step, day, keepMs, callback) {
+        this.db.setFieldIfNew('funnelAccount', username, step, day, (err, isNew) => {
+            if (err) return callback(err);
+            if (isNew && step === 'day') this.db.expire('funnelAccount', username, keepMs);
+            callback(null, isNew);
+        });
+    }
+
+    // SAVE ACCOUNT renamed the account: its record goes with it.
+    funnelRenameAccount(oldName, newName, callback) {
+        this.db.rename('funnelAccount', oldName, newName, callback);
+    }
+
+    // callback(err, [{ step: count, ... } or null, ...]) for each of `days`.
+    funnelReadDays(days, callback) {
+        this.db.batch(days.map((d) => ['getRecord', 'funnelDay', d]), callback);
     }
 }
 

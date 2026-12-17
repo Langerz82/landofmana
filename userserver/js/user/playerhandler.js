@@ -23,6 +23,7 @@
 import { Types, Utils } from '../common.js';
 import { DBLogic, worldHandlers, users } from '../context.js';
 import { inviteRewardGems } from '../invites.js';
+import { funnelCharacter } from '../funnel.js';
 import { MAX_PLAYERS_PER_USER } from './limits.js';
 import { isProfaneName } from '../../shared/server/profanity.js';
 
@@ -162,6 +163,7 @@ class PlayerHandler {
                     self.players.push(
                         new PlayerSummary(self.players.length, db_player)
                     );
+                    funnelCharacter(self.name); // drop-off counters (funnel.js)
                     worldHandler.createPlayerToWorld(
                         self,
                         self.name,

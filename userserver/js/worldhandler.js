@@ -22,6 +22,7 @@ import { checkWithReason, logRejectedPacket } from './rejectlog.js';
 import UserMessages from './usermessage.js';
 import Leaderboard from './leaderboard.js';
 import { rewardInviteIfDue } from './invites.js';
+import { funnelEnterWorld, funnelSave } from './funnel.js';
 // FIX: this file used `Types.UserMessages.*` (in the `listener` below) and
 // `Utils.ArrayParseInt` (in sendLooksToWorld) with no import for either --
 // same missing-import pattern just fixed in format.js, and for the same
@@ -342,6 +343,7 @@ class WorldHandler {
         if (status === 1) {
             this.clearPendingLogout(username);
             this.loggedInUsers.set(username, users.get(username));
+            funnelEnterWorld(username); // drop-off counters (funnel.js)
         } else if (this.playerSaveData.hasOwnProperty(playerName)) {
             // FIX: the gameserver sends the logout save and then this logout
             // notice. Freeing the account here, while that save's writes were
@@ -476,6 +478,8 @@ class WorldHandler {
             const info = data[1] || {};
             const baseExp = Number(info.exps && info.exps.base) || 0;
             rewardInviteIfDue(username, Types.getLevel(baseExp));
+            // Drop-off counters (funnel.js): first kill, level 2.
+            funnelSave(username, Types.getLevel(baseExp), data[3]);
 
             // FIX: count this save's 7 writes in its own variable. The count
             // used to live in this.playerSaveData[playerName], which is reset

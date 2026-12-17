@@ -35,6 +35,7 @@ import User from './user/user.js';
 import WorldHandler from './worldhandler.js';
 import Leaderboard from './leaderboard.js';
 import { sendRenameEmails } from './renamenotices.js';
+import { funnelVisit } from './funnel.js';
 //import Utils from './utils.js';
 import DatabaseLogic from './database/databaselogic.js';
 import { runCommand } from './console/commands.js';
@@ -228,6 +229,9 @@ async function main(config) {
     };
 
     const handleConnectUser = (msg, conn) => {
+        // Drop-off counters (funnel.js): someone opened the game.
+        funnelVisit(conn._connection && conn._connection.remoteAddress);
+
         // FIX: a connecting user used to always get a (possibly empty)
         // UC_WORLDS list and a fully wired-up User object, even when no
         // gameserver has ever registered (or the last one dropped) -- the

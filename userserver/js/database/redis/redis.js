@@ -33,6 +33,8 @@
 //                                                     renameEmailQueue,
 //                                                     worldAuctionsLegacy
 //   sorted sets   members with a numeric score        inviteLog
+//   (drop-off counters, ../../funnel.js: records funnelDay, funnelAccount;
+//   set funnelVisitors)
 // Collections with a single entry (usernames, bans...) ignore the id.
 //
 // Every call takes a callback(err, result) last. A call made of one Redis
@@ -113,7 +115,13 @@ const KEYS = {
     playerNames: () => 'player',
     renameEmailQueue: () => RENAME_EMAIL_QUEUE,
     inviteLog: (id) => 'invlog:' + id,
-    crazyGamesUser: (id) => 'cg:' + id
+    crazyGamesUser: (id) => 'cg:' + id,
+    // Drop-off counters (../../funnel.js): one record of step counts per day,
+    // one record per new account (its day and the steps it has reached), and
+    // one set per day of hashed visitor addresses.
+    funnelDay: (id) => 'fun:d:' + id,
+    funnelAccount: (id) => 'fun:a:' + id,
+    funnelVisitors: (id) => 'fun:v:' + id
 };
 
 const keyOf = (collection, id) => {
@@ -151,6 +159,12 @@ const OPS = {
     incrementField: (c, id, field, by) => ({
         commands: [['hincrby', keyOf(c, id), field, by]],
         result: (r) => r[0]
+    }),
+    // sets a field only if the record doesn't have it yet; callback(err,
+    // true when it was set). One atomic step.
+    setFieldIfNew: (c, id, field, value) => ({
+        commands: [['hsetnx', keyOf(c, id), field, value]],
+        result: (r) => r[0] === 1
     }),
     // reads a field and deletes it, together; callback(err, value or null)
     takeField: (c, id, field) => ({

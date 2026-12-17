@@ -18,11 +18,12 @@
 
 // The userserver's console admin commands (typed at the "Command:" prompt
 // main.js shows): setpass, setadmin, fixlegacylooks, wipenewquests,
-// wipequests, xplevels, storageformat, replay, save, exit/quit, forcequit.
+// wipequests, xplevels, storageformat, replay, funnel, save, exit/quit, forcequit.
 
 import bcrypt from 'bcrypt';
 import { DBLogic, worldHandlers } from '../context.js';
 import { replayPacket } from '../replay.js';
+import { funnelReport } from '../funnel.js';
 
 function changePassword(args) {
     // const world = worlds[0]; // `worlds` appears unused / undefined in provided code
@@ -382,6 +383,12 @@ export function runCommand(cmd, server) {
             } else {
                 replayPacket(m[1]);
             }
+            break;
+        }
+        case 'funnel': {
+            // Drop-off counters (funnel.js): "funnel" = last 14 days, "funnel 30" ...
+            const days = Math.min(Math.max(parseInt(args[0], 10) || 14, 1), 90);
+            funnelReport(days, (lines) => lines.forEach((l) => console.info(l)));
             break;
         }
         case 'exit':
