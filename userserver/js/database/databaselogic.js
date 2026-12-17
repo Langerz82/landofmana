@@ -1320,6 +1320,12 @@ class DatabaseLogic {
         this.db.achievementTotalsDown(callback);
     }
 
+    // After changing achievements.json: the XP given for every achievement set
+    // to what the new rules pay, with no XP given (migrations/achievementtotals.js).
+    achievementXpRebase(callback) {
+        this.db.achievementXpRebase(callback);
+    }
+
     // ------------------------------------------------------------------
     // STORAGE -- which collections and fields hold what, and how values are
     // encoded (./storageformat.js). Everything above reaches the database

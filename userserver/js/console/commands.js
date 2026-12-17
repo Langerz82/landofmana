@@ -18,8 +18,8 @@
 
 // The userserver's console admin commands (typed at the "Command:" prompt
 // main.js shows): setpass, setadmin, fixlegacylooks, wipenewquests,
-// wipequests, xplevels, storageformat, achievementtotals, replay, funnel, save,
-// exit/quit, forcequit.
+// wipequests, xplevels, storageformat, achievementtotals, achievementxp, replay,
+// funnel, save, exit/quit, forcequit.
 
 import bcrypt from 'bcrypt';
 import { DBLogic, worldHandlers } from '../context.js';
@@ -396,6 +396,19 @@ export function runCommand(cmd, server) {
                 });
             } else {
                 console.info('usage: achievementtotals down confirm   (rollback only -- see migrations/achievementtotals.js)');
+            }
+            break;
+        case 'achievementxp':
+            // "achievementxp rebase confirm": after lowering thresholds or
+            // raising the XP in achievements.json, record every achievement as
+            // already paid under the new rules -- no XP given. Run with no one
+            // online (database/redis/migrations/achievementtotals.js).
+            if (args[0] === 'rebase' && args[1] === 'confirm' && DBLogic) {
+                DBLogic.achievementXpRebase((err) => {
+                    if (err) console.error('achievementxp rebase failed: ' + (err.stack || err));
+                });
+            } else {
+                console.info('usage: achievementxp rebase confirm   (no one online -- see migrations/achievementtotals.js)');
             }
             break;
         case 'funnel': {

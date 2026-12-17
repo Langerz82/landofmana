@@ -27,6 +27,12 @@
 // Counting past the last rank carries on (it is the leaderboard score), the
 // achievement just stays complete.
 //
+// The XP already given for each achievement is stored too (xpPaid). Completing
+// a rank pays that rank's XP (objectCount x xpMultiplier, both in
+// achievements.json), but only as much as the achievement is owed under the
+// current rules and hasn't been paid yet -- so changing the thresholds or the
+// XP never pays a rank twice, and XP is never taken back.
+//
 // Used by the gameserver (world/taskhandler.js), the userserver (storage,
 // the migration from rank + count, leaderboards) -- the clients still get
 // [rank, count in that rank, objectCount] as before.
@@ -35,7 +41,7 @@ import AchievementJson from '../data/achievements.json' with { type: 'json' };
 
 export const ACHIEVEMENTS = AchievementJson;
 
-// The biggest total stored (shared/server/protocol/worlduser.js
+// The biggest total / XP stored (shared/server/protocol/worlduser.js
 // achievementCountMax).
 export const ACHIEVEMENT_TOTAL_MAX = 999999999;
 
@@ -71,6 +77,25 @@ export function achievementProgress(index, total) {
     return { completed, rank: completed, count: left, objectCount: t[completed], maxed: false };
 }
 
+// XP for completing rank `rank` of achievement `index`: objectCount x
+// xpMultiplier, rounded down (as the gameserver always paid it).
+export function achievementRankXp(index, rank) {
+    const def = AchievementJson[index];
+    const t = thresholdsOf(index);
+    if (!def || rank < 0 || rank >= t.length) return 0;
+    const mult = Number(def.xpMultiplier) || 0;
+    return Math.max(0, ~~(t[rank] * mult));
+}
+
+// All the XP a running total has earned under the current rules: the XP of
+// every completed rank.
+export function achievementXpOwed(index, total) {
+    const done = achievementProgress(index, total).completed;
+    let xp = 0;
+    for (let r = 0; r < done; ++r) xp += achievementRankXp(index, r);
+    return Math.min(xp, ACHIEVEMENT_TOTAL_MAX);
+}
+
 // The running total for an old (rank, count) record: the objectCounts of the
 // completed ranks plus the progress in the current one. (A maxed record --
 // last rank, count == its objectCount -- comes out as the sum of all of them.)
@@ -82,14 +107,24 @@ export function achievementTotalFrom(index, rank, count) {
     return toCount(total + toCount(count));
 }
 
-// A stored achievement record -> { index, total }. Takes the current form
-// ({ index, total }) and the old one ({ index, rank, count }).
+// A stored achievement record -> { index, total, xpPaid }. Takes the current
+// form, and the older ones: { index, total } and { index, rank, count }. A
+// record with no xpPaid was paid in full for its completed ranks (the
+// gameserver always paid each rank as it completed), so xpPaid is what it is
+// owed now.
 export function toAchievementTotal(rec) {
     if (!rec || typeof rec !== 'object') return null;
     const index = Math.floor(Number(rec.index));
     if (!Number.isFinite(index) || index < 0) return null;
-    if (rec.total !== undefined && rec.total !== null) return { index, total: toCount(rec.total) };
-    return { index, total: achievementTotalFrom(index, rec.rank, rec.count) };
+    const total =
+        rec.total !== undefined && rec.total !== null
+            ? toCount(rec.total)
+            : achievementTotalFrom(index, rec.rank, rec.count);
+    const xpPaid =
+        rec.xpPaid !== undefined && rec.xpPaid !== null
+            ? toCount(rec.xpPaid)
+            : achievementXpOwed(index, total);
+    return { index, total, xpPaid };
 }
 
 // { index, total } -> the old { index, rank, count } (for rolling the storage

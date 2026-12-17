@@ -24,7 +24,9 @@ import Messages from '../message.js';
 import {
     ACHIEVEMENTS as AchievementJson,
     ACHIEVEMENT_TOTAL_MAX,
-    achievementProgress
+    achievementProgress,
+    achievementRankXp,
+    achievementXpOwed
 } from '../../shared/js/achievementtotals.js';
 import { Types } from '../common.js';
 // FIX: processAchievement() below calls Utils.getNumShortHand() but Utils
@@ -35,9 +37,10 @@ import Utils from '../utils.js';
 
 //var AchievementData = AchievementJson;
 
-// An achievement: { index, total, data } -- total is the running total
-// (everything counted towards it, ever), data its definition. The rank and the
-// progress in it are worked out from total (achievementProgress).
+// An achievement: { index, total, xpPaid, data } -- total is the running total
+// (everything counted towards it, ever), xpPaid the XP given for it so far,
+// data its definition. The rank and the progress in it are worked out from
+// total (achievementProgress).
 export function getAchievementObject(arr) {
     const self = {};
     // view: { rank, count } to send instead of the current progress (a rank's
@@ -59,21 +62,22 @@ export function getAchievementObject(arr) {
     self.toClient = function (obj, view) {
         return obj.toArray(obj, view);
     };
-    // Saved: [index, total].
+    // Saved: [index, total, xpPaid].
     self.toRedis = function (obj) {
-        return [obj.index, obj.total];
+        return [obj.index, obj.total, obj.xpPaid];
     };
 
     if (!arr) return self;
     self.index = parseInt(arr[0]);
     self.total = Math.max(0, parseInt(arr[1]) || 0);
-    self.data = arr[2];
+    self.xpPaid = Math.max(0, parseInt(arr[2]) || 0);
+    self.data = arr[3];
     return self;
 }
 
-// A saved achievement: [index, total].
+// A saved achievement: [index, total, xpPaid].
 export function getSavedAchievement(arr) {
-    const data = [arr[0], arr[1], AchievementJson[arr[0]]];
+    const data = [arr[0], arr[1], arr[2], AchievementJson[arr[0]]];
     return getAchievementObject(data);
 }
 
@@ -81,7 +85,7 @@ export function getInitAchievements() {
     const achievements = [];
     const len = AchievementJson.length;
     for (let i = 0; i < len; ++i) {
-        achievements.push(getAchievementObject([i, 0, AchievementJson[i]]));
+        achievements.push(getAchievementObject([i, 0, 0, AchievementJson[i]]));
     }
     return achievements;
 }
@@ -206,57 +210,54 @@ class TaskHandler {
                 playerEvent,
                 achievement,
                 ti,
-                isKillMobAchievement,
-                2
+                isKillMobAchievement
             );
             this.processAchievement(
                 player,
                 playerEvent,
                 achievement,
                 ti,
-                isLootItemAchievement,
-                5
+                isLootItemAchievement
             );
             this.processAchievement(
                 player,
                 playerEvent,
                 achievement,
                 ti,
-                isDamageAchievement,
-                0.02
+                isDamageAchievement
             );
             this.processAchievement(
                 player,
                 playerEvent,
                 achievement,
                 ti,
-                isUseNodeWeaponAchievement,
-                5
+                isUseNodeWeaponAchievement
             );
             this.processAchievement(
                 player,
                 playerEvent,
                 achievement,
                 ti,
-                isHarvestAxeAchievement,
-                5
+                isHarvestAxeAchievement
             );
         }
     }
 
-    // Adds this event to the achievement's running total, and for every rank
-    // that completes: the completion message, the chat line and the XP (as
-    // before totals -- same ranks, same thresholds, same order). Counting
-    // carries on past the last rank (the leaderboard score); a maxed
-    // achievement just sends nothing more.
-    processAchievement(
-        player,
-        event,
-        achievement,
-        ti,
-        condition,
-        expMultiplier
-    ) {
+    // Adds this event to the achievement's running total. For every rank that
+    // completes: the completion message (the client's "Achievement Completed")
+    // and the chat line, as before totals.
+    //
+    // XP: the achievement is owed the XP of all its completed ranks under the
+    // current rules (achievementXpOwed: objectCount x xpMultiplier from
+    // achievements.json); it gets what it is owed minus what it was already
+    // given (xpPaid), never less than nothing. Normally that is exactly the
+    // XP of the ranks just completed. After the thresholds or the XP change:
+    // ranks that were already paid for are not paid again (the completion
+    // still shows, without XP), and anything more it is now owed is paid as a
+    // top-up on its next event. XP is never taken back.
+    //
+    // Counting carries on past the last rank (the leaderboard score).
+    processAchievement(player, event, achievement, ti, condition) {
         if (event.eventType !== achievement.data.type) return;
 
         if (!condition(achievement, event, player)) return;
@@ -271,7 +272,16 @@ class TaskHandler {
         );
         const after = achievementProgress(achievement.index, achievement.total);
 
-        if (before.maxed) return; // already complete: only the total grows
+        let toPay = Math.max(
+            0,
+            achievementXpOwed(achievement.index, achievement.total) - achievement.xpPaid
+        );
+        const pay = (xp) => {
+            if (xp <= 0) return;
+            player.incExp(xp);
+            achievement.xpPaid = Math.min(ACHIEVEMENT_TOTAL_MAX, achievement.xpPaid + xp);
+            toPay -= xp;
+        };
 
         for (let r = before.completed; r < after.completed; ++r) {
             const objectCount = achievement.data.objectCount[r];
@@ -279,22 +289,30 @@ class TaskHandler {
             player.sendPlayer(
                 new Messages.Achievement(achievement, { rank: r, count: objectCount })
             );
+            // This rank's XP, as far as the achievement is still owed XP.
+            const xp = Math.min(achievementRankXp(achievement.index, r), toPay);
+            pay(xp);
+            // The chat line only when XP was given (it says "{1}XP Added").
+            if (xp > 0) {
+                player.sendPlayer(
+                    new Messages.Notify('CHAT', 'ACHIEVEMENTS_' + ti + '_COMPLETE', [
+                        Utils.getNumShortHand(objectCount, 0),
+                        xp
+                    ])
+                );
+            }
+        }
 
-            const xp = ~~(objectCount * expMultiplier);
-            const chatAchievement = 'ACHIEVEMENTS_' + ti + '_COMPLETE';
-            const objectCountFmt = Utils.getNumShortHand(objectCount, 0);
-
-            player.incExp(xp);
-            player.sendPlayer(
-                new Messages.Notify('CHAT', chatAchievement, [
-                    objectCountFmt,
-                    xp
-                ])
-            );
+        // Owed more than the ranks just completed (the rules changed in the
+        // player's favour): the difference, once.
+        if (toPay > 0) {
+            const xp = toPay;
+            pay(xp);
+            player.sendPlayer(new Messages.Notify('CHAT', 'ACHIEVEMENT_XP_TOPUP', [xp]));
         }
 
         // The progress now -- unless the last rank just completed (that
-        // message above already shows it complete).
+        // message above already shows it complete) or it was complete already.
         if (!after.maxed) player.sendPlayer(new Messages.Achievement(achievement));
     }
 }

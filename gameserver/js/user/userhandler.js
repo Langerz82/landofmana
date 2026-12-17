@@ -441,15 +441,16 @@ class UserHandler {
             );
         const player = this.player;
 
-        // msg: array of { index, total } (running totals). An old
-        // { index, rank, count } record is turned into its total.
+        // msg: array of { index, total, xpPaid } (running totals and the XP
+        // given so far). Older records ({ index, total }, { index, rank,
+        // count }) are filled in (shared/js/achievementtotals.js).
         const achievements = getInitAchievements();
         const saved = (Array.isArray(msg) ? msg : [])
             .map(toAchievementTotal)
             .filter((a) => a && a.index < achievements.length);
         // One per achievement, in order; any the save doesn't have start at 0.
         for (const a of saved) {
-            achievements[a.index] = getSavedAchievement([a.index, a.total]);
+            achievements[a.index] = getSavedAchievement([a.index, a.total, a.xpPaid]);
         }
         for (const achievement of achievements) {
             player.achievements.push(achievement);

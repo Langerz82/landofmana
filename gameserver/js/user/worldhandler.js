@@ -350,13 +350,14 @@ class WorldHandler {
         if (callback) callback(player.name, quests);
     }
 
-    // [{ index, total }, ...] -- running totals (shared/js/achievementtotals.js).
+    // [{ index, total, xpPaid }, ...] -- running totals and the XP given for
+    // each (shared/js/achievementtotals.js).
     loadPlayerDataAchievements(player, callback) {
         const data = player.achievements.map((achievement) => {
-            const [index, total] = achievement
+            const [index, total, xpPaid] = achievement
                 .toRedis(achievement)
                 .map((v) => Utils.NaN2Zero(Number(v)));
-            return { index, total };
+            return { index, total, xpPaid };
         });
 
         if (callback) callback(player.name, data);

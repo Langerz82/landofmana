@@ -55,10 +55,11 @@ import { toAchievementTotal, toAchievementRankCount } from '../../shared/js/achi
 //                  "data1":..,"data2":..,"object":{"type":..,"kind":..,
 //                  "count":..,"chance":..,"minLevel":..,"maxLevel":..},
 //                  "object2":{...}}, ...]
-//   achievements [{"index":0,"total":35}, ...]   running total per achievement;
-//                the rank is worked out from it (shared/js/achievementtotals.js).
-//                Older saves held {"index","rank","count"} (count = progress
-//                in the rank): read() turns those into totals, and
+//   achievements [{"index":0,"total":35,"xpPaid":70}, ...]   running total per
+//                achievement and the XP given for it so far; the rank is worked
+//                out from the total (shared/js/achievementtotals.js). Older
+//                saves held {"index","rank","count"} (count = progress in the
+//                rank) or {"index","total"}: read() fills them in, and
 //                migrations/achievementtotals.js rewrites them.
 // u:<username>:
 //   players      ["Alice","Bob"]
@@ -356,19 +357,22 @@ export const achievementsCodec = codec({
         }
         return joinCsv(values);
     },
-    // -> [{ index, total }], whichever form was stored.
+    // -> [{ index, total, xpPaid }], whichever form was stored.
     read(raw) {
         if (raw === null || raw === undefined || raw === '') return [];
         return achievementTotals(this.isStored(raw) ? parseJson(raw) : this.fromLegacy(raw));
     },
-    // Stored as [{ index, total }].
+    // Stored as [{ index, total, xpPaid }].
     write(arr) {
         return JSON.stringify(achievementTotals(arr));
     },
-    // True for a stored value still holding rank + count records.
-    hasRankCount(raw) {
+    // True for a stored value still in an older form (rank + count records,
+    // or totals without the XP given).
+    needsConversion(raw) {
         if (!this.isStored(raw)) return raw !== null && raw !== undefined && raw !== '';
-        return parseJson(raw).some((a) => a && typeof a === 'object' && a.total === undefined);
+        return parseJson(raw).some(
+            (a) => a && typeof a === 'object' && (a.total === undefined || a.xpPaid === undefined)
+        );
     }
 });
 

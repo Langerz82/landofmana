@@ -285,15 +285,17 @@ export function createWorldUserProtocol(z) {
         )
     });
 
-    // [{ index, total }]: one running total per achievement (the rank is
-    // worked out from it, shared/js/achievementtotals.js). The old
-    // { index, rank, count } form is still accepted, from a gameserver not yet
-    // updated -- the userserver saves it as a total (storageformat.js).
+    // [{ index, total, xpPaid }]: one running total per achievement (the rank
+    // is worked out from it) and the XP given for it so far
+    // (shared/js/achievementtotals.js). The old { index, rank, count } form is
+    // still accepted, from a gameserver not yet updated -- the userserver saves
+    // it in the new form (storageformat.js).
     const achievementsSchema = arrayField(
         z.union([
             z.strictObject({
                 index: numberField(0, L.achievementIndexMax),
-                total: numberField(0, L.achievementCountMax)
+                total: numberField(0, L.achievementCountMax),
+                xpPaid: numberField(0, L.achievementCountMax).optional()
             }),
             z.strictObject({
                 index: numberField(0, L.achievementIndexMax),
