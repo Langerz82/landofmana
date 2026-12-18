@@ -109,8 +109,10 @@ const SHEET_WIDTH := 260.0
 const SHEET_BUTTON_HEIGHT := 40.0
 var _menu_player = null
 var _chat_box: VBoxContainer
+const CHAT_OPACITY := 0.75     # default chat log opacity (UI Settings -> Chat opacity)
+const CHAT_OPACITY_MIN := 0.1
 const CHAT_HEIGHT := 250      # default chat log height (HUD units)
-const CHAT_WIDTH := 450
+const CHAT_WIDTH := 420
 const CHAT_MARGIN := 10       # gap from the bottom-left screen corner
 const BAR_MARGIN := 12.0      # gap between the menu / shortcut bars and the screen edge, and between the two bars
 ## Menu bar buttons: base size (HUD units) and an extra scale on top of the UI
@@ -341,13 +343,15 @@ func _build_chat(root: Control) -> void:
 	_chat_log.add_theme_constant_override("outline_size", 3)
 	_chat_log.add_theme_color_override("font_outline_color", Color.BLACK)
 	_chat_log.add_theme_font_size_override("normal_font_size", 16)
-	# Black background at 50% opacity behind the chat log.
+	# Solid black background behind the chat log; the whole log (background
+	# and text) is then faded by UI Settings -> "Chat opacity" (set_chat_opacity).
 	var chat_bg := StyleBoxFlat.new()
-	chat_bg.bg_color = Color(0, 0, 0, 0.25)
+	chat_bg.bg_color = Color(0, 0, 0, 0.5)
 	chat_bg.set_corner_radius_all(4)
 	chat_bg.set_content_margin_all(6)
 	_chat_log.add_theme_stylebox_override("normal", chat_bg)
 	box.add_child(_chat_log)
+	set_chat_opacity(chat_opacity())
 	# Drag the top border to make the chat log taller / shorter.
 	_chat_grip = ColorRect.new()
 	_chat_grip.color = Color(1, 1, 1, 0)
@@ -1430,6 +1434,16 @@ func set_chat_visible(v: bool) -> void:
 	_chat_wanted = v
 	if _chat_log:
 		_chat_log.visible = v and not CrazySDK.disable_chat
+
+
+## Chat log opacity (background and text together), 0.1..1: UI Settings.
+func chat_opacity() -> float:
+	return clampf(float(Config.get_setting("ui", "chatopacity", CHAT_OPACITY)), CHAT_OPACITY_MIN, 1.0)
+
+
+func set_chat_opacity(a: float) -> void:
+	if _chat_log:
+		_chat_log.modulate.a = clampf(a, CHAT_OPACITY_MIN, 1.0)
 
 
 ## CrazyGames settings changed (disable chat can be switched while playing).
