@@ -158,15 +158,19 @@ func open_terms() -> void:
 
 ## The copyright holder's GitHub page (the login screen footer's "Langerz82").
 const GITHUB_URL := "https://github.com/Langerz82"
+## The game's source code (the login screen footer's "Open source (GPLv3)").
+const SOURCE_URL := "https://github.com/Langerz82/landofmana"
 
 
-## Opens a "terms" / "privacy" / "github" link of a legal_label (meta_clicked).
+## Opens a "terms" / "privacy" / "github" / "source" link of a legal_label (meta_clicked).
 func open_legal_link(meta) -> void:
 	match str(meta):
 		"privacy":
 			open_privacy_policy()
 		"github":
 			OS.shell_open(GITHUB_URL)
+		"source":
+			OS.shell_open(SOURCE_URL)
 		_:
 			open_terms()
 

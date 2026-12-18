@@ -276,7 +276,7 @@ func _ready() -> void:
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(version)
 	# Footer (the web client's #intro_footer): copyright and the legal links.
-	var footer := Config.legal_label("Copyright [url=github][color=#ffe08a][u]Langerz82[/u][/color][/url] 2026, All rights reserved  |  [url=terms][color=#ffe08a][u]Terms of Service[/u][/color][/url]  |  [url=privacy][color=#ffe08a][u]Privacy Policy[/u][/color][/url]", 400.0)
+	var footer := Config.legal_label("(c) 2026 [url=github][color=#ffe08a][u]Langerz82[/u][/color][/url]  |  [url=source][color=#ffe08a][u]Open source (GPLv3)[/u][/color][/url]  |  [url=terms][color=#ffe08a][u]Terms of Service[/u][/color][/url]  |  [url=privacy][color=#ffe08a][u]Privacy Policy[/u][/color][/url]", 400.0)
 	footer.add_theme_font_size_override("normal_font_size", 11)
 	v.add_child(footer)
 	# Settings -> UI scale applies here too (same crisp-font setup as the HUD).
