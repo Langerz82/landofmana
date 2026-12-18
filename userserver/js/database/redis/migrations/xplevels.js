@@ -110,8 +110,8 @@ export function initXpLevelMigration(deps) {
 // ---------------------------------------------------------------- helpers
 
 // Item level requirements, built the same way gameserver/js/data/itemdata.js
-// does: armour uses `level` (falling back to `modifier`), weapons use
-// ItemTypes.getWeaponLevel() which is `modifier`. Loaded lazily so a
+// does: armour and weapons both use `level`, falling back to `modifier`
+// (as ItemTypes.getWeaponLevel() does). Loaded lazily so a
 // missing file only disables the equipment check instead of the server.
 let itemReqCache = null;
 function getItemRequirements() {
@@ -125,7 +125,7 @@ function getItemRequirements() {
             itemReqCache[it.id] = {
                 name: it.name,
                 armour: it.level !== undefined ? it.level : modifier,
-                weapon: modifier
+                weapon: it.level !== undefined ? it.level : modifier
             };
         }
     } catch (e) {

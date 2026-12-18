@@ -48,7 +48,10 @@ ItemTypes.getWeaponLevel = (kind) => {
     try {
         const item = KindData[kind];
         if (!item) return 0;
-        return item.modifier;
+        // The level needed to equip it: its own `level` when items2.json
+        // gives one (so a starter weapon can be wielded before its attack
+        // bonus would allow), otherwise `modifier`, as before.
+        return item.level !== undefined ? item.level : item.modifier;
     } catch (e) {
         console.error(`No level found for weapon: ${KindData[kind]}`);
         console.error(`Error stack: ${e.stack}`);

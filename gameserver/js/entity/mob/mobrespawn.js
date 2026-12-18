@@ -24,6 +24,18 @@ import { ItemTypes } from '../../common.js';
 import { mobState, G_DEBUG, G_TILESIZE } from '../../constants.js';
 import Utils from '../../utils.js';
 
+// Starter gear (equipment needing a level below STARTER_GEAR_MAX_LEVEL, e.g.
+// the Cloth Cap and Wooden Sword the Intro quests give out) drops from mobs
+// close to the item's own level instead of by the general rule in
+// setDrops(), so players who skip those quests can still find it: chance
+// STARTER_GEAR_DROP out of 1000 per piece from mobs between the item's level
+// minus STARTER_GEAR_BELOW and plus STARTER_GEAR_ABOVE, and none from
+// stronger mobs, whose players have outgrown it.
+const STARTER_GEAR_MAX_LEVEL = 10;
+const STARTER_GEAR_DROP = 8;
+const STARTER_GEAR_BELOW = 2;
+const STARTER_GEAR_ABOVE = 3;
+
 // Split out of entity/mob.js -- everything to do with a mob's spawn/death/
 // respawn lifecycle (boss scaling, loot-table + drop-table setup, going
 // dead -> queued for respawn -> back on the map, and "returning to spawn"
@@ -339,7 +351,13 @@ class MobRespawn {
             if (!item || item.legacy === 1) continue;
 
             const diff = item.level - entity.level;
-            if (ItemTypes.isEquipment(kind)) {
+            if (
+                ItemTypes.isEquipment(kind) &&
+                item.level < STARTER_GEAR_MAX_LEVEL
+            ) {
+                if (diff <= STARTER_GEAR_BELOW && diff >= -STARTER_GEAR_ABOVE)
+                    entity.drops[kind] = STARTER_GEAR_DROP;
+            } else if (ItemTypes.isEquipment(kind)) {
                 if (diff >= 0 && diff < 5) entity.drops[kind] = 1;
                 if (diff >= -5 && diff < 0) entity.drops[kind] = 2;
                 if (diff >= -10 && diff < -5) entity.drops[kind] = 5;

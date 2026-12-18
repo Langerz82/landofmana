@@ -12,7 +12,8 @@
 		"type": 1,
 		"level": 0,
 		"object": {"type": 2, "kind": 1, "count": 10},
-		"gold": 30
+		"gold": 30,
+		"reward": [{"itemKind": 120}]
 		},
 	"1030000000201": {
 		"name": "Intro 2",
@@ -26,27 +27,31 @@
 		"type": 2,
 		"level": 0,
 		"object": {"type": 2, "kind": 1, "level": [0,5]},
-		"object2": {"type": 4, "kind": 41, "count": 5, "chance": 20}
+		"object2": {"type": 4, "kind": 41, "count": 5, "chance": 20},
+		"reward": [{"itemKind": 240}]
 	},
 	"1030000000401": {
 		"name": "Intro 4",
 		"type": 2,
 		"level": 0,
 		"object": {"type": 2, "kind": 2, "level": [3,5]},
-		"object2": {"type": 4, "kind": 43, "count": 1, "chance": 5}
+		"object2": {"type": 4, "kind": 43, "count": 1, "chance": 5},
+		"reward": [{"itemKind": 241}]
 	},
 	"1030000000501": {
 		"name": "Intro 5",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 2, "count": 10}
+		"object": {"type": 2, "kind": 2, "count": 10},
+		"reward": [{"itemKind": 121}]
 	},
 	"1030000000601": {
 		"name": "Intro 6",
 		"type": 2,
 		"level": 0,
 		"object": {"type": 2, "kind": 2, "level": [5,6]},
-		"object2": {"type": 4, "kind": 31, "count": 5, "chance": 15}
+		"object2": {"type": 4, "kind": 31, "count": 5, "chance": 15},
+		"reward": [{"itemKind": 122}]
 	},
 	"1030000000701": {
 		"name": "Intro 7",
@@ -59,7 +64,8 @@
 		"name": "Intro 8",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 3, "count": 10}
+		"object": {"type": 2, "kind": 3, "count": 10},
+		"reward": [{"itemKind": 123}]
 	},
 	"1030000000901": {
 		"name": "Intro 9",
