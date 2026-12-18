@@ -61,6 +61,10 @@ const readline = createInterface({
     output: process.stdout
 });
 
+// Set once closeServer() starts: new players are turned away and a second
+// signal (or "exit" typed twice) doesn't start a second shutdown.
+let shuttingDown = false;
+
 const packageName = 'com.retrorpgonline2';
 
 const IO_STATES = {
@@ -231,6 +235,14 @@ async function main(config) {
     const handleConnectUser = (msg, conn) => {
         // Drop-off counters (funnel.js): someone opened the game.
         funnelVisit(conn._connection && conn._connection.remoteAddress);
+
+        // Shutting down: the gameservers are saving and about to close, so
+        // don't let anyone start a session that would be cut off mid-load.
+        if (shuttingDown) {
+            conn.send([GameTypes.UserMessages.UC_ERROR, 'noserver']);
+            conn.close('Server is shutting down.');
+            return;
+        }
 
         // FIX: a connecting user used to always get a (possibly empty)
         // UC_WORLDS list and a fully wired-up User object, even when no
@@ -433,6 +445,15 @@ async function main(config) {
     process.on('SIGINT', signalHandler);
     process.on('SIGTERM', signalHandler);
     process.on('SIGQUIT', signalHandler);
+    // FIX: SIGHUP wasn't handled, so `tmux kill-session` (what the launch
+    // script used to do) or closing the console window on Windows killed
+    // the userserver on the spot -- the gameservers were never told to save
+    // or close.
+    process.on('SIGHUP', signalHandler);
+    // FIX: readline puts the terminal in raw mode, so Ctrl+C arrives here as
+    // a keypress instead of a SIGINT signal. With no listener readline just
+    // closed the console and the server kept running.
+    readline.on('SIGINT', signalHandler);
 
     cmdPrompt();
 }
@@ -443,12 +464,22 @@ async function main(config) {
 // hung. Give up and exit after this long.
 const SAVE_TIMEOUT_MS = 60 * 1000;
 
+// After UW_WORLD_CLOSE, wait at most this long for the gameservers to
+// disconnect before exiting anyway.
+const CLOSE_TIMEOUT_MS = 10 * 1000;
+
+// Only gameservers that passed the password check have a world to save;
+// a half-connected one would never answer and hold shutdown to the timeout.
+function activeWorldHandlers() {
+    return worldHandlers.filter((wh) => wh.game_server && wh.world);
+}
+
 function checkSaved() {
     const deadline = Date.now() + SAVE_TIMEOUT_MS;
     const allSavedInterval = setInterval(() => {
         console.info('allSavedInterval');
 
-        const allSaved = worldHandlers.every((wh) => wh.savedWorldState());
+        const allSaved = activeWorldHandlers().every((wh) => wh.savedWorldState());
         const timedOut = Date.now() > deadline;
         if (timedOut && !allSaved) {
             console.error(
@@ -458,16 +489,45 @@ function checkSaved() {
         }
 
         if (allSaved || timedOut) {
-            for (const wh of worldHandlers) {
+            clearInterval(allSavedInterval);
+            console.info('All worlds saved -- telling the gameservers to close.');
+            for (const wh of activeWorldHandlers()) {
                 wh.sendWorldClose();
             }
-            clearInterval(allSavedInterval);
-            setTimeout(() => process.exit(0), 2000);
+            waitForWorldsToClose();
         }
     }, 500);
 }
 
+// Each gameserver disconnects as it exits (main.safe_exit), which removes
+// it from worldHandlers. Exit once they've all gone, or after a timeout.
+function waitForWorldsToClose() {
+    const deadline = Date.now() + CLOSE_TIMEOUT_MS;
+    const poll = setInterval(() => {
+        const left = activeWorldHandlers().length;
+        if (left === 0 || Date.now() > deadline) {
+            clearInterval(poll);
+            if (left > 0) {
+                console.warn(left + ' gameserver(s) did not disconnect in time -- exiting anyway.');
+            } else {
+                console.info('All gameservers closed -- userserver exiting.');
+            }
+            // A moment for the last log lines to reach console.log.
+            setTimeout(() => process.exit(0), 500);
+        }
+    }, 250);
+}
+
 function closeServer() {
+    if (shuttingDown) {
+        console.info('closeServer: already shutting down, please wait...');
+        return;
+    }
+    shuttingDown = true;
+    console.info(
+        'Shutting down: saving ' + activeWorldHandlers().length +
+            ' gameserver(s), then closing them.'
+    );
     readline.close();
     saveServer();
     checkSaved();
@@ -475,7 +535,7 @@ function closeServer() {
 
 function saveServer() {
     console.log('saving server!');
-    for (const wh of worldHandlers) {
+    for (const wh of activeWorldHandlers()) {
         wh.sendWorldSave();
     }
 }

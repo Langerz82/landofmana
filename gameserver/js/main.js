@@ -357,11 +357,12 @@ function main(config) {
     // main.closeServer() (and its saveServer/readline.close/checkSaved chain)
     // multiple times concurrently. Register it once, here, outside the
     // recursive function.
-    if (process.platform === 'win32') {
-        readline.on('SIGINT', function () {
-            process.emit('SIGINT');
-        });
-    }
+    // FIX: was Windows-only. readline puts the terminal in raw mode on
+    // Linux too, so Ctrl+C arrives as a keypress, not a signal -- without
+    // this it just closed the console and the server kept running.
+    readline.on('SIGINT', function () {
+        process.emit('SIGINT');
+    });
 
     // FIX: this used readline.question(), which takes one line and was
     // re-armed 100 ms later, so lines arriving together (a paste of several
@@ -516,6 +517,12 @@ main.saveServer = function () {
 };
 
 main.closeServer = function () {
+    // A second signal, or the userserver's UW_WORLD_CLOSE arriving while a
+    // local shutdown is already saving, must not start another one.
+    if (IS_EXITING) {
+        console.info('Main - closeServer: already shutting down, please wait...');
+        return;
+    }
     console.info('Main - closeServer!');
     IS_EXITING = true;
     const saving = main.saveServer();

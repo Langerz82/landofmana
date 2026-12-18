@@ -176,6 +176,10 @@ class UserHandler {
         console.info('handleWorldSave.');
         //this.world.save();
         this.main.saveServer();
+        // Every save message above was sent synchronously, so this arrives
+        // after all of them. The userserver waits for it (and for its own
+        // database writes) before telling this server to close.
+        this.sendToUserServer(new UserMessages.WorldSaveDone());
     }
 
     // The userserver rejected this gameserver (wrong user_password in

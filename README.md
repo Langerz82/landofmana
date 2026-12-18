@@ -125,9 +125,15 @@ Debug mode:
 ```
 ./userserver-inspect-linux.sh
 ```
-To kill userserver enter in:
+The userserver runs in the tmux session `lom-user`. To see its console and type commands:
 ```
-tmux kill-session -t rro2-user
+tmux attach -t lom-user
+```
+To leave it running and return to your shell, press Ctrl+B, then D.
+
+To stop the userserver (it saves first, and tells the gameservers to save and close):
+```
+tmux send-keys -t lom-user C-c
 ```
 ### Run Game Server:
 ```
@@ -139,9 +145,15 @@ Debug mode:
 ```
 ./gameserver-inspect-linux.sh
 ```
-To kill gameserver enter in:
+The gameserver runs in the tmux session `lom-game`. To see its console and type commands:
 ```
-tmux kill-session -t rro2-game
+tmux attach -t lom-game
+```
+To leave it running and return to your shell, press Ctrl+B, then D.
+
+To stop the gameserver (it saves first):
+```
+tmux send-keys -t lom-game C-c
 ```
 
 

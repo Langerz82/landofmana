@@ -1,6 +1,6 @@
 #!/bin/bash
 
-tmux kill-session -t rro2-game
+tmux kill-session -t lom-game
 cd gameserver
 npm install
 
@@ -17,4 +17,4 @@ NODE_DEBUG_SECTIONS=""
 #
 # NODE_DEBUG_SECTIONS is set explicitly rather than left to inherit from
 # tmux's cached environment -- see userserver-linux.sh's NOTE.
-tmux new -d -s rro2-game "NODE_DEBUG=$NODE_DEBUG_SECTIONS node --inspect-brk=0.0.0.0:9229 js/main"
+tmux new -d -s lom-game "NODE_DEBUG=$NODE_DEBUG_SECTIONS node --inspect-brk=0.0.0.0:9229 js/main"

@@ -375,6 +375,8 @@ export function createWorldUserProtocol(z) {
         // Sent first on a new link; the userserver's main.js only checks the
         // type before handing the link to a WorldHandler.
         [UM.WU_CONNECT_WORLD]: tupleField([]),
+        // [] -- end of the saves answering a UW_WORLD_SAVE.
+        [UM.WU_WORLD_SAVE_DONE]: tupleField([]),
 
         // [worldName, playerCount, maxPlayers, address, port, password, worldKey]
         [UM.WU_GAMESERVER_INFO]: tupleField([

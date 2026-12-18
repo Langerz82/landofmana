@@ -73,6 +73,10 @@ class WorldHandler {
         this.SAVED_LOOKS = false;
         this.SAVED_BANS = false;
         this.SAVED_PLAYERS = true;
+        this.SAVED_GUILDS = true;
+        // Set when the gameserver sends WU_WORLD_SAVE_DONE after the saves
+        // answering our last UW_WORLD_SAVE; cleared by sendWorldSave().
+        this.saveDoneReceived = false;
         this.playerSaveData = {};
         this.playerLoadData = {};
         this.playerCreateData = {};
@@ -185,6 +189,10 @@ class WorldHandler {
             } else if (action === Types.UserMessages.WU_SAVE_GUILDS) {
                 self.handleSaveGuilds(message);
                 return;
+            } else if (action === Types.UserMessages.WU_WORLD_SAVE_DONE) {
+                console.info('worldHandler - WU_WORLD_SAVE_DONE.');
+                self.saveDoneReceived = true;
+                return;
             }
         };
         this.connection.listen(this.listener);
@@ -241,6 +249,7 @@ class WorldHandler {
         // next start -- the items were duplicated. The gameserver now refuses
         // to save before it has loaded the listings (auction.js save()), so
         // an empty list here really means "no listings".
+        this.SAVED_AUCTIONS = false;
         DBLogic.saveAuctions(this.world.key, msg, function (key, data) {
             self.SAVED_AUCTIONS = true;
         });
@@ -253,7 +262,11 @@ class WorldHandler {
             console.warn('handleSaveGuilds: world is not set.');
             return;
         }
-        DBLogic.saveGuilds(this.world.key, msg[0]);
+        const self = this;
+        this.SAVED_GUILDS = false;
+        DBLogic.saveGuilds(this.world.key, msg[0], function () {
+            self.SAVED_GUILDS = true;
+        });
     }
 
     handleSavePlayerLooks(msg) {
@@ -266,6 +279,7 @@ class WorldHandler {
             return;
         }
         // msg[0]: the prices, an array of numbers (format.js checks it).
+        this.SAVED_LOOKS = false;
         DBLogic.saveLooks(this.world.key, msg[0], function (key, data) {
             self.SAVED_LOOKS = true;
         });
@@ -289,6 +303,7 @@ class WorldHandler {
         // redis.js). Merge these into the shared ban list, then push the
         // updated list to EVERY attached gameserver, so a ban issued on one
         // gameserver takes effect on all of them straight away.
+        self.SAVED_BANS = false;
         DBLogic.saveBans(msg[0], function () {
             self.SAVED_BANS = true;
             DBLogic.loadBans(function (data) {
@@ -970,6 +985,19 @@ class WorldHandler {
 
     sendWorldSave() {
         console.info('worldHandler - UW_WORLD_SAVE.');
+        // FIX: the SAVED_* flags used to keep whatever the last autosave left
+        // them at -- usually all true -- so on shutdown savedWorldState()
+        // could say "saved" before this save had even reached us, and the
+        // gameserver was told to close while its data was still on the way.
+        // Now each SAVE handler marks its flag false when its database write
+        // starts and true when it finishes, and nothing counts as saved
+        // until the gameserver's WU_WORLD_SAVE_DONE (sent after all its save
+        // messages) has arrived.
+        this.saveDoneReceived = false;
+        this.SAVED_AUCTIONS = true;
+        this.SAVED_LOOKS = true;
+        this.SAVED_BANS = true;
+        this.SAVED_GUILDS = true;
         this.send([Types.UserMessages.UW_WORLD_SAVE]);
     }
 
@@ -984,7 +1012,11 @@ class WorldHandler {
         console.info('SAVED_LOOKS: ' + this.SAVED_LOOKS);
         console.info('SAVED_AUCTIONS: ' + this.SAVED_AUCTIONS);
         console.info('SAVED_BANS: ' + this.SAVED_BANS);
+        console.info('SAVED_GUILDS: ' + this.SAVED_GUILDS);
+        console.info('saveDoneReceived: ' + this.saveDoneReceived);
         return (
+            this.saveDoneReceived &&
+            this.SAVED_GUILDS &&
             this.SAVED_PLAYERS &&
             this.SAVED_LOOKS &&
             this.SAVED_AUCTIONS &&

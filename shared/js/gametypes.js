@@ -152,6 +152,10 @@ const Types = {
         // gameserver -> userserver: every guild on this world as one JSON
         // string (gameserver/js/world/guildmanager.js); [json]
         WU_SAVE_GUILDS: 512,
+        // gameserver -> userserver: sent straight after the save messages
+        // that answer a UW_WORLD_SAVE, so the userserver knows every one of
+        // them has arrived (messages on the link stay in order); []
+        WU_WORLD_SAVE_DONE: 513,
 
         UW_LOAD_PLAYER_AUCTIONS: 601,
         UW_LOAD_PLAYER_LOOKS: 602,

@@ -1,6 +1,21 @@
 #!/bin/bash
 
-tmux kill-session -t rro2-game
+# Stop the running server gracefully instead of `tmux kill-session`, which
+# killed it on the spot. Ctrl+C makes it save; the userserver also tells every
+# gameserver to save and close. Wait for the session to end on its own (node
+# exiting closes it) and only force it after 75s.
+if tmux has-session -t lom-game 2>/dev/null; then
+  echo "Stopping lom-game (saving)..."
+  tmux send-keys -t lom-game C-c
+  for i in $(seq 1 75); do
+    tmux has-session -t lom-game 2>/dev/null || break
+    sleep 1
+  done
+  if tmux has-session -t lom-game 2>/dev/null; then
+    echo "lom-game did not stop after 75s -- killing it."
+    tmux kill-session -t lom-game
+  fi
+fi
 cd gameserver
 npm install
 
@@ -19,4 +34,4 @@ NODE_DEBUG_SECTIONS=""
 #
 # NODE_DEBUG_SECTIONS is set explicitly rather than left to inherit from
 # tmux's cached environment -- see userserver-linux.sh's NOTE.
-tmux new -d -s rro2-game "NODE_DEBUG=$NODE_DEBUG_SECTIONS node ./js/main"
+tmux new -d -s lom-game "NODE_DEBUG=$NODE_DEBUG_SECTIONS node ./js/main"
