@@ -213,11 +213,21 @@ const initGame = function () {
     // welcome tutorial tips in gamecallbacks.js -- a new account's first
     // login): chat log messages with the Terms of Service and Privacy Policy
     // links and a password-safety tip (godot-client: world.gd _legal_notice_once).
+    // Once per character on this device: its name is kept in localStorage
+    // ("legalNotice.<name>") so logging in again before earning exp doesn't
+    // repeat them.
     game.onGameStart(function () {
         const exp = game.player && game.player.stats && game.player.stats.exp;
         const brandNew = !!exp && (Number(exp.base) || 0) === 0;
         const chat = game.chathandler;
         if (!brandNew || !chat) return;
+        const seenKey = 'legalNotice.' + String(game.player.name || '').toLowerCase();
+        try {
+            if (window.localStorage.getItem(seenKey)) return;
+            window.localStorage.setItem(seenKey, '1');
+        } catch (e) {
+            // no storage: shown on each login while the character has 0 exp
+        }
         const url = function (page) {
             try {
                 return new URL(page, window.location.href).href;

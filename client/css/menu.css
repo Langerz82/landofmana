@@ -1013,7 +1013,10 @@
     opacity: 0.9;
     pointer-events: auto;
 }
+/* the reset (main.css) gives every <a> pixel-emulator 16px: use the line's font */
 .legal-line a {
+    font-family: "GraphicPixel";
+    font-size: inherit;
     color: #ffe08a;
     text-decoration: underline;
     cursor: pointer;
@@ -1038,7 +1041,10 @@
     z-index: 1;
     pointer-events: auto;
 }
+/* the reset (main.css) gives every <a> pixel-emulator 16px: use the footer's font */
 #intro_footer a {
+    font-family: "GraphicPixel";
+    font-size: inherit;
     color: #ffe08a;
     text-decoration: underline;
     cursor: pointer;

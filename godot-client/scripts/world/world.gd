@@ -780,8 +780,10 @@ func _reveal_map() -> void:
 		_legal_notice_once()
 
 
-## Set on entering the world (_on_welcome) for a brand-new character (0 exp,
-## like the welcome tutorial tips) -- a new account's first login.
+## Set on entering the world (_on_player_load) for a brand-new character (0 exp,
+## like the welcome tutorial tips) -- a new account's first login -- that hasn't
+## had the notice on this device yet (user://settings.cfg [legal_notice]
+## <name> = true), so logging in again before earning exp doesn't repeat it.
 var _legal_notice_pending := false
 
 ## Once the map is revealed after entering the world: a notice that playing
@@ -1800,7 +1802,10 @@ func _on_player_load() -> void:
 	var exps = player.stats.get("exp", {})
 	var brand_new: bool = exps is Dictionary and Types.to_int(exps.get("base", 0)) == 0
 	# The legal notice: shown once the map is revealed (_legal_notice_once).
-	_legal_notice_pending = brand_new
+	var notice_key := player.ename.to_lower()
+	_legal_notice_pending = brand_new and not bool(Config.get_setting("legal_notice", notice_key, false))
+	if _legal_notice_pending:
+		Config.set_setting("legal_notice", notice_key, true)
 	if brand_new and hud:
 		var tut_keys := ["TUTORIAL_WELCOME", "TUTORIAL_1", "TUTORIAL_TALK"]
 		_cancel_tutorial_tips()
