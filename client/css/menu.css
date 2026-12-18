@@ -578,11 +578,11 @@
     display: none;
     position: absolute;
     width: 350px;
-    height: 410px;
+    height: 440px;
     top: 50%;
     left: 50%;
     margin-left: -175px;
-    margin-top: -205px;
+    margin-top: -220px;
     color: white;
     font-size: 18px;
     z-index: 5;
@@ -996,5 +996,50 @@
     width: 140px;
     height: 50px;
     line-height: 40px;
+    cursor: pointer;
+}
+
+/* Agreement notice on the create-account window: "By creating an account you
+   agree to our Terms of Service and Privacy Policy". The links open
+   terms.html / privacy.html (also in the start screens' #intro_footer). */
+.legal-line {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    text-align: center;
+    font-family: "GraphicPixel";
+    font-size: 14px;
+    line-height: 16px;
+    opacity: 0.9;
+    pointer-events: auto;
+}
+.legal-line a {
+    color: #ffe08a;
+    text-decoration: underline;
+    cursor: pointer;
+}
+#register_legal {
+    top: 262px;
+}
+
+/* Footer of the start screens: copyright, Terms of Service and Privacy Policy
+   links, along the bottom between the ABOUT button and the right edge. */
+#intro_footer {
+    position: absolute;
+    left: 110px;
+    right: 110px;
+    bottom: 6px;
+    text-align: center;
+    font-family: "GraphicPixel";
+    font-size: 14px;
+    line-height: 16px;
+    color: white;
+    opacity: 0.8;
+    z-index: 1;
+    pointer-events: auto;
+}
+#intro_footer a {
+    color: #ffe08a;
+    text-decoration: underline;
     cursor: pointer;
 }

@@ -124,6 +124,12 @@
 		"GROUP_PLAYERLEFT": "{0} has left your group.",
 		"ATTACK_TOOFAR": "You are too far away to attack.",
 
+		"LEGAL_NOTICE": "Welcome to Land of Mana! By playing you agree to our Terms of Service and Privacy Policy (also in Menu >> Settings).",
+		"LEGAL_NOTICE_SHORT": "By playing you agree to our Terms of Service and Privacy Policy (Menu >> Settings)",
+		"LEGAL_TERMS": "Terms of Service: {0}",
+		"LEGAL_PRIVACY": "Privacy Policy: {0}",
+		"LEGAL_SAFETY": "Be kind in chat, never share personal information, and never give anyone your password - staff will never ask for it.",
+
 		"TUTORIAL": "TUTORIAL",
 		"TUTORIAL_1": "To Move, Mouse click on the Map or an Object, or use the WASD or arrow keys.",
 		"TUTORIAL_2": "To Attack, Mouse click on the Object or get in attack range and press Space bar.",

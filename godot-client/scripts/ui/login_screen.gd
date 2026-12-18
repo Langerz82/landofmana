@@ -70,8 +70,6 @@ const GUEST_NAME_CHARS := "abcdefghijklmnopqrstuvwxyz0123456789"
 const GUEST_PW_CHARS := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 
 var uc: UserClient
-var _host: LineEdit
-var _port: LineEdit
 var _user: LineEdit
 var _pass: LineEdit
 var _remember: CheckBox
@@ -277,6 +275,10 @@ func _ready() -> void:
 	version.add_theme_color_override("font_color", Color(1, 1, 1, 0.4))
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(version)
+	# Footer (the web client's #intro_footer): copyright and the legal links.
+	var footer := Config.legal_label("Copyright [url=github][color=#ffe08a][u]Langerz82[/u][/color][/url] 2026, All rights reserved  |  [url=terms][color=#ffe08a][u]Terms of Service[/u][/color][/url]  |  [url=privacy][color=#ffe08a][u]Privacy Policy[/u][/color][/url]", 400.0)
+	footer.add_theme_font_size_override("normal_font_size", 11)
+	v.add_child(footer)
 	# Settings -> UI scale applies here too (same crisp-font setup as the HUD).
 	UiStyle.set_hud_root(self)
 	apply_ui_scale()
@@ -343,33 +345,17 @@ func _field(parent: Control, label: String, secret := false, label_width := 90.0
 
 
 func _build_login() -> void:
+	# No server fields: the server's address comes from the config build files
+	# (config_build.json / config_build_live.json, see Config). Only a
+	# Reconnect button, shown after a connection error (_on_error).
 	var server_row := HBoxContainer.new()
-	var sl := Label.new()
-	sl.text = "Server"
-	sl.custom_minimum_size = Vector2(90, 0)
-	server_row.add_child(sl)
-	_host = LineEdit.new()
-	_host.text = Config.get_host()
-	_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	server_row.add_child(_host)
-	_port = LineEdit.new()
-	_port.text = str(Config.get_port())
-	_port.custom_minimum_size = Vector2(70, 0)
-	server_row.add_child(_port)
+	server_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	server_row.visible = false
 	_connect_btn = Button.new()
-	_connect_btn.text = "Connect"
-	_connect_btn.pressed.connect(func():
-		if not CrazySDK.is_build():
-			Config.set_server(_host.text.strip_edges(), int(_port.text))
-		connect_user_server())
+	_connect_btn.text = "Reconnect"
+	_connect_btn.pressed.connect(connect_user_server)
 	server_row.add_child(_connect_btn)
 	_server_row = server_row
-	if CrazySDK.is_build():
-		sl.visible = false
-		_host.visible = false
-		_port.visible = false
-		_connect_btn.text = "Reconnect"
-		server_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	# The buttons view: PLAY NOW (guest play, no sign-up), LOGIN, REGISTER.
 	_choice_box = VBoxContainer.new()
 	_choice_box.add_theme_constant_override("separation", 10)
@@ -438,7 +424,7 @@ func _build_login() -> void:
 	back.pressed.connect(func(): _set_login_mode(false))
 	_form_box.add_child(back)
 
-	# The server row last, under the buttons / form (PLAY NOW comes first).
+	# The Reconnect row last, under the buttons / form (PLAY NOW comes first).
 	_login_box.add_child(server_row)
 
 	_update_guest_btn()
@@ -559,6 +545,8 @@ func _build_register() -> void:
 	_reg_create_btn.custom_minimum_size = Vector2(140, 34)
 	_reg_create_btn.pressed.connect(_try_register)
 	buttons.add_child(_reg_create_btn)
+	# Agreement notice (the web client's #register_legal), above the buttons.
+	_register_box.add_child(Config.legal_label("By creating an account you agree to our [url=terms][color=#ffe08a][u]Terms of Service[/u][/color][/url] and [url=privacy][color=#ffe08a][u]Privacy Policy[/u][/color][/url], and confirm you are 13 or older."))
 	_register_box.add_child(buttons)
 
 
@@ -794,8 +782,7 @@ func connect_user_server() -> void:
 	_invite_box.visible = false
 	_invite_pending = false
 	_player_box.visible = false
-	if CrazySDK.is_build():
-		_server_row.visible = false   # back after an error, as a Reconnect button
+	_server_row.visible = false   # back after an error, as a Reconnect button
 	_show_start()
 	uc = UserClient.new()
 	uc.name = "UserClient"
@@ -1780,8 +1767,5 @@ func _on_error(text: String) -> void:
 	_player_box.visible = false
 	_start_box.visible = false
 	CrazySDK.loading_stop()
-	if CrazySDK.is_build():
-		_server_row.visible = true
-		_status.text = text + "\nPress Reconnect to try again."
-	else:
-		_status.text = text + "\nCheck the server address and press Connect."
+	_server_row.visible = true
+	_status.text = text + "\nPress Reconnect to try again."

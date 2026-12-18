@@ -777,19 +777,46 @@ func _reveal_map() -> void:
 		hud.set_blackout(false)
 		if player and not player.is_dead:
 			CrazySDK.gameplay_start()
-		_privacy_notice_once()
+		_legal_notice_once()
 
 
-## The first time this device enters the world: a short notice that playing
-## means agreeing to the Privacy Policy (CrazyGames user-consent requirement:
-## the servers keep chat and connection logs). Not a blocking pop-up.
-func _privacy_notice_once() -> void:
-	if hud == null or bool(Config.get_setting("privacy", "notice_shown", false)):
+## Bump when the Terms of Service or Privacy Policy change, so every player
+## gets the notice again (web client: main.js "legalNoticeV1").
+const LEGAL_NOTICE_VERSION := 1
+
+## Set on entering the world (_on_welcome) for a brand-new character (0 exp,
+## like the welcome tutorial tips) -- a new account's first login -- or when
+## this device hasn't had the notice since LEGAL_NOTICE_VERSION changed.
+var _legal_notice_pending := false
+
+## Once the map is revealed after entering the world: a notice that playing
+## means agreeing to the Terms of Service and Privacy Policy (also CrazyGames'
+## user-consent requirement: the servers keep chat and connection logs), with
+## both links in the chat log, and a password-safety tip. Not a blocking pop-up.
+func _legal_notice_once() -> void:
+	if hud == null or not _legal_notice_pending:
 		return
-	Config.set_setting("privacy", "notice_shown", true)
-	# On screen (also when CrazyGames hides chat) and in the chat log with the link.
-	hud.announce("By playing you agree to our Privacy Policy (Menu > Settings)", 8000)
-	hud.add_chat("", "By playing Land of Mana you agree to our Privacy Policy: Menu > Settings > Privacy Policy, or %s" % Config.get_privacy_url(), Color(0.7, 0.85, 1.0))
+	_legal_notice_pending = false
+	Config.set_setting("legal", "notice_version", LEGAL_NOTICE_VERSION)
+	var info := Color(0.7, 0.85, 1.0)
+	# Texts from shared/data/lang.json (LEGAL_*). On screen (also when CrazyGames
+	# hides chat) and in the chat log with the links.
+	hud.announce(_legal_text("LEGAL_NOTICE_SHORT", "By playing you agree to our Terms of Service and Privacy Policy (Menu >> Settings)"), 8000)
+	hud.add_chat("", _legal_text("LEGAL_NOTICE", "By playing you agree to our Terms of Service and Privacy Policy."), info)
+	hud.add_chat("", _legal_text("LEGAL_TERMS", "Terms of Service: {0}", [Config.get_terms_url()]), info)
+	hud.add_chat("", _legal_text("LEGAL_PRIVACY", "Privacy Policy: {0}", [Config.get_privacy_url()]), info)
+	var safety := _legal_text("LEGAL_SAFETY", "")
+	if safety != "":
+		hud.add_chat("", safety, info)
+
+
+## A lang.json text, or `fallback` when the cached shared data is older than
+## that key (GameData.tr_lang then gives back the key itself).
+func _legal_text(key: String, fallback: String, args = null) -> String:
+	var text := GameData.tr_lang(key)
+	if text == key:
+		text = fallback
+	return Types.format(text, args) if args != null else text
 
 
 func _init_player(died: bool) -> void:
@@ -1778,6 +1805,8 @@ func _on_player_load() -> void:
 	# alarm box too (_show_tutorial_tip), one at a time.
 	var exps = player.stats.get("exp", {})
 	var brand_new: bool = exps is Dictionary and Types.to_int(exps.get("base", 0)) == 0
+	# The legal notice: shown once the map is revealed (_legal_notice_once).
+	_legal_notice_pending = brand_new or int(Config.get_setting("legal", "notice_version", 0)) < LEGAL_NOTICE_VERSION
 	if brand_new and hud:
 		var tut_keys := ["TUTORIAL_WELCOME", "TUTORIAL_1", "TUTORIAL_TALK"]
 		_cancel_tutorial_tips()

@@ -75,3 +75,16 @@ intput[type="color"] {
 #settings div.active {
     color: #fff;
 }
+
+/* Terms of Service / Privacy Policy links under the settings. */
+#settinglegal {
+    margin-top: 10px;
+    text-align: center;
+    font-size: 16px;
+}
+#settinglegal a {
+    color: #ffe08a;
+    text-decoration: underline;
+    cursor: pointer;
+    pointer-events: all;
+}

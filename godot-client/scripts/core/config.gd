@@ -16,11 +16,10 @@
 # or <https://www.gnu.org/licenses/>.
 
 extends Node
-## Port of client/js/config.js. Loads res://assets/config/config_build.json and
-## lets the player override host/port. The host always starts as
-## config_build.json's "host" -- a host typed on the login screen (or given with
-## --server=) is used for that session only, so changing config_build.json's
-## host reaches every player. The port is saved to user://settings.cfg.
+## Port of client/js/config.js. Loads res://assets/config/config_build.json
+## (config_build_live.json in release exports). The server's host and port
+## always come from that file, so changing it reaches every player; --server=
+## on the command line overrides them for that session only.
 
 const BUILD_PATH := "res://assets/config/config_build.json"
 ## Used instead of BUILD_PATH in release (production) exports, the CrazyGames
@@ -39,9 +38,10 @@ var build: Dictionary = {
 }
 
 var settings := ConfigFile.new()
-## Host typed on the login screen (set_server) or given with --server= for this
-## session only; "" = config_build.json's "host".
+## Host / port given with --server= for this session only; "" / 0 = the
+## config build file's "host" / "port".
 var session_host := ""
+var session_port := 0
 var log_packets := false   # print every packet (--log-packets, or "debug": 1 in config_build.json)
 
 
@@ -57,10 +57,11 @@ func _ready() -> void:
 	else:
 		push_warning("Config: could not read %s, using defaults" % path)
 	settings.load(SETTINGS_PATH)
-	# Older builds saved the typed host, which then overrode config_build.json's
-	# host on every later run -- drop it so the build's host is used.
-	if settings.has_section_key("server", "host"):
-		settings.erase_section_key("server", "host")
+	# Older builds saved the host / port typed on the login screen, which then
+	# overrode the config build file's on every later run -- drop them so the
+	# build's server is used.
+	if settings.has_section("server"):
+		settings.erase_section("server")
 		settings.save(SETTINGS_PATH)
 	# "debug": 1 in config_build.json turns on all debug logging.
 	if is_debug():
@@ -71,10 +72,10 @@ func _ready() -> void:
 			log_packets = true
 		if arg.begins_with("--server="):
 			var hp := arg.substr(9).split(":")
-			# In-memory only (not saved) so it wins over saved settings.
+			# In-memory only (not saved): this session only.
 			session_host = hp[0]
 			if hp.size() > 1:
-				settings.set_value("server", "port", int(hp[1]))
+				session_port = int(hp[1])
 
 
 func get_host() -> String:
@@ -84,7 +85,9 @@ func get_host() -> String:
 
 
 func get_port() -> int:
-	return int(settings.get_value("server", "port", build.get("port", 1340)))
+	if session_port > 0:
+		return session_port
+	return int(build.get("port", 1340))
 
 
 func get_protocol() -> String:
@@ -143,16 +146,51 @@ func open_privacy_policy() -> void:
 	OS.shell_open(get_privacy_url())
 
 
+## Terms of Service page (config_build.json "termsurl"): Settings -> Terms of
+## Service, the agreement lines on the login screen and the first-entry notice.
+func get_terms_url() -> String:
+	return str(build.get("termsurl", "https://www.landofmana.com/play/terms.html"))
+
+
+func open_terms() -> void:
+	OS.shell_open(get_terms_url())
+
+
+## The copyright holder's GitHub page (the login screen footer's "Langerz82").
+const GITHUB_URL := "https://github.com/Langerz82"
+
+
+## Opens a "terms" / "privacy" / "github" link of a legal_label (meta_clicked).
+func open_legal_link(meta) -> void:
+	match str(meta):
+		"privacy":
+			open_privacy_policy()
+		"github":
+			OS.shell_open(GITHUB_URL)
+		_:
+			open_terms()
+
+
+## A small centred line of text whose [url=terms] / [url=privacy] / [url=github]
+## links open the Terms of Service / Privacy Policy / GitHub page (login screen
+## agreement notice and footer).
+func legal_label(bbcode: String, width := 320.0) -> RichTextLabel:
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(width, 0)
+	l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	l.add_theme_font_size_override("normal_font_size", 13)
+	l.modulate = Color(1, 1, 1, 0.85)
+	l.text = "[center]" + bbcode + "[/center]"
+	l.meta_clicked.connect(func(meta): Config.open_legal_link(meta))
+	return l
+
+
 func is_debug() -> bool:
 	return int(build.get("debug", 0)) != 0
-
-
-## Login screen's Connect: the host is kept for this session only (see
-## session_host); the port is saved.
-func set_server(host: String, port: int) -> void:
-	session_host = host
-	settings.set_value("server", "port", port)
-	settings.save(SETTINGS_PATH)
 
 
 func get_setting(section: String, key: String, default_value = null):

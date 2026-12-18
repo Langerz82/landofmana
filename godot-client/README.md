@@ -121,8 +121,8 @@ Defaults come from `assets/config/config_build.json` (same file as
 `client/config/config_build.json`) when running from the editor or a debug
 export, and from `assets/config/config_build_live.json` (same file as
 `client/config/config_build_live.json`) in a release export -- untick "Export
-With Debug", or use `--export-release`. The login screen lets you change host/port
-(saved in `user://settings.cfg`). From the command line:
+With Debug", or use `--export-release`. The login screen has no server fields;
+to use another server for one session, pass it on the command line:
 
 ```
 godot --path godot-client -- --server=127.0.0.1:1340 --log-packets
@@ -220,7 +220,7 @@ type, and wraps ads, the user module and the Data module.
 That build is a release export, so it loads `config_build_live.json` (see
 "Server address") like every release build:
 
-* the live server (wss), with no server field on the login screen,
+* the live server (wss),
 * `"accountlogin": false` -> no own username / password login, account creation,
   "Save account" or account settings (CrazyGames account rules). Instead:
   * a player signed in to CrazyGames logs in to the account linked to their
