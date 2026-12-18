@@ -126,6 +126,7 @@ const Messages := {
 	WC_SKILL_CAST = 340,     # [sourceId, skillId, targetId...]: play the skill's particle burst (SkillFx)
 	WC_LEADERBOARD = 341,    # [[key, [[name, value]...], myRank, myValue]...]: rankings (LeaderboardWindow)
 	WC_GUILD = 342,          # [1, id, name, member, online...] list, [2, id, name, inviter] invite, [3, sender, text] chat
+	WC_DAILY_TASKS = 343,    # [secondsUntilReset, [[kind, target, progress, xp, gold]...]]: daily tasks (QuestWindow Daily tab)
 }
 
 enum Orientation { NONE = 0, UP = 1, DOWN = 2, LEFT = 3, RIGHT = 4 }

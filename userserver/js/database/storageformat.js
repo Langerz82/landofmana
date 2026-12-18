@@ -48,6 +48,8 @@ import { toAchievementTotal, toAchievementRankCount } from '../../shared/js/achi
 //   colors       [0,0]
 //   shortcuts    {"0":[0,1,34],...}                 (unchanged)
 //   completeQuests {"<questId>":{...},...}          (unchanged)
+//   daily        {"day":"2026-12-18","tasks":[{"kind":"kill","target":30,
+//                 "progress":12,"xp":40,"gold":125}, ...]}  (daily tasks)
 //   inventory, equipment, bank, inventory_overflow
 //                [{"slot":0,"kind":12,"count":1,"durability":900,
 //                  "durabilityMax":900,"experience":0}, ...]
@@ -227,6 +229,9 @@ function jsonValue(fallback) {
 }
 export const shortcutsCodec = jsonValue(() => ({}));
 export const completeQuestsCodec = jsonValue(() => ({}));
+// Today's daily tasks: {"day":"2026-12-18","tasks":[{"kind":"kill","target":30,
+// "progress":12,"xp":40,"gold":125}, ...]} (gameserver world/dailytasks.js).
+export const dailyCodec = jsonValue(() => null);
 
 // ------------------------------------------------------------- items
 

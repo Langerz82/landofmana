@@ -730,8 +730,9 @@ class FormatChecker {
         // CW_PLAYERINFO
         // CW_WHO REQUEST
         // CW_LEADERBOARD (4)
+        // CW_DAILY_TASKS (5)
         this.formats[Types.Messages.CW_REQUEST] = tupleField([
-            intField(0, 4)
+            intField(0, 5)
         ]);
     }
 

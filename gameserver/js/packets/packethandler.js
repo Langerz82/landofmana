@@ -482,7 +482,18 @@ class PacketHandler {
             case 4: // CW_LEADERBOARD
                 this.handleLeaderboard();
                 break;
+            case 5: // CW_DAILY_TASKS (the client's Daily tab)
+                this.handleDailyTasks();
+                break;
         }
+    }
+
+    // At most one answer a second.
+    handleDailyTasks() {
+        const now = Date.now();
+        if (this.lastDailyTime && now - this.lastDailyTime < 1000) return;
+        this.lastDailyTime = now;
+        this.player.daily.send();
     }
 
     // Rankings (world/leaderboard.js). At most one reply per

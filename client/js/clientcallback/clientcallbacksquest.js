@@ -97,6 +97,12 @@ export function installClientCallbacksQuest(proto) {
         }
     };
 
+    // WC_DAILY_TASKS: [secondsUntilReset, [[kind, target, progress, xp, gold], ...]]
+    // (gameserver world/dailytasks.js) -- the quest window's Daily tab.
+    proto.onDailyTasks = function (data) {
+        game.questhandler.setDailyTasks(data);
+    };
+
     proto.onAchievement = function (data) {
         // FIX: `data.parseInt();` called the old Array.prototype.parseInt
         // monkey-patch (since removed) without capturing its return value

@@ -1,0 +1,13 @@
+{
+    "perDay": 3,
+    "xpPercentOfLevel": 8,
+    "goldBase": 25,
+    "goldPerLevel": 10,
+    "kinds": {
+        "kill":   {"event": "KILLMOB",  "base": 15,   "perLevel": 1,   "roundTo": 5},
+        "loot":   {"event": "LOOTITEM", "base": 5,    "perLevel": 0.2, "roundTo": 1},
+        "damage": {"event": "DAMAGE",   "base": 2000, "perLevel": 400, "roundTo": 500},
+        "mine":   {"event": "USE_NODE", "weaponType": "hammer", "minLevel": 10, "base": 5, "perLevel": 0.1, "roundTo": 1},
+        "log":    {"event": "HARVEST",  "minLevel": 10, "base": 5,  "perLevel": 0.1, "roundTo": 1}
+    }
+}

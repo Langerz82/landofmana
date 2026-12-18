@@ -572,6 +572,23 @@ Messages.LevelUp = class extends Message {
 };
 
 // Rankings (world/leaderboard.js): [[category, [[name, value], ...], myRank, myValue], ...]
+// [secondsUntilReset, [[kind, target, progress, xp, gold], ...]]
+// (world/dailytasks.js).
+Messages.DailyTasks = class extends Message {
+    constructor(secondsLeft, tasks) {
+        super();
+        this.secondsLeft = secondsLeft;
+        this.tasks = tasks;
+    }
+    serialize() {
+        return [
+            Types.Messages.WC_DAILY_TASKS,
+            this.secondsLeft,
+            this.tasks.map((t) => [t.kind, t.target, t.progress, t.xp, t.gold])
+        ];
+    }
+};
+
 Messages.Leaderboard = class extends Message {
     constructor(categories) {
         super();

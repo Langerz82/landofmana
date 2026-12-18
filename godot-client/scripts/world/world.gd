@@ -1635,6 +1635,7 @@ func _register_handlers() -> void:
 	client.on(M.WC_NOTIFY, _on_notify)
 	client.on(M.WC_SPEECH, _on_speech)
 	client.on(M.WC_QUEST, _on_quest)
+	client.on(M.WC_DAILY_TASKS, _on_daily_tasks)
 	client.on(M.WC_GOLD, _on_gold)
 	client.on(M.WC_ITEMSLOT, _on_item_slot)
 	client.on(M.WC_SET_SPRITE, _on_set_sprite)
@@ -2356,6 +2357,24 @@ func _quest_alarm(q) -> void:
 
 
 ## clientcallbacksquest.js onQuest + questSpeech
+## WC_DAILY_TASKS (gameserver world/dailytasks.js): the Quests window's Daily
+## tab, and the alert for a task that just completed.
+func _on_daily_tasks(d: Array) -> void:
+	var just_done: Array = data.set_daily(d)
+	if hud == null:
+		return
+	for t in just_done:
+		var title := GameData.tr_lang("DAILY_TASK_COMPLETE")
+		var reward := GameData.tr_lang("DAILY_TASK_REWARD", [t.xp, t.gold])
+		hud.alarm(title + "\n" + PlayerData.daily_task_text(t) + " - " + reward, 0, "quest")
+	# The last of the day's tasks just completed: one more alert, after that
+	# task's own (the alarm box shows them in turn).
+	if just_done.size() > 0 and data.daily_all_done():
+		var left := maxi(0, int(round((data.daily_reset_at - Time.get_ticks_msec()) / 60000.0)))
+		var when := "%dh %dm" % [left / 60, left % 60] if left >= 60 else "%dm" % left
+		hud.alarm(GameData.tr_lang("DAILY_TASKS_ALL_DONE") + "\n" + GameData.tr_lang("DAILY_TASKS_ALL_DONE_TEXT", [when]), 0, "quest")
+
+
 func _on_quest(d: Array) -> void:
 	var q: Quest = data.set_quest(d)
 	var npc = null

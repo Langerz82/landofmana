@@ -29,6 +29,7 @@ import PlayerItems from './playeritems.js';
 import PlayerCombat from './playercombat.js';
 import PlayerProgression from './playerprogression.js';
 import PlayerPersistence from './playerpersistence.js';
+import DailyTasks from '../../world/dailytasks.js';
 import Timer from '../../../shared/server/timer.js';
 import Utils from '../../utils.js';
 import { setMoveAnchor } from '../../packets/movevalidator.js';
@@ -136,6 +137,9 @@ class Player extends Character {
 
         this.achievements = [];
 
+        // Today's daily tasks (world/dailytasks.js), loaded with the character.
+        this.daily = new DailyTasks(this);
+
         this.pStats = [];
         this.sprites = [];
         this.colors = [];
@@ -188,6 +192,8 @@ class Player extends Character {
     // Character's removeAttackers() -- doing the walk after would iterate
     // an already-emptied attackers map and silently return no one to spawn.
     destroy() {
+        // No more daily task updates for a player who has left.
+        this.daily.stop();
         // Drop any quest offer still waiting to activate (see
         // PlayerQuests.setPendingOffer()) so its timer can't fire for a
         // player who has left.
@@ -458,6 +464,7 @@ class Player extends Character {
             if (self.isAdmin) self.sendAdminMode();
             self.quests.sendNpcQuestState(true);
             self.quests.sendPendingRewards();
+            self.daily.send();
             if (self.world.guilds) self.world.guilds.onPlayerLogin(self);
         }
     }

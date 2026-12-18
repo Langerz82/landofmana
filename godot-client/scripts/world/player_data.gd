@@ -30,6 +30,7 @@ signal bank_changed
 signal equipment_changed
 signal gold_changed
 signal quests_changed
+signal daily_changed
 signal achievements_changed
 signal achievement_completed(a: Dictionary)
 signal skills_changed
@@ -56,6 +57,12 @@ var equipment: Array = []
 var gold: Array = [0, 0]      # [inventory, bank]
 var gems := 0
 var quests: Dictionary = {}   # id -> Quest
+## Today's daily tasks (gameserver world/dailytasks.js): [{kind, target,
+## progress, xp, gold}], empty until the server sends them, and when they reset
+## (Time.get_ticks_msec()).
+var daily_tasks: Array = []
+var daily_loaded := false
+var daily_reset_at := 0
 var achievements: Array = []  # Dictionaries (Quest.achievement_from)
 var skill_exps: Array = []
 var shortcuts: Array = []     # {type: 0 none/1 item/2 skill, id}
@@ -228,6 +235,56 @@ func set_quest(arr: Array) -> Quest:
 		q.update(arr)
 	quests_changed.emit()
 	return q
+
+
+## WC_DAILY_TASKS: [secondsUntilReset, [[kind, target, progress, xp, gold], ...]].
+## Returns the tasks that just reached their target (same day's list), for the
+## completion alert.
+func set_daily(d: Array) -> Array:
+	var tasks: Array = []
+	if d.size() > 1 and d[1] is Array:
+		for r in d[1]:
+			if r is Array and r.size() >= 5:
+				tasks.append({
+					"kind": str(r[0]),
+					"target": Types.to_int(r[1]),
+					"progress": Types.to_int(r[2]),
+					"xp": Types.to_int(r[3]),
+					"gold": Types.to_int(r[4]),
+				})
+	var done: Array = []
+	var same_day := daily_loaded and daily_tasks.size() == tasks.size()
+	if same_day:
+		for i in range(tasks.size()):
+			if daily_tasks[i].kind != tasks[i].kind or daily_tasks[i].target != tasks[i].target:
+				same_day = false
+				break
+	if same_day:
+		for i in range(tasks.size()):
+			if tasks[i].progress >= tasks[i].target and daily_tasks[i].progress < daily_tasks[i].target:
+				done.append(tasks[i])
+	daily_tasks = tasks
+	daily_loaded = true
+	daily_reset_at = Time.get_ticks_msec() + (Types.to_int(d[0]) if d.size() > 0 else 0) * 1000
+	daily_changed.emit()
+	return done
+
+
+## Every one of today's tasks has reached its target.
+func daily_all_done() -> bool:
+	if daily_tasks.is_empty():
+		return false
+	for t in daily_tasks:
+		if t.progress < t.target:
+			return false
+	return true
+
+
+## "Kill 30 monsters" (lang.json DAILY_TASK_<KIND>).
+static func daily_task_text(t: Dictionary) -> String:
+	var key := "DAILY_TASK_" + str(t.kind).to_upper()
+	var text := GameData.tr_lang(key, [t.target])
+	return text if text != key else "%s %d" % [t.kind, t.target]
 
 
 func set_achievement(arr: Array) -> void:

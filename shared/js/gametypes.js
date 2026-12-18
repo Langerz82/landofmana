@@ -263,7 +263,11 @@ const Types = {
         // guilds: [1, guildId, guildName, name, online(0|1), ...] member list
         // (leader first; guildId 0 = not in a guild), [2, guildId, guildName,
         // inviterName] invite, [3, senderName, message] guild chat
-        WC_GUILD: 342
+        WC_GUILD: 342,
+        // daily tasks (gameserver/js/world/dailytasks.js): [secondsUntilReset,
+        // [[kind, target, progress, xp, gold], ...]] -- at login, as tasks move,
+        // and as the reply to CW_REQUEST 5
+        WC_DAILY_TASKS: 343
     },
 
     Orientations: {

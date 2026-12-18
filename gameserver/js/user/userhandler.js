@@ -404,6 +404,9 @@ class UserHandler {
             );
 
         player.fillPlayerInfo(data_player);
+        // Today's daily tasks, or a new day's (world/dailytasks.js) -- after
+        // fillPlayerInfo, which sets the level they are sized for.
+        player.daily.load(info.daily || null);
         // Set by the userserver only for a character that was just created
         // (worldhandler.js handleCreatePlayerInfo); never saved back.
         player.isNewCharacter = info.created === 1;

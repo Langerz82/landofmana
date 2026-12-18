@@ -96,6 +96,7 @@ export default class ClientCallbacks {
         client.onDisconnected(this.onDisconnected.bind(this));
         client.onQuest(this.onQuest.bind(this));
         client.onAchievement(this.onAchievement.bind(this));
+        client.onDailyTasks(this.onDailyTasks.bind(this));
         client.onItemSlot(this.onItemSlot.bind(this));
         client.onNotify(this.onNotify.bind(this));
         client.onStatInfo(this.onStatInfo.bind(this));

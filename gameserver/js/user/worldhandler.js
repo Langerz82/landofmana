@@ -312,7 +312,9 @@ class WorldHandler {
             },
             colors: player.colors.slice(0, 2),
             shortcuts: player.shortcuts,
-            completeQuests: player.quests.completeQuests
+            completeQuests: player.quests.completeQuests,
+            // Today's daily tasks and their progress (world/dailytasks.js).
+            daily: player.daily.toSave()
         };
 
         if (callback) callback(player.name, data);

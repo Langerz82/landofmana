@@ -459,6 +459,12 @@
 		<div class="frame frame-top" id="questlog">
 			<div class="frame-heading">QUESTS<div class="frame-close-button" id="questCloseButton"></div></div>
 			<div class="frame-content">
+        <!-- QUESTS / DAILY tabs (questhandler.js showTab): the quest list, or today's
+             daily tasks (gameserver world/dailytasks.js). -->
+        <div class="questtabs">
+          <div class="frame-new-button questtab active" id="questTabQuests">QUESTS</div>
+          <div class="frame-new-button questtab" id="questTabDaily">DAILY</div>
+        </div>
         <div id="questLogScroll">
 				<table id="questLogInfo">
 					<tr>
@@ -467,6 +473,10 @@
 						<th class="newFieldName">Progress</th>
 					</tr>
 				</table>
+        </div>
+        <div id="questDaily" hidden>
+          <div id="questDailyList"></div>
+          <div class="frame-stroke1" id="questDailyReset"></div>
         </div>
 			</div>
     </div>

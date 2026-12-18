@@ -282,7 +282,25 @@ export function createWorldUserProtocol(z) {
                 npcid: numberField(0, L.questNpcIdMax).nullable().optional()
             }),
             L.questCountMax
-        )
+        ),
+        // Today's daily tasks (gameserver world/dailytasks.js). Optional: a
+        // gameserver from before daily tasks sends none.
+        daily: z
+            .strictObject({
+                day: stringField(0, 10),
+                tasks: arrayField(
+                    z.strictObject({
+                        kind: stringField(1, 12),
+                        target: numberField(1, L.achievementCountMax),
+                        progress: numberField(0, L.achievementCountMax),
+                        xp: numberField(0, L.playerXpMax),
+                        gold: numberField(0, L.playerGoldMax)
+                    }),
+                    0,
+                    10
+                )
+            })
+            .optional()
     });
 
     // [{ index, total, xpPaid }]: one running total per achievement (the rank

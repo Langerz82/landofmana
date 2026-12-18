@@ -48,6 +48,7 @@ import {
     PLAYER_FIELD_CODECS,
     shortcutsCodec,
     completeQuestsCodec,
+    dailyCodec,
     nameListCodec,
     ipListCodec,
     itemsCodec,
@@ -1632,7 +1633,7 @@ class DatabaseLogic {
                 ['getFields', 'player', playerName, ['name', 'map', 'stats', 'exps', 'gold_0']],
                 ['getField', 'user', username, 'bank_gold'],
                 ['takeField', 'player', playerName, 'goldoffline'],
-                ['getFields', 'player', playerName, ['skills', 'pStats', 'sprites', 'colors', 'shortcuts', 'completeQuests']]
+                ['getFields', 'player', playerName, ['skills', 'pStats', 'sprites', 'colors', 'shortcuts', 'completeQuests', 'daily']]
             ],
             (err, raw) => {
                 if (err || !Array.isArray(raw)) {
@@ -1640,7 +1641,7 @@ class DatabaseLogic {
                     if (callback) callback(playerName, null);
                     return;
                 }
-                const [[name, map, stats, exps, gold0], bankGold, goldOffline, [skills, pStats, sprites, colors, shortcuts, completeQuests]] = raw;
+                const [[name, map, stats, exps, gold0], bankGold, goldOffline, [skills, pStats, sprites, colors, shortcuts, completeQuests, daily]] = raw;
                 const result = {
                     name,
                     map: readPlayerField('map', map),
@@ -1654,6 +1655,8 @@ class DatabaseLogic {
                     colors: readPlayerField('colors', colors),
                     shortcuts: shortcutsCodec.read(shortcuts),
                     completeQuests: completeQuestsCodec.read(completeQuests),
+                    // null: none saved -- the gameserver starts a new day
+                    daily: dailyCodec.read(daily),
                     goldOffline
                 };
                 if (callback) callback(playerName, result);
@@ -1677,7 +1680,10 @@ class DatabaseLogic {
                     sprites: writePlayerField('sprites', info.sprites),
                     colors: writePlayerField('colors', info.colors),
                     shortcuts: shortcutsCodec.write(info.shortcuts),
-                    completeQuests: completeQuestsCodec.write(info.completeQuests)
+                    completeQuests: completeQuestsCodec.write(info.completeQuests),
+                    // Daily tasks (gameserver world/dailytasks.js); an older
+                    // gameserver sends none -- keep what is stored then.
+                    ...(info.daily ? { daily: dailyCodec.write(info.daily) } : {})
                 }]
             ],
             (err) => {

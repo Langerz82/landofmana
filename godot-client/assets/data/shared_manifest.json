@@ -1,12 +1,13 @@
 {
- "hash": "d3950b0828ea8a04824eca5e11da6c1a1b557a26",
+ "hash": "3ed7f08f33a28d0d4573a8d9ac7f77702dd8d462",
  "files": {
   "data/achievements.json": "d6876f8850ec759ab637f4bd728a75b05be16ad5",
   "data/appearance.json": "a9237ad1d4cbfa682cc74ba3da64149ed383bc46",
   "data/craft.json": "ec0566c1983ad8a993343ea0d51fb906a7b635e2",
+  "data/dailytasks.json": "6ef9ba1c074e3bd0130223dc720e48b8aedb821e",
   "data/itemloot.json": "ec4e9d6a3e339296a1bfaf5cbcf840428d03e6a3",
   "data/items2.json": "c1a66783f638b40f43b3ee28ddcb995750565637",
-  "data/lang.json": "23bc6da4fc663f62f3c9281df6dec2085b46fe43",
+  "data/lang.json": "2eca061ad3baafa26fc484337b575fe0fb4fd1ed",
   "data/missing_sprites.json": "045d1663d9be1b997ee339d32fcbfa4b7093dd65",
   "data/mobs.json": "4d34a9eb1aa7057bd989655ec0cfd51c93ddb996",
   "data/mobs_speech.json": "822a482bb921d9013c18f2b3681cfa237708a968",

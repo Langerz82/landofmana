@@ -160,6 +160,11 @@ export function installGameClientSend(proto) {
         this.sendMessage([Types.Messages.CW_REQUEST, 2]);
     };
 
+    // Daily tasks (questhandler.js Daily tab); answered with WC_DAILY_TASKS.
+    proto.sendDailyTasks = function () {
+        this.sendMessage([Types.Messages.CW_REQUEST, 5]);
+    };
+
     // Rankings (leaderboardhandler.js); answered with WC_LEADERBOARD.
     proto.sendLeaderboard = function () {
         this.sendMessage([Types.Messages.CW_REQUEST, 4]);

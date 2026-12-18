@@ -35,6 +35,11 @@ export function installGameClientCallbacks(proto) {
         this.player_callback = callback;
     };
 
+    // WC_DAILY_TASKS (clientcallbacksquest.js onDailyTasks)
+    proto.onDailyTasks = function (callback) {
+        this.daily_tasks_callback = callback;
+    };
+
     proto.onLeaderboard = function (callback) {
         this.leaderboard_callback = callback;
     };

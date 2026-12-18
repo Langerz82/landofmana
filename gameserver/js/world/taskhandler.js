@@ -148,6 +148,8 @@ class TaskHandler {
     }
 
     processEvent(player, playerEvent) {
+        // Daily tasks count the same events (world/dailytasks.js).
+        if (player.daily) player.daily.onEvent(playerEvent);
         const quests = player.quests;
         switch (playerEvent.eventType) {
             case Types.EventType.KILLMOB:

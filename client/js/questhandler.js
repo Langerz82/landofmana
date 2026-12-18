@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types, Class, _, questSerial */
+/* global Types, Class, _, questSerial, lang */
 import MobData from './data/mobdata.js';
 import ItemLoot from './data/itemlootdata.js';
 
@@ -38,6 +38,152 @@ export default class QuestHandler {
         this.jqCloseButton.click(function (event) {
             self.toggleShowLog();
         });
+
+        // QUESTS / DAILY tabs. Daily tasks: [{ kind, target, progress, xp,
+        // gold }] from WC_DAILY_TASKS (gameserver world/dailytasks.js), and
+        // when they reset (Date.now() ms).
+        this.tab = 'quests';
+        this.daily = null;
+        this.dailyResetAt = 0;
+        this.dailyTimer = null;
+        this.jqTabQuests = $('#questTabQuests');
+        this.jqTabDaily = $('#questTabDaily');
+        this.jqQuestLogScroll = $('#questLogScroll');
+        this.jqDaily = $('#questDaily');
+        this.jqDailyList = $('#questDailyList');
+        this.jqDailyReset = $('#questDailyReset');
+        this.jqTabQuests.click(function () {
+            self.showTab('quests');
+        });
+        this.jqTabDaily.click(function () {
+            self.showTab('daily');
+        });
+    }
+
+    // ------------------------------------------------------- daily tasks
+
+    // "Kill 30 monsters" (lang.json DAILY_TASK_<KIND>).
+    static dailyTaskText(task) {
+        const key = 'DAILY_TASK_' + String(task.kind).toUpperCase();
+        const text = lang.data[key];
+        return text ? text.format([task.target]) : task.kind + ' ' + task.target;
+    }
+
+    // WC_DAILY_TASKS: [secondsUntilReset, [[kind, target, progress, xp, gold], ...]].
+    setDailyTasks(data) {
+        const seconds = Number(data[0]) || 0;
+        const rows = Array.isArray(data[1]) ? data[1] : [];
+        const tasks = rows
+            .filter((r) => Array.isArray(r) && r.length >= 5)
+            .map((r) => ({
+                kind: String(r[0]),
+                target: Number(r[1]) || 0,
+                progress: Number(r[2]) || 0,
+                xp: Number(r[3]) || 0,
+                gold: Number(r[4]) || 0
+            }));
+
+        // A task that just reached its target (same day's list): the alert.
+        const prev = this.daily;
+        const sameDay =
+            prev &&
+            prev.length === tasks.length &&
+            prev.every((t, i) => t.kind === tasks[i].kind && t.target === tasks[i].target);
+        let justDone = 0;
+        if (sameDay) {
+            tasks.forEach((t, i) => {
+                if (t.progress >= t.target && prev[i].progress < prev[i].target) {
+                    justDone++;
+                    const reward = (lang.data['DAILY_TASK_REWARD'] || '{0} XP, {1} gold').format([t.xp, t.gold]);
+                    game.userAlarm.alert(
+                        lang.data['DAILY_TASK_COMPLETE'] || 'Daily Task Complete',
+                        QuestHandler.dailyTaskText(t) + ' - ' + reward,
+                        'quest'
+                    );
+                }
+            });
+        }
+
+        this.daily = tasks;
+        this.dailyResetAt = Date.now() + seconds * 1000;
+
+        // The last of the day's tasks just completed: one more alert, after
+        // that task's own (the alert box shows them in turn).
+        if (justDone > 0 && tasks.length > 0 && tasks.every((t) => t.progress >= t.target)) {
+            game.userAlarm.alert(
+                lang.data['DAILY_TASKS_ALL_DONE'] || 'All Daily Tasks Complete',
+                (lang.data['DAILY_TASKS_ALL_DONE_TEXT'] || 'Well done! New tasks in {0}.').format([
+                    QuestHandler.timeLeftText(this.dailyResetAt)
+                ]),
+                'quest'
+            );
+        }
+        if (this.showlog && this.tab === 'daily') this.renderDaily();
+    }
+
+    showTab(tab) {
+        this.tab = tab === 'daily' ? 'daily' : 'quests';
+        const daily = this.tab === 'daily';
+        this.jqTabQuests.toggleClass('active', !daily);
+        this.jqTabDaily.toggleClass('active', daily);
+        this.jqQuestLogScroll.toggle(!daily);
+        this.jqDaily.prop('hidden', !daily);
+        this.stopDailyTimer();
+        if (daily) {
+            if (this.game.client) this.game.client.sendDailyTasks(); // fresh copy
+            this.renderDaily();
+            // Keep the "New tasks in ..." line current while it is open.
+            this.dailyTimer = setInterval(() => this.renderDailyReset(), 30000);
+        }
+    }
+
+    stopDailyTimer() {
+        if (this.dailyTimer) clearInterval(this.dailyTimer);
+        this.dailyTimer = null;
+    }
+
+    renderDaily() {
+        this.jqDailyList.empty();
+        if (!this.daily) {
+            this.jqDailyList.append($('<p>').text('Loading...'));
+        } else {
+            for (const t of this.daily) {
+                const done = t.progress >= t.target;
+                const pct = t.target > 0 ? Math.min(100, Math.round((100 * t.progress) / t.target)) : 0;
+                const reward = (lang.data['DAILY_TASK_REWARD'] || '{0} XP, {1} gold').format([t.xp, t.gold]);
+                // .text() everywhere: nothing here is parsed as HTML
+                const row = $('<div>', { class: 'dailytask' + (done ? ' done' : '') }).append(
+                    $('<div>', { class: 'dailytask-top' }).append(
+                        $('<span>').text(QuestHandler.dailyTaskText(t)),
+                        $('<span>', { class: 'dailytask-progress' }).text(
+                            done ? 'Done' : t.progress + ' / ' + t.target
+                        )
+                    ),
+                    $('<div>', { class: 'dailytask-bar' }).append($('<div>').css('width', pct + '%')),
+                    $('<div>', { class: 'dailytask-reward' }).text(reward)
+                );
+                this.jqDailyList.append(row);
+            }
+        }
+        this.renderDailyReset();
+    }
+
+    // "5h 12m" until `at` (Date.now() ms).
+    static timeLeftText(at) {
+        const left = Math.max(0, Math.round((at - Date.now()) / 60000));
+        return left >= 60 ? Math.floor(left / 60) + 'h ' + (left % 60) + 'm' : left + 'm';
+    }
+
+    // "New tasks in 5h 12m".
+    renderDailyReset() {
+        if (!this.daily) {
+            this.jqDailyReset.text('');
+            return;
+        }
+        const when = QuestHandler.timeLeftText(this.dailyResetAt);
+        this.jqDailyReset.text((lang.data['DAILY_TASKS_RESET'] || 'New tasks in {0}').format([when]));
+        // Past the reset: ask for the new day's tasks.
+        if (this.dailyResetAt <= Date.now() && this.game.client) this.game.client.sendDailyTasks();
     }
 
     show() {
@@ -53,6 +199,7 @@ export default class QuestHandler {
         if (this.showlog) {
             this.questReloadLog();
             this.questShowLog();
+            this.showTab(this.tab);
         } else {
             this.questHideLog();
         }
@@ -191,6 +338,7 @@ export default class QuestHandler {
     questHideLog() {
         this.jqQuestLog.css('display', 'none');
         this.jqCloseButton.css('display', 'none');
+        this.stopDailyTimer();
     }
 
     // A quest started / changed: the "Quest Found" / "Quest Completed" alert

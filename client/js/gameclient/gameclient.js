@@ -183,6 +183,10 @@ export default class GameClient {
         this.handlers[Types.Messages.WC_LEADERBOARD] = function (data) {
             if (this.leaderboard_callback) this.leaderboard_callback(data);
         };
+        // daily tasks (questhandler.js Daily tab)
+        this.handlers[Types.Messages.WC_DAILY_TASKS] = function (data) {
+            if (this.daily_tasks_callback) this.daily_tasks_callback(data);
+        };
         this.handlers[Types.Messages.WC_PLAYER] = this.player_callback;
         this.handlers[Types.Messages.WC_ERROR] = this.onServerError;
     }

@@ -42,8 +42,84 @@
 }
 
 #questLogScroll {
-    height: 390px;
+    height: 340px;
     overflow-y: scroll;
+}
+
+/* QUESTS / DAILY tabs (questhandler.js showTab) */
+#questlog .questtabs {
+    display: flex;
+    gap: 8px;
+    margin: 4px 0 8px 0;
+}
+#questlog .questtab {
+    width: auto;
+    flex: 1 1 0;
+    height: 36px;
+    line-height: 30px;
+    font-size: 16px;
+    opacity: 0.6;
+    cursor: pointer;
+}
+#questlog .questtab.active {
+    opacity: 1;
+}
+
+/* Daily tab: one row per task -- description, progress, reward. */
+#questDaily {
+    height: 340px;
+    overflow-y: auto;
+    font-family: "GraphicPixel";
+    color: #fff;
+}
+#questDaily[hidden] {
+    display: none;
+}
+#questDailyList .dailytask {
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+}
+#questDailyList .dailytask.done {
+    border-color: #ffd94d;
+}
+#questDailyList .dailytask-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 18px;
+}
+#questDailyList .dailytask-progress {
+    color: #9f9;
+    white-space: nowrap;
+}
+#questDailyList .dailytask.done .dailytask-progress {
+    color: #ffd94d;
+}
+#questDailyList .dailytask-bar {
+    height: 6px;
+    margin: 6px 0 4px 0;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 3px;
+    overflow: hidden;
+}
+#questDailyList .dailytask-bar div {
+    height: 100%;
+    background: #3cb043;
+}
+#questDailyList .dailytask.done .dailytask-bar div {
+    background: #ffd94d;
+}
+#questDailyList .dailytask-reward {
+    font-size: 15px;
+    opacity: 0.8;
+}
+#questDailyReset {
+    font-size: 15px;
+    opacity: 0.8;
+    text-align: center;
 }
 
 #questLogInfo * {
