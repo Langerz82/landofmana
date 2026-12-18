@@ -1774,8 +1774,8 @@ func _on_player_load() -> void:
 	# New players get a few chat tips pointing them at Guide Aria, whose quests teach the rest (the
 	# server sends those tips as WC_NOTIFY group "TUTORIAL" -- gameserver tutorial.js).
 	# Only for a brand-new character (no exp yet, checked now, before the tips'
-	# delay), so they don't come back on every login. The welcome tip is also
-	# shown as a pop-up.
+	# delay), so they don't come back on every login. Each tip shows in the
+	# alarm box too (_show_tutorial_tip), one at a time.
 	var exps = player.stats.get("exp", {})
 	var brand_new: bool = exps is Dictionary and Types.to_int(exps.get("base", 0)) == 0
 	if brand_new and hud:
@@ -1783,11 +1783,10 @@ func _on_player_load() -> void:
 		_cancel_tutorial_tips()
 		for i in range(tut_keys.size()):
 			var key: String = tut_keys[i]
-			var popup: bool = key == "TUTORIAL_WELCOME"
 			# Kept so talking to the beginner NPC can cancel the ones not shown yet
 			# (_on_talk_to).
 			_tutorial_tip_delays.append(Game.after(3000 + 6000 * i, func():
-				_show_tutorial_tip(key, popup)))
+				_show_tutorial_tip(key, true)))
 
 
 # ------------------------------------------------------------ spawning
@@ -2226,23 +2225,32 @@ func _on_talk_to(entity) -> void:
 	_cancel_tutorial_tips()
 
 
-## One tutorial tip (a lang.json key) as a yellow "[TUTORIAL]: ..." chat line. Phones and tablets get
-## the "<key>_TOUCH" version when there is one (Quest.lang_variant).
-## `popup`: also show it in the alarm box, like an achievement, so it can't be missed
-## (the chat line stays, to read again later) -- the welcome tip for a character with
-## 0 exp (see the tips on entering the world).
-const TUTORIAL_ALARM_MS := 7000
-func _show_tutorial_tip(key: String, popup := false) -> void:
+## One tutorial tip (a lang.json key): shown in the alarm box, like an achievement, so it can't be
+## missed, and as a yellow "[TUTORIAL]: ..." chat line, to read again later. Same in the web client
+## (gameui.js showTutorialTip). Phones and tablets get the "<key>_TOUCH" version when there is one
+## (Quest.lang_variant).
+## `welcome`: one of the welcome tips for a character with 0 exp (see the tips on entering the
+## world), which point to Guide Aria -- tagged "welcome", so talking to her takes away the ones
+## still waiting (_on_talk_to). The first one is titled "Welcome!". The server's tips (quest
+## steps, gameserver tutorial.js) are tagged "tutorial".
+func _show_tutorial_tip(key: String, welcome := false) -> void:
 	if hud and is_instance_valid(hud):
+		var lang_key := key
 		if Quest.is_touch_ui() and GameData.lang.has(key + "_TOUCH"):
-			key += "_TOUCH"
-		var text := GameData.tr_lang(key)
+			lang_key += "_TOUCH"
+		var text := GameData.tr_lang(lang_key)
 		hud.add_game_notification("[" + GameData.tr_lang("TUTORIAL") + "]", text)
-		if popup:
-			var title := GameData.tr_lang("TUTORIAL_WELCOME_TITLE")
-			if title == "TUTORIAL_WELCOME_TITLE":
-				title = "Welcome!"   # cached shared data older than this key
-			hud.alarm(title + "\n" + text, TUTORIAL_ALARM_MS, "quest", null, "welcome")
+		var title_key := "TUTORIAL_WELCOME_TITLE" if key == "TUTORIAL_WELCOME" else "TUTORIAL_TIP_TITLE"
+		var title := GameData.tr_lang(title_key)
+		if title == title_key:   # cached shared data older than this key
+			title = "Welcome!" if key == "TUTORIAL_WELCOME" else "Tutorial"
+		hud.alarm(title + "\n" + text, _tutorial_alarm_ms(text), "quest", null, "welcome" if welcome else "tutorial")
+
+
+## How long a tutorial tip stays in the alarm box: long enough to read it (about 15 characters a
+## second), 5 to 12 seconds.
+func _tutorial_alarm_ms(text: String) -> int:
+	return clampi(2000 + text.length() * 65, 5000, 12000)
 
 
 func _on_notify(pkt: Array) -> void:

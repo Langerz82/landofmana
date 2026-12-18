@@ -124,25 +124,44 @@ export function installGameUI(proto) {
         }
     };
 
-    // One tutorial tip (a lang.json key) as a yellow "[TUTORIAL]: ..." chat
-    // line.
+    // One tutorial tip (a lang.json key): shown in the alert box (useralarm.js),
+    // like an achievement, so it can't be missed, and as a yellow
+    // "[TUTORIAL]: ..." chat line, to read again later. Same in the Godot
+    // client (world.gd _show_tutorial_tip).
     // Phones and tablets get the "<key>_TOUCH" version when there is one
     // (quest.js langVariant).
-    // popup: also show it in the alert box, like an achievement, so it can't be
-    // missed (the chat line stays, to read again later) -- the welcome tip for
-    // a character with 0 exp (gamecallbacks.js).
-    proto.showTutorialTip = function (key, popup) {
+    // welcome: one of the welcome tips for a character with 0 exp
+    // (gamecallbacks.js), which point to Guide Aria -- tagged 'welcome', so
+    // talking to her takes away the ones still waiting (onTalkTo). The first
+    // one is titled "Welcome!". The server's tips (quest steps, gameserver
+    // tutorial.js) are tagged 'tutorial'.
+    proto.showTutorialTip = function (key, welcome) {
         const tip = langVariant(lang.data, key);
         if (!tip || !this.chathandler) return;
         this.chathandler.addGameNotification(
             '[' + lang.data['TUTORIAL'] + ']',
             tip
         );
-        if (popup && this.userAlarm) {
-            const title = lang.data['TUTORIAL_WELCOME_TITLE'] || 'Welcome!';
-            this.userAlarm.alert(title, tip, 'quest', 7000, null, 'welcome');
-        }
+        if (!this.userAlarm) return;
+        const title =
+            key === 'TUTORIAL_WELCOME'
+                ? lang.data['TUTORIAL_WELCOME_TITLE'] || 'Welcome!'
+                : lang.data['TUTORIAL_TIP_TITLE'] || 'Tutorial';
+        this.userAlarm.alert(
+            title,
+            tip,
+            'quest',
+            tutorialAlarmMs(tip),
+            null,
+            welcome ? 'welcome' : 'tutorial'
+        );
     };
+
+    // How long a tutorial tip stays in the alert box: long enough to read it
+    // (about 15 characters a second), 5 to 12 seconds.
+    function tutorialAlarmMs(text) {
+        return Math.max(5000, Math.min(12000, 2000 + String(text).length * 65));
+    }
 
     // The beginner NPC (gameserver/data/maps/map1/entity.json), whom the welcome
     // tips point new players to. Same in the Godot client (world.gd).

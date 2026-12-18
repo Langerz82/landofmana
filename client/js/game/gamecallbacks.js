@@ -138,8 +138,8 @@ export function installGameCallbacks(proto) {
         // (Types.getLevel), so the old `level === 0` check never showed
         // anything.
         // Only for a brand-new character (no exp yet, checked now, before the
-        // tips' delay), so they don't come back on every login. The welcome tip
-        // is also shown as a pop-up.
+        // tips' delay), so they don't come back on every login. Each tip shows
+        // in the alert box too (gameui.js showTutorialTip), one at a time.
         const exp = player.stats && player.stats.exp;
         const brandNew = !!exp && (Number(exp.base) || 0) === 0;
         if (brandNew) {
@@ -148,7 +148,7 @@ export function installGameCallbacks(proto) {
             // yet (gameui.js onTalkTo).
             game.tutorialTipTimers = tutKeys.map(function (key, i) {
                 return setTimeout(function () {
-                    game.showTutorialTip(key, key === 'TUTORIAL_WELCOME');
+                    game.showTutorialTip(key, true);
                 }, 3000 + 6000 * i);
             });
         }
