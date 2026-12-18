@@ -111,19 +111,30 @@ var _menu_player = null
 var _chat_box: VBoxContainer
 const CHAT_OPACITY := 0.75     # default chat log opacity (UI Settings -> Chat opacity)
 const CHAT_OPACITY_MIN := 0.1
-const CHAT_HEIGHT := 250      # default chat log height (HUD units)
-const CHAT_WIDTH := 420
-const CHAT_MARGIN := 10       # gap from the bottom-left screen corner
+## Chat log size, as fractions of the HUD area (screen size / UI scale):
+## CHAT_WIDTH_FRAC of its width, CHAT_HEIGHT_FRAC of its shorter side (height
+## or width) tall when opened, and CHAT_PAD_FRAC of its shorter side in from the left and bottom edges (on
+## top of the safe area the HUD already sits in: camera cutouts, rounded
+## corners, gesture bar).
+const CHAT_WIDTH_FRAC := 0.45
+const CHAT_HEIGHT_FRAC := 0.4
+const CHAT_PAD_FRAC := 0.025
+## Closed (the default), the log is this many lines of text tall; a click /
+## tap on the strip along its bottom opens it (CHAT_HEIGHT_FRAC) and back.
+const CHAT_CLOSED_LINES := 3
+const CHAT_TOGGLE_HEIGHT := 18.0   # the bottom strip (HUD units)
+## Phones / tablets: a taller strip, and a tap anywhere on the log opens /
+## closes it too (_on_chat_log_input).
+const CHAT_TOGGLE_HEIGHT_MOBILE := 34.0
+const CHAT_TAP_SLOP := 12.0        # a touch that moves further than this is a drag, not a tap
+var _chat_tap_from = null          # where a touch on the chat log started (null = none)
 const BAR_MARGIN := 12.0      # gap between the menu / shortcut bars and the screen edge, and between the two bars
 ## Menu bar buttons: base size (HUD units) and an extra scale on top of the UI
 ## scale for the icon buttons and the show / hide button. Code-only setting.
 const MENU_BUTTON_SIZE := 42.0
 const MENU_BUTTON_SCALE := 1.0
-const CHAT_MIN_HEIGHT := 60
-const CHAT_GRIP := 8          # height of the draggable top border
-var _chat_grip: ColorRect
-var _chat_drag_from := -1.0   # mouse y when the drag started (-1 = not dragging)
-var _chat_drag_h := 0.0
+var _chat_toggle: Button
+var _chat_expanded := false   # Settings file: [ui] chatexpanded
 var _hover = null
 var _panels: Array = []
 var _landscape = null   # last screen orientation seen on mobile (null = not known yet)
@@ -332,14 +343,14 @@ func _build_chat(root: Control) -> void:
 	_chat_box = box
 	box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	box.custom_minimum_size = Vector2(CHAT_WIDTH, 0)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(box)
 	_chat_log = RichTextLabel.new()
 	_chat_log.bbcode_enabled = true
 	_chat_log.scroll_following = true
 	_chat_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_chat_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chat_log.mouse_filter = _chat_log_mouse_filter()
+	_chat_log.gui_input.connect(_on_chat_log_input)
 	_chat_log.add_theme_constant_override("outline_size", 3)
 	_chat_log.add_theme_color_override("font_outline_color", Color.BLACK)
 	_chat_log.add_theme_font_size_override("normal_font_size", 16)
@@ -349,22 +360,36 @@ func _build_chat(root: Control) -> void:
 	chat_bg.bg_color = Color(0, 0, 0, 0.5)
 	chat_bg.set_corner_radius_all(4)
 	chat_bg.set_content_margin_all(6)
+	chat_bg.content_margin_bottom = _chat_toggle_height() + 2   # room for the open / close strip
 	_chat_log.add_theme_stylebox_override("normal", chat_bg)
 	box.add_child(_chat_log)
 	set_chat_opacity(chat_opacity())
-	# Drag the top border to make the chat log taller / shorter.
-	_chat_grip = ColorRect.new()
-	_chat_grip.color = Color(1, 1, 1, 0)
-	_chat_grip.mouse_filter = Control.MOUSE_FILTER_STOP
-	_chat_grip.mouse_default_cursor_shape = Control.CURSOR_VSIZE
-	_chat_grip.tooltip_text = ""
-	_chat_grip.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_chat_grip.offset_top = -CHAT_GRIP / 2.0
-	_chat_grip.offset_bottom = CHAT_GRIP / 2.0
-	_chat_grip.mouse_entered.connect(func(): _chat_grip_hover(true))
-	_chat_grip.mouse_exited.connect(func(): _chat_grip_hover(false))
-	_chat_grip.gui_input.connect(_on_chat_grip_input)
-	_chat_log.add_child(_chat_grip)
+	# Strip along the bottom of the log: click / tap to open it to
+	# CHAT_HEIGHT_FRAC of the screen's shorter side, or close it to CHAT_CLOSED_LINES.
+	_chat_expanded = bool(Config.get_setting("ui", "chatexpanded", false))
+	_chat_toggle = Button.new()
+	_chat_toggle.flat = true
+	_chat_toggle.focus_mode = Control.FOCUS_NONE   # Enter must still open the chat line
+	_chat_toggle.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_chat_toggle.add_theme_font_size_override("font_size", 18 if UiStyle.is_mobile() else 12)
+	_chat_toggle.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+	var strip := StyleBoxFlat.new()
+	strip.bg_color = Color(1, 1, 1, 0.08)
+	strip.corner_radius_bottom_left = 4
+	strip.corner_radius_bottom_right = 4
+	strip.set_content_margin_all(0)
+	var strip_hover := strip.duplicate() as StyleBoxFlat
+	strip_hover.bg_color = Color(1, 1, 1, 0.2)
+	_chat_toggle.add_theme_stylebox_override("normal", strip)
+	_chat_toggle.add_theme_stylebox_override("hover", strip_hover)
+	_chat_toggle.add_theme_stylebox_override("pressed", strip_hover)
+	_chat_toggle.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_chat_toggle.offset_top = -_chat_toggle_height()
+	_chat_toggle.offset_bottom = 0
+	_chat_toggle.pressed.connect(func(): set_chat_expanded(not _chat_expanded))
+	_chat_log.add_child(_chat_toggle)
+	# The closed height follows the text size (Settings -> Font size).
+	_chat_log.theme_changed.connect(_layout_chat, CONNECT_DEFERRED)
 	_chat_input = LineEdit.new()
 	_chat_input.placeholder_text = "Type a message and press Enter..."
 	_chat_input.max_length = 256
@@ -635,7 +660,7 @@ func set_keep_chat(on: bool) -> void:
 	_keep_chat = on
 	if _chat_log:
 		# PASS: takes the mouse wheel to scroll, other clicks go on to the game
-		_chat_log.mouse_filter = Control.MOUSE_FILTER_PASS if on else Control.MOUSE_FILTER_IGNORE
+		_chat_log.mouse_filter = _chat_log_mouse_filter()
 		_chat_log.scroll_to_line(maxi(0, _chat_log.get_line_count() - 1))
 
 
@@ -776,6 +801,7 @@ func open_chat(open: bool) -> void:
 	if CrazySDK.disable_chat:
 		open = false   # CrazyGames "disable chat" setting
 	_chat_input.visible = open
+	_layout_chat()   # the chat line goes below the log, which keeps its height
 	if open:
 		_chat_input.grab_focus()
 		if world:
@@ -1729,76 +1755,84 @@ func _fit_menu() -> void:
 		_menu_panel.offset_right += dx
 
 
-## Chat log in the bottom-left corner, chat_height() tall (CHAT_HEIGHT by
-## default), clamped to fit the screen. Phones / tablets: it reaches the
-## middle of the screen (half its width), and its height is in device pixels
-## (dp / CSS px), so on screen it is that height x the device pixel ratio
-## (_chat_scale()).
+## Chat log in the bottom-left corner of the HUD (the safe area), the same
+## gap from the left and bottom edges (CHAT_PAD_FRAC of the shorter side),
+## CHAT_WIDTH_FRAC of its width. Closed it is
+## CHAT_CLOSED_LINES of text tall; opened, CHAT_HEIGHT_FRAC of the screen's
+## height or width, whichever is shorter (set_chat_expanded). In HUD units, so the fractions hold at any UI scale.
 func _layout_chat() -> void:
 	if _chat_box == null:
 		return
-	var k := _chat_scale()
-	var w := float(CHAT_WIDTH)
-	if UiStyle.is_mobile():
-		w = maxf(100.0, ui_size().x / 2.0 - CHAT_MARGIN)
+	var vp := ui_size()
+	var w := maxf(100.0, vp.x * CHAT_WIDTH_FRAC)
+	var h := minf(vp.x, vp.y) * CHAT_HEIGHT_FRAC
+	if not _chat_expanded:
+		h = minf(h, _chat_closed_height())
+	if _chat_input and _chat_input.visible:
+		h += _chat_input.get_combined_minimum_size().y + _chat_box.get_theme_constant("separation")
+	var pad := minf(vp.x, vp.y) * CHAT_PAD_FRAC
 	# Offsets from the bottom-left anchor (setting `position` here would be absolute).
 	_chat_box.custom_minimum_size.x = w
-	_chat_box.offset_left = CHAT_MARGIN
-	_chat_box.offset_right = CHAT_MARGIN + w
-	_chat_box.offset_bottom = -CHAT_MARGIN
-	_chat_box.offset_top = -CHAT_MARGIN - _clamp_chat_height(chat_height() * k)
+	_chat_box.offset_left = pad
+	_chat_box.offset_right = pad + w
+	_chat_box.offset_bottom = -pad
+	_chat_box.offset_top = -pad - h
+	if _chat_toggle:
+		_chat_toggle.text = "v" if _chat_expanded else "^"
+		_chat_toggle.tooltip_text = "Show less chat" if _chat_expanded else "Show more chat"
 
 
-## HUD units per chat size unit: 1 on desktop; on phones / tablets the
-## device pixel ratio / UI scale, so the chat log's size is in device pixels
-## (the HUD is drawn UI scale times bigger, so the screen size is size x ratio).
-func _chat_scale() -> float:
+## Height (HUD units) of the closed chat log: CHAT_CLOSED_LINES lines of text
+## at the log's current font size, plus its padding and the bottom strip.
+func _chat_closed_height() -> float:
+	var font := _chat_log.get_theme_font("normal_font")
+	var fs := _chat_log.get_theme_font_size("normal_font_size")
+	var line_h := font.get_height(fs) + _chat_log.get_theme_constant("line_separation")
+	var sb := _chat_log.get_theme_stylebox("normal")
+	return CHAT_CLOSED_LINES * line_h + (sb.get_minimum_size().y if sb else 0.0) + 2.0
+
+
+func _chat_toggle_height() -> float:
+	return CHAT_TOGGLE_HEIGHT_MOBILE if UiStyle.is_mobile() else CHAT_TOGGLE_HEIGHT
+
+
+## Desktop: clicks go through the log to the game (admin mode: PASS, so the
+## wheel scrolls it). Phones / tablets: the log takes touches, so a tap on it
+## opens / closes it (_on_chat_log_input) instead of walking there.
+func _chat_log_mouse_filter() -> Control.MouseFilter:
+	if UiStyle.is_mobile():
+		return Control.MOUSE_FILTER_STOP
+	return Control.MOUSE_FILTER_PASS if _keep_chat else Control.MOUSE_FILTER_IGNORE
+
+
+## Phones / tablets: a tap on the chat log (a touch that ends close to where
+## it started; a drag is left alone so the log can still be scrolled) opens
+## or closes it, like the strip along its bottom.
+func _on_chat_log_input(event: InputEvent) -> void:
 	if not UiStyle.is_mobile():
-		return 1.0
-	return UiStyle.device_pixel_ratio() / maxf(UiStyle.ui_scale, 0.01)
-
-
-## Chat log height in chat size units (Settings file: [ui] chatheight, set by
-## dragging the log's top border; CHAT_HEIGHT until then). HUD units on
-## desktop, device pixels on phones / tablets (_chat_scale()).
-func chat_height() -> float:
-	return float(Config.get_setting("ui", "chatheight", CHAT_HEIGHT))
-
-
-func _clamp_chat_height(h: float) -> float:
-	var vp := ui_size()
-	return clampf(h, CHAT_MIN_HEIGHT, maxf(CHAT_MIN_HEIGHT, vp.y - 140))
-
-
-## `h` in HUD units; saved in chat size units (chat_height()).
-func set_chat_height(h: float, save := true) -> void:
-	h = _clamp_chat_height(h)
-	_chat_box.offset_top = _chat_box.offset_bottom - h
-	if save:
-		Config.set_setting("ui", "chatheight", roundi(h / _chat_scale()))
-
-
-func _chat_grip_hover(on: bool) -> void:
-	if _chat_drag_from < 0:
-		_chat_grip.color = Color(1, 1, 1, 0.35 if on else 0.0)
-
-
-func _on_chat_grip_input(event: InputEvent) -> void:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
-			_chat_drag_from = event.global_position.y
-			_chat_drag_h = _chat_box.offset_bottom - _chat_box.offset_top
-			_chat_grip.color = Color(1, 1, 1, 0.5)
-		elif _chat_drag_from >= 0:
-			_chat_drag_from = -1.0
-			set_chat_height(_chat_box.offset_bottom - _chat_box.offset_top)
-			var inside := _chat_grip.get_global_rect().has_point(event.global_position)
-			_chat_grip.color = Color(1, 1, 1, 0.35 if inside else 0.0)
-		_chat_grip.accept_event()
-	elif event is InputEventMouseMotion and _chat_drag_from >= 0:
-		# Dragging up (smaller y) makes the log taller.
-		set_chat_height(_chat_drag_h + (_chat_drag_from - event.global_position.y) / _root.scale.y, false)
-		_chat_grip.accept_event()
+			_chat_tap_from = event.position
+		elif _chat_tap_from != null:
+			if event.position.distance_to(_chat_tap_from) <= CHAT_TAP_SLOP:
+				set_chat_expanded(not _chat_expanded)
+			_chat_tap_from = null
+		_chat_log.accept_event()
+
+
+func is_chat_expanded() -> bool:
+	return _chat_expanded
+
+
+## Opens (CHAT_HEIGHT_FRAC of the screen's shorter side) or closes (CHAT_CLOSED_LINES) the
+## chat log; remembered in the settings.
+func set_chat_expanded(on: bool) -> void:
+	_chat_expanded = on
+	Config.set_setting("ui", "chatexpanded", on)
+	_layout_chat()
+	if _chat_log:
+		_chat_log.scroll_to_line(maxi(0, _chat_log.get_line_count() - 1))
 
 
 ## Re-applies menu/button colours after a settings change.

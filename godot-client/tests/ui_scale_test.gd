@@ -108,7 +108,7 @@ func run() -> void:
 		var m: Rect2 = hud._menu_panel.get_global_rect()
 		check("%.1f: menu on screen, clear of the shortcut bar" % s, on_screen(m, vp) and m.end.x > vp.x - 20 and not m.intersects(b), "%s %s" % [m, b])
 		var c: Rect2 = hud._chat_box.get_global_rect()
-		check("%.1f: chat bottom-left" % s, c.position.x < 20 and c.end.y <= vp.y + 1 and c.end.y > vp.y - 30, str(c))
+		check("%.1f: chat bottom-left" % s, c.position.x < vp.x * 0.03 + 2 and c.end.y <= vp.y + 1 and c.end.y > vp.y * 0.97 - 2, str(c))
 		check("%.1f: blackout still covers the screen" % s, hud._blackout.get_global_rect().size.distance_to(vp) < 2)
 		# Crisp text: HUD text is rasterized at its on-screen size.
 		var nf = hud._name_label.get_theme_font("font")

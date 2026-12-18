@@ -44,7 +44,7 @@ func run() -> void:
 				absf(m.get_center().y - vp.y / 2) < 2 and m.end.x > vp.x - 20 and m.size.y > m.size.x, str(m))
 		await wait(100)
 		var c: Rect2 = hud._chat_box.get_global_rect()
-		check("%s: chat log in the bottom-left corner" % st, c.position.x < 20 and c.end.y >= vp.y - 12 and c.position.y > 0, str(c))
+		check("%s: chat log in the bottom-left corner" % st, c.position.x < vp.x * 0.03 + 2 and c.end.y >= vp.y * 0.97 - 2 and c.position.y > 0, str(c))
 		check("%s: menu and shortcut bar apart" % st, not m.intersects(b), "%s %s" % [m, b])
 		var npc = old_man()
 		if npc:
