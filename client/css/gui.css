@@ -2,9 +2,6 @@
     pointer-events: auto;
 }
 
-#charactermenu {
-    font-family: "pixel-emulator";
-}
 
 #explevel {
     font-family: "GraphicPixel";
@@ -59,17 +56,53 @@
     background-size: 480px;
     background-position: 0px -512px;
 }
+/* The Menu button, like the Godot client's: a small panel holding one square
+   button with three white lines; it opens the MENU window (#menucontainer).
+   Middle of the right edge with a horizontal shortcut bar; bottom-right beside a
+   vertical one (.shortcuts-vertical, settingshandler.js fnSetShortcut). */
 #charactermenu {
     position: absolute;
-    right: 0;
-    top: 0;
-    text-align: center;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 4px;
+    background: rgba(15, 13, 26, 0.6);
+    border: 2px solid #38a7df;
+    border-radius: 6px;
     z-index: 15;
     cursor: pointer;
     pointer-events: auto;
-    opacity: 0.75;
-    width: 90px;
-    height: 36px;
+}
+#charactermenu.shortcuts-vertical {
+    top: auto;
+    bottom: 12px;
+    transform: none;
+    right: 72px;   /* left of the 60px shortcut column */
+}
+#charactermenu .menubars {
+    width: 48px;
+    height: 48px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    background: #d2962a;
+    border-radius: 5px;
+}
+#charactermenu:hover .menubars {
+    background: #f7b132;
+}
+#charactermenu.open .menubars {
+    background: #94691e;
+}
+#charactermenu .menubars span {
+    display: block;
+    width: 24px;
+    height: 4px;
+    background: #fff;
+    border-radius: 1px;
 }
 
 #statbars {

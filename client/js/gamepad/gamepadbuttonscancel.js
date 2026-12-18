@@ -18,7 +18,7 @@
 
 // Extracted from gamepad.js/gamepadbuttons.js: the 'b' (cancel/back) button binding.
 // Installed once from gamepad.js's constructor via install*(self).
-/* global game, log */
+/* global game, log, app */
 
 export function installGamepadButtonsCancel(self) {
     // Selector lookups used repeatedly inside the 'b' button handler below - cached once here
@@ -120,7 +120,7 @@ export function installGamepadButtonsCancel(self) {
             } else if (self.jqShopWindow.is(':visible')) {
                 self.jqShopCloseButton.trigger('click');
             } else if (self.jqMenuWindow.is(':visible')) {
-                self.jqMenuWindow.trigger('click');
+                app.showMenu(false);
                 self.mainButtonsActive = false;
             } else if (self.jqDropWindow.is(':visible')) {
                 self.jqDropCancel.trigger('click');

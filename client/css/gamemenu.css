@@ -194,112 +194,63 @@ section {
     font-weight: bold;
 }
 
+/* MENU window (#menucontainer), like the Godot client's (menu_window.gd): a
+   window holding every option as a big button -- its icon (img/common/
+   menuicons.png, positioned by mainui.js Button2) over a short label -- three
+   to a row. appui.js initMenuButton. */
 #menucontainer {
-    position: absolute;
-    right: 3px;
-    top: 55px;
-    margin: 3px;
-    width: 200px;
-    height: auto;
+    display: none;
+    pointer-events: auto;
     z-index: 30;
+}
+#menucontainer .menugrid {
+    display: grid;
+    grid-template-columns: repeat(3, 118px);
+    gap: 6px;
+    justify-content: center;
+    padding-top: 12px;
+}
+#menucontainer .menutile {
+    height: 80px;
+    box-sizing: border-box;
+    padding: 8px 4px 6px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    background: #d2962a;   /* the button colour (#F7B132) a shade darker, as Godot's style_button */
+    border-radius: 5px;
     cursor: pointer;
     pointer-events: auto;
-    opacity: 0.75;
-    padding: 9px !important;
 }
-
-#menucontainer div {
+#menucontainer .menutile:hover {
+    background: #f7b132;
+}
+#menucontainer .menutile:active {
+    background: #94691e;
+}
+#menucontainer .menuicon {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 auto;
+    background: url("../img/common/menuicons.png") no-repeat;
     pointer-events: auto;
 }
-
-#inventorybutton,
-#characterbutton,
-#skillbutton,
-#helpbutton,
-#settingsbutton,
-#warpbutton,
-#partybutton,
-#guildbutton,
-#achievementbutton,
-#rankingsbutton,
-#storebutton {
-    display: inline-block;
-    width: 32px;
-    height: 32px;
-    margin: 3px;
-    padding: 0;
-    align: left;
-    background: url("../img/common/menuicons.png") no-repeat;
+#menucontainer #chatmenuicon {
+    background: url("../img/common/messenger.png") no-repeat center / 32px 32px;
 }
-
-/* Grouped entries: a header row (icon + name + arrow) that opens its items
-   (indented) below it; one group open at a time (appui.js initMenuButton). */
-.menugroupicon {
-    display: inline-block;
-    width: 32px;
-    height: 32px;
-    margin: 3px;
-    padding: 0;
-    background: url("../img/common/menuicons.png") no-repeat;
-}
-#menugroupcharacter .menugroupicon { background-position: 0 -64px; }
-#menugroupjournal .menugroupicon { background-position: -64px -32px; }
-#menugroupmore .menugroupicon { background-position: -384px 0; }
-#menugroupsocial .menugroupicon { background-position: -32px -64px; }
-
-.menugrouptext {
-    position: relative;
-}
-/* Wider than the other labels (120px) so the expand arrow at the right edge
-   clears "CHARACTER" (~130px in bold pixel-emulator 18px) instead of being
-   drawn over its last letter. Still fits the 200px menu. */
-.menugroup .menugrouptext {
-    width: 142px;
-}
-.menugrouptext:after {
-    content: "";
-    position: absolute;
-    right: 0;
-    top: 13px;
-    border-style: solid;
-    border-width: 5px 0 5px 8px;
-    border-color: transparent transparent transparent white;
-}
-.menugroup.open .menugrouptext:after {
-    top: 15px;
-    border-width: 8px 5px 0 5px;
-    border-color: white transparent transparent transparent;
-}
-
-.menugroupitems {
-    display: none;
-    padding-left: 12px;
-}
-.menugroupitems.open {
-    display: block;
-}
-
-#inventorytext,
-.menugrouptext,
-#charactertext,
-#skilltext,
-#helptext,
-#settingstext,
-#warptext,
-#partytext,
-#guildtext,
-#achievementtext,
-#rankingstext,
-#storetext {
-    display: inline-block;
-    font-family: "pixel-emulator";
-    color: white;
-    font-size: 18px;
-    margin: 0;
+#menucontainer .menulabel {
+    /* No clipping, so the outline (text-shadow) and descenders show whole;
+       a little room round the text for them. */
+    max-width: 110px;
+    padding: 1px 2px 2px 2px;
+    white-space: nowrap;
+    line-height: 1.2;
+    text-align: center;
+    font-family: "GraphicPixel";
+    font-size: 15px;
     font-weight: bold;
-    width: 120px;
-    padding: 0;
-    line-height: 36px;
-    vertical-align: top;
-    padding-left: 6px;
+    color: #fff;
+    text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+    pointer-events: auto;
 }

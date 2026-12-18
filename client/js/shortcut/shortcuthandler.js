@@ -20,7 +20,7 @@
 // FIX (maintainability): this file used to declare three classes (Shortcut/Cooldown/
 // ShortcutHandler) together; split into sibling files (shortcut.js/cooldown.js), same pattern
 // used for dialog/appearancedialog.js. This file now keeps only the ShortcutHandler class.
-import Shortcut from './shortcut.js';
+import Shortcut, { shortcutPick } from './shortcut.js';
 // FIX: Cooldown import is no longer used directly here now that cooldownItems()
 // goes through slot.cooldownStart() instead of constructing its own Cooldown
 // instance (see that method below).
@@ -36,6 +36,27 @@ export default class ShortcutHandler {
             shortcut.clear();
             this.shortcuts.push(shortcut);
         }
+
+        // Like the Godot client (shortcut_bar.gd _process): while a skill or
+        // inventory item is selected in its window, waiting for a slot
+        // (shortcutPick()), the slots light up (#shortcut_bar.picking,
+        // controls.css), so a tap on one puts it there. The selection is set
+        // and cleared in many places, so it's checked a few times a second.
+        this.jqBar = $('#shortcut_bar');
+        this.picking = false;
+        setInterval(() => this.updatePicking(), 150);
+    }
+
+    updatePicking() {
+        let on = false;
+        try {
+            on = shortcutPick() !== null;
+        } catch (e) {
+            on = false; // game data not loaded yet
+        }
+        if (on === this.picking) return;
+        this.picking = on;
+        this.jqBar.toggleClass('picking', on);
     }
 
     installAll(arr) {

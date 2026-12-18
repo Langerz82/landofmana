@@ -123,19 +123,17 @@ export function runGamepadNavigation(self, navigate) {
             self.setSelectedItem(jqElement);
         }
     } else if (self.jqMenuWindow.is(':visible')) {
-        // Only the entries showing (a closed group's items are hidden). Step
-        // from the selected entry, as opening / closing a group moves the rest.
+        // The MENU window's buttons showing, in its 3-column grid: left /
+        // right step one button, up / down one row.
         const buttons = self.menuButtons.filter((s) => $(s).is(':visible'));
         const len = buttons.length;
         if (len === 0) return;
-        //{
+        const COLUMNS = 3;
         let mody = 0;
-        if (navigate === Navigate.UP) {
-            mody = -1;
-        }
-        if (navigate === Navigate.DOWN) {
-            mody = 1;
-        }
+        if (navigate === Navigate.LEFT) mody = -1;
+        if (navigate === Navigate.RIGHT) mody = 1;
+        if (navigate === Navigate.UP) mody = -COLUMNS;
+        if (navigate === Navigate.DOWN) mody = COLUMNS;
 
         if (navigate !== 0) {
             const cur = self.selectedItem

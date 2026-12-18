@@ -330,31 +330,29 @@
          Godot client's dialogue box -- portrait in a gold frame, the speaker's name as a gold
          title, the line under it. Filled by gamedialogue.js createMessage. -->
     <div id="npcDialog"><div class="npcdialog-frame"><div id="npcDialoguePic"></div></div><div class="npcdialog-body"><div id="npcName"></div><div id="npcText"></div><div class="npcdialog-hint">Space / click to continue</div></div></div>
-  	<div id="menucontainer" class="frame-panel menufadeout">
-  	    <div id="inventorybutton"></div><div class="frame-stroke" id="inventorytext">EQUIPMENT</div>
-  	    <div class="menugroup" id="menugroupcharacter"><div class="menugroupicon"></div><div class="frame-stroke menugrouptext">CHARACTER</div></div>
-  	    <div class="menugroupitems">
-  	      <div id="characterbutton"></div><div class="frame-stroke" id="charactertext">PLAYER</div>
-  	      <div id="skillbutton"></div><div class="frame-stroke" id="skilltext">SKILLS</div>
-  	    </div>
-  	    <div class="menugroup" id="menugroupjournal"><div class="menugroupicon"></div><div class="frame-stroke menugrouptext">JOURNAL</div></div>
-  	    <div class="menugroupitems">
-  	      <div id="helpbutton"></div><div class="frame-stroke" id="helptext">QUESTS</div>
-  	      <div id="achievementbutton"></div><div class="frame-stroke" id="achievementtext">ACHIEVEMENT</div>
-  	      <div id="rankingsbutton"></div><div class="frame-stroke" id="rankingstext">RANKINGS</div>
-  	    </div>
-  	    <div class="menugroup" id="menugroupsocial"><div class="menugroupicon"></div><div class="frame-stroke menugrouptext">SOCIAL</div></div>
-  	    <div class="menugroupitems">
-  	      <div id="partybutton"></div><div class="frame-stroke" id="partytext">PARTY</div>
-  	      <div id="guildbutton"></div><div class="frame-stroke" id="guildtext">GUILD</div>
-  	    </div>
-  	    <div class="menugroup" id="menugroupmore"><div class="menugroupicon"></div><div class="frame-stroke menugrouptext">MORE</div></div>
-  	    <div class="menugroupitems">
-  	      <div id="warpbutton"></div><div class="frame-stroke" id="warptext">TOWN</div>
-  	      <div id="storebutton"></div><div class="frame-stroke" id="storetext">STORE</div>
-  	      <div id="settingsbutton"></div><div class="frame-stroke" id="settingstext">SETTINGS</div>
-  	    </div>
-  	</div>
+    <!-- MENU window, like the Godot client's (menu_window.gd): every option as a big
+         labelled button, opened by the Menu button (#charactermenu, three lines). The
+         icon / label ids are the ones mainui.js wires up (Button2 "#inventory" ->
+         #inventorybutton + #inventorytext). appui.js initMenuButton. -->
+    <div class="frame frame-top" id="menucontainer">
+      <div class="frame-heading">MENU<div class="frame-close-button" id="menuclose"></div></div>
+      <div class="frame-content">
+        <div class="menugrid">
+          <div class="menutile" id="chatmenutile"><div class="menuicon" id="chatmenuicon"></div><div class="menulabel">Chat</div></div>
+          <div class="menutile"><div class="menuicon" id="inventorybutton"></div><div class="menulabel" id="inventorytext">Items</div></div>
+          <div class="menutile"><div class="menuicon" id="characterbutton"></div><div class="menulabel" id="charactertext">Player</div></div>
+          <div class="menutile"><div class="menuicon" id="skillbutton"></div><div class="menulabel" id="skilltext">Skills</div></div>
+          <div class="menutile"><div class="menuicon" id="helpbutton"></div><div class="menulabel" id="helptext">Quests</div></div>
+          <div class="menutile"><div class="menuicon" id="achievementbutton"></div><div class="menulabel" id="achievementtext">Achievements</div></div>
+          <div class="menutile"><div class="menuicon" id="rankingsbutton"></div><div class="menulabel" id="rankingstext">Rankings</div></div>
+          <div class="menutile"><div class="menuicon" id="partybutton"></div><div class="menulabel" id="partytext">Party</div></div>
+          <div class="menutile"><div class="menuicon" id="guildbutton"></div><div class="menulabel" id="guildtext">Guild</div></div>
+          <div class="menutile"><div class="menuicon" id="warpbutton"></div><div class="menulabel" id="warptext">Town</div></div>
+          <div class="menutile"><div class="menuicon" id="storebutton"></div><div class="menulabel" id="storetext">Store</div></div>
+          <div class="menutile"><div class="menuicon" id="settingsbutton"></div><div class="menulabel" id="settingstext">Settings</div></div>
+        </div>
+      </div>
+    </div>
 		<div class="frame frame-top" id="settings">
 			<div class="frame-heading">SETTINGS<div class="frame-close-button" id="settingsclose"></div></div>
 			<div class="frame-content">
@@ -409,7 +407,10 @@
           </div>
       </div>
   </div>
-	<div class="frame-new-button" id="charactermenu">MENU</div>
+	<!-- The Menu button (three lines), like the Godot client's: opens the MENU window
+	     (#menucontainer). Bottom-right, beside a vertical shortcut bar; middle of the
+	     right edge with a horizontal one (settingshandler.js fnSetShortcut). -->
+	<div id="charactermenu" title="Menu"><div class="menubars"><span></span><span></span><span></span></div></div>
 	<div id="expcontainer">
 		<div id="exp"></div>
 		<div class="frame-stroke1" id="expbar"></div>

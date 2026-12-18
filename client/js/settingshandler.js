@@ -207,6 +207,8 @@ export default class SettingsHandler {
         const fnSetShortcut = function (val) {
             jqShortcutBar.removeClass();
             jqShortcutBar.addClass(val);
+            // The Menu button sits beside a vertical shortcut bar (gui.css #charactermenu).
+            $('#charactermenu').toggleClass('shortcuts-vertical', String(val).startsWith('vertical'));
 
             jqShortcutStyle.find('option:selected').removeAttr('selected');
             jqShortcutStyle

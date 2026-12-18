@@ -354,57 +354,44 @@ export function installAppUI(proto) {
         }, 500);
     };
 
+    // The game menu, like the Godot client's (hud.gd + menu_window.gd): the Menu
+    // button (#charactermenu, three lines) opens / closes the MENU window
+    // (#menucontainer), every option a big labelled button. Pressing one closes
+    // the menu and does it -- each icon / label is wired to its action by
+    // mainui.js (Button2), the Chat one opens the chat box.
     proto.initMenuButton = function () {
         log.info('initMenuButton');
 
         // app.jqMenuContainer/jqCharacterMenu cached once in App's constructor (app.js).
-        $(document).ready(function () {
-            app.jqMenuContainer.css('display', 'none');
+        app.showMenu = function (on) {
+            app.jqMenuContainer.toggle(!!on);
+            app.jqCharacterMenu.toggleClass('open', !!on);
+        };
+        app.showMenu(false);
+
+        app.jqCharacterMenu.click(function () {
+            app.showMenu(!app.jqMenuContainer.is(':visible'));
+        });
+        $('#menuclose').click(function () {
+            app.showMenu(false);
         });
 
-        app.jqCharacterMenu.click(function (e) {
-            if (app.jqMenuContainer.is(':visible')) {
-                app.jqMenuContainer.fadeOut();
-            } else {
-                app.collapseMenuGroups();
-                app.jqMenuContainer.show();
+        app.jqMenuContainer.on('click', '.menutile', function (e) {
+            const tile = $(this);
+            app.showMenu(false);
+            if (tile.is('#chatmenutile')) {
+                $('#chatbutton').trigger('click'); // opens / closes the chat box (main.js)
+                return;
             }
-        });
-
-        // Grouped menu entries (Character / Journal / More): the header opens
-        // its items below it (one group at a time) and keeps the menu open.
-        app.collapseMenuGroups = function () {
-            app.jqMenuContainer.find('.menugroup, .menugroupitems').removeClass('open');
-        };
-        app.toggleMenuGroup = function (jqGroup) {
-            const open = !jqGroup.hasClass('open');
-            app.collapseMenuGroups();
-            if (open) {
-                jqGroup.addClass('open');
-                jqGroup.next('.menugroupitems').addClass('open');
+            // A click on the button's edge (not its icon or label, which have
+            // their own handlers): the same action.
+            if ($(e.target).closest('.menuicon, .menulabel').length === 0) {
+                tile.find('.menuicon').trigger('click');
             }
-        };
-        const inMenuGroup = function (e) {
-            return $(e.target).closest('.menugroup').length > 0;
-        };
-        app.jqMenuContainer.on('click', '.menugroup', function (e) {
-            app.toggleMenuGroup($(this));
         });
 
         $(window).resize(function () {
             app.resizeUi();
-        });
-
-        $(document).ready(function () {
-            app.jqMenuContainer.on('click', 'div', function (e) {
-                if (inMenuGroup(e)) return;
-                app.jqMenuContainer.fadeOut();
-            });
-        });
-
-        app.jqMenuContainer.click(function (e) {
-            if (inMenuGroup(e)) return;
-            app.jqMenuContainer.fadeOut();
         });
     };
 

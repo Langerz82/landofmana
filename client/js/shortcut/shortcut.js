@@ -51,7 +51,7 @@ function isWeaponShortcut(type, id) {
     return type === 1 && ItemTypes.isWeapon(id);
 }
 
-function shortcutPick() {
+export function shortcutPick() {
     if (ShortcutData && $('#skillsDialog').is(':visible'))
         return { type: 2, id: ShortcutData.index };
     if (

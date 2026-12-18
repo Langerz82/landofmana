@@ -77,6 +77,12 @@ var _pass: LineEdit
 var _remember: CheckBox
 var _login_btn: Button
 var _register_btn: Button
+## The login box has two views, like the web client's welcome window: the
+## buttons (PLAY NOW, LOGIN, REGISTER) and, after LOGIN, the login form with
+## BACK. _set_login_mode() switches them.
+var _choice_box: VBoxContainer
+var _form_box: VBoxContainer
+var _login_open_btn: Button
 var _guest_btn: Button
 var _guest_pending := false   # a guest create / login request is waiting for its answer
 var _guest_creating := false  # ... and it's creating a new guest account
@@ -108,7 +114,8 @@ var _auto_creating := false
 var _auto_name_tries := 0
 var _status: Label
 var _update_btn: Button     # shown when the server runs a newer client version
-## Login box: log in, links to Create account / Forgot password, Play guest.
+## Login box (the welcome screen on a new device): the buttons PLAY NOW (guest),
+## LOGIN and REGISTER, and the login form LOGIN opens (_set_login_mode).
 var _login_box: VBoxContainer
 ## Continue box, shown first on a device that remembers a login or has a guest
 ## account (see _show_start): a greeting, Continue, and a link to the login box.
@@ -356,7 +363,6 @@ func _build_login() -> void:
 			Config.set_server(_host.text.strip_edges(), int(_port.text))
 		connect_user_server())
 	server_row.add_child(_connect_btn)
-	_login_box.add_child(server_row)
 	_server_row = server_row
 	if CrazySDK.is_build():
 		sl.visible = false
@@ -364,10 +370,45 @@ func _build_login() -> void:
 		_port.visible = false
 		_connect_btn.text = "Reconnect"
 		server_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_user = _field(_login_box, "Username")
+	# The buttons view: PLAY NOW (guest play, no sign-up), LOGIN, REGISTER.
+	_choice_box = VBoxContainer.new()
+	_choice_box.add_theme_constant_override("separation", 10)
+	_login_box.add_child(_choice_box)
+	_guest_btn = Button.new()
+	_guest_btn.custom_minimum_size = Vector2(280, 56)
+	_guest_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_guest_btn.add_theme_font_size_override("font_size", 22)
+	_style_play_button(_guest_btn)
+	_guest_btn.pressed.connect(_try_guest)
+	_choice_box.add_child(_guest_btn)
+	var hint := Label.new()
+	hint.text = "No sign-up needed"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.modulate = Color(1, 1, 1, 0.8)
+	_choice_box.add_child(hint)
+	_login_open_btn = Button.new()
+	_login_open_btn.text = "Login"
+	_login_open_btn.custom_minimum_size = Vector2(240, 44)
+	_login_open_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_login_open_btn.pressed.connect(func(): _set_login_mode(true))
+	_choice_box.add_child(_login_open_btn)
+	_register_btn = Button.new()
+	_register_btn.text = "Register"
+	_register_btn.custom_minimum_size = Vector2(240, 44)
+	_register_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_register_btn.pressed.connect(_show_register)
+	_choice_box.add_child(_register_btn)
+
+	# The form view (after LOGIN): username, password, Remember me, Log in,
+	# Forgot password?, Back.
+	_form_box = VBoxContainer.new()
+	_form_box.add_theme_constant_override("separation", 6)
+	_form_box.visible = false
+	_login_box.add_child(_form_box)
+	_user = _field(_form_box, "Username")
 	Types.filter_name_input(_user)
 	_user.placeholder_text = "Username"
-	_pass = _field(_login_box, "Password", true)
+	_pass = _field(_form_box, "Password", true)
 	_pass.placeholder_text = "Password"
 	_user.text = str(Config.get_setting("login", "username", ""))
 	_user.text_submitted.connect(func(_t): _try_login())
@@ -377,44 +418,75 @@ func _build_login() -> void:
 	# Unticked unless the player chose "Remember me" before (a token is saved).
 	_remember.button_pressed = _saved_token() != ""
 	_remember.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_login_box.add_child(_remember)
+	_form_box.add_child(_remember)
 	_login_btn = Button.new()
 	_login_btn.text = "Log in"
 	_login_btn.custom_minimum_size = Vector2(240, 40)
 	_login_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_login_btn.pressed.connect(func(): _try_login())
-	_login_box.add_child(_login_btn)
-	var links := HBoxContainer.new()
-	links.alignment = BoxContainer.ALIGNMENT_CENTER
-	links.add_theme_constant_override("separation", 24)
-	_register_btn = Button.new()
-	_register_btn.text = "Create account"
-	_register_btn.flat = true
-	_register_btn.pressed.connect(_show_register)
-	links.add_child(_register_btn)
+	_form_box.add_child(_login_btn)
 	var forgot := Button.new()
 	forgot.text = "Forgot password?"
 	forgot.flat = true
+	forgot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	forgot.pressed.connect(_show_forgot)
-	links.add_child(forgot)
-	_login_box.add_child(links)
-	var or_label := Label.new()
-	or_label.text = "or"
-	or_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	or_label.modulate = Color(1, 1, 1, 0.75)
-	_login_box.add_child(or_label)
-	_guest_btn = Button.new()
-	_guest_btn.custom_minimum_size = Vector2(240, 40)
-	_guest_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_guest_btn.pressed.connect(_try_guest)
-	_login_box.add_child(_guest_btn)
+	_form_box.add_child(forgot)
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(140, 36)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(func(): _set_login_mode(false))
+	_form_box.add_child(back)
+
+	# The server row last, under the buttons / form (PLAY NOW comes first).
+	_login_box.add_child(server_row)
+
 	_update_guest_btn()
 	_set_login_enabled(false)
 	if not Config.account_login_allowed():
-		# Guest only: no own username / password login (CrazyGames account rules).
-		for c in _login_box.get_children():
-			if c != server_row and c != _guest_btn:
-				(c as CanvasItem).visible = false
+		# Guest only: no own username / password login (CrazyGames account rules)
+		# -- PLAY NOW alone.
+		_login_open_btn.visible = false
+		_register_btn.visible = false
+
+
+## PLAY NOW stands out: green, like the web client's (menu.css #user_guest).
+func _style_play_button(b: Button) -> void:
+	var green := Color("#3cb043")
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = green
+		if state == "hover":
+			sb.bg_color = green.lightened(0.12)
+		elif state == "pressed":
+			sb.bg_color = green.darkened(0.15)
+		elif state == "disabled":
+			sb.bg_color = Color(green, 0.5)
+		elif state == "focus":
+			sb.draw_center = false
+			sb.border_color = Color(1, 1, 1, 0.9)
+		sb.set_border_width_all(2)
+		if state != "focus":
+			sb.border_color = Color(0.2, 0.2, 0.2)
+		sb.set_corner_radius_all(12)
+		b.add_theme_stylebox_override(state, sb)
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+
+
+## The login box's two views: the buttons (false) or the login form (true).
+func _set_login_mode(form: bool) -> void:
+	if form and not Config.account_login_allowed():
+		form = false
+	_choice_box.visible = not form
+	_form_box.visible = form
+	if not is_inside_tree() or not _login_box.visible:
+		return
+	if form:
+		(_pass if _user.text.strip_edges() != "" else _user).grab_focus()
+	elif not _guest_btn.disabled:
+		_guest_btn.grab_focus()   # Enter / gamepad A plays straight away
 
 
 ## The continue box: shown first on a device that remembers a login ("login":
@@ -754,6 +826,8 @@ func connect_user_server() -> void:
 
 func _set_login_enabled(on: bool) -> void:
 	_login_btn.disabled = not on
+	if _login_open_btn:
+		_login_open_btn.disabled = not on
 	if _register_btn:
 		_register_btn.disabled = not on
 	if _guest_btn:
@@ -990,6 +1064,7 @@ func _show_sign_in() -> void:
 	_forgot_box.visible = false
 	_login_box.visible = true
 	_status.text = ""
+	_set_login_mode(false)
 
 
 ## Continue: log in with the remember-me token, or play the guest account.
@@ -1047,6 +1122,7 @@ func _show_login() -> void:
 	_forgot_box.visible = false
 	_login_box.visible = true
 	_status.text = ""
+	_set_login_mode(true)   # back from Forgot password: the login form
 
 
 ## Opens the forgot-password window in place of the login box, carrying over
@@ -1597,6 +1673,7 @@ func _on_info(code: String) -> void:
 			Config.set_setting("login", "token", "")
 		_show_sign_in()
 	if code == "invalidtoken":
+		_set_login_mode(true)
 		_status.text = _msg("LOGIN_AGAIN", "Please log in again.")
 		return
 	if _guest_pending:
