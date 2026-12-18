@@ -209,26 +209,15 @@ const initGame = function () {
     // FIX: was a no-op comparison (===) instead of an assignment
     game.useServer = 'world';
 
-    // On entering the world, chat log messages with the Terms of Service and
-    // Privacy Policy links and a password-safety tip, for:
-    // - a brand-new character (0 exp, like the welcome tutorial tips in
-    //   gamecallbacks.js) -- a new account's first login;
-    // - the first time this device enters the world since the notice's version
-    //   changed. Bump the key's version when the Terms change so every player
-    //   sees it again (godot-client: world.gd LEGAL_NOTICE_VERSION).
+    // On entering the world with a brand-new character (0 exp, like the
+    // welcome tutorial tips in gamecallbacks.js -- a new account's first
+    // login): chat log messages with the Terms of Service and Privacy Policy
+    // links and a password-safety tip (godot-client: world.gd _legal_notice_once).
     game.onGameStart(function () {
-        const key = 'legalNoticeV1';
-        let seen = true;
-        try {
-            seen = !!window.localStorage.getItem(key);
-            window.localStorage.setItem(key, '1');
-        } catch (e) {
-            // no storage: only brand-new characters get it
-        }
         const exp = game.player && game.player.stats && game.player.stats.exp;
         const brandNew = !!exp && (Number(exp.base) || 0) === 0;
         const chat = game.chathandler;
-        if ((seen && !brandNew) || !chat) return;
+        if (!brandNew || !chat) return;
         const url = function (page) {
             try {
                 return new URL(page, window.location.href).href;

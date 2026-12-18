@@ -780,13 +780,8 @@ func _reveal_map() -> void:
 		_legal_notice_once()
 
 
-## Bump when the Terms of Service or Privacy Policy change, so every player
-## gets the notice again (web client: main.js "legalNoticeV1").
-const LEGAL_NOTICE_VERSION := 1
-
 ## Set on entering the world (_on_welcome) for a brand-new character (0 exp,
-## like the welcome tutorial tips) -- a new account's first login -- or when
-## this device hasn't had the notice since LEGAL_NOTICE_VERSION changed.
+## like the welcome tutorial tips) -- a new account's first login.
 var _legal_notice_pending := false
 
 ## Once the map is revealed after entering the world: a notice that playing
@@ -797,7 +792,6 @@ func _legal_notice_once() -> void:
 	if hud == null or not _legal_notice_pending:
 		return
 	_legal_notice_pending = false
-	Config.set_setting("legal", "notice_version", LEGAL_NOTICE_VERSION)
 	var info := Color(0.7, 0.85, 1.0)
 	# Texts from shared/data/lang.json (LEGAL_*). On screen (also when CrazyGames
 	# hides chat) and in the chat log with the links.
@@ -1806,7 +1800,7 @@ func _on_player_load() -> void:
 	var exps = player.stats.get("exp", {})
 	var brand_new: bool = exps is Dictionary and Types.to_int(exps.get("base", 0)) == 0
 	# The legal notice: shown once the map is revealed (_legal_notice_once).
-	_legal_notice_pending = brand_new or int(Config.get_setting("legal", "notice_version", 0)) < LEGAL_NOTICE_VERSION
+	_legal_notice_pending = brand_new
 	if brand_new and hud:
 		var tut_keys := ["TUTORIAL_WELCOME", "TUTORIAL_1", "TUTORIAL_TALK"]
 		_cancel_tutorial_tips()
