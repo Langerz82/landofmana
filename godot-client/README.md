@@ -118,7 +118,10 @@ closes the picker.
 ## Server address
 
 Defaults come from `assets/config/config_build.json` (same file as
-`client/config/config_build.json`). The login screen lets you change host/port
+`client/config/config_build.json`) when running from the editor or a debug
+export, and from `assets/config/config_build_live.json` (same file as
+`client/config/config_build_live.json`) in a release export -- untick "Export
+With Debug", or use `--export-release`. The login screen lets you change host/port
 (saved in `user://settings.cfg`). From the command line:
 
 ```
@@ -161,6 +164,7 @@ client/data/sprites/sprites.json -> assets/data/sprites.json
 client/data/staticsheet.json     -> assets/data/
 shared/data/*.json               -> assets/data/shared/
 client/config/config_build.json  -> assets/config/
+client/config/config_build_live.json -> assets/config/
 ```
 
 ## Exporting
@@ -213,8 +217,8 @@ site's `muteAudio` (mutes the Master bus) and `disableChat` (chat log, chat
 input and speech bubbles hidden), gives `UiStyle.is_mobile()` the SDK's device
 type, and wraps ads, the user module and the Data module.
 
-`assets/config/config_build_crazygames.json` is merged over `config_build.json`
-in that build:
+That build is a release export, so it loads `config_build_live.json` (see
+"Server address") like every release build:
 
 * the live server (wss), with no server field on the login screen,
 * `"accountlogin": false` -> no own username / password login, account creation,

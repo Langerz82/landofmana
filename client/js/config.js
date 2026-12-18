@@ -21,7 +21,7 @@ const config = {};
 
 // Master switch for verbose client-side debug logging -- mirrors the
 // gameserver's G_DEBUG (gameserver/js/main.js), driven by config_build.json
-// (or config_build_live.json for the live build)'s own "debug": 0/1 key
+// (debug.html) or config_build_live.json (index.html)'s own "debug": 0/1 key
 // instead of a value hardcoded in source, so it can be toggled per
 // deployment (local dev vs. the live/production build) without editing any
 // .js file. `false` here is just the fallback for the window before the
@@ -43,7 +43,14 @@ const setLogLevel = function (debug) {
         logger.setLevel(debug ? 'debug' : 'error');
 };
 
-fetch('./config/config_build.json')
+// debug.html (local debugging, unbundled js/home.js) loads config_build.json;
+// every other page -- index.html, or the bare folder URL that serves it -- is
+// the production build and loads config_build_live.json.
+const CONFIG_FILE = /(^|\/)debug\.html$/i.test(location.pathname)
+    ? 'config_build.json'
+    : 'config_build_live.json';
+
+fetch('./config/' + CONFIG_FILE)
     .then((response) => response.json())
     .then((json) => {
         config.build = json;
@@ -54,7 +61,7 @@ fetch('./config/config_build.json')
     // unset forever with no visible error; waitForConfig() below would then poll silently
     // every 100ms with no way to ever succeed. Surface the failure so it's at least visible.
     .catch((err) => {
-        console.error('Failed to load config/config_build.json:', err);
+        console.error('Failed to load config/' + CONFIG_FILE + ':', err);
         setLogLevel(false);
     });
 

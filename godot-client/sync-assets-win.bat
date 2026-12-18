@@ -22,4 +22,5 @@ copy /Y ..\shared\data\*.json assets\data\shared\ >nul
 rem the shared hash of those files and the maps (ClientData compares it with the game server's)
 if exist ..\shared\manifest.json copy /Y ..\shared\manifest.json assets\data\shared_manifest.json >nul
 copy /Y ..\client\config\config_build.json assets\config\ >nul
+copy /Y ..\client\config\config_build_live.json assets\config\ >nul
 echo Assets copied.

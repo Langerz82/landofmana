@@ -23,10 +23,12 @@ extends Node
 ## host reaches every player. The port is saved to user://settings.cfg.
 
 const BUILD_PATH := "res://assets/config/config_build.json"
+## Used instead of BUILD_PATH in release (production) exports, the CrazyGames
+## one included; falls back to BUILD_PATH if it's missing. Debug builds (editor,
+## debug exports) use BUILD_PATH. Its "accountlogin" / "ads" keys are only read
+## in the CrazyGames build.
+const LIVE_PATH := "res://assets/config/config_build_live.json"
 const SETTINGS_PATH := "user://settings.cfg"
-## Merged over BUILD_PATH in the CrazyGames export (custom feature "crazygames"):
-## the live server, and CrazyGames-only switches ("accountlogin").
-const CRAZYGAMES_PATH := "res://assets/config/config_build_crazygames.json"
 
 var build: Dictionary = {
 	"host": "127.0.0.1",
@@ -44,19 +46,16 @@ var log_packets := false   # print every packet (--log-packets, or "debug": 1 in
 
 
 func _ready() -> void:
-	var text := FileAccess.get_file_as_string(BUILD_PATH)
+	var path := BUILD_PATH
+	if not OS.is_debug_build() and FileAccess.file_exists(LIVE_PATH):
+		path = LIVE_PATH
+	var text := FileAccess.get_file_as_string(path)
 	if text != "":
 		var parsed = JSON.parse_string(text)
 		if parsed is Dictionary:
 			build.merge(parsed, true)
 	else:
-		push_warning("Config: could not read %s, using defaults" % BUILD_PATH)
-	if OS.has_feature("crazygames"):
-		var crazy = JSON.parse_string(FileAccess.get_file_as_string(CRAZYGAMES_PATH))
-		if crazy is Dictionary:
-			build.merge(crazy, true)
-		else:
-			push_warning("Config: could not read %s" % CRAZYGAMES_PATH)
+		push_warning("Config: could not read %s, using defaults" % path)
 	settings.load(SETTINGS_PATH)
 	# Older builds saved the typed host, which then overrode config_build.json's
 	# host on every later run -- drop it so the build's host is used.

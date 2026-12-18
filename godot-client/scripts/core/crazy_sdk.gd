@@ -270,7 +270,7 @@ var _last_midgame := -MIDGAME_INTERVAL_MS
 
 
 ## A natural break (e.g. Respawn after dying): shows a midgame ad when ads are
-## on ("ads": true in config_build_crazygames.json -- leave it off on Basic
+## on ("ads": true in config_build_live.json -- leave it off on Basic
 ## Launch, where ads aren't allowed) and the last one was long enough ago, then
 ## calls then(); otherwise calls then() straight away.
 func midgame_break(then: Callable) -> void:
