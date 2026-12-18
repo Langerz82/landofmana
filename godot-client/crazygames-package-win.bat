@@ -32,6 +32,10 @@ copy /Y assets\audio\music\map*.ogg %OUT%\music\ >nul
 rem index.pck pre-gzipped (served by .htaccess to browsers that accept gzip),
 rem so the first download stays under CrazyGames' 50 MB limit.
 powershell -NoProfile -Command "$i=[IO.File]::OpenRead('%OUT%\index.pck'); $o=[IO.File]::Create('%OUT%\index.pck.gz'); $g=New-Object IO.Compression.GZipStream($o,[IO.Compression.CompressionLevel]::Optimal); $i.CopyTo($g); $g.Dispose(); $o.Dispose(); $i.Dispose()"
+if errorlevel 1 (
+    echo Could not write %OUT%\index.pck.gz -- stopping.
+    exit /b 1
+)
 copy /Y crazygames\htaccess %OUT%\.htaccess >nul
 rem Upload for CrazyGames hosting (HTML5), without the web-server-only files.
 rem tar (built into Windows 10+) writes music/ with forward slashes; Compress-Archive
@@ -43,6 +47,9 @@ rem The same files as a folder, for the developer portal's "Select folder".
 if exist build\crazygames-upload rmdir /s /q build\crazygames-upload
 mkdir build\crazygames-upload
 tar -x -f build\crazygames-upload.zip -C build\crazygames-upload
+rem The self-hosted folder only needs index.pck.gz (.htaccess serves it for
+rem index.pck); the CrazyGames-hosted upload above keeps its own index.pck.
+if exist build\crazygames-upload\index.pck del %OUT%\index.pck
 echo Upload every file in %OUT% -- including .htaccess and index.pck.gz -- to the game folder on the web server,
 echo or, to let CrazyGames host it (recommended), upload the build\crazygames-upload folder (Select folder) as a Godot game.
 endlocal

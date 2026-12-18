@@ -2,15 +2,16 @@
 # index.html by crazygames-package-linux.sh / -win.bat). Needs AllowOverride
 # for this folder, and mod_rewrite, mod_headers and mod_mime.
 #
-# 1. index.pck is ~40 MB; the package scripts also write index.pck.gz (~25 MB).
-#    Browsers that accept gzip get that instead, so the first download stays
+# 1. index.pck is ~40 MB; the package scripts replace it with index.pck.gz
+#    (~25 MB), and requests for index.pck get that, so the first download stays
 #    under CrazyGames' 50 MB limit (the wasm/js/html are gzipped by mod_deflate).
 # 2. Timing-Allow-Origin lets CrazyGames' QA tool measure the download size
 #    of an externally hosted (iframe) game.
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteCond %{HTTP:Accept-Encoding} gzip
+    # index.pck itself is deleted after packaging, so every request for it
+    # gets index.pck.gz (all current browsers accept gzip).
     RewriteCond %{REQUEST_FILENAME}.gz -f
     RewriteRule ^(.+)\.pck$ $1.pck.gz [L]
 </IfModule>

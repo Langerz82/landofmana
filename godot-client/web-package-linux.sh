@@ -3,8 +3,8 @@
 # set), adds music/ next to index.html -- the music is left out of that
 # preset's .pck to keep the first download small, and the game fetches each
 # track when its map plays (scripts/world/audio_manager.gd) -- writes
-# index.pck.gz and copies web/htaccess to .htaccess, so Apache serves the
-# gzipped .pck to browsers that accept gzip.
+# index.pck.gz (replacing index.pck, which is deleted) and copies web/htaccess
+# to .htaccess, so Apache serves index.pck.gz for requests to index.pck.
 #
 #   GODOT=/path/to/Godot_v4.7-stable_linux.x86_64 ./web-package-linux.sh
 #   ./web-package-linux.sh        (after exporting the preset in the editor)
@@ -26,9 +26,10 @@ if [ ! -f "$OUT/index.html" ]; then
 fi
 mkdir -p "$OUT/music"
 cp assets/audio/music/map*.ogg "$OUT/music/"
-gzip -9 -k -f "$OUT/index.pck"
+gzip -9 -f "$OUT/index.pck"   # writes index.pck.gz, then deletes index.pck
 cp web/htaccess "$OUT/.htaccess"
 echo "Upload every file in $OUT -- including .htaccess, index.pck.gz and music/ -- to the game's folder on the web server."
+echo "  (index.pck is deleted: upload index.pck.gz and remove any old index.pck from the server.)"
 for f in index.pck index.pck.gz; do
     [ -f "$OUT/$f" ] && echo "  $f: $(( $(stat -c%s "$OUT/$f") / 1048576 )) MB"
 done

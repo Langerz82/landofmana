@@ -2,13 +2,14 @@
 # web-package-linux.sh / -win.bat). Needs AllowOverride for this folder, and
 # mod_rewrite, mod_headers and mod_mime.
 #
-# The package scripts also write index.pck.gz next to index.pck. Browsers that
-# accept gzip get that instead (the wasm/js/html are gzipped by mod_deflate).
+# The package scripts replace index.pck with index.pck.gz, and requests for
+# index.pck get that (the wasm/js/html are gzipped by mod_deflate).
 # The music (music/*.ogg) is already compressed and is served as it is.
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteCond %{HTTP:Accept-Encoding} gzip
+    # index.pck itself is deleted after packaging, so every request for it
+    # gets index.pck.gz (all current browsers accept gzip).
     RewriteCond %{REQUEST_FILENAME}.gz -f
     RewriteRule ^(.+)\.pck$ $1.pck.gz [L]
 </IfModule>

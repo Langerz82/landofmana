@@ -36,8 +36,11 @@ rm -f build/crazygames.zip build/crazygames-upload.zip
 rm -rf build/crazygames-upload
 mkdir -p build/crazygames-upload
 (cd build/crazygames-upload && unzip -q ../crazygames-upload.zip)
+# The self-hosted folder only needs index.pck.gz (.htaccess serves it for
+# index.pck); the CrazyGames-hosted upload above keeps its own index.pck.
+rm -f "$OUT/index.pck"
 echo "Upload every file in $OUT -- including .htaccess and index.pck.gz -- to the game's folder on the web server"
 echo "To let CrazyGames host it (recommended), upload build/crazygames-upload (Select folder) or build/crazygames-upload.zip as a Godot game."
-for f in index.pck index.pck.gz index.wasm; do
-    [ -f "$OUT/$f" ] && echo "  $f: $(( $(stat -c%s "$OUT/$f") / 1048576 )) MB, gzipped $(( $(gzip -6 -c "$OUT/$f" | wc -c) / 1048576 )) MB"
+for f in crazygames-upload/index.pck crazygames/index.pck.gz crazygames/index.wasm; do
+    [ -f "build/$f" ] && echo "  $f: $(( $(stat -c%s "build/$f") / 1048576 )) MB, gzipped $(( $(gzip -6 -c "build/$f" | wc -c) / 1048576 )) MB"
 done
