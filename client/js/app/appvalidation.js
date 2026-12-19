@@ -500,6 +500,15 @@ export function installAppValidation(proto) {
             );
             return false;
         }
+        // The Terms of Service / Privacy Policy checkbox (#register_agree). Not in
+        // shared/data/lang.json: that file is part of the shared hash the game server checks.
+        if (!this.jqRegisterAgree.is(':checked')) {
+            this.addValidationError(
+                this.jqRegisterAgree,
+                'Please tick the box to agree to the Terms and Privacy Policy.'
+            );
+            return false;
+        }
         return true;
     };
 

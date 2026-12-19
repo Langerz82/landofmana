@@ -527,12 +527,20 @@ export function installAppUI(proto) {
      * Carries over whatever username was typed on the login window and starts with
      * empty password fields.
      */
+    proto.updateRegisterSubmit = function () {
+        // CREATE / SAVE on the create-account window stays greyed out (and ignores
+        // clicks, app.js) until the Terms of Service / Privacy Policy box is ticked.
+        this.jqRegisterSubmit.toggleClass('disabled', !this.jqRegisterAgree.is(':checked'));
+    };
+
     proto.showRegisterWindow = function () {
         this.clearValidationErrors();
         this.jqRegisterName.val(this.jqUsernameInput.val());
         this.jqRegisterPassword.val('');
         this.jqRegisterPassword2.val('');
         this.jqRegisterInvite.val(this.inviteCode || '');
+        this.jqRegisterAgree.prop('checked', false);
+        this.updateRegisterSubmit();
         this.updateRegisterInviteRow();
         this.jqRegisterInfo.text(lang.data['REGISTER_EMAIL_HINT']);
         this.jqUserWindow.hide();
@@ -788,6 +796,8 @@ export function installAppUI(proto) {
         this.jqRegisterPassword2.val('');
         this.jqRegisterEmail.val('');
         this.jqRegisterInvite.val(this.inviteCode || '');
+        this.jqRegisterAgree.prop('checked', false);
+        this.updateRegisterSubmit();
         this.updateRegisterInviteRow();
         this.jqRegisterInfo.text(lang.data['GUEST_UPGRADE_INFO']);
         this.jqPlayerWindow.hide();

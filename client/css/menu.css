@@ -650,6 +650,17 @@
 #register_submit {
     right: 3%;
 }
+/* Greyed out until the Terms / Privacy checkbox is ticked (appui.js
+   updateRegisterSubmit). */
+#register_submit.disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+/* Messages here can run onto the agreement line below: let clicks through
+   to its checkbox and links. */
+#registerInfo {
+    pointer-events: none;
+}
 
 /* SETTINGS and INVITE in the character window, side by side under the
    character list (non-guest accounts; guests get SAVE ACCOUNT there instead).
@@ -1021,8 +1032,34 @@
     text-decoration: underline;
     cursor: pointer;
 }
+/* The create-account window's agreement line is a checkbox label: ticking it
+   (or clicking its text) is required to CREATE - appvalidation.js
+   validateRegisterForm. */
 #register_legal {
     top: 262px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: left;
+    cursor: pointer;
+}
+/* the reset (main.css) gives every <span> pixel-emulator 16px: GraphicPixel */
+#register_legal span {
+    font-family: "GraphicPixel";
+    font-size: inherit;
+}
+#register_window input#register_agree {
+    position: static;
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    cursor: pointer;
+}
+#register_window input#register_agree.field-error {
+    outline: 2px solid #f84444;
+    outline-offset: 1px;
 }
 
 /* Footer of the start screens: copyright, Terms of Service and Privacy Policy

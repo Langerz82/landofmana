@@ -140,6 +140,9 @@ var _reg_invite: LineEdit
 var _reg_invite_link: Button
 ## The character list's World row, hidden when there's only one world.
 var _world_row: HBoxContainer
+## "I agree to the Terms of Service and Privacy Policy" on the create-account
+## box: must be ticked to create (or save) an account. See _try_register.
+var _reg_agree: CheckBox
 var _reg_create_btn: Button
 ## Invite window, once logged in to a non-guest account: opened by "Invite
 ## friends" on the character list. Friend's e-mail (optional) and Send, then the
@@ -545,9 +548,65 @@ func _build_register() -> void:
 	_reg_create_btn.custom_minimum_size = Vector2(140, 34)
 	_reg_create_btn.pressed.connect(_try_register)
 	buttons.add_child(_reg_create_btn)
-	# Agreement notice (the web client's #register_legal), above the buttons.
-	_register_box.add_child(Config.legal_label("By creating an account you agree to our [url=terms][color=#ffe08a][u]Terms of Service[/u][/color][/url] and [url=privacy][color=#ffe08a][u]Privacy Policy[/u][/color][/url], and confirm you are 13 or older."))
+	# Agreement checkbox (the web client's #register_agree), above the buttons:
+	# the links open the Terms of Service / Privacy Policy pages (Config).
+	var agree_row := HBoxContainer.new()
+	agree_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	agree_row.add_theme_constant_override("separation", 4)
+	agree_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_reg_agree = CheckBox.new()
+	_reg_agree.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_reg_agree.tooltip_text = "Agree to the Terms of Service and Privacy Policy"
+	# The default unticked box is barely visible on the dark panel: a clear outline.
+	_reg_agree.add_theme_icon_override("unchecked", _box_icon(false))
+	_reg_agree.add_theme_icon_override("checked", _box_icon(true))
+	_reg_agree.toggled.connect(func(_on): _update_reg_create_btn())
+	agree_row.add_child(_reg_agree)
+	var agree_label := Config.legal_label("I agree to the [url=terms][color=#ffe08a][u]Terms of Service[/u][/color][/url] and [url=privacy][color=#ffe08a][u]Privacy Policy[/u][/color][/url], and confirm I am 13 or older.", 280.0)
+	agree_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# GraphicPixel, like the web client's agreement line (#register_legal).
+	agree_label.add_theme_font_override("normal_font", AGREE_FONT)
+	agree_label.add_theme_font_size_override("normal_font_size", 14)
+	# Clicking the text (not a link) ticks the box too, like a checkbox's own label.
+	agree_label.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and not ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			# On release, deferred: a link click's meta_clicked is handled first and
+			# stops the same click ticking the box.
+			_toggle_agree_unless_link.call_deferred(agree_label))
+	agree_label.meta_clicked.connect(func(_m): _agree_link_clicked = true)
+	agree_row.add_child(agree_label)
+	_register_box.add_child(agree_row)
 	_register_box.add_child(buttons)
+	_update_reg_create_btn()
+
+
+## 16x16 checkbox icon for the agreement box: a light outline, filled with a
+## tick (gold, like the links) when checked.
+static func _box_icon(checked: bool) -> ImageTexture:
+	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var edge := Color(0.85, 0.85, 0.9)
+	img.fill_rect(Rect2i(1, 1, 14, 14), edge)
+	img.fill_rect(Rect2i(3, 3, 10, 10), Color(0.08, 0.08, 0.12))
+	if checked:
+		var tick := Color("#ffe08a")
+		for i in 3:  # short stroke down-right, then long stroke up-right
+			img.fill_rect(Rect2i(4 + i, 7 + i, 2, 2), tick)
+		for i in 5:
+			img.fill_rect(Rect2i(6 + i, 8 - i, 2, 2), tick)
+	return ImageTexture.create_from_image(img)
+
+
+## Set by the agreement label's link clicks so the same click doesn't also tick
+## the box (see _build_register).
+var _agree_link_clicked := false
+
+
+func _toggle_agree_unless_link(_label: RichTextLabel) -> void:
+	if _agree_link_clicked:
+		_agree_link_clicked = false
+		return
+	_reg_agree.button_pressed = not _reg_agree.button_pressed
 
 
 func _build_forgot() -> void:
@@ -811,6 +870,18 @@ func connect_user_server() -> void:
 	uc.connect_to_server()
 
 
+## Last _set_login_enabled value: Create also needs the agreement box ticked.
+var _login_enabled := false
+
+
+## Create / Save stays disabled until the Terms of Service / Privacy Policy box
+## is ticked (and while a request is in flight / not connected).
+func _update_reg_create_btn() -> void:
+	if _reg_create_btn == null or _reg_agree == null:  # not built yet
+		return
+	_reg_create_btn.disabled = not _login_enabled or not _reg_agree.button_pressed
+
+
 func _set_login_enabled(on: bool) -> void:
 	_login_btn.disabled = not on
 	if _login_open_btn:
@@ -821,8 +892,8 @@ func _set_login_enabled(on: bool) -> void:
 		_guest_btn.disabled = not on
 	if _continue_btn:  # null while _build_login runs (the continue box is built after it)
 		_continue_btn.disabled = not on
-	if _reg_create_btn:  # null while _build_login runs (built after it)
-		_reg_create_btn.disabled = not on
+	_login_enabled = on
+	_update_reg_create_btn()
 	if _fp_btn:
 		_fp_btn.disabled = not on
 	if _st_save_btn:
@@ -948,6 +1019,7 @@ func _show_upgrade() -> void:
 	_reg_pass2.text = ""
 	_reg_email.text = ""
 	_reg_invite.text = _invite_code()
+	_reg_agree.button_pressed = false
 	_update_reg_invite_row()
 	_player_box.visible = false
 	_register_box.visible = true
@@ -986,6 +1058,7 @@ func _show_register() -> void:
 	_reg_pass.text = ""
 	_reg_pass2.text = ""
 	_reg_invite.text = _invite_code()
+	_reg_agree.button_pressed = false
 	_update_reg_invite_row()
 	_start_box.visible = false
 	_login_box.visible = false
@@ -1344,6 +1417,15 @@ func _clear_password_fields() -> void:
 	_st_pass2.text = ""
 
 
+## The agreement checkbox's text font (the web client's "GraphicPixel").
+const AGREE_FONT := preload("res://assets/fonts/graphicpixel-webfont.ttf")
+
+
+## Shown when Create / Save is pressed without ticking the agreement box (same
+## text as the JS client's validateRegisterForm).
+const TERMS_REQUIRED_MSG := "Please tick the box to agree to the Terms and Privacy Policy."
+
+
 ## Same rules as the JS client's validateRegisterForm (app/appvalidation.js);
 ## the e-mail check matches shared/js/utils.js Utils.checkInputEmail, which the
 ## user server applies again.
@@ -1368,6 +1450,9 @@ func _try_register() -> void:
 		return
 	if email != "" and not _valid_email(email):
 		_status.text = GameData.tr_lang("EMAIL_INVALID")
+		return
+	if not _reg_agree.button_pressed:
+		_status.text = TERMS_REQUIRED_MSG
 		return
 	if _upgrading:
 		if RegEx.create_from_string("^guest[a-z0-9]{8}$").search(name_t.to_lower()) != null:

@@ -125,6 +125,8 @@ export default class App {
         // this.inviteCode - see readInviteCode below) or typed. Sent with CREATE /
         // SAVE ACCOUNT; the friend who sent it gets gems (userserver/js/invites.js).
         this.jqRegisterInvite = $('#register_invite');
+        // "I agree to the Terms of Service and Privacy Policy" - required to create an account.
+        this.jqRegisterAgree = $('#register_agree');
         this.jqLblRegisterInvite = $('#lbl_register_invite');
         this.jqRegisterInviteLink = $('#register_invite_link');
         this.inviteCode = '';
@@ -983,10 +985,16 @@ export default class App {
         });
         this.jqRegisterSubmit.click(function () {
             if (!self.userReady) return;
+            // Greyed out until the Terms / Privacy checkbox is ticked (updateRegisterSubmit).
+            if (self.jqRegisterSubmit.hasClass('disabled')) return;
             self.tryUserAction(2);
         });
         this.jqRegisterBack.click(function () {
             self.hideRegisterWindow();
+        });
+        this.jqRegisterAgree.change(function () {
+            self.jqRegisterAgree.removeClass('field-error');
+            self.updateRegisterSubmit();
         });
         this.jqForgotLink.click(function () {
             self.showForgotWindow();

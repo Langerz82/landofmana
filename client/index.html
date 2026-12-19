@@ -174,7 +174,8 @@
 			<!-- Shown instead of the invite code row unless there's a code from a link
 			     (appui.js updateRegisterInviteRow). -->
 			<div class="frame-stroke1" id="register_invite_link">Have an invite code?</div>
-			<div class="frame-stroke1 legal-line" id="register_legal">By creating an account you agree to our <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>, and confirm you are 13 or older.</div>
+			<!-- Must be ticked to create (or save) an account: appvalidation.js validateRegisterForm. -->
+			<label class="frame-stroke1 legal-line" id="register_legal"><input type="checkbox" id="register_agree" name="register-agree"/><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>, and confirm I am 13 or older.</span></label>
 			<div class="frame-new-button" id="register_back">BACK</div>
 			<div class="frame-new-button" id="register_submit">CREATE</div>
 			<div class="validation-summary frame-stroke1" id="registerInfo"></div>
