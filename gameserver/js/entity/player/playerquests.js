@@ -20,7 +20,7 @@ import Messages from '../../message.js';
 import { Types } from '../../common.js';
 import Utils from '../../utils.js';
 import { G_DEBUG } from '../../constants.js';
-import { Data as QuestData } from '../../data/questdata.js';
+import { Data as QuestData, hasReward } from '../../data/questdata.js';
 import Tutorial from '../../tutorial.js';
 
 class PlayerQuests {
@@ -182,6 +182,16 @@ class PlayerQuests {
         return false;
     }
 
+    // The player went up a level (Types.EventType.LEVELUP, dispatched by
+    // world/taskhandler.js processEvent()): completes gain-a-level quest
+    // `quest` (Types.QuestType.LEVELUP). No quest XP -- it would just be
+    // more levelling.
+    questAboutLevelUp(quest) {
+        if (quest.status === Types.QuestStatus.COMPLETE) return;
+        quest.count = quest.object ? quest.object.count : 1;
+        this.completeQuest(quest, 0);
+    }
+
     sendQuest(quest) {
         const p = this.player;
         //var entityId = this.player.map.entities.getNpcByQuestId(quest.npcQuestId);
@@ -229,8 +239,7 @@ class PlayerQuests {
             const cq = this.completeQuests[id];
             if (!cq || cq.hasOwnProperty('reward')) continue;
             const def = QuestData[id];
-            if (!def || !(def.gold > 0 || (def.reward || []).length > 0))
-                continue;
+            if (!hasReward(def)) continue;
             const npcQuestId = def.npcQuestId >= 0 ? def.npcQuestId : cq.npcid;
             if (npcQuestId != null && !ids.includes(npcQuestId))
                 ids.push(npcQuestId);

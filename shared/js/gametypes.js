@@ -24,7 +24,10 @@ const EventType = {
     KILLPLAYER: 3,
     DAMAGE: 4,
     USE_NODE: 5,
-    HARVEST: 6
+    HARVEST: 6,
+    // Went up a base level: object { level, prevLevel }, count = levels
+    // gained (gameserver playerprogression.js levelUp()).
+    LEVELUP: 7
 };
 
 const QuestType = {
@@ -32,7 +35,10 @@ const QuestType = {
     GETITEMKIND: 2,
     KILLMOBS: 3,
     HIDEANDSEEK: 4,
-    USENODE: 5
+    USENODE: 5,
+    // Gain a level (EventType.LEVELUP -> taskhandler.js ->
+    // playerquests.js questAboutLevelUp()).
+    LEVELUP: 6
 };
 
 const QuestStatus = {
@@ -456,6 +462,9 @@ Types.getWeaponLevel = (exp) => {
     }
     return 50;
 };
+
+// Highest base level (getLevel() above returns this past the last threshold).
+Types.playerMaxLevel = 50;
 
 // Skills (logging, mining and the skill-dialog abilities) cap at this level.
 // Keep in sync with PlayerData.SKILL_MAX_LEVEL in

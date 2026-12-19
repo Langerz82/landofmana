@@ -139,7 +139,14 @@ export function installClientCallbacksCombat(proto) {
 
         if (type === 'base') {
             levelInfo('lu' + id + '_' + level, 'Level ' + level, 5000, 'levelUp');
-            levelAlarm('You reached level ' + level + '!');
+            // lang.json LEVELUP_STRONGER ("You reached level {0} and have
+            // grown stronger!"). Same in the Godot client (world.gd).
+            const msg = lang.data['LEVELUP_STRONGER'];
+            levelAlarm(
+                msg
+                    ? msg.format([level])
+                    : 'You reached level ' + level + ' and have grown stronger!'
+            );
             p.level = level;
             return;
         }

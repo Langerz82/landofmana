@@ -2158,7 +2158,11 @@ func _on_level_up(d: Array) -> void:
 	var t := str(d[0])
 	var lvl := Types.to_int(d[1])
 	if t == "base":
-		_level_alarm("You reached level %d!" % lvl)
+		# lang.json LEVELUP_STRONGER, same as the web client.
+		var msg := GameData.tr_lang("LEVELUP_STRONGER")
+		if msg == "LEVELUP_STRONGER":   # cached shared data older than this key
+			msg = "You reached level {0} and have grown stronger!"
+		_level_alarm(Types.format(msg, [lvl]))
 		# Always shown: WC_STAT exp.base usually sets player.level first.
 		_level_info("Level %d" % lvl, "levelUp", 5000)
 		if player.level != lvl:

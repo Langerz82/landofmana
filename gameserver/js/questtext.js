@@ -40,7 +40,7 @@
 import { Types } from './common.js';
 import { Data as LangJson } from './data/langdata.js';
 import { G_DIALOGUE_DELAY } from './constants.js';
-import { Data as QuestData } from './data/questdata.js';
+import { Data as QuestData, hasReward } from './data/questdata.js';
 
 const LANG = 'EN';
 const QuestType = Types.QuestType;
@@ -160,8 +160,7 @@ export function registerQuestNpc(npc) {
 // have none. Looked up from the quest's definition, since a player's quest
 // loaded back from the database doesn't carry gold/reward itself.
 function questHasReward(quest) {
-    const def = QuestData[quest.id] || quest;
-    return def.gold > 0 || (def.reward || []).length > 0;
+    return hasReward(QuestData[quest.id] || quest);
 }
 
 export function getQuestText(quest, withSummary) {

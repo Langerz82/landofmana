@@ -12,6 +12,7 @@
 
 		"EQUIPMENT_LEVEL": "You need to be level {0} to equip this.",
 		"STATS_RESET": "Your stat points have been reset because the stat system changed. You have {0} free Stat Points to assign: open MENU >> PLAYER and press + next to Attack, Defense, Health or Luck.",
+		"LEVELUP_STRONGER": "You reached level {0} and have grown stronger!",
 		"EQUIPMENT_WRONGCLASS": "Your class cannot use this Item.",
 
 		"CHAT_MUTED": "You are currently muted.",
@@ -149,6 +150,7 @@
 		"TUTORIAL_GUIDE_QUESTLOG": "Your quests and their progress are listed in MENU >> QUESTS.",
 		"TUTORIAL_GUIDE_RETURN": "Objective complete! Go back to Guide Aria and talk to her to claim your reward.",
 		"TUTORIAL_GUIDE_GOLD": "Quests reward you with gold and experience. Your gold is shown in MENU >> ITEMS.",
+		"TUTORIAL_GUIDE_LEVEL": "Experience from monsters and quests fills your experience bar. When it's full you go up a level and grow stronger: more health and energy, harder hits and tougher defense.",
 		"TUTORIAL_GUIDE_NEXT": "Talk to Guide Aria again for your next lesson.",
 		"TUTORIAL_GUIDE_LOOT": "Defeated monsters sometimes drop items. Click or tap an item on the ground to pick it up.",
 		"TUTORIAL_GUIDE_INVENTORY": "Everything you pick up goes into your inventory. Open MENU >> ITEMS to see it.",
@@ -166,7 +168,7 @@
 		"TUTORIAL_GUIDE_SKILLS_TOUCH": "You have more skills than Deadly Attack. Open MENU >> SKILLS and tap a skill to select it and read what it does.",
 		"TUTORIAL_GUIDE_SKILL_ASSIGN": "To add a skill to your shortcut bar, select it in MENU >> SKILLS, then click an empty shortcut slot (or drag the skill onto it). Press that slot's number key to use it.",
 		"TUTORIAL_GUIDE_SKILL_ASSIGN_TOUCH": "To add a skill to your shortcut bar, select it in MENU >> SKILLS, then tap an empty shortcut slot. Tap that slot to use it.",
-		"TUTORIAL_GUIDE_DONE_1": "Tutorial complete! Townsfolk all over Duskwater have quests for you. Follow the guide arrows to find them.",
+		"TUTORIAL_GUIDE_DONE_1": "Tutorial complete! Townsfolk all over Duskwater have quests for you. Follow the guide arrows to find them. Talk to me again any time: I pay gold every time you gain a level.",
 		"TUTORIAL_GUIDE_DONE_2": "Need supplies? MENU >> TOWN warps you to town, where you'll find the shops, the bank and the auction house.",
 		"TUTORIAL_GUIDE_DONE_3": "From level 5 you earn stat points to shape your character. Starter gear only needs a low level, and from level 10 you can buy stronger weapons and armor in Town.",
 		"TUTORIAL_GUIDE_DONE_4": "Press Enter to chat with other players, and use MENU >> SOCIAL to team up in a party. Have fun!",
@@ -6348,6 +6350,21 @@
 				[
 					[0, "Impressive! Skills grow stronger the more you use them, %player_name%."]
 				]
+			],
+			"1010000023705": [
+				[
+					[0, "Every level you gain makes you stronger, %player_name%: more health and energy, harder hits and tougher defense."],
+					[0, "Go up one more level, then come back to me. I'll pay you 100 gold for every level you have."]
+				],
+				[
+					[0, "Gain a level, then come back to me for your gold."]
+				],
+				[
+					[0, "Not there yet? Keep defeating monsters and finishing quests until you go up a level."]
+				],
+				[
+					[0, "You've grown stronger! Here's your gold. Talk to me again whenever you want another round."]
+				]
 			]
 		},
 
@@ -6740,7 +6757,8 @@
 			"1010000023701": "Defeat %count% %name%s for Guide Aria",
 			"1010000023702": "Bring Guide Aria %count% pieces of %name% from the %name2%s",
 			"1010000023703": "Defeat %count% %name%s for Guide Aria",
-			"1010000023704": "Use your skills to defeat %count% %name%s for Guide Aria"
+			"1010000023704": "Use your skills to defeat %count% %name%s for Guide Aria",
+			"1010000023705": "Gain a level for Guide Aria (100 gold for every level you have)"
 		}
 	}
 }

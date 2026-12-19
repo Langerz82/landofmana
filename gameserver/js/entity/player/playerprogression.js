@@ -20,6 +20,7 @@ import Messages from '../../message.js';
 import { Types } from '../../common.js';
 import Utils from '../../utils.js';
 import Tutorial from '../../tutorial.js';
+import { PlayerEvent } from '../../world/taskhandler.js';
 
 // ms after the level-up before the stat points tutorial alert.
 const STATS_TIP_DELAY = 2000;
@@ -196,6 +197,19 @@ class PlayerProgression {
         entity.sendPlayer(
             new Messages.LevelUp('base', entity.level, entity.stats.exp.base)
         );
+
+        // Level-up event for quests (Guide Aria's repeatable "Growing
+        // Stronger"), daily tasks and achievements -- world/taskhandler.js.
+        if (entity.world && entity.world.taskHandler) {
+            entity.world.taskHandler.processEvent(
+                entity,
+                PlayerEvent(
+                    Types.EventType.LEVELUP,
+                    { level: entity.level, prevLevel: prevLevel },
+                    entity.level - prevLevel
+                )
+            );
+        }
 
         // First time reaching the stat-points level: tutorial alert telling
         // the player how to spend them (shown a moment after the level-up

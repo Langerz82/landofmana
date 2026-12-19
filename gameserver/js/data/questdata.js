@@ -60,6 +60,12 @@ function buildQuest(id, data) {
     quest.count = 0;
     quest.status = 0;
     quest.gold = data.gold || 0;
+    // Extra gold per player level, worked out when the reward is handed
+    // over (rewardGold() below), e.g. 100 -> 100 * level.
+    quest.goldPerLevel = data.goldPerLevel || 0;
+    // Offered again once its reward has been collected
+    // (entityquests.js giveReward()).
+    quest.repeatable = !!data.repeatable;
     quest.reward = data.reward || [];
     quest.expMultiplier = data.expMultiplier || 1;
 
@@ -134,7 +140,27 @@ export function addQuest(id, data) {
     return buildQuest(id, data);
 }
 
+// Whether quest definition `def` hands out anything (gold or items) -- i.e.
+// the player has to go back to its NPC once it's complete.
+export function hasReward(def) {
+    if (!def) return false;
+    return (
+        def.gold > 0 ||
+        def.goldPerLevel > 0 ||
+        (def.reward || []).length > 0
+    );
+}
+
+// The gold quest definition `def` gives `player` (flat gold plus
+// goldPerLevel * the player's level when they collect it).
+export function rewardGold(def, player) {
+    if (!def) return 0;
+    const gold = parseInt(def.gold, 10) || 0;
+    const perLevel = parseInt(def.goldPerLevel, 10) || 0;
+    return gold + perLevel * (player ? parseInt(player.level, 10) || 1 : 1);
+}
+
 //console.info(QuestData);
 export const Data = QuestData;
 
-export default { Data, addQuest, questsForNpc };
+export default { Data, addQuest, questsForNpc, hasReward, rewardGold };

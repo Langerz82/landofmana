@@ -190,6 +190,11 @@ class TaskHandler {
                         quests.questAboutUseNode(quest);
                 });
                 break;
+            case Types.EventType.LEVELUP:
+                quests.forQuestsType(Types.QuestType.LEVELUP, function (quest) {
+                    quests.questAboutLevelUp(quest);
+                });
+                break;
         }
 
         // PERF: was `for (const achievement of player.achievements)`, with

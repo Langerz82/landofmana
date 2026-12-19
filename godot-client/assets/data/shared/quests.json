@@ -2423,7 +2423,7 @@
 		"tutorial": {
 			"start": ["TUTORIAL_GUIDE_ATTACK", "TUTORIAL_GUIDE_QUESTLOG"],
 			"ready": ["TUTORIAL_GUIDE_RETURN"],
-			"reward": ["TUTORIAL_GUIDE_GOLD", "TUTORIAL_GUIDE_NEXT"]
+			"reward": ["TUTORIAL_GUIDE_GOLD", "TUTORIAL_GUIDE_LEVEL", "TUTORIAL_GUIDE_NEXT"]
 		}
 	},
 	"1010000023702": {
@@ -2465,5 +2465,13 @@
 			"ready": ["TUTORIAL_GUIDE_RETURN"],
 			"reward": ["TUTORIAL_GUIDE_DONE_1", "TUTORIAL_GUIDE_DONE_2", "TUTORIAL_GUIDE_DONE_3", "TUTORIAL_GUIDE_DONE_4"]
 		}
+	},
+	"1010000023705": {
+		"name": "Guide Aria: Growing Stronger (repeatable)",
+		"type": 6,
+		"level": 0,
+		"object": {"type": 0, "kind": 0, "count": 1},
+		"goldPerLevel": 100,
+		"repeatable": true
 	}
 }

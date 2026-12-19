@@ -195,8 +195,7 @@ class EntityQuests {
             const cq = player.quests.completeQuests[id];
             const quest = this.quests[id];
             if (cq && quest && !cq.hasOwnProperty('reward')) {
-                if (quest.gold > 0 || (quest.reward || []).length > 0)
-                    return true;
+                if (QuestData.hasReward(quest)) return true;
             }
         }
         return this.getNextQuestId(player) !== null;
@@ -207,7 +206,7 @@ class EntityQuests {
     rewardPending(player, quest) {
         const cq = player.quests.completeQuests[quest.id];
         if (!cq || cq.hasOwnProperty('reward')) return false;
-        return quest.gold > 0 || (quest.reward || []).length > 0;
+        return QuestData.hasReward(quest);
     }
 
     // Whether this NPC is still dealing with a quest of the player's: one in
@@ -236,7 +235,8 @@ class EntityQuests {
             // collected without the "Here is your reward" dialogue, and
             // return false so this same talk carries on to the NPC's next
             // quest or its no-more-quests line instead of saying nothing.
-            if (!(quest.gold > 0) && rewards.length === 0) {
+            const gold = QuestData.rewardGold(quest, player);
+            if (!(gold > 0) && rewards.length === 0) {
                 pquest.reward = 1;
                 player.quests.sendNpcQuestState();
                 Tutorial.questStep(player, quest, 'reward');
@@ -260,8 +260,7 @@ class EntityQuests {
             ]);
             player.sendPlayer(msg);
 
-            if (quest.gold > 0)
-                player.items.modifyGold(parseInt(quest.gold, 10));
+            if (gold > 0) player.items.modifyGold(gold);
 
             for (const reward of rewards) {
                 // FIX: `parseInt(reward.itemDurability, 10) || 0` sends `0`
@@ -303,6 +302,9 @@ class EntityQuests {
                 player.sendPlayer(msg);
             }
             pquest.reward = 1;
+            // Repeatable quest: forget it was done, so the NPC offers it
+            // again next time (getNextQuestId()).
+            if (quest.repeatable) delete player.quests.completeQuests[quest.id];
             player.quests.sendNpcQuestState();
             Tutorial.questStep(player, quest, 'reward');
             return true;
@@ -382,6 +384,14 @@ class EntityQuests {
     getNextQuestId(player) {
         for (const qid in this.quests) {
             if (player.quests.completeQuests[qid]) continue;
+            // A gain-a-level quest can't be finished at the level cap.
+            const def = this.quests[qid];
+            if (
+                def &&
+                def.type === Types.QuestType.LEVELUP &&
+                player.level >= Types.playerMaxLevel
+            )
+                continue;
 
             const pq = player.quests.getQuestById(qid);
             if (pq) continue;
