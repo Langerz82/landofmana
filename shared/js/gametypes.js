@@ -463,9 +463,6 @@ Types.getWeaponLevel = (exp) => {
     return 50;
 };
 
-// Highest base level (getLevel() above returns this past the last threshold).
-Types.playerMaxLevel = 50;
-
 // Skills (logging, mining and the skill-dialog abilities) cap at this level.
 // Keep in sync with PlayerData.SKILL_MAX_LEVEL in
 // godot-client/scripts/world/player_data.gd.

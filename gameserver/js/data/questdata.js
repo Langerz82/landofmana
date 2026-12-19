@@ -35,6 +35,13 @@ const QuestsByNpc = {};
 
 // Builds the server's quest object for one quests.json entry and registers it
 // in QuestData.
+// A quest's "level" -> [minLevel, maxLevel] (0 = no limit at that end).
+function levelRange(level) {
+    if (Array.isArray(level))
+        return [parseInt(level[0], 10) || 0, parseInt(level[1], 10) || 0];
+    return [parseInt(level, 10) || 0, 0];
+}
+
 function buildQuest(id, data) {
     // PERF: module-load-time only (once per quest) -- gated behind G_DEBUG
     // for consistency with the same fix applied elsewhere.
@@ -66,6 +73,14 @@ function buildQuest(id, data) {
     // Offered again once its reward has been collected
     // (entityquests.js giveReward()).
     quest.repeatable = !!data.repeatable;
+    // Player levels the quest can be taken at (canTake() below), from its
+    // "level": a number is the lowest level (0 = any), [min, max] a range,
+    // both ends included (0 = no limit at that end) -- the same shapes as an
+    // objective's level. Only checked when it's offered/accepted: a quest
+    // already taken can still be finished outside them.
+    const range = levelRange(data.level);
+    quest.minLevel = range[0];
+    quest.maxLevel = range[1];
     quest.reward = data.reward || [];
     quest.expMultiplier = data.expMultiplier || 1;
 
@@ -151,6 +166,16 @@ export function hasReward(def) {
     );
 }
 
+// Whether `player`'s level lets them take quest definition `def`
+// (its "level": minLevel / maxLevel; 0 = no limit).
+export function canTake(def, player) {
+    if (!def || !player) return false;
+    const level = parseInt(player.level, 10) || 1;
+    if (def.minLevel > 0 && level < def.minLevel) return false;
+    if (def.maxLevel > 0 && level > def.maxLevel) return false;
+    return true;
+}
+
 // The gold quest definition `def` gives `player` (flat gold plus
 // goldPerLevel * the player's level when they collect it).
 export function rewardGold(def, player) {
@@ -163,4 +188,4 @@ export function rewardGold(def, player) {
 //console.info(QuestData);
 export const Data = QuestData;
 
-export default { Data, addQuest, questsForNpc, hasReward, rewardGold };
+export default { Data, addQuest, questsForNpc, hasReward, rewardGold, canTake };

@@ -96,14 +96,7 @@
 		"TRADE_REQUESTED": "You requested a trade with {0}.",
 		"TRADE_REQUEST": "{0} has requested to trade you.",
 
-		"TUTORIAL_MOVE": "Click or Tap on land to move.",
-		"TUTORIAL_ATTACK": "Now click or tap on a Monster to attack",
-		"TUTORIAL_ATTACK2": "Thats it now kill more Monsters.",
-		"TUTORIAL_EQUIP": "Now I want to equip my new gear by opening Menu >> Items and double-clicking it.",
-		"TUTORIAL_SHOPBUY": "I should find the Beginner Store by going to the menu and pressing Town.",
-		"TUTORIAL_SHOPBUY2": "Once I outgrow my starter gear, I want to buy my first Level 10 Armor and Weapon.",
 		"TUTORIAL_STATS": "You reached level 5! From now on every level-up gives you free Stat Points. Open MENU >> PLAYER and press + next to Attack, Defense, Health or Luck to spend them. Unspent points are kept until you use them.",
-		"TUTORIAL_PORTAL": "In the Town House move to the blue Portal near the bottom left.",
 
 		"SHOP_REPAIRED": "{0} item repaired.",
 		"SHOP_REMOVED": "{0} item removed.",
@@ -134,11 +127,6 @@
 
 		"TUTORIAL": "TUTORIAL",
 		"TUTORIAL_1": "To Move, Mouse click on the Map or an Object, or use the WASD or arrow keys.",
-		"TUTORIAL_2": "To Attack, Mouse click on the Object or get in attack range and press Space bar.",
-		"TUTORIAL_3": "To Cycle Targets, use keys T to target the closest Object or Y to reverse target.",
-		"TUTORIAL_4": "You can use Keys 1-4 for Skill Shortcuts, and Keys 5-8 for consumables like Potions.",
-		"TUTORIAL_5": "If you need to buy items you can select Menu >> Town to instantly warp to Town.",
-		"TUTORIAL_6": "At level 5 you can assign Stat Points in Menu >> Player. Gear starts from level 2: equip it in Menu >> Items, and buy stronger gear in Town from level 10.",
 		"TUTORIAL_1_TOUCH": "To move, tap the ground where you want to go. You can also turn on the Joystick in MENU >> SETTINGS.",
 		"TUTORIAL_WELCOME": "Welcome to Land of Mana! Guide Aria is close by and will teach you the basics. Look for her near where you appeared.",
 		"TUTORIAL_WELCOME_TITLE": "Welcome!",

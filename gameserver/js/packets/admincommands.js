@@ -85,7 +85,8 @@ import { logChat } from '../chatlog.js';
 //                                   kill <count> mobs, get <count> loot items dropped by
 //                                   mobs (chance = drop chance, default 20), or use
 //                                   <count> nodes. Options: name="...", gold=N, exp=N
-//                                   (XP multiplier). Its id is generated
+//                                   (XP multiplier), level=N (lowest player level that can
+//                                   take it) or level=N-M (a range, both ends included). Its id is generated
 //                                   (1 + map + entity id + the NPC's next quest number,
 //                                   questid.js) -- which is also how it's tied to the NPC --
 //                                   it's saved to shared/data/quests.json and works at once.
@@ -159,7 +160,7 @@ const AREA_ENTITY_TYPES = {
     block: 'BLOCK'
 };
 const ADDQUEST_USAGE =
-    'Usage: /addquest kill <mobKind> <count> | get <mobKind> <lootKind> <count> [chance=N] | use <nodeKind> <count> -- options name="...", gold=N, exp=N';
+    'Usage: /addquest kill <mobKind> <count> | get <mobKind> <lootKind> <count> [chance=N] | use <nodeKind> <count> -- options name="...", gold=N, exp=N, level=N or level=N-M';
 const SPAWNLIST_RANGE_TILES = 32;
 const SPAWNLIST_MAX = 10;
 
@@ -667,6 +668,17 @@ class AdminCommands {
             const exp = Number(opts.exp);
             if (!(exp > 0 && exp <= 100)) return this.reply('exp (XP multiplier) must be above 0 and at most 100.');
             data.expMultiplier = exp;
+        }
+        // level=10 (lowest level) or level=10-20 (a range), saved as the
+        // quest's "level": 10 or [10, 20] (data/questdata.js).
+        if (opts.level !== undefined && opts.level !== '') {
+            const m = /^(\d+)(?:-(\d+))?$/.exec(String(opts.level).trim());
+            if (!m) return this.reply('level= must be a level or a range, e.g. level=10 or level=10-20.');
+            const min = int(m[1]);
+            const max = m[2] !== undefined ? int(m[2]) : 0;
+            if (!(min <= 999 && max <= 999) || (max && max < min))
+                return this.reply('level must be 0-999, and a range low-high, e.g. level=10-20.');
+            data.level = max ? [min, max] : min;
         }
         data.name = opts.name ? String(opts.name).slice(0, 40) : what;
 

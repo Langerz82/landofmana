@@ -85,9 +85,6 @@ class ShopHandler {
         const item = itemStore.rooms[itemIndex];
         if (!item) return;
 
-        //p.tut.buy = true;
-        //p.tut.buy2 = true;
-
         const kind = item.itemKind;
         if (ItemTypes.isConsumableItem(kind) || ItemTypes.isLootItem(kind))
             return;
@@ -435,9 +432,6 @@ class ShopHandler {
                 p.sendPlayer(
                     new Messages.Notify('SHOP', 'SHOP_BUY', [itemName])
                 );
-                /*if (!p.tut.equip) {
-                  p.tutChat("TUTORIAL_EQUIP", 10, "equip");
-                }*/
             } else {
                 p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_NOSPACE'));
             }

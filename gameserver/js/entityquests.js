@@ -76,6 +76,10 @@ class EntityQuests {
         // NPC's quests is still under way or its reward hasn't been handed
         // over (e.g. an offer dialogue that ends after something changed).
         if (this.isBusyFor(player)) return;
+        // A new quest needs the player's level inside its minLevel / maxLevel
+        // (getNextQuestId() only offers those; this also covers a client
+        // asking for one directly).
+        if (!QuestData.canTake(quest, player)) return;
 
         pQuest = Object.assign(new Quest(), quest);
         pQuest.data = quest.data;
@@ -384,14 +388,8 @@ class EntityQuests {
     getNextQuestId(player) {
         for (const qid in this.quests) {
             if (player.quests.completeQuests[qid]) continue;
-            // A gain-a-level quest can't be finished at the level cap.
-            const def = this.quests[qid];
-            if (
-                def &&
-                def.type === Types.QuestType.LEVELUP &&
-                player.level >= Types.playerMaxLevel
-            )
-                continue;
+            // Outside the quest's minLevel / maxLevel: not offered.
+            if (!QuestData.canTake(this.quests[qid], player)) continue;
 
             const pq = player.quests.getQuestById(qid);
             if (pq) continue;
