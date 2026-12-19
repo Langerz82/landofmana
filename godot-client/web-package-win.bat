@@ -3,8 +3,10 @@ rem Finishes the Web build in build\web: exports the "Web" preset (when GODOT is
 rem set), adds music\ next to index.html -- the music is left out of that
 rem preset's .pck to keep the first download small, and the game fetches each
 rem track when its map plays (scripts\world\audio_manager.gd) -- writes
-rem index.pck.gz (replacing index.pck, which is deleted) and copies web\htaccess
-rem to .htaccess, so Apache serves index.pck.gz for requests to index.pck.
+rem index.pck.gz next to index.pck (which is kept, for testing locally or a
+rem server without the .htaccess) and copies web\htaccess to .htaccess, so
+rem Apache serves index.pck.gz for requests to index.pck.
+rem tools\makezips leaves index.pck out of web.zip.
 rem
 rem   set GODOT=C:\path\to\Godot_v4.7-stable_win64.exe
 rem   web-package-win.bat
@@ -35,9 +37,7 @@ if errorlevel 1 (
     echo Could not write %OUT%\index.pck.gz -- index.pck kept.
     exit /b 1
 )
-rem Only index.pck.gz is uploaded (.htaccess serves it for index.pck).
-del %OUT%\index.pck
 copy /Y web\htaccess %OUT%\.htaccess >nul
-echo Upload every file in %OUT% -- including .htaccess, index.pck.gz and music\ -- to the game folder on the web server.
-echo   (index.pck is deleted: upload index.pck.gz and remove any old index.pck from the server.)
+echo Upload every file in %OUT% except index.pck -- including .htaccess, index.pck.gz and music\ -- to the game folder on the web server
+echo   (or upload web.zip from tools\makezips, which already leaves index.pck out).
 endlocal

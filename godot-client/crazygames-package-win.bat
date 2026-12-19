@@ -47,9 +47,9 @@ rem The same files as a folder, for the developer portal's "Select folder".
 if exist build\crazygames-upload rmdir /s /q build\crazygames-upload
 mkdir build\crazygames-upload
 tar -x -f build\crazygames-upload.zip -C build\crazygames-upload
-rem The self-hosted folder only needs index.pck.gz (.htaccess serves it for
-rem index.pck); the CrazyGames-hosted upload above keeps its own index.pck.
-if exist build\crazygames-upload\index.pck del %OUT%\index.pck
-echo Upload every file in %OUT% -- including .htaccess and index.pck.gz -- to the game folder on the web server,
+rem index.pck stays in %OUT% too (for testing locally); a self-hosted server only
+rem needs index.pck.gz (.htaccess serves it for index.pck), and tools\makezips
+rem leaves index.pck out of crazygames.zip.
+echo Upload every file in %OUT% except index.pck -- including .htaccess and index.pck.gz -- to the game folder on the web server,
 echo or, to let CrazyGames host it (recommended), upload the build\crazygames-upload folder (Select folder) as a Godot game.
 endlocal

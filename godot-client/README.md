@@ -182,8 +182,10 @@ its exclude filter); on the web the game downloads each map's track from
 editor to export too). They copy the music to `build/web/music/`, write
 `build/web/index.pck.gz` and copy `web/htaccess` to `build/web/.htaccess`,
 which makes Apache serve the gzipped .pck to browsers that accept gzip (needs
-AllowOverride, mod_rewrite, mod_headers and mod_mime). Upload all of
-`build/web`, including `.htaccess`, `index.pck.gz` and `music/`.
+AllowOverride, mod_rewrite, mod_headers and mod_mime). `index.pck` is kept
+too, for testing locally. Upload all of `build/web` except `index.pck`,
+including `.htaccess`, `index.pck.gz` and `music/` -- or upload `web.zip` from
+`tools/makezips`, which leaves `index.pck` out.
 
 Exporting the Web or CrazyGames preset from the editor runs its package script
 by itself afterwards (`addons/web_package`, enabled in Project Settings ->
