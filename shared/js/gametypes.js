@@ -474,6 +474,38 @@ Types.getSkillLevel = (exp, level = 1) => {
     return Types.skillMaxLevel;
 };
 
+// STAT POINTS
+// Below STAT_POINTS_LEVEL every level-up adds 2 to each of the five stats
+// automatically (10 points). From STAT_POINTS_LEVEL on, every level-up gives
+// STAT_FREE_POINTS_PER_LEVEL free points instead, which the player spends in
+// MENU >> PLAYER (CW_STATADD). Used by the gameserver (playerprogression.js levelUp(),
+// playerpersistence.js _loadPStats()) and the userserver xplevels migration.
+Types.STAT_POINTS_LEVEL = 5;
+Types.STAT_FREE_POINTS_PER_LEVEL = 5;
+
+// Stat points gained on reaching `newLevel`.
+Types.statPointsForLevelUp = (newLevel) =>
+    newLevel < Types.STAT_POINTS_LEVEL ? 10 : Types.STAT_FREE_POINTS_PER_LEVEL;
+
+// Total of all six stat fields (attack, defense, health, energy, luck, free)
+// a character of level `lvl` must have.
+Types.statTotalForLevel = (lvl) => {
+    lvl = Math.max(1, parseInt(lvl, 10) || 1);
+    const autoLevels = Types.STAT_POINTS_LEVEL - 1;
+    if (lvl <= autoLevels) return lvl * 10;
+    return autoLevels * 10 + Types.STAT_FREE_POINTS_PER_LEVEL * (lvl - autoLevels);
+};
+
+// Default stat layout for level `lvl`: [attack, defense, health, energy,
+// luck, free] -- the auto-assigned stats from the levels below
+// STAT_POINTS_LEVEL, with everything after that as free points.
+Types.defaultStatsForLevel = (lvl) => {
+    lvl = Math.max(1, parseInt(lvl, 10) || 1);
+    const auto = 2 * Math.min(lvl, Types.STAT_POINTS_LEVEL - 1);
+    const free = Types.statTotalForLevel(lvl) - 5 * auto;
+    return [auto, auto, auto, auto, auto, free];
+};
+
 Types.isPlayer = (kind) => kind === 1 || kind === 222;
 
 Types.getOrientationAsString = (orientation) => {

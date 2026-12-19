@@ -19,6 +19,10 @@
 import Messages from '../../message.js';
 import { Types } from '../../common.js';
 import Utils from '../../utils.js';
+import Tutorial from '../../tutorial.js';
+
+// ms after the level-up before the stat points tutorial alert.
+const STATS_TIP_DELAY = 2000;
 
 // Split out of entity/player.js -- leveling/XP was one of the largest
 // self-contained clusters directly on the Player class body (base/attack/
@@ -167,15 +171,21 @@ class PlayerProgression {
 
     levelUp(prevLevel) {
         const entity = this.entity;
-        for (let i = prevLevel; i < entity.level; ++i) {
-            if (i < 10) {
+        // Below Types.STAT_POINTS_LEVEL the stats are assigned automatically;
+        // from it on, each level gives free points for the player to assign
+        // (gametypes.js). Loops over the level REACHED, so the totals match
+        // playerpersistence.js's check -- it used to loop over the level
+        // left, which auto-assigned 10 points on reaching level 10 where the
+        // check expected 5 free, so level-10 characters got reset on login.
+        for (let lvl = prevLevel + 1; lvl <= entity.level; ++lvl) {
+            if (lvl < Types.STAT_POINTS_LEVEL) {
                 entity.stats.attack += 2;
                 entity.stats.defense += 2;
                 entity.stats.health += 2;
                 entity.stats.energy += 2;
                 entity.stats.luck += 2;
             } else {
-                entity.stats.free += 5;
+                entity.stats.free += Types.statPointsForLevelUp(lvl);
             }
         }
         entity.setHpMax();
@@ -186,6 +196,19 @@ class PlayerProgression {
         entity.sendPlayer(
             new Messages.LevelUp('base', entity.level, entity.stats.exp.base)
         );
+
+        // First time reaching the stat-points level: tutorial alert telling
+        // the player how to spend them (shown a moment after the level-up
+        // so it isn't buried under it).
+        if (
+            prevLevel < Types.STAT_POINTS_LEVEL &&
+            entity.level >= Types.STAT_POINTS_LEVEL
+        ) {
+            setTimeout(
+                () => Tutorial.sendTip(entity, 'TUTORIAL_STATS'),
+                STATS_TIP_DELAY
+            );
+        }
     }
 
     getXP() {

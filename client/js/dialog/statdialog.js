@@ -105,17 +105,16 @@ class StatPage extends TabPage {
                 p.combat.baseDamageDef()[1]
         );
 
-        if (stats.free > 0) {
-            this.jqCharAddAttack.css('display', 'inline-block');
-            this.jqCharAddDefense.css('display', 'inline-block');
-            this.jqCharAddHealth.css('display', 'inline-block');
-            // FIX: #charAddEnergy's click handler is commented out above
-            // (energy-point allocation is disabled -- gamepad.js also has
-            // this button excluded from its stat-button list), but this
-            // still showed the button, so clicking it silently did
-            // nothing. Stopped showing it to match the rest of the app.
-            this.jqCharAddLuck.css('display', 'inline-block');
-        }
+        // Hide the + buttons again once the free points are spent (they
+        // used to stay up, and the server ignores clicks with 0 free).
+        // #charAddEnergy is never shown: energy-point allocation is disabled
+        // (its click handler is commented out above, and gamepad.js leaves
+        // it out of its stat-button list).
+        const addDisplay = stats.free > 0 ? 'inline-block' : 'none';
+        this.jqCharAddAttack.css('display', addDisplay);
+        this.jqCharAddDefense.css('display', addDisplay);
+        this.jqCharAddHealth.css('display', addDisplay);
+        this.jqCharAddLuck.css('display', addDisplay);
     }
 
     assign(data) {

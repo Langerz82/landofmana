@@ -117,47 +117,43 @@ class PlayerPersistence {
 
         db_player.stats = Utils.ArrayParseInt(db_player.stats);
 
-        // Check to make sure stats are correct for level.
+        // Check to make sure stats are correct for level (stat point rules:
+        // Types.STAT_POINTS_LEVEL etc. in shared/js/gametypes.js).
         const isValidStats = function (lvl, stats) {
-            let total = 0;
-            if (lvl < 10) total = lvl * 10;
-            else total = 9 * 10 + 5 * (lvl - 9);
-
             const statTotal = stats.reduce(function (a, b) {
                 return a + b;
             }, 0);
+            return Types.statTotalForLevel(lvl) === statTotal;
+        };
 
-            return total === statTotal;
+        // Stats saved under the old rules (levels 1-9 auto-assigned, free
+        // points only from level 10) get reset to the current layout, giving
+        // the player all their points back to assign. Most fail
+        // isValidStats() anyway (the old rules gave more points per level),
+        // but not all: energy is the sure sign. Players can't assign it
+        // (playerhandler.js handleStatAdd()), so it's always exactly the
+        // default for the level under the current rules -- the old rules
+        // left it at 2 * level (up to 18).
+        const isOldLayout = function (lvl, stats) {
+            return stats[3] !== Types.defaultStatsForLevel(lvl)[3];
         };
 
         const lvl = parseInt(entity.level);
-        if (!isValidStats(lvl, db_player.stats)) {
-            if (lvl < 10) {
-                entity.stats.attack = lvl * 2;
-                entity.stats.defense = lvl * 2;
-                entity.stats.health = lvl * 2;
-                entity.stats.energy = lvl * 2;
-                entity.stats.luck = lvl * 2;
-
-                entity.stats.free = 0;
-            } else {
-                entity.stats.attack = 18;
-                entity.stats.defense = 18;
-                entity.stats.health = 18;
-                entity.stats.energy = 18;
-                entity.stats.luck = 18;
-
-                entity.stats.free = (lvl - 9) * 5;
-            }
-        } else {
-            entity.stats.attack = db_player.stats[0];
-            entity.stats.defense = db_player.stats[1];
-            entity.stats.health = db_player.stats[2];
-            entity.stats.energy = db_player.stats[3];
-            entity.stats.luck = db_player.stats[4];
-
-            entity.stats.free = db_player.stats[5];
+        let stats = db_player.stats;
+        entity.statsResetNotice = false;
+        if (!isValidStats(lvl, stats) || isOldLayout(lvl, stats)) {
+            stats = Types.defaultStatsForLevel(lvl);
+            // Told in chat once they're in the world (player.js
+            // sendStatsResetNotice()). Saved with the rest of the player, so
+            // it only happens once.
+            entity.statsResetNotice = true;
         }
+        entity.stats.attack = stats[0];
+        entity.stats.defense = stats[1];
+        entity.stats.health = stats[2];
+        entity.stats.energy = stats[3];
+        entity.stats.luck = stats[4];
+        entity.stats.free = stats[5];
     }
 
     _loadQuests(db_player) {

@@ -13,7 +13,8 @@
 		"level": 0,
 		"object": {"type": 2, "kind": 1, "count": 10},
 		"gold": 30,
-		"reward": [{"itemKind": 120}]
+		"reward": [{"itemKind": 120}],
+		"tutorial": {"reward": ["TUTORIAL_GUIDE_EQUIP"]}
 		},
 	"1030000000201": {
 		"name": "Intro 2",

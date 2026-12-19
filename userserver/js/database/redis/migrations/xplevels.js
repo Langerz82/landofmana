@@ -29,13 +29,16 @@
 //
 //   1. "stats" (attack,defense,health,energy,luck,free). The gameserver's
 //      playerpersistence.js _loadPStats() checks the stat total against the
-//      level (10 per level up to 9, then 5 per level) and, if it doesn't
+//      level (Types.statTotalForLevel(): 10 per level up to 4, then 5 free
+//      points per level) and, if it doesn't
 //      match, resets the player to the default layout. This migration
 //      resets EVERY character to that default layout for their new level
-//      (same values levelUp() would have given them):
-//        - level 9 or below: each stat = 2 * level, free = 0.
-//        - level 10+: each stat = 18, free = 5 * (level - 9), for the
-//          player to spend again.
+//      (Types.defaultStatsForLevel() in shared/js/gametypes.js -- same
+//      values levelUp() would have given them):
+//        - below level 5 (Types.STAT_POINTS_LEVEL): each stat = 2 * level,
+//          free = 0.
+//        - level 5+: each stat = 8, the rest as free points for the player
+//          to spend again.
 //      Characters already exactly on the default layout are left alone.
 //   2. "equipment". Equipment.canEquip() only checks the level when an
 //      item is put on, so a character who drops a level keeps wearing gear
@@ -154,7 +157,7 @@ const parseItems = (json) => {
     return rows.filter((it) => Array.isArray(it) && it.length > 0);
 };
 
-const requiredStatTotal = (lvl) => (lvl < 10 ? lvl * 10 : 90 + 5 * (lvl - 9));
+const requiredStatTotal = (lvl) => Types.statTotalForLevel(lvl);
 
 // Same function the gameserver uses, with a guard: getLevel(NaN) returns 50.
 const levelFromExp = (exp) =>
@@ -163,10 +166,7 @@ const levelFromExp = (exp) =>
 // Default stat layout for `lvl` -- [atk,def,hp,ep,luck,free] -- or null
 // when the saved stats already are exactly that.
 function fixStats(stats, lvl) {
-    const layout =
-        lvl < 10
-            ? [lvl * 2, lvl * 2, lvl * 2, lvl * 2, lvl * 2, 0]
-            : [18, 18, 18, 18, 18, 5 * (lvl - 9)];
+    const layout = Types.defaultStatsForLevel(lvl);
     if (layout.every((v, i) => v === stats[i])) return null;
     return { stats: layout };
 }

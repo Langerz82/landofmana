@@ -41,6 +41,10 @@ import {
     G_DEBUG
 } from '../../constants.js';
 
+// ms after entering the world before the stats-reset chat notice
+// (sendStatsResetNotice()).
+const STATS_RESET_NOTICE_DELAY = 3000;
+
 // Split out of this file -- leveling/XP moved to
 // components/playerprogression.js, database load/restore moved to
 // components/playerpersistence.js, and onKillEntity/dropGold moved into the
@@ -464,6 +468,7 @@ class Player extends Character {
             if (self.isAdmin) self.sendAdminMode();
             self.quests.sendNpcQuestState(true);
             self.quests.sendPendingRewards();
+            self.sendStatsResetNotice();
             self.daily.send();
             if (self.world.guilds) self.world.guilds.onPlayerLogin(self);
         }
@@ -483,6 +488,23 @@ class Player extends Character {
         this.packetHandler.send(
             new Messages.Notify('ADMIN_MODE', '', [this.isAdmin ? 1 : 0]).serialize()
         );
+    }
+
+    // If this player's stats were reset on load (playerpersistence.js
+    // _loadPStats(): saved under the old stat point rules, or not matching
+    // their level), tells them in the chat log how many free points they now
+    // have to assign. Sent a few seconds after entering the world, through
+    // the map like tutorial.js's tips, so the client is ready to show it
+    // rather than it arriving with the login burst.
+    sendStatsResetNotice() {
+        if (!this.statsResetNotice) return;
+        this.statsResetNotice = false;
+        setTimeout(() => {
+            if (!this.map || !this.map.entities) return;
+            this.sendPlayer(
+                new Messages.Notify('CHAT', 'STATS_RESET', [this.stats.free])
+            );
+        }, STATS_RESET_NOTICE_DELAY);
     }
 
     fillPlayerInfo(db_player) {

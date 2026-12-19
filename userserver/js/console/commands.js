@@ -187,7 +187,7 @@ function setAdmin(args) {
 // ADMIN: `xplevels [dry|run|undo|clearbackup] [force|confirm]` -- run after
 // changing the XP-per-level table in shared/js/gametypes.js. Resets every
 // character's stat points to the default layout for their new level (free
-// points to re-spend from level 10) and unequips gear they no longer have the level for
+// points to re-spend from level 5) and unequips gear they no longer have the level for
 // (into inventory, else bank). See database/redis/migrations/xplevels.js.
 //   xplevels / xplevels dry   -- show what would change, write nothing
 //   xplevels run [force]      -- apply (backs up originals first)

@@ -1105,6 +1105,72 @@
 			"staticsheet":7,
 			"spriteName":"craft2",
 			"offset":[0,0]
+		},
+		{
+			"id":120,
+			"name": "Cloth Cap",
+			"type":"helm",
+			"typemod":"defense",
+			"level":2,
+			"modifier":2,
+			"staticsheet":1,
+			"spriteName":"armors",
+			"offset":[0,0]
+		},
+		{
+			"id":121,
+			"name": "Padded Vest",
+			"type":"chest",
+			"typemod":"defense",
+			"level":4,
+			"modifier":4,
+			"staticsheet":1,
+			"spriteName":"armors",
+			"offset":[0,1]
+		},
+		{
+			"id":122,
+			"name": "Work Gloves",
+			"type":"gloves",
+			"typemod":"defense",
+			"level":5,
+			"modifier":2,
+			"staticsheet":1,
+			"spriteName":"armors",
+			"offset":[0,2]
+		},
+		{
+			"id":123,
+			"name": "Travel Boots",
+			"type":"boots",
+			"typemod":"defense",
+			"level":6,
+			"modifier":3,
+			"staticsheet":1,
+			"spriteName":"armors",
+			"offset":[0,3]
+		},
+		{
+			"id":240,
+			"name": "Wooden Sword",
+			"type":"sword",
+			"typemod":"attack",
+			"level":3,
+			"modifier":4,
+			"staticsheet":4,
+			"spriteName":"weapons",
+			"offset":[0,1]
+		},
+		{
+			"id":241,
+			"name": "Hunting Crossbow",
+			"type":"bow",
+			"typemod":"attack",
+			"level":3,
+			"modifier":4,
+			"staticsheet":4,
+			"spriteName":"weapons",
+			"offset":[0,2]
 		}
 
 ]
