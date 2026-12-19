@@ -324,9 +324,8 @@ class MapEntities {
             entity = this.addNode(data.kind, data.x, data.y);
             entity.level = data.level || 1;
             if (data.name) entity.name = data.name;
-            if (data.spriteName) entity.spriteName = data.spriteName;
+            if (data.spriteName) entity.spriteOverride = data.spriteName;
             if (data.weaponType) entity.weaponType = data.weaponType;
-            if (data.animName) entity.animName = data.animName;
             // FIX: Node's constructor builds its drop table before the level
             // above is known, and nothing rebuilt it (not even a respawn), so
             // every ore node dropped Hard Iron whatever its level and every

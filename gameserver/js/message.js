@@ -46,7 +46,7 @@ Messages.Spawn = class extends Message {
         const state = this.entity.getState();
         // The entity's optional sprite override goes right after its type's
         // own fields, and only when set. The clients read it there for mobs
-        // (index 12), NPCs and traps (9) and blocks (8) -- client:
+        // (index 12), nodes (10), NPCs and traps (9) and blocks (8) -- client:
         // SPRITE_OVERRIDE_INDEX in clientcallbacksspawn.js, godot: world.gd --
         // and draw the kind's own sprite when it's missing. Other types ignore it.
         if (this.entity.spriteOverride)

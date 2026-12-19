@@ -17,10 +17,11 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Per-kind data for the entity types that have no data file of their own
-// elsewhere: moving NPCs, blocks and traps. Each file is an array indexed by
-// kind (like shared/data/npcs.json), and each entry's `spriteName` is the
-// sprite that kind is drawn with -- so the client looks sprites up instead of
-// building their names from the kind.
+// elsewhere: moving NPCs, blocks, traps and nodes. Each entry's `spriteName`
+// is the sprite that kind is drawn with -- so the client looks sprites up
+// instead of building their names from the kind. npcmoves/blocks/traps are
+// arrays indexed by kind (like shared/data/npcs.json); nodes.json lists its
+// kinds with a "kind" field (Coal, Campfire... chests are kind 99).
 import fetchJsonSync from '../lib/fetchjsonsync.js';
 
 function spriteOf(kinds, kind) {
@@ -40,6 +41,16 @@ export const NpcMoveData = {
 
 export const BlockData = {
     Kinds: fetchJsonSync('shared/data/blocks.json'),
+    getSpriteName(kind) {
+        return spriteOf(this.Kinds, kind);
+    }
+};
+
+const nodeKinds = {};
+for (const data of fetchJsonSync('shared/data/nodes.json')) nodeKinds[data.kind] = data;
+
+export const NodeData = {
+    Kinds: nodeKinds,
     getSpriteName(kind) {
         return spriteOf(this.Kinds, kind);
     }

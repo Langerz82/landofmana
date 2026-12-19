@@ -22,6 +22,7 @@ import Utils from '../utils.js';
 import { G_TILESIZE } from '../constants.js';
 import { Types } from '../common.js';
 import MobData from '../data/mobdata.js';
+import NodeData from '../data/nodedata.js';
 import ItemLootData from '../data/itemlootdata.js';
 import QuestData, { addQuest } from '../data/questdata.js';
 import {
@@ -70,7 +71,7 @@ import { logChat } from '../chatlog.js';
 //                                             respawn; default its kind's own time, x boss)
 //                                     entity: type=node|mob|npcmove|npcstatic|block (default
 //                                             node), kind=N, count=N, level=N, name=,
-//                                             anim= (animName), weapon= (weaponType),
+//                                             weapon= (weaponType),
 //                                             sprite= (spriteName; any type), apart=N (tiles kept
 //                                             between entities), durability=N,
 //                                             durabilityMax=N
@@ -147,7 +148,7 @@ const DESPAWN_RANGE_TILES = 3;
 const SELECT_RANGE_TILES = 5;
 const ADDAREA_USAGE =
     'Usage: /addarea mob <w> <h> count=N include=1,5 [level=N or N-N kindweight= levelweight= bonus=N boss=N spawndelay=N] | ' +
-    '/addarea entity <w> <h> kind=N count=N [type=node level=N name= anim= weapon= sprite= apart=N] -- both: anchor=center|topleft elipse=1';
+    '/addarea entity <w> <h> kind=N count=N [type=node level=N name= weapon= sprite= apart=N] -- both: anchor=center|topleft elipse=1';
 const DELAREA_USAGE = 'Usage: /delarea mob|entity [id] -- no id lists the areas you are standing in';
 const MAX_AREA_TILES = 512;
 const MAX_AREA_COUNT = 500;
@@ -651,10 +652,11 @@ class AdminCommands {
             const nodeKind = int(pos[1]);
             const count = int(pos[2]);
             if (!(nodeKind >= 0)) return this.reply('nodeKind must be a whole number. ' + ADDQUEST_USAGE);
+            if (!NodeData.isNode(nodeKind)) return this.reply('No node with kind id ' + nodeKind + '.');
             if (!(count >= 1 && count <= 999)) return this.reply('count must be 1-999. ' + ADDQUEST_USAGE);
             data.type = Types.QuestType.USENODE;
             data.object = { type: Types.EntityTypes.NODE, kind: nodeKind, count };
-            what = 'use ' + count + ' of node kind ' + nodeKind;
+            what = 'use ' + count + ' ' + NodeData.Kinds[nodeKind].name;
         } else {
             this.reply(ADDQUEST_USAGE);
             return;
@@ -819,6 +821,7 @@ class AdminCommands {
             if (!(ekind >= 0)) return this.reply('kind=N (the entity kind id) is required. ' + ADDAREA_USAGE);
             if (!(count >= 1 && count <= MAX_AREA_COUNT)) return this.reply('count=N (1-' + MAX_AREA_COUNT + ') is required.');
             if (typeName === 'MOB' && !MobData.Kinds[ekind]) return this.reply('No mob with kind id ' + ekind + '.');
+            if (typeName === 'NODE' && !NodeData.isNode(ekind)) return this.reply('No node with kind id ' + ekind + '.');
             area.type = Types.EntityTypes[typeName];
             area.kind = ekind;
             area.count = count;
@@ -828,7 +831,6 @@ class AdminCommands {
                 area.level = level;
             }
             if (opts.name) area.name = String(opts.name).slice(0, 32);
-            if (opts.anim) area.animName = String(opts.anim);
             if (opts.weapon) area.weaponType = String(opts.weapon);
             if (opts.sprite) area.spriteName = String(opts.sprite);
             for (const [o, f] of [['durability', 'durability'], ['durabilitymax', 'durabilityMax']]) {

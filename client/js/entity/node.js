@@ -19,6 +19,7 @@
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 /* global Types, Utils */
 import Entity from './entity.js';
+import { NodeData } from '../data/entitykinddata.js';
 
 export default class Node extends Entity {
     constructor(id, map, kind) {
@@ -50,13 +51,19 @@ export default class Node extends Entity {
         this.death_callback = callback;
     }
 
+    // Each kind of node has its own sprite (shared/data/nodes.json), played
+    // with its idle_down animation.
+    getSpriteName() {
+        return NodeData.getSpriteName(this.kind);
+    }
+
     // FIX: this override was declared with no parameter and looked up
     // `this.name` instead - but `this.name` is the node's own display/log
     // label (set from the spawn payload as `entity.name = data[3]` in
     // clientcallbacksspawn.js, e.g. "node2"), not an animation key. The
-    // actual animation name (e.g. the server's per-state animName, data[10]
-    // at spawn, or whatever setAnimation()'s `this.getAnimationByName(name)`
-    // call is really asking for afterwards) was silently discarded every
+    // actual animation name (e.g. the idle_down played at spawn, or whatever
+    // setAnimation()'s `this.getAnimationByName(name)` call is really
+    // asking for afterwards) was silently discarded every
     // time. Spawning happened to work because entity.animate(animName, ...)
     // sets currentAnimation directly through setAnimation() the first time
     // regardless (setSprite() runs first, but the very next animation

@@ -22,6 +22,7 @@ import Messages from '../message.js';
 import { Types } from '../common.js';
 import Area from '../area/area.js';
 import ItemData from '../data/itemdata.js';
+import NodeData from '../data/nodedata.js';
 import Scheduler from '../scheduler.js';
 
 class Node extends Entity {
@@ -37,35 +38,22 @@ class Node extends Entity {
         // tree nodes (die(), handleRespawn(), setDrops(), the generic
         // EntityArea respawn cycle), only the sprite, weapon type, drop
         // table and open duration differ.
+        // What a node is (its sprite, name and drops) comes from its kind in
+        // shared/data/nodes.json; its level only sets harvest time and loot
+        // scaling. A map/entity area's spriteName can override the sprite
+        // (Entity.spriteOverride).
         if (kind === Node.CHEST_KIND) {
             this.isChest = true;
-            this.spriteName = 'chest';
-            // NOTE: the client's Node.getAnimationByName() override looks up
-            // the animation by `this.name`, not by the orientation-suffixed
-            // name animate() would normally compute -- so `name` has to be
-            // an actual key in the "chest" sprite's animations block
-            // ("idle_down" is the only one defined). This name is never
-            // shown to the player (renderer.drawEntityName() has no NODE
-            // branch), so the odd-looking value is harmless.
-            this.name = 'idle_down';
             this.spawnDelay = 300000;
             this.harvestDuration = 1000;
         } else {
             this.spawnDelay = 60000;
-            this.spriteName = 'nodeset' + kind;
         }
-        this.animName = 'idle';
         this.weaponType = 'any';
     }
 
     getState() {
-        const arr = this._getBaseState();
-        return arr.concat([
-            this.level,
-            this.spriteName,
-            this.animName,
-            this.weaponType
-        ]);
+        return this._getBaseState().concat([this.level, this.weaponType]);
     }
 
     onDeath(callback) {
@@ -85,17 +73,11 @@ class Node extends Entity {
     setDrops(player) {
         this.drops = {};
 
-        // FIX: the `else` previously only bound to the `level === 3` check
-        // (each level was a separate `if`), so level-1 and level-2 nodes fell
-        // through to the `else` too and got drops[304] added on top of their
-        // own level-specific drop. Chaining with `else if` makes the four
-        // levels mutually exclusive, as the drop IDs (301-304) imply they
-        // were meant to be.
-        if (this.kind === 2) {
-            if (this.level === 1) this.drops[301] = 2000;
-            else if (this.level === 2) this.drops[302] = 2000;
-            else if (this.level === 3) this.drops[303] = 2000;
-            else this.drops[304] = 2000;
+        // Most kinds have a fixed drop table in nodes.json (Coal drops Coal...).
+        const data = NodeData.Kinds[this.kind];
+        if (data && data.drops) {
+            for (const itemKind in data.drops)
+                this.drops[itemKind] = data.drops[itemKind];
         }
         // Merged in from the old standalone Chest entity: drop table scales
         // with level (rounded up to the nearest 10) and favors

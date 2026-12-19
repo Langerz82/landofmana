@@ -480,7 +480,7 @@ class Map {
     // Creates one entity area and spawns its entities. `area` is in the
     // converted map format (maps/<map>.json "entityAreas"): id, x, y, w, h,
     // elipse (x/y are then the centre), type (Types.EntityTypes id), kind,
-    // count, name, level, durability, durabilityMax, animName, weaponType,
+    // count, name, level, durability, durabilityMax, weaponType,
     // spriteName, distanceApart. Also used for the entity areas saved in
     // data/maps/<map>/entity.json (map/mapentitystore.js).
     addEntityArea(area) {
@@ -505,7 +505,6 @@ class Map {
         if (area.level) data.level = area.level;
         if (area.durability) data.durability = area.durability;
         if (area.durabilityMax) data.durabilityMax = area.durabilityMax;
-        if (area.animName) data.animName = area.animName;
         if (area.weaponType) data.weaponType = area.weaponType;
         if (area.spriteName) data.spriteName = area.spriteName;
         if (G_DEBUG) console.info("initEntityAreas data: "+JSON.stringify(data));

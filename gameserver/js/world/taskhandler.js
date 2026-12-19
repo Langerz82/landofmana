@@ -183,10 +183,9 @@ class TaskHandler {
                 break;
             case Types.EventType.USE_NODE:
                 quests.forQuestsType(Types.QuestType.USENODE, function (quest) {
-                    if (
-                        quest.object.kind === playerEvent.object.kind &&
-                        quest.data1 === playerEvent.object.level
-                    )
+                    // Each kind of node is its own kind (shared/data/nodes.json),
+                    // so a quest names the kind to use; the node's level doesn't matter.
+                    if (quest.object.kind === playerEvent.object.kind)
                         quests.questAboutUseNode(quest);
                 });
                 break;

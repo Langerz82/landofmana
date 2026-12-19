@@ -1,0 +1,109 @@
+[
+  {
+    "kind": 10,
+    "name": "Coal",
+    "spriteName": "coalnode",
+    "drops": {
+      "301": 2000
+    }
+  },
+  {
+    "kind": 11,
+    "name": "Light Iron",
+    "spriteName": "lightironnode",
+    "drops": {
+      "302": 2000
+    }
+  },
+  {
+    "kind": 12,
+    "name": "Medium Iron",
+    "spriteName": "mediumironnode",
+    "drops": {
+      "303": 2000
+    }
+  },
+  {
+    "kind": 13,
+    "name": "Hard Iron",
+    "spriteName": "hardironnode",
+    "drops": {
+      "304": 2000
+    }
+  },
+  {
+    "kind": 14,
+    "name": "Campfire",
+    "spriteName": "campfire"
+  },
+  {
+    "kind": 15,
+    "name": "Gravestone",
+    "spriteName": "gravestone"
+  },
+  {
+    "kind": 16,
+    "name": "Ore 1",
+    "spriteName": "orenode1"
+  },
+  {
+    "kind": 17,
+    "name": "Ore 2",
+    "spriteName": "orenode2"
+  },
+  {
+    "kind": 18,
+    "name": "Ore 3",
+    "spriteName": "orenode3"
+  },
+  {
+    "kind": 19,
+    "name": "Ore 4",
+    "spriteName": "orenode4"
+  },
+  {
+    "kind": 20,
+    "name": "Ore 5",
+    "spriteName": "orenode5"
+  },
+  {
+    "kind": 21,
+    "name": "Ore 6",
+    "spriteName": "orenode6"
+  },
+  {
+    "kind": 22,
+    "name": "Ore 7",
+    "spriteName": "orenode7"
+  },
+  {
+    "kind": 23,
+    "name": "Ore 8",
+    "spriteName": "orenode8"
+  },
+  {
+    "kind": 24,
+    "name": "Ore 9",
+    "spriteName": "orenode9"
+  },
+  {
+    "kind": 25,
+    "name": "Ore 10",
+    "spriteName": "orenode10"
+  },
+  {
+    "kind": 26,
+    "name": "Ore 11",
+    "spriteName": "orenode11"
+  },
+  {
+    "kind": 27,
+    "name": "Ore 12",
+    "spriteName": "orenode12"
+  },
+  {
+    "kind": 99,
+    "name": "Chest",
+    "spriteName": "chest"
+  }
+]

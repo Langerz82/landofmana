@@ -55,6 +55,7 @@ export function installClientCallbacksSpawn(proto) {
     // Missing or empty means "draw the kind's own sprite".
     const SPRITE_OVERRIDE_INDEX = {
         [Types.EntityTypes.MOB]: 12,
+        [Types.EntityTypes.NODE]: 10,
         [Types.EntityTypes.NPCSTATIC]: 9,
         [Types.EntityTypes.NPCMOVE]: 9,
         [Types.EntityTypes.TRAP]: 9,
@@ -143,11 +144,9 @@ export function installClientCallbacksSpawn(proto) {
         if (entity.type === Types.EntityTypes.NODE) {
             entity.name = data[3];
             entity.isDying = entity.isDead = false;
-            const spriteName = data[9];
-            const animName = data[10];
-            entity.weaponType = data[11];
-            entity.setSprite(game.sprites[spriteName]);
-            entity.animate(animName, entity.idleSpeed);
+            entity.weaponType = data[9];
+            setSpawnSprite(entity, data);
+            entity.animate('idle_down', entity.idleSpeed);
         }
 
         if (entity instanceof Mob) {

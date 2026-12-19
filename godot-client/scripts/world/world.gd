@@ -1869,6 +1869,7 @@ func _on_spawn(pkt: Array) -> void:
 ## SPRITE_OVERRIDE_INDEX). Missing or empty means "draw the kind's own sprite".
 const SPRITE_OVERRIDE_INDEX := {
 	Types.EntityType.MOB: 12,
+	Types.EntityType.NODE: 10,
 	Types.EntityType.NPCSTATIC: 9,
 	Types.EntityType.NPCMOVE: 9,
 	Types.EntityType.TRAP: 9,
@@ -1917,10 +1918,10 @@ func _spawn_entity(pkt: Array, e) -> void:
 	elif e is StaticEntity:
 		match e.type:
 			Types.EntityType.NODE:
-				e.set_sprite(GameData.get_sprite(str(pkt[9]) if pkt.size() > 9 else ""))
-				e.weapon_type = str(pkt[11]) if pkt.size() > 11 else ""
+				e.set_sprite(_spawn_sprite(pkt, e))
+				e.weapon_type = str(pkt[9]) if pkt.size() > 9 else ""
 				e.idle_speed = 150 + randi_range(0, 150)
-				e.animate(str(pkt[10]) if pkt.size() > 10 else "idle", e.idle_speed)
+				e.animate("idle_down", e.idle_speed)
 			Types.EntityType.BLOCK:
 				e.set_sprite(_spawn_sprite(pkt, e))
 				var parts: PackedStringArray = str(e.ename).split("-")

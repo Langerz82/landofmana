@@ -171,5 +171,5 @@ func _icon(q: Quest) -> Texture2D:
 				return UiStyle.sprite_frame(str(GameData.get_mob(int(q.object.kind)).get("spriteName", "")))
 		Quest.QuestType.USENODE:
 			if q.object != null:
-				return UiStyle.sprite_frame("nodeset%d" % int(q.object.kind), "node%d" % q.data1)
+				return UiStyle.sprite_frame(GameData.get_node_sprite(int(q.object.kind)))
 	return null

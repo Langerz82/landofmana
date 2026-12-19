@@ -20,6 +20,7 @@
 /* global Types, Class, _, questSerial, lang */
 import MobData from './data/mobdata.js';
 import ItemLoot from './data/itemlootdata.js';
+import { NodeData } from './data/entitykinddata.js';
 
 // FIX (conversion): 'QuestType' used to be a bare cross-script global; see clientcallbacks.js for
 // the full explanation. Aliased from Types.QuestType now that gametypes.js is a real ES module.
@@ -240,8 +241,8 @@ export default class QuestHandler {
                 idName = spriteName.toLowerCase();
             }
             if (quest.type === QuestType.USENODE) {
-                spriteName = 'nodeset' + quest.object.kind;
-                idName = spriteName.toLowerCase() + '_node' + quest.data1;
+                spriteName = NodeData.getSpriteName(quest.object.kind);
+                idName = spriteName.toLowerCase();
             }
 
             const sprite = this.game.spritesets[0][spriteName];
@@ -310,7 +311,7 @@ export default class QuestHandler {
                 });
             }
             if (quest.type === QuestType.USENODE) {
-                const animName = 'node' + quest.data1;
+                const animName = 'idle_down';
                 const x =
                     (sprite.animationData[animName].length - 1) *
                         sprite.width *

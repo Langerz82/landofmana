@@ -58,8 +58,7 @@
 		"name": "Intro 7",
 		"type": 5,
 		"level": 0,
-		"data1": 2,
-		"object": {"type": 10, "kind": 3, "count": 5}
+		"object": {"type": 10, "kind": 15, "count": 5}
 	},
 	"1030000000801": {
 		"name": "Intro 8",
@@ -79,8 +78,7 @@
 		"name": "Intro 10",
 		"type": 5,
 		"level": 0,
-		"data1": 1,
-		"object": {"type": 10, "kind": 3, "count": 5}
+		"object": {"type": 10, "kind": 14, "count": 5}
 	},
 	"1030000001101": {
 		"name": "Intro 11",

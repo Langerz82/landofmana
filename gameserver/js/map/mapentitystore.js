@@ -19,8 +19,8 @@ import Messages from '../message.js';
 import { Types } from '../common.js';
 import MobData from '../data/mobdata.js';
 import NpcData from '../data/npcdata.js';
+import NodeData from '../data/nodedata.js';
 import Mob from '../entity/mob/mob.js';
-import Node from '../entity/node.js';
 import { G_TILESIZE, MAX_FIXED_ID } from '../constants.js';
 import { GroupEntityFile, partHasPoint } from './mapgroup.js';
 
@@ -150,6 +150,8 @@ class MapEntityStore {
         // number works -- map1's ring NPCs use kinds 1-56.
         if (rec.type === 'npcstatic' && !NpcData.Kinds[rec.kind])
             return 'no npc with kind id ' + rec.kind;
+        if (rec.type === 'node' && !NodeData.isNode(rec.kind))
+            return 'no node with kind id ' + rec.kind;
         if (
             rec.level !== undefined &&
             (!Number.isInteger(rec.level) ||
@@ -442,8 +444,6 @@ class MapEntityStore {
                 case 'node':
                     entity = entities.addNode(rec.kind, rec.x, rec.y);
                     entity.level = rec.level || 1;
-                    if (rec.kind !== Node.CHEST_KIND)
-                        entity.animName = 'node' + entity.level;
                     // setDrops() ran in the constructor before the level
                     // was known; redo it now the level is set.
                     entity.setDrops();

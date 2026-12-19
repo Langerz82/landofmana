@@ -652,7 +652,6 @@ var entityAreasOf = function (layer) {
                  if (prop.level) entityarea.level = prop.level;
                  if (prop.durability) entityarea.durability = prop.durability;
                  if (prop.durabilityMax) entityarea.durabilityMax = prop.durabilityMax;
-                 if (prop.animName) entityarea.animName = prop.animName;
                  if (prop.weaponType) entityarea.weaponType = prop.weaponType;
 
                  entityarea.distanceApart = prop.distanceApart ?? 0;

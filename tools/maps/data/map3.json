@@ -20711,11 +20711,6 @@
                  "name":"ring 6 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node2"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":6
@@ -20728,7 +20723,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":3
+                         "value":15
                         }, 
                         {
                          "name":"level",
@@ -20759,11 +20754,6 @@
                  "name":"ring 9 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node1"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":6
@@ -20776,7 +20766,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":3
+                         "value":14
                         }, 
                         {
                          "name":"level",
@@ -20845,11 +20835,6 @@
                  "name":"ring 11 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node2"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -20862,7 +20847,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":11
                         }, 
                         {
                          "name":"level",
@@ -20931,11 +20916,6 @@
                  "name":"ring 12 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node2"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -20948,7 +20928,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":11
                         }, 
                         {
                          "name":"level",
@@ -21017,11 +20997,6 @@
                  "name":"ring 13 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node2"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21034,7 +21009,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":11
                         }, 
                         {
                          "name":"level",
@@ -21103,11 +21078,6 @@
                  "name":"ring 14 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node2"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21120,7 +21090,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":11
                         }, 
                         {
                          "name":"level",
@@ -21189,11 +21159,6 @@
                  "name":"ring 15 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node2"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21206,7 +21171,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":11
                         }, 
                         {
                          "name":"level",
@@ -21275,11 +21240,6 @@
                  "name":"ring 16 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node2"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21292,7 +21252,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":11
                         }, 
                         {
                          "name":"level",
@@ -21361,11 +21321,6 @@
                  "name":"ring 17 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node2"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21378,7 +21333,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":11
                         }, 
                         {
                          "name":"level",
@@ -21447,11 +21402,6 @@
                  "name":"ring 18 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node2"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21464,7 +21414,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":11
                         }, 
                         {
                          "name":"level",
@@ -21533,11 +21483,6 @@
                  "name":"ring 19 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node2"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21550,7 +21495,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":11
                         }, 
                         {
                          "name":"level",
@@ -21619,11 +21564,6 @@
                  "name":"ring 20 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node3"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21636,7 +21576,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":12
                         }, 
                         {
                          "name":"level",
@@ -21705,11 +21645,6 @@
                  "name":"ring 21 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node3"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21722,7 +21657,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":12
                         }, 
                         {
                          "name":"level",
@@ -21791,11 +21726,6 @@
                  "name":"ring 22 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node3"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21808,7 +21738,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":12
                         }, 
                         {
                          "name":"level",
@@ -21877,11 +21807,6 @@
                  "name":"ring 23 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node3"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21894,7 +21819,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":12
                         }, 
                         {
                          "name":"level",
@@ -21963,11 +21888,6 @@
                  "name":"ring 24 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node3"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -21980,7 +21900,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":12
                         }, 
                         {
                          "name":"level",
@@ -22049,11 +21969,6 @@
                  "name":"ring 25 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node3"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -22066,7 +21981,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":12
                         }, 
                         {
                          "name":"level",
@@ -22135,11 +22050,6 @@
                  "name":"ring 26 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node3"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -22152,7 +22062,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":12
                         }, 
                         {
                          "name":"level",
@@ -22221,11 +22131,6 @@
                  "name":"ring 27 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node3"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -22238,7 +22143,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":12
                         }, 
                         {
                          "name":"level",
@@ -22307,11 +22212,6 @@
                  "name":"ring 28 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node3"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -22324,7 +22224,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":12
                         }, 
                         {
                          "name":"level",
@@ -22393,11 +22293,6 @@
                  "name":"ring 29 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node3"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -22410,7 +22305,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":12
                         }, 
                         {
                          "name":"level",
@@ -22479,11 +22374,6 @@
                  "name":"ring 30 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -22496,7 +22386,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -22565,11 +22455,6 @@
                  "name":"ring 31 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -22582,7 +22467,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -22651,11 +22536,6 @@
                  "name":"ring 32 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -22668,7 +22548,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -22737,11 +22617,6 @@
                  "name":"ring 33 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -22754,7 +22629,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -22823,11 +22698,6 @@
                  "name":"ring 34 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -22840,7 +22710,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -22909,11 +22779,6 @@
                  "name":"ring 35 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -22926,7 +22791,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -22995,11 +22860,6 @@
                  "name":"ring 36 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23012,7 +22872,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -23081,11 +22941,6 @@
                  "name":"ring 37 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23098,7 +22953,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -23167,11 +23022,6 @@
                  "name":"ring 38 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23184,7 +23034,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -23253,11 +23103,6 @@
                  "name":"ring 39 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23270,7 +23115,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -23339,11 +23184,6 @@
                  "name":"ring 40 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23356,7 +23196,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -23425,11 +23265,6 @@
                  "name":"ring 41 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23442,7 +23277,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -23511,11 +23346,6 @@
                  "name":"ring 42 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23528,7 +23358,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -23597,11 +23427,6 @@
                  "name":"ring 43 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23614,7 +23439,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -23683,11 +23508,6 @@
                  "name":"ring 44 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23700,7 +23520,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -23769,11 +23589,6 @@
                  "name":"ring 45 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23786,7 +23601,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -23855,11 +23670,6 @@
                  "name":"ring 46 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23872,7 +23682,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -23941,11 +23751,6 @@
                  "name":"ring 47 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -23958,7 +23763,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -24027,11 +23832,6 @@
                  "name":"ring 48 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -24044,7 +23844,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -24113,11 +23913,6 @@
                  "name":"ring 49 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -24130,7 +23925,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -24199,11 +23994,6 @@
                  "name":"ring 50 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -24216,7 +24006,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -24285,11 +24075,6 @@
                  "name":"ring 51 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -24302,7 +24087,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -24371,11 +24156,6 @@
                  "name":"ring 52 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -24388,7 +24168,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -24457,11 +24237,6 @@
                  "name":"ring 53 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -24474,7 +24249,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -24543,11 +24318,6 @@
                  "name":"ring 54 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -24560,7 +24330,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -24629,11 +24399,6 @@
                  "name":"ring 55 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -24646,7 +24411,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",
@@ -24715,11 +24480,6 @@
                  "name":"ring 56 nodes",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node4"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":10
@@ -24732,7 +24492,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":13
                         }, 
                         {
                          "name":"level",

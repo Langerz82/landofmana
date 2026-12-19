@@ -29,6 +29,7 @@ var npc_kinds: Array = []            # index = kind
 var npcmove_kinds: Array = []        # shared/data/npcmoves.json, index = kind (cycled)
 var block_kinds: Array = []          # shared/data/blocks.json, index = kind
 var trap_kinds: Array = []           # shared/data/traps.json, index = kind
+var node_kinds: Dictionary = {}      # shared/data/nodes.json, kind(int) -> Dictionary
 var appearances: Array = []          # index = appearance id
 var item_kinds: Dictionary = {}      # kind(int) -> Dictionary
 var item_loot: Array = []            # index = kind - 1000
@@ -71,6 +72,7 @@ func load_shared() -> void:
 	npcmove_kinds = []
 	block_kinds = []
 	trap_kinds = []
+	node_kinds = {}
 	appearances = []
 	item_kinds = {}
 	item_loot = []
@@ -85,6 +87,9 @@ func load_shared() -> void:
 	npcmove_kinds = _json(ClientData.shared_path("npcmoves.json"), [])
 	block_kinds = _json(ClientData.shared_path("blocks.json"), [])
 	trap_kinds = _json(ClientData.shared_path("traps.json"), [])
+	for n in _json(ClientData.shared_path("nodes.json"), []):
+		if n is Dictionary:
+			node_kinds[int(n.get("kind", -1))] = n
 	appearances = _json(ClientData.shared_path("appearance.json"), [])
 	item_loot = _json(ClientData.shared_path("itemloot.json"), [])
 	crafts = _json(ClientData.shared_path("craft.json"), [])
@@ -258,6 +263,10 @@ func get_block_sprite(kind: int) -> String:
 
 func get_trap_sprite(kind: int) -> String:
 	return _kind_sprite(trap_kinds, kind)
+
+
+func get_node_sprite(kind: int) -> String:
+	return str(node_kinds.get(kind, {}).get("spriteName", ""))
 
 
 ## "armor" / "weapon" / "weaponarcher" / "armorarcher", or "".

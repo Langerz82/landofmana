@@ -25558,11 +25558,6 @@
                  "name":"",
                  "properties":[
                         {
-                         "name":"animName",
-                         "type":"string",
-                         "value":"node2"
-                        }, 
-                        {
                          "name":"count",
                          "type":"int",
                          "value":5
@@ -25575,7 +25570,7 @@
                         {
                          "name":"kind",
                          "type":"int",
-                         "value":2
+                         "value":11
                         }, 
                         {
                          "name":"level",
