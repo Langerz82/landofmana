@@ -9,11 +9,7 @@
     "sanitizer": "^0.1.3",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
-    "underscore": "^1.13.7",
     "zod": "^4.4.3"
-  },
-  "scripts": {
-    "build": "browserify --node --ignore-missing js/main.js | terser > index.js && uglifyjs --compress --mangle -- index.js > run.js"
   },
   "repository": {
     "type": "git",
