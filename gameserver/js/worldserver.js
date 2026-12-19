@@ -29,7 +29,6 @@ import Player from './entity/player/player.js';
 import Mob from './entity/mob/mob.js';
 import Node from './entity/node.js';
 //import Main from './main.js';
-//import Map from './map/map.js';
 import MapManager from './map/mapmanager.js';
 //import MapEntities from './mapentities.js';
 

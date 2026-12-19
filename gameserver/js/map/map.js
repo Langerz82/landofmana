@@ -61,7 +61,7 @@ const HARVEST_TILE_TYPES = {
     axe: [678, 679, 698, 699, 855, 875, 274, 275, 294, 295]
 };
 
-class Map {
+class GameMap {
     constructor(world, id, name, filepath, filenameCollision) {
         this.id = this.index = id;
         this.world = world;
@@ -996,4 +996,4 @@ function equalPositions(pos1, pos2) {
     return pos1.x === pos2.x && pos1.y === pos2.y;
 }
 
-export default Map;
+export default GameMap;

@@ -25,7 +25,6 @@ import Detect from './detect.js';
 import InfoManager from './infomanager.js';
 import BubbleManager from './bubble.js';
 import Renderer from './renderer/renderer.js';
-import Map from './map/map.js';
 import fetchJsonSync from './lib/fetchjsonsync.js';
 import Animation from './animation.js';
 import Sprite from './sprite.js';
@@ -145,41 +144,8 @@ export default class Game {
         this.audioManager = null;
 
         // Game state
-        // PERF: was a plain object keyed by entity id, iterated everywhere
-        // (updater.js's updateCharacters()/updateTransitions() -- both run
-        // every single frame, over every known entity, via forEachEntity()
-        // below -- plus getEntityById/entityIdExists/getEntityByName) via
-        // `for...in`, which yields string keys and pays a hasOwnProperty
-        // check per entry. A Map avoids that per-entry check and iterates
-        // faster than for...in over an object -- same rationale, and same
-        // fix, already applied gameserver-side to the equivalent registries
-        // (see gameserver/js/map/mapentities.js's `entities`/`players`/etc.
-        // and map/mapbroadcaster.js's `packets`). Every touch point --
-        // addEntity/removeEntity/removeObsoleteEntities below,
-        // entityIdExists/getEntityById/getEntityByName/forEachEntity in
-        // gameentityqueries.js, the map-transition reset in
-        // clientcallbacksmap.js, and the one direct read in
-        // rendererdrawentities.js -- is updated to Map's get/set/has/delete
-        // and value/entry iteration; nothing outside those reaches
-        // `game.entities` directly (confirmed via a repo-wide grep).
-        // Deliberately NOT touching the separate `camera.entities`/
-        // `camera.outEntities` (camera.js) here -- those are a different,
-        // already-bounded-small (on-screen-only) structure with their own
-        // existing "left as a plain object, evaluated and not worth the
-        // added complexity" comment (see gameentityqueries.js's
-        // getEntityAt()), not the same cost profile as this one.
-        //
-        // FIX: this file itself does `import Map from './map/map.js'` (the
-        // game-world map class, `this.currentMap` in gamemovement.js) --
-        // that import binds the name `Map` to that class for this whole
-        // module, shadowing the built-in. A plain `new Map()` here would
-        // silently construct the *map class* instead (its constructor is
-        // `(game, mapIndex, mapName)`, so calling it with no arguments would
-        // throw once its own mapcamera.js-mixin logic tries to use them, e.g.
-        // building the zip URL from an undefined mapName). `globalThis.Map`
-        // reaches the real built-in explicitly, bypassing the local import
-        // binding.
-        this.entities = new globalThis.Map();
+        // Every known entity, keyed by numeric id.
+        this.entities = new Map();
         this.npc = {};
         // Quest NPCs (by npcQuestId) the player has to go back to: one of
         // their quests with a reward completed and the reward not collected

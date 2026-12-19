@@ -19,7 +19,7 @@
 // Mixin extracted from game.js: Pathfinding and movement: findPath, moveCharacter/isOverlapping, teleportMaps, makePlayerGoTo/GoToItem, clickMoveTo.
 // Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
 import Player from '../entity/player/player.js';
-import Map from '../map/map.js';
+import GameMap from '../map/map.js';
 /* global Utils, G_TILESIZE, log */
 
 export function installGameMovement(proto) {
@@ -57,10 +57,9 @@ export function installGameMovement(proto) {
 
         log.info('teleportMaps');
         this.mapStatus = 0;
-        // `this.currentMap` is a plain Map instance (map/mapcamera.js's own
-        // render-grid/camera logic is merged onto Map.prototype - see its own
-        // header comment), not a separate wrapping class.
-        this.currentMap = new Map(
+        // map/mapcamera.js's render-grid/camera methods are merged onto
+        // GameMap.prototype, so this is the whole map object.
+        this.currentMap = new GameMap(
             this,
             mapIndex,
             this.mapList.maps[mapIndex]

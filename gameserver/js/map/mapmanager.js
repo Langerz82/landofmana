@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Map from './map.js';
+import GameMap from './map.js';
 import MapEntities from './mapentities.js';
 import MapEntityStore from './mapentitystore.js';
 
@@ -126,7 +126,7 @@ class MapManager {
     // entities list only holds an old type-0 Old Man, which createEntity() ignores.)
     addListedMap(id, name) {
         const self = this;
-        this.maps[id] = new Map(this.server, id, name, './maps/' + name + '.json', '');
+        this.maps[id] = new GameMap(this.server, id, name, './maps/' + name + '.json', '');
         // Maps are set up (entities, areas) only once every map has loaded:
         // closing off ground nobody can reach needs every map's doors, to know
         // where teleports land (setUpLoadedMaps()).
