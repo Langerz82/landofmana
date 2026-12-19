@@ -106,8 +106,10 @@ export default class UserConnection extends Connection {
         const fnDisconnect = function (reason) {
             //try { throw new Error(); } catch (e) { console.error(e.stack); }
             console.info('USER CONNECTION CLOSED. reason=' + reason);
+            // The reason tells main.js whether this was our own disconnect()
+            // ("io client disconnect") or the userserver going away.
             if (self.closeCallback) {
-                self.closeCallback();
+                self.closeCallback(reason);
             }
             self.disconnect();
             //self._connection.disconnect();
@@ -119,6 +121,11 @@ export default class UserConnection extends Connection {
 
     onConnectUser(callback) {
         this.connectionUserCallback = callback;
+    }
+
+    // callback(reason) runs when the link to the userserver closes.
+    onClose(callback) {
+        this.closeCallback = callback;
     }
 
     // Every message to the userserver is checked against the shared

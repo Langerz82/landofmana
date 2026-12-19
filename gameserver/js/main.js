@@ -225,6 +225,29 @@ function main(config) {
             });
         }
 
+        // FIX: closeCallback was never set, so when the userserver went away
+        // without sending UW_WORLD_CLOSE (its `forcequit`, a crash, a hard
+        // kill) this gameserver only logged "USER CONNECTION CLOSED" and
+        // kept running -- cut off for good, since the disconnect handler's
+        // disconnect() also turns off socket.io's auto-reconnect. Nothing it
+        // does from then on can be saved, and reconnecting to a restarted
+        // userserver would leave its players logged in on a userserver that
+        // doesn't know about them. Shut down instead, like UW_WORLD_CLOSE.
+        // "io client disconnect" is our own disconnect() (safe_exit, or a
+        // rejected password in UserHandler.handleAuthFailed), not a loss.
+        server.userConn.onClose(function (reason) {
+            if (reason === 'io client disconnect' || main._exiting) return;
+            // Mid-shutdown (local quit) the pending save can no longer
+            // finish, so stop now rather than waiting out closeServer()'s
+            // 60s timeout.
+            console.error(
+                '*** Lost the connection to the userserver (' + reason + ') -- ' +
+                    'shutting down. Player progress since the last save cannot be ' +
+                    'saved. Restart this gameserver once the userserver is back. ***'
+            );
+            main.safe_exit(1);
+        });
+
         server.userConn.onConnectUser(function (conn) {
             gConnection = conn;
             console.info('onConnectUser - Connected');
@@ -473,7 +496,12 @@ main.checkSaved = function () {
     Scheduler.schedule(poll, 500);
 };
 
-main.safe_exit = function () {
+main.safe_exit = function (code) {
+    // Reached from UW_WORLD_CLOSE, the end of closeServer(), or losing the
+    // userserver; whichever comes first wins.
+    if (main._exiting) return;
+    main._exiting = true;
+    IS_EXITING = true;
     // Gracefully tell the userserver we're going away. Without this, the
     // gameserver's outgoing socket.io-client connection (server.userConn)
     // is just abandoned when the process dies, so the userserver only
@@ -493,7 +521,7 @@ main.safe_exit = function () {
     // consistency change, not a measurable win -- 200ms tolerates
     // Scheduler's 50ms resolution with room to spare either way.
     Scheduler.schedule(function () {
-        process.exit();
+        process.exit(code || 0);
     }, 200);
 };
 
