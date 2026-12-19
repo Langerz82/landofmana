@@ -40,18 +40,19 @@ export function installGameCallbacks(proto) {
             let errmsg =
                 'Please download the new version of Land Of Mana.<br/>';
 
-            if (!game.isDesktop) {
+            const updatePage = config.updatePage();
+            if (!game.isDesktop && updatePage) {
                 errmsg +=
                     '<br/>For mobile see: <a href="' +
-                    config.build.updatepage +
+                    updatePage +
                     '" target="_self">UPDATE LINK</a> or search Google play for "Land of Mana".';
             } else {
                 errmsg +=
                     '<br/>For most browsers press Ctrl+F5 to reload the game cache files.';
             }
             game.clienterror_callback(errmsg);
-            if (!game.isDesktop)
-                window.location.replace(config.build.updatepage);
+            if (!game.isDesktop && updatePage)
+                window.location.replace(updatePage);
         }
     };
 

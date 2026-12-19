@@ -54,6 +54,17 @@ try {
     setLogLevel(false);
 }
 
+// Where mobile players get a new client after a version mismatch:
+// "updatepage", else "updatepage-android" (the key the config files have, and
+// the one the Godot client reads on Android), else '' for none.
+// FIX: callers read config.build.updatepage, which the config files don't
+// define, so the link said "undefined" and mobile players were redirected to
+// a page called "undefined".
+config.updatePage = function () {
+    const b = config.build || {};
+    return b.updatepage || b['updatepage-android'] || '';
+};
+
 config.waitForConfig = function (callback) {
     if (config.hasOwnProperty('build')) {
         callback();
