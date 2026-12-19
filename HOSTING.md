@@ -83,7 +83,7 @@ Run the script once from the repository's top folder. You'll have to edit it if 
 
 shared/server holds server code used by both the gameserver and the userserver (logging, the socket.io transport, etc.) -- see shared/server/README.md.
 
-After changing files in shared/data or shared/maps, restart the gameserver: it rebuilds shared/shared.zip and shared/manifest.json, which it sends to the clients, when it starts. To update them without starting it (e.g. before committing or building a client), run `node tools/sharedzip/make.mjs`.
+After changing files in shared/data or shared/maps, restart the gameserver: it rebuilds shared/shared.zip and shared/manifest.json, which it sends to the clients, when it starts. To update them without starting it (e.g. before committing or building a client), run `node tools/sharedzip/make.mjs`, or on Windows double-click **tools/sharedzip/make-sharedzip-win.bat**.
 
 
 ### Map Files
