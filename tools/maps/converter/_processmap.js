@@ -19,7 +19,6 @@
 var fs = require("fs"),
     path = require("path"),
     zlib = require("zlib"),
-    Log = require('log'),
     _ = require('underscore');
 
 // ---- Hidden-tile culling (client maps only) ----------------------------------------------------------------
@@ -109,7 +108,6 @@ var map, mode;
 var collidingTiles = {};
 //var entitiesFirstGid = -1;
 
-var log = new Log(Log.DEBUG, fs.createWriteStream('processmap.log'));
 
 var isNumber = function(o) {
     return ! isNaN (o-0) && o !== null && o !== "" && o !== false;

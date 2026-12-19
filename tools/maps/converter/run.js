@@ -18,12 +18,10 @@
 // or <https://www.gnu.org/licenses/>.
 
 const util = require('util'),
-    Log = require('log'),
     path = require("path"),
     fs = require("fs"),
     //file = require("../../shared/js/file"),
-    processMap = require('./_processmap'),
-    log = new Log(Log.DEBUG);
+    processMap = require('./_processmap');
 
 const { XMLParser } = require("fast-xml-parser");
 const options = {
