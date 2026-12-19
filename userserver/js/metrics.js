@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import Memcache from 'memcache';
 
 class Metrics {
@@ -49,9 +48,8 @@ class Metrics {
 
     updatePlayerCounters(worlds, updatedCallback) {
         const config = this.config;
-        let numServers = _.size(config.game_servers);
-        const playerCount = _.reduce(
-            worlds,
+        let numServers = Object.values(config.game_servers || {}).length;
+        const playerCount = Object.values(worlds || {}).reduce(
             (sum, world) => sum + world.playerCount,
             0
         );
@@ -65,7 +63,7 @@ class Metrics {
                     let totalPlayers = 0;
 
                     // Recalculate the total number of players and set it
-                    _.each(config.game_servers, (server) => {
+                    Object.values(config.game_servers || {}).forEach((server) => {
                         this.client.get(
                             `player_count_${server.name}`,
                             (error, result) => {

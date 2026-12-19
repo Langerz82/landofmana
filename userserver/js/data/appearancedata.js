@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import AppearancesJson from '../../shared/data/appearance.json' with { type: 'json' };
 
 const AppearanceData = {};
@@ -36,7 +35,7 @@ const ItemGearTypes = {
   buy: 0
 });*/
 
-_.each(AppearancesJson, function (value, key) {
+AppearancesJson.forEach(function (value, key) {
     AppearanceData.Data.push({
         name: value.name,
         type: value.type,

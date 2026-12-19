@@ -48,8 +48,7 @@ import { runCommand } from './console/commands.js';
 import ws from './ws/ws.js';
 import DatabaseSelector from './database/databaseselector.js';
 
-//import _ from 'underscore';
-import { createInterface } from 'readline';
+//import { createInterface } from 'readline';
 
 import { dirname } from 'path';
 import { fileURLToPath } from 'url';

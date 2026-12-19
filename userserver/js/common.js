@@ -16,8 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
-
 import GameTypes from '../shared/js/gametypes.js';
 import ItemTypes from '../shared/js/itemtypes.js';
 
@@ -28,10 +26,9 @@ import Utils from './utils.js';
 import AppearanceData from './data/appearancedata.js';
 
 // Modules used throughout this server (each file imports what it needs).
-export { _, GameTypes, ItemTypes, Types, Utils, AppearanceData };
+export { GameTypes, ItemTypes, Types, Utils, AppearanceData };
 
 export default {
-    _,
     GameTypes,
     ItemTypes,
     Types,
