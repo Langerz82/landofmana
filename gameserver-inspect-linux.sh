@@ -1,6 +1,9 @@
 #!/bin/bash
 
-tmux kill-session -t lom-game
+# Stop a running gameserver cleanly first (it saves), and wait for it to exit
+# so the new one can take its port. `tmux kill-session` used to start the
+# new server while the old one was still saving and holding the port.
+./gameserver-stop-linux.sh
 cd gameserver
 npm install
 
@@ -17,4 +20,9 @@ NODE_DEBUG_SECTIONS=""
 #
 # NODE_DEBUG_SECTIONS is set explicitly rather than left to inherit from
 # tmux's cached environment -- see userserver-linux.sh's NOTE.
-tmux new -d -s lom-game "NODE_DEBUG=$NODE_DEBUG_SECTIONS node --inspect-brk=0.0.0.0:9229 js/main"
+# SECURITY: the debugger can run any code in the server, so it only listens
+# on this machine (it used to listen on 0.0.0.0, open to the network). To
+# debug from another computer, tunnel the port over SSH:
+#   ssh -L 9229:127.0.0.1:9229 you@this-server
+# then attach to localhost:9229 there (chrome://inspect or VS Code).
+tmux new -d -s lom-game "NODE_DEBUG=$NODE_DEBUG_SECTIONS node --inspect-brk=127.0.0.1:9229 js/main"

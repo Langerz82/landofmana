@@ -20,14 +20,52 @@ Since then, the code has been converted to JavaScript ES6 modules, with a lot of
 The engine began as BrowserQuest and the extended BrowserQuest-Asky engine, and is now its own engine. Both clients connect to the same servers, so their players play together.
 
 ## Host your own server
-Simply git clone this repository.
+
+### Requirements
+- **Node.js 22.19 or newer** (with npm), e.g. the current LTS. The userserver's `memcache` package, which it always loads, requires 22.19.
+- **Redis**, for the userserver's database.
+- **tmux** on Linux, which the start and stop scripts use.
+- A web server (nginx, Apache, IIS, …) to serve the web client.
+
+The userserver and gameserver run straight from their source code, so there's nothing to build. Their start scripts run `npm install` and then `node js/main`. Only the web client has a build step (see [Building the web client](#building-the-web-client)).
+
+### Setup steps
+1. Clone this repository.
+2. Link the shared folder into the client and both servers (see [Shared Directory](#shared-directory)).
+3. Install and start Redis.
+4. Edit the servers' settings (see [Server configuration](#server-configuration-configjson)). The defaults work for trying everything on one machine.
+5. Start the userserver, then the gameserver (see the Linux or Windows instructions below).
+6. Point the web client at your userserver, build it and copy it to your web server (see [For Web Client](#for-web-client)).
 
 **One userserver per Redis database.** Each userserver needs a Redis database of its own (any number of gameservers can connect to it). The userserver keeps its locks for gold, gems, notices and invites in memory, so a second userserver on the same database, or editing those values with redis-cli while it runs, can lose updates.
 
 ### For Web Client:
-Copy the client directory to an HTTP server in the root directory, then to access in your browser enter http://localhost/client, for example.
-If you need to change the server's address, in client/config/config_build.json, then enter the IP address or hostname of your server and modify as needed.
-If you change the IP address you might have to edit the CORS header in the client/index.html file to allow it to communicate with the server.
+Copy the client directory to your web server, then open it in your browser, for example http://localhost/client/. It has to be served by a web server; opening index.html straight from disk won't work.
+
+The two pages load different settings and code:
+- **index.html** (the normal page) loads `js/compress.js`, `css/min.css` and `config/config_build_live.json`. After changing the client's code or CSS, rebuild those files (see [Building the web client](#building-the-web-client)).
+- **debug.html** loads the unbuilt code (`js/home.js`) and `config/config_build.json`, so changes show up without a rebuild. Use it while developing.
+
+To connect the client to your own server, edit `config/config_build_live.json` (and `config_build.json` for debug.html): set `host` to your userserver's public hostname or IP, and `port`, `protocol` and `version` to match the userserver's config (see [Client settings to match](#client-settings-to-match)).
+
+The browser only lets the client connect to servers listed in the Content-Security-Policy at the top of `index.html` and `debug.html`. Add your server to its `connect-src` line, e.g. `https://game.example.com:* wss://game.example.com:*`. Without it the connection is blocked and the browser console shows a Content-Security-Policy error.
+
+### Building the web client
+The web client's code is bundled into one file, `client/js/compress.js`, which `index.html` loads. The bundle doesn't update by itself, so rebuild it after changing anything in `client/js` or the shared code it imports:
+```
+cd client
+npm run build-es
+```
+This runs esbuild to bundle and minify `js/home.js` and everything it imports into `js/compress.js`. esbuild isn't in package.json, so the first time `npx` asks to download it; answer `y`.
+
+On Windows, build from Windows (Command Prompt or PowerShell), not WSL: WSL can't read the `client\shared` link that link-shared-win.bat makes, and the build fails with `Cannot read directory "shared/js"`.
+
+To rebuild `css/min.css` after changing the CSS, run `npm install` once in the repository's top folder (it installs css-minify, which the CSS script uses), then:
+```
+cd client
+npm run css-linux
+```
+On Windows, use `npm run css` instead.
 
 ### For Godot Client:
 The Godot 4 client is in the godot-client directory. Open godot-client/project.godot in Godot 4.7 and press F5 to run it. It connects to the same user server and game server as the JavaScript client, so players on both clients can play together. See godot-client/README.md for details.
@@ -35,16 +73,17 @@ The Godot 4 client is in the godot-client directory. Open godot-client/project.g
 You can also play the Godot client in your browser at https://landofmana.com/play-godot/index.html or on Android at https://play.google.com/store/apps/details?id=com.landofmana.godot
 
 ### Shared Directory
-The client, gameserver, userserver all need to access the shared directory.
-Either copy the shared directory into all 3 other sub-directories or create directory links with:
+The client, gameserver and userserver all need the shared directory. Either copy the shared directory into all three folders, or link it in with:
 
 Windows run: **link-shared-win.bat**
 
 Linux run: **link-shared-linux.sh**
 
-You will have to modify these files if you have different paths for your gameserver, userserver, and client.
+Run the script once from the repository's top folder. You'll have to edit it if your gameserver, userserver and client are somewhere else. If you copy the folder instead of linking it, copy it again whenever shared changes.
 
 shared/server holds server code used by both the gameserver and the userserver (logging, the socket.io transport, etc.) -- see shared/server/README.md.
+
+After changing files in shared/data or shared/maps, restart the gameserver: it rebuilds shared/shared.zip and shared/manifest.json, which it sends to the clients, when it starts. To update them without starting it (e.g. before committing or building a client), run `node tools/sharedzip/make.mjs`.
 
 
 ### Map Files
@@ -52,7 +91,14 @@ Maps exist in three places. Only edit the sources in **tools/maps/data**:
 
 * **tools/maps/data/** -- the Tiled source maps (edit these).
 * **shared/maps/** and **gameserver/maps/** -- generated from those sources by **tools/maps/converter/run.js** (the client and server versions of each map, which is why their files differ). The converter also copies the client maps into **godot-client/assets/maps/**. Don't edit these by hand; re-run the converter.
-* **gameserver/data/maps/<map>/** -- hand-maintained per-map spawn data (entity.json, entityarea.json), also changed in-game by admin commands. Not generated.
+* **gameserver/data/maps/<map>/** -- hand-maintained per-map spawn data (entity.json, and entityarea.json for most maps), also changed in-game by admin commands. Not generated.
+
+The converter uses packages from the top folder: run `npm install` there once. Run it from **tools/maps/converter**, since it writes to the other folders by relative path:
+```
+cd tools/maps/converter
+node run.js ../data/map1.json
+```
+Run it with no arguments to see its other modes.
 
 
 ## Server configuration (config.json)
@@ -77,7 +123,7 @@ userserver ──► Redis  redis_host:redis_port
 | Field | What it does | What to use |
 |---|---|---|
 | `ip` | Address the userserver listens on, for players and gameservers. | `"0.0.0.0"` (all network interfaces). Use `"127.0.0.1"` if only this machine should reach it. |
-| `port` | Public port players connect to for login. | `1340`. Must match `port` in `client/config/config_build.json` (and the Godot client's settings). Open it in the firewall. |
+| `port` | Public port players connect to for login. | `1340`. Must match `port` in the web client's `config/config_build_live.json` (and the Godot client's settings). Open it in the firewall. |
 | `protocol` | `"http"` or `"https"` for the public port. | `"https"` if the client is served from an https page (browsers block an http connection from an https page), otherwise `"http"`. |
 | `https_cert`, `https_key` | Paths to the TLS certificate and private key, used when a protocol is `"https"`. | e.g. `"/etc/letsencrypt/live/example.com/fullchain.pem"` and `".../privkey.pem"`. Leave `""` for http. |
 | `world_port` | Separate port that gameservers connect to. Players can't use it. | `1341` (default: `port` + 1). Must match `user_port` in each gameserver's config. In the firewall, allow it only from your gameservers' IPs. |
@@ -97,11 +143,12 @@ userserver ──► Redis  redis_host:redis_port
 
 | Field | What it does | What to use |
 |---|---|---|
-| `version` | Client version the server expects. Clients with a different version are told to update. | Must equal `version` in `client/config/config_build.json` (and the Godot client's). Raise both together when you release a client that needs the new server. |
+| `version` | Client version the server expects. Clients with a different version are told to update. | Must equal `version` in the web client's `config/config_build_live.json` and `config_build.json` (and the Godot client's). Raise them together when you release a client that needs the new server. |
 | `server_name` | Name used in invite e-mails and metrics keys. | Your server's name, e.g. `"RRO2"`. |
 | `max_username_attempts` | Times a player may pick a taken username when registering before being disconnected. | `5`. `0` disconnects on the first try. |
 | `max_password_attempts` | Wrong passwords allowed before the connection is closed. | `3`. |
 | `max_accounts_per_ip_per_hour` | Accounts one IP address can create per hour. | `5`. Raise it if many players share one IP (a school, a café). |
+| `max_guests_per_ip_per_hour` | Not in the file by default. Guest accounts one IP address can create per hour. | `5` (default). |
 | `debug` | When set to `1`, logs every incoming message. Not in the file by default. | Leave it out, or `0`. Very noisy. |
 
 **E-mail** (password resets, invites, rename notices). Leave `smtp_host` empty to turn e-mail off.
@@ -120,7 +167,8 @@ userserver ──► Redis  redis_host:redis_port
 |---|---|---|
 | `invite_url` | Page the invite link opens. | The address of your web client, e.g. `"https://example.com/play/index.html"`. |
 | `invites_per_hour` | Invites one account can send per hour. | `5`. |
-| `invite_reward_gems` | Gems given to the inviter when the invited player joins. | `1000`. |
+| `invite_reward_gems` | Gems given to the inviter once a character on the invited account reaches `invite_reward_level`. No reward if the new account signs up from the inviter's own IP. | `1000`. |
+| `invite_reward_level` | Not in the file by default. Level the invited player must reach before the reward is paid. | `10` (default). The in-game text in `shared/data/lang.json` (`INVITE_INFO`) says level 10, so change both together. |
 | `invite_expire_days` | Days before an unused invite expires. | `14`. |
 
 **Optional extras**
@@ -136,7 +184,7 @@ userserver ──► Redis  redis_host:redis_port
 
 ### gameserver/config.json
 
-Run one gameserver per world. Each world needs its own folder copy (or config file), its own `port`, `world_name` and `world_key`.
+Run one gameserver per world. Each world needs its own `port`, `world_name` and `world_key`. Give each extra world its own copy of the gameserver folder, since a gameserver writes its logs and map spawn data there. The start and stop scripts only handle one gameserver (tmux session `lom-game`), so copy and rename them for each extra world.
 
 **Network**
 
@@ -173,27 +221,34 @@ Run one gameserver per world. Each world needs its own folder copy (or config fi
 
 ### Client settings to match
 
-In `client/config/config_build.json` (web client): `host` is the userserver's public hostname or IP, `port` is the userserver's `port`, `protocol` is its `protocol`, and `version` must equal the servers' `version`.
+In the web client's `config/config_build_live.json` (used by index.html) and `config/config_build.json` (used by debug.html):
+
+| Field | What to use |
+|---|---|
+| `host` | The userserver's public hostname or IP. |
+| `port`, `protocol` | The userserver's `port` and `protocol`. |
+| `version` | Must equal the servers' `version`. When they differ, the client shows a "download the new version" message: desktop browsers are told to press Ctrl+F5, and mobile players get a link to the update page and are sent there. |
+| `updatepage-android` | The update page for mobile players, e.g. your Google Play listing. The client also accepts `updatepage`, which it uses first if both are set. If neither is set, mobile players get the Ctrl+F5 message instead. The Godot client reads `updatepage-android` on Android and `updatepage` elsewhere, in its own `godot-client/assets/config/` files. |
+| `debug` | `1` turns on the browser console's debug logging, `0` for a public server. |
+
+Also add your server to the `connect-src` line in index.html and debug.html (see [For Web Client](#for-web-client)).
 
 
 ## Linux Instructions for Servers:
 
-### For Setup User Server:
+### Install Node.js, Redis and tmux:
+Install Node.js 22.19 or newer from https://nodejs.org/ or the NodeSource packages. Distributions' own Node packages are often too old; check with `node -v`. Then:
 ```
 sudo apt-get update
-sudo apt-get install redis-server
+sudo apt-get install redis-server tmux
+sudo systemctl enable --now redis-server
+redis-cli ping
 ```
-Linux - see: https://www.dragonflydb.io/faq/how-to-start-redis-server
+`redis-cli ping` should answer `PONG`.
 
 ### Run User Server:
 ```
-sudo apt-get update
-sudo apt-get install tmux
 ./userserver-linux.sh
-```
-Debug mode:
-```
-./userserver-inspect-linux.sh
 ```
 The userserver runs in the tmux session `lom-user`. To see its console and type commands:
 ```
@@ -201,23 +256,32 @@ tmux attach -t lom-user
 ```
 To leave it running and return to your shell, press Ctrl+B, then D.
 
-To stop it, see [Stopping the servers](#stopping-the-servers) below.
+Running `./userserver-linux.sh` while the userserver is already running restarts it. A restart also shuts down its gameservers (they're saved first), so start them again afterwards.
 
 ### Run Game Server:
+Start the userserver first, then:
 ```
-sudo apt-get update
-sudo apt-get install tmux
 ./gameserver-linux.sh
-```
-Debug mode:
-```
-./gameserver-inspect-linux.sh
 ```
 The gameserver runs in the tmux session `lom-game`. To see its console and type commands:
 ```
 tmux attach -t lom-game
 ```
 To leave it running and return to your shell, press Ctrl+B, then D.
+
+Running `./gameserver-linux.sh` while the gameserver is already running restarts it (it saves first).
+
+### Debug mode:
+```
+./userserver-inspect-linux.sh
+./gameserver-inspect-linux.sh
+```
+These start the server with Node's debugger on port 9228 (userserver) or 9229 (gameserver) and **pause at the first line until a debugger attaches** (e.g. Chrome's `chrome://inspect`, or VS Code). If the server is already running, they stop it cleanly first, like the stop scripts. That means `userserver-inspect-linux.sh` also saves and closes the gameservers, so start them again afterwards.
+
+The debugger only listens on the server itself (127.0.0.1), because anyone who can reach it can run code on your server. To debug from another computer, forward the port over SSH, then attach to `localhost:9229` (or `9228`) on your computer:
+```
+ssh -L 9229:127.0.0.1:9229 you@your-server
+```
 
 ### Stopping the servers:
 To stop the servers, run:
@@ -230,36 +294,18 @@ Restarting or stopping the userserver always takes its gameservers down with it,
 
 
 ## Windows Instructions for Servers:
-Windows - for a Windows Redis server, download here: https://redis.io/download/
+Install Node.js 22.19 or newer from https://nodejs.org/. Redis doesn't run natively on Windows: use Memurai (a Redis-compatible server for Windows), or run Redis in WSL (`sudo apt-get install redis-server` inside Ubuntu on WSL) or Docker. See https://redis.io/tutorials/howtos/how-to-run-redis-on-windows-natively-with-memurai/ for a comparison.
 
 ### Run User Server:
 run userserver-win.bat
 
-For debug mode run userserver-inspect-win.bat
-
-If you need to exit the server do not close the window, switch to it then press Ctrl+C to exit cleanly so it saves to redis.
-
 ### Run Game Server:
-run gameserver-win.bat
+Start the userserver first, then run gameserver-win.bat
 
-For debug mode run gameserver-inspect-win.bat
+### Debug mode:
+Run userserver-inspect-win.bat or gameserver-inspect-win.bat. These start the server with Node's debugger, reachable from this machine only (connect with Chrome's `chrome://inspect` or VS Code). Both use port 9229, so only one of them can run at a time. They also run `npm update`, which can upgrade packages beyond the versions in package-lock.json.
 
-If you need to exit the server do not close the window, switch to it then press Ctrl+C to exit cleanly so it saves to redis.
+### Stopping the servers:
+To stop everything, switch to the userserver's window and type `quit` (or press Ctrl+C). The userserver saves and closes every gameserver connected to it, then exits. To stop only a gameserver, type `quit` or press Ctrl+C in its window.
 
-### Compiling Source:
-To compile client run:
-```
-cd client
-npm run build
-npm run css
-```
-To compile Game Server run:
-```
-cd gameserver
-npm run build
-```
-To compile User Server run:
-```
-cd userserver
-npm run build
-```
+Don't close the windows with the X button. Windows gives the server only a few seconds to finish, which may not be enough to save.
