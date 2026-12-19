@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types, _, questSerial, lang */
+/* global Types, questSerial, lang */
 import MobData from './data/mobdata.js';
 import ItemLoot from './data/itemlootdata.js';
 import { NodeData } from './data/entitykinddata.js';

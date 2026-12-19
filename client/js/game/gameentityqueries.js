@@ -23,7 +23,7 @@ import Player from '../entity/player/player.js';
 import NpcMove from '../entity/npcmove.js';
 import NpcStatic from '../entity/npcstatic.js';
 import Node from '../entity/node.js';
-/* global Types, ItemTypes, _ */
+/* global Types, ItemTypes */
 
 export function installGameEntityQueries(proto) {
     // Ids are numbers everywhere: packet handlers convert them with Number()
@@ -148,7 +148,7 @@ export function installGameEntityQueries(proto) {
             // NOTE: forEachVisibleTile has no live callers anywhere in
             // gameserver/shared/client (verified via search) - dead code.
             this.forEachVisibleTileIndex(function (index, x, y) {
-                if (_.isArray(tg[y][x])) {
+                if (Array.isArray(tg[y][x])) {
                     // FIX: Array.prototype.forEach's callback receives
                     // (element, arrayIndex, array), so the old parameter names
                     // `(index, x, y)` here shadowed the outer tile-grid x/y with
@@ -159,7 +159,7 @@ export function installGameEntityQueries(proto) {
                         callback(stackedIndex, x, y);
                     });
                 } else {
-                    if (!_.isNaN(tg[y][x])) callback(tg[y][x], x, y);
+                    if (!Number.isNaN(tg[y][x])) callback(tg[y][x], x, y);
                 }
             });
         }
@@ -279,7 +279,7 @@ export function installGameEntityQueries(proto) {
         let items = this.itemGrid[y][x],
             item = null;
 
-        if (_.size(items) > 0) {
+        if (items && Object.keys(items).length > 0) {
             // If there are potions/burgers stacked with equipment items on the same tile, always get expendable items first.
             Object.values(items).forEach(function (i) {
                 if (ItemTypes.isConsumableItem(i.kind)) {
@@ -289,7 +289,7 @@ export function installGameEntityQueries(proto) {
 
             // Else, get the first item of the stack
             if (!item) {
-                item = items[_.keys(items)[0]];
+                item = items[Object.keys(items)[0]];
             }
         }
         return item;
@@ -314,27 +314,27 @@ export function installGameEntityQueries(proto) {
      * @returns {Boolean} Whether an entity is at (x, y).
      */
     proto.isEntityAt = function (x, y) {
-        return !_.isNull(this.getEntityAt(x, y));
+        return this.getEntityAt(x, y) !== null;
     };
 
     proto.isMobAt = function (x, y) {
-        return !_.isNull(this.getMobAt(x, y));
+        return this.getMobAt(x, y) !== null;
     };
 
     proto.isPlayerAt = function (x, y) {
-        return !_.isNull(this.getPlayerAt(x, y));
+        return this.getPlayerAt(x, y) !== null;
     };
 
     proto.isItemAt = function (x, y) {
-        return !_.isNull(this.getItemAt(x, y));
+        return this.getItemAt(x, y) !== null;
     };
 
     proto.isNpcAt = function (x, y) {
-        return !_.isNull(this.getNpcAt(x, y));
+        return this.getNpcAt(x, y) !== null;
     };
 
     proto.isChestAt = function (x, y) {
-        return !_.isNull(this.getChestAt(x, y));
+        return this.getChestAt(x, y) !== null;
     };
 
     proto.forEachEntityRange = function (gx, gy, r, callback) {

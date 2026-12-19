@@ -341,7 +341,7 @@ export default class GameClient {
 
     receiveAction(data) {
         const action = data.shift();
-        if (this.handlers[action] && _.isFunction(this.handlers[action])) {
+        if (typeof this.handlers[action] === 'function') {
             this.handlers[action].call(this, data);
         } else {
             log.error('Unknown action : ' + action);

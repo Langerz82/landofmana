@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global _ */
+
 
 import Detect from './detect.js';
 import Area from './area.js';
@@ -114,9 +114,9 @@ export default class AudioManager {
         sound.load();
 
         this.sounds[name] = [sound];
-        _.times(channels - 1, function () {
+        for (let i = 1; i < channels; i++) {
             self.sounds[name].push(sound.cloneNode(true));
-        });
+        }
     }
 
     loadSound(name, handleLoaded) {
@@ -140,7 +140,7 @@ export default class AudioManager {
         if (!this.sounds[name]) {
             return null;
         }
-        let sound = _.detect(this.sounds[name], function (sound) {
+        let sound = this.sounds[name].find(function (sound) {
             return sound.ended || sound.paused;
         });
         if (sound && sound.ended) {

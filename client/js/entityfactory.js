@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) to a native ES6 module.
-/* global Types, log, _ */
+/* global Types, log */
 import Entity from './entity/entity.js';
 import Item from './entity/item.js';
 import Mob from './entity/mob.js';

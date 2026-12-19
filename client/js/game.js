@@ -91,7 +91,7 @@ import { installGameInteractionInput } from './game/gameinteractioninput.js';
 import { installGameDialogue } from './game/gamedialogue.js';
 import { installGameUI } from './game/gameui.js';
 
-/* global Types, ItemTypes, Utils, log, _, Detect, lang, Container, G_TILESIZE, ATTACK_MAX, user, game, app, localforage */
+/* global Types, ItemTypes, Utils, log, Detect, lang, Container, G_TILESIZE, ATTACK_MAX, user, game, app, localforage */
 
 // FIX: 'sprites' was a bare implicit global (assigned in setSpriteJSON, read in loadSprites);
 // confirmed single-file usage via grep, so it's declared here as a module-scoped variable.
@@ -585,7 +585,7 @@ export default class Game {
                 this.obsoleteEntities.push(entity);
         }
 
-        const nb = _.size(this.obsoleteEntities),
+        const nb = this.obsoleteEntities.length,
             self = this,
             delist = [];
 

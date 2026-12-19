@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types, ItemTypes, Utils, Detect, _, log, font */
+/* global Types, ItemTypes, Utils, Detect, log, font */
 import Detect from '../detect.js';
 import Camera from '../camera.js';
 import Item from '../entity/item.js';

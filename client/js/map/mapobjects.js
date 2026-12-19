@@ -29,7 +29,7 @@
 // pre-mapcamera.js-merge home), which used to own this file via a separate, now-removed
 // map<N>_GO.json load.
 import Area from '../area.js';
-/* global _, G_TILESIZE */
+/* global G_TILESIZE */
 
 export function installMapObjects(proto) {
     proto._getDoors = function (map) {
@@ -37,7 +37,7 @@ export function installMapObjects(proto) {
 
         const doors = [];
         let count = 0;
-        _.each(map.doors, function (door) {
+        Object.values(map.doors || {}).forEach(function (door) {
             door.width = door.width ? door.width : 1;
             door.height = door.height ? door.height : 1;
             const area = new Area(door.x, door.y, door.width, door.height);
@@ -110,20 +110,20 @@ export function installMapObjects(proto) {
         // it only ever returns true/false (never null), so the old `{gx,gy}` shape combined
         // with `!== null` meant this ignored position entirely and just matched the first
         // door in the list (or undefined if none). Pass the correct {x, y} shape instead.
-        return _.detect(this.doors, function (door) {
+        return this.doors.find(function (door) {
             return door.contains({ x: x, y: y });
         });
     };
 
     proto.getDoor = function (entity) {
-        return _.detect(this.doors, function (door) {
+        return this.doors.find(function (door) {
             return door.contains(entity);
         });
     };
 
     proto._getCheckpoints = function (map) {
         const checkpoints = [];
-        _.each(map.checkpoints, function (cp) {
+        Object.values(map.checkpoints || {}).forEach(function (cp) {
             const area = new Area(cp.x, cp.y, cp.w, cp.h);
             area.id = cp.id;
             checkpoints.push(area);
@@ -132,14 +132,14 @@ export function installMapObjects(proto) {
     };
 
     proto.getCurrentCheckpoint = function (entity) {
-        return _.detect(this.checkpoints, function (checkpoint) {
+        return this.checkpoints.find(function (checkpoint) {
             return checkpoint.contains(entity);
         });
     };
 
     proto._getCameraArea = function (map) {
         const areas = [];
-        _.each(map.camera, function (ca) {
+        Object.values(map.camera || {}).forEach(function (ca) {
             const area = new Area(ca.x, ca.y, ca.w, ca.h);
             area.id = ca.id;
             areas.push(area);
