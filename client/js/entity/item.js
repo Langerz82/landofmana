@@ -74,9 +74,12 @@ export default class Item extends Entity {
         this.count = 1;
     }
 
-    getItemSpriteName() {
-        const sprite = ItemTypes.KindData[this.kind].sprite;
-        return sprite !== '' ? 'item-' + sprite : null;
+    // Loot bags share one sprite; every other item kind names its sprite
+    // (a static item sheet such as "weapons") in items2.json's spriteName.
+    getSpriteName() {
+        if (ItemTypes.isLootItem(this.kind)) return 'itemloot';
+        const data = ItemTypes.KindData[this.kind];
+        return data && data.spriteName ? data.spriteName : null;
     }
 
     // FLAG (not fixed): getInfoMsg() passes `this` (the Item entity) into getInfoMsgEx(),

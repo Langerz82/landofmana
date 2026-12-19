@@ -71,7 +71,7 @@ import { logChat } from '../chatlog.js';
 //                                     entity: type=node|mob|npcmove|npcstatic|block (default
 //                                             node), kind=N, count=N, level=N, name=,
 //                                             anim= (animName), weapon= (weaponType),
-//                                             sprite= (spriteName), apart=N (tiles kept
+//                                             sprite= (spriteName; any type), apart=N (tiles kept
 //                                             between entities), durability=N,
 //                                             durabilityMax=N
 //   /select [entityId]              select any entity on this map by id (the clients send

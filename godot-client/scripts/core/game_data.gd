@@ -26,6 +26,9 @@ const SPRITE_SCALE := 2  # sprite sheets are stored at 2x the logical size
 var lang: Dictionary = {}
 var mob_kinds: Dictionary = {}       # kind(int) -> Dictionary
 var npc_kinds: Array = []            # index = kind
+var npcmove_kinds: Array = []        # shared/data/npcmoves.json, index = kind (cycled)
+var block_kinds: Array = []          # shared/data/blocks.json, index = kind
+var trap_kinds: Array = []           # shared/data/traps.json, index = kind
 var appearances: Array = []          # index = appearance id
 var item_kinds: Dictionary = {}      # kind(int) -> Dictionary
 var item_loot: Array = []            # index = kind - 1000
@@ -65,6 +68,9 @@ func load_shared() -> void:
 	lang = {}
 	mob_kinds = {}
 	npc_kinds = []
+	npcmove_kinds = []
+	block_kinds = []
+	trap_kinds = []
 	appearances = []
 	item_kinds = {}
 	item_loot = []
@@ -76,6 +82,9 @@ func load_shared() -> void:
 	for npc in npc_kinds:
 		if npc is Dictionary:
 			npc["title"] = npc.get("name", npc.get("uid", ""))
+	npcmove_kinds = _json(ClientData.shared_path("npcmoves.json"), [])
+	block_kinds = _json(ClientData.shared_path("blocks.json"), [])
+	trap_kinds = _json(ClientData.shared_path("traps.json"), [])
 	appearances = _json(ClientData.shared_path("appearance.json"), [])
 	item_loot = _json(ClientData.shared_path("itemloot.json"), [])
 	crafts = _json(ClientData.shared_path("craft.json"), [])
@@ -226,6 +235,29 @@ func get_npc(kind: int) -> Dictionary:
 	if kind >= 0 and kind < npc_kinds.size() and npc_kinds[kind] is Dictionary:
 		return npc_kinds[kind]
 	return {}
+
+
+## The sprite a kind is drawn with, from a kind-indexed list's "spriteName".
+func _kind_sprite(kinds: Array, kind: int) -> String:
+	if kind >= 0 and kind < kinds.size() and kinds[kind] is Dictionary:
+		return str(kinds[kind].get("spriteName", ""))
+	return ""
+
+
+## Moving NPC kinds go past the number of NPC sprites (maps use kinds up to
+## 56, there are 32 sprites), so kinds cycle through the list.
+func get_npcmove_sprite(kind: int) -> String:
+	if npcmove_kinds.is_empty():
+		return ""
+	return _kind_sprite(npcmove_kinds, posmod(kind, npcmove_kinds.size()))
+
+
+func get_block_sprite(kind: int) -> String:
+	return _kind_sprite(block_kinds, kind)
+
+
+func get_trap_sprite(kind: int) -> String:
+	return _kind_sprite(trap_kinds, kind)
 
 
 ## "armor" / "weapon" / "weaponarcher" / "armorarcher", or "".

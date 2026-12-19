@@ -1,0 +1,130 @@
+[
+  {
+    "index": 0,
+    "spriteName": "npc1_1"
+  },
+  {
+    "index": 1,
+    "spriteName": "npc1_2"
+  },
+  {
+    "index": 2,
+    "spriteName": "npc1_3"
+  },
+  {
+    "index": 3,
+    "spriteName": "npc1_4"
+  },
+  {
+    "index": 4,
+    "spriteName": "npc1_5"
+  },
+  {
+    "index": 5,
+    "spriteName": "npc1_6"
+  },
+  {
+    "index": 6,
+    "spriteName": "npc1_7"
+  },
+  {
+    "index": 7,
+    "spriteName": "npc1_8"
+  },
+  {
+    "index": 8,
+    "spriteName": "npc2_1"
+  },
+  {
+    "index": 9,
+    "spriteName": "npc2_2"
+  },
+  {
+    "index": 10,
+    "spriteName": "npc2_3"
+  },
+  {
+    "index": 11,
+    "spriteName": "npc2_4"
+  },
+  {
+    "index": 12,
+    "spriteName": "npc2_5"
+  },
+  {
+    "index": 13,
+    "spriteName": "npc2_6"
+  },
+  {
+    "index": 14,
+    "spriteName": "npc2_7"
+  },
+  {
+    "index": 15,
+    "spriteName": "npc2_8"
+  },
+  {
+    "index": 16,
+    "spriteName": "npc3_1"
+  },
+  {
+    "index": 17,
+    "spriteName": "npc3_2"
+  },
+  {
+    "index": 18,
+    "spriteName": "npc3_3"
+  },
+  {
+    "index": 19,
+    "spriteName": "npc3_4"
+  },
+  {
+    "index": 20,
+    "spriteName": "npc3_5"
+  },
+  {
+    "index": 21,
+    "spriteName": "npc3_6"
+  },
+  {
+    "index": 22,
+    "spriteName": "npc3_7"
+  },
+  {
+    "index": 23,
+    "spriteName": "npc3_8"
+  },
+  {
+    "index": 24,
+    "spriteName": "npc4_1"
+  },
+  {
+    "index": 25,
+    "spriteName": "npc4_2"
+  },
+  {
+    "index": 26,
+    "spriteName": "npc4_3"
+  },
+  {
+    "index": 27,
+    "spriteName": "npc4_4"
+  },
+  {
+    "index": 28,
+    "spriteName": "npc4_5"
+  },
+  {
+    "index": 29,
+    "spriteName": "npc4_6"
+  },
+  {
+    "index": 30,
+    "spriteName": "npc4_7"
+  },
+  {
+    "index": 31,
+    "spriteName": "npc4_8"
+  }
+]

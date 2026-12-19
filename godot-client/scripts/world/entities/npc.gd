@@ -29,8 +29,11 @@ var quest = null
 
 func get_sprite_name() -> String:
 	if type == Types.EntityType.NPCMOVE:
-		return "npc%d_%d" % [1 + (int(kind / 8) % 4), 1 + (kind % 8)]
-	return str(GameData.get_npc(kind).get("uid", ""))
+		return GameData.get_npcmove_sprite(kind)
+	var d := GameData.get_npc(kind)
+	# An NPC is drawn with the sprite named by its uid, unless its npcs.json
+	# entry names a different one in spriteName.
+	return str(d.get("spriteName", d.get("uid", "")))
 
 
 func title() -> String:

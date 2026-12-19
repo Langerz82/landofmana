@@ -40,12 +40,7 @@ export function installClientCallbacksSpawn(proto) {
             y = Number(data[6]),
             count = Number(data[8]);
 
-        const kind = item.kind;
-        let sprite = null;
-        if (ItemTypes.isLootItem(kind)) sprite = game.sprites['itemloot'];
-        else sprite = game.sprites[ItemTypes.KindData[item.kind].spriteName];
-
-        item.setSprite(sprite);
+        item.setSprite(game.sprites[item.getSpriteName()]);
         item.wasDropped = true;
         item.setPosition(x, y);
         item.count = parseInt(count);
@@ -54,6 +49,36 @@ export function installClientCallbacksSpawn(proto) {
         game.updateCursor();
         game.updateCameraEntity(item.id, item);
     };
+
+    // Where a spawn message carries its optional sprite override: right after
+    // each type's own fields (see the gameserver's Messages.Spawn).
+    // Missing or empty means "draw the kind's own sprite".
+    const SPRITE_OVERRIDE_INDEX = {
+        [Types.EntityTypes.MOB]: 12,
+        [Types.EntityTypes.NPCSTATIC]: 9,
+        [Types.EntityTypes.NPCMOVE]: 9,
+        [Types.EntityTypes.TRAP]: 9,
+        [Types.EntityTypes.BLOCK]: 8
+    };
+
+    // Sets a spawned entity's sprite: the server's override if it sent one
+    // that exists, otherwise the sprite its kind names in the shared data.
+    function setSpawnSprite(entity, data) {
+        const index = SPRITE_OVERRIDE_INDEX[entity.type];
+        const override = index !== undefined && data.length > index ? data[index] : '';
+        if (override) {
+            if (game.sprites[override]) {
+                entity.setSprite(game.sprites[override]);
+                return;
+            }
+            log.info('Unknown sprite override "' + override + '" for entity ' + entity.id + ', using its kind\'s sprite');
+        }
+        const spriteName = entity.getSpriteName();
+        const sprite = spriteName ? game.sprites[spriteName] : null;
+        if (!sprite)
+            log.error('No sprite for entity ' + entity.id + ' (type ' + entity.type + ', kind ' + entity.kind + ')', true);
+        entity.setSprite(sprite);
+    }
 
     proto.spawnEntity = function (data, entity) {
         const id = Number(data[0]);
@@ -126,17 +151,14 @@ export function installClientCallbacksSpawn(proto) {
         }
 
         if (entity instanceof Mob) {
-            const spriteName = entity.getSpriteName();
-            entity.name = spriteName;
-            entity.setSprite(game.sprites[spriteName]);
+            entity.name = entity.getSpriteName();
+            setSpawnSprite(entity, data);
         } else if (entity instanceof Block) {
             const nameData = data[3].split('-');
-            const spriteName = 'block-' + entity.kind;
-            entity.setSprite(game.sprites[spriteName]);
+            setSpawnSprite(entity, data);
             entity.animate(nameData[1], entity.idleSpeed);
         } else if (entity.type === Types.EntityTypes.TRAP) {
-            const spriteName = 'trap-' + entity.kind;
-            entity.setSprite(game.sprites[spriteName]);
+            setSpawnSprite(entity, data);
 
             // FIX: missing var, was an implicit global in the old non-strict build (silently undefined, so animName
             // was always "on"); under ES module strict mode this threw a ReferenceError, crashing all TRAP spawns.
@@ -154,8 +176,7 @@ export function installClientCallbacksSpawn(proto) {
             const animName = spriteId === 0 ? 'off' : 'on';
             entity.animate(animName, entity.idleSpeed);
         } else if (entity instanceof NpcStatic) {
-            const uid = NpcData.Kinds[entity.kind].uid;
-            entity.setSprite(game.sprites[uid]);
+            setSpawnSprite(entity, data);
             // FIX: NpcMove registered itself here (npcQuestId + game.npc) but
             // NpcStatic never did, so game.getNpcByQuestKind() (used by
             // onQuest -> questSpeech to auto-show the "quest in progress"
@@ -166,12 +187,7 @@ export function installClientCallbacksSpawn(proto) {
             entity.npcQuestId = Number(data[8]);
             game.npc[entity.id] = entity;
         } else if (entity instanceof NpcMove) {
-            const uid =
-                'npc' +
-                (1 + (~~(entity.kind / 8) % 4)) +
-                '_' +
-                (1 + (entity.kind % 8));
-            entity.setSprite(game.sprites[uid]);
+            setSpawnSprite(entity, data);
             entity.npcQuestId = Number(data[8]);
             game.npc[entity.id] = entity;
         }

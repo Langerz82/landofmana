@@ -26,6 +26,7 @@ import NpcMove from './entity/npcmove.js';
 import Player from './entity/player/player.js';
 import Block from './entity/block.js';
 import Node from './entity/node.js';
+import Trap from './entity/trap.js';
 
 const EntityFactory = {};
 
@@ -58,7 +59,7 @@ EntityFactory.createEntity = function (
         case Types.EntityTypes.BLOCK:
             return new Block(id, type, mapIndex, kind, name);
         case Types.EntityTypes.TRAP:
-            return new Entity(id, type, mapIndex, kind, name);
+            return new Trap(id, type, mapIndex, kind, name);
         case Types.EntityTypes.NPCMOVE:
             return new NpcMove(id, type, mapIndex, kind, name);
         case Types.EntityTypes.NODE:

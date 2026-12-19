@@ -1864,6 +1864,31 @@ func _on_spawn(pkt: Array) -> void:
 	_spawn_entity(pkt, e)
 
 
+## Where a spawn packet carries its optional sprite override: right after each
+## type's own fields (gameserver Messages.Spawn; the JS client's
+## SPRITE_OVERRIDE_INDEX). Missing or empty means "draw the kind's own sprite".
+const SPRITE_OVERRIDE_INDEX := {
+	Types.EntityType.MOB: 12,
+	Types.EntityType.NPCSTATIC: 9,
+	Types.EntityType.NPCMOVE: 9,
+	Types.EntityType.TRAP: 9,
+	Types.EntityType.BLOCK: 8,
+}
+
+
+## The server's sprite override if it sent one that exists, otherwise the
+## sprite the entity's kind names in the shared data.
+func _spawn_sprite(pkt: Array, e):
+	var i: int = SPRITE_OVERRIDE_INDEX.get(e.type, -1)
+	var sprite_override: String = str(pkt[i]) if i >= 0 and pkt.size() > i else ""
+	if sprite_override != "":
+		var def = GameData.get_sprite(sprite_override)
+		if def != null:
+			return def
+		push_warning("Unknown sprite override \"%s\" for entity %d, using its kind's sprite" % [sprite_override, e.id])
+	return GameData.get_sprite(e.get_sprite_name())
+
+
 func _spawn_entity(pkt: Array, e) -> void:
 	e.set_pos(Types.to_int(pkt[5]), Types.to_int(pkt[6]))
 	var o := Types.to_int(pkt[7]) if pkt.size() > 7 else 2
@@ -1882,9 +1907,9 @@ func _spawn_entity(pkt: Array, e) -> void:
 		e.set_sprite_by_index(0, Types.to_int(pkt[12]) if pkt.size() > 12 else 0)
 		e.set_sprite_by_index(1, Types.to_int(pkt[13]) if pkt.size() > 13 else 0)
 	elif e is Mob:
-		e.set_sprite(GameData.get_sprite(e.get_sprite_name()))
+		e.set_sprite(_spawn_sprite(pkt, e))
 	elif e is Npc:
-		e.set_sprite(GameData.get_sprite(e.get_sprite_name()))
+		e.set_sprite(_spawn_sprite(pkt, e))
 		e.npc_quest_id = Types.to_int(pkt[8]) if pkt.size() > 8 else 0
 		if e.ename == "" and e.type == Types.EntityType.NPCSTATIC:
 			e.ename = e.title()
@@ -1897,11 +1922,11 @@ func _spawn_entity(pkt: Array, e) -> void:
 				e.idle_speed = 150 + randi_range(0, 150)
 				e.animate(str(pkt[10]) if pkt.size() > 10 else "idle", e.idle_speed)
 			Types.EntityType.BLOCK:
-				e.set_sprite(GameData.get_sprite("block-%d" % e.kind))
+				e.set_sprite(_spawn_sprite(pkt, e))
 				var parts: PackedStringArray = str(e.ename).split("-")
 				e.animate(parts[1] if parts.size() > 1 else "idle", e.idle_speed)
 			Types.EntityType.TRAP:
-				e.set_sprite(GameData.get_sprite("trap-%d" % e.kind))
+				e.set_sprite(_spawn_sprite(pkt, e))
 				e.animate("on", e.idle_speed)
 	if e is EntityMoving:
 		e.set_orientation(o)

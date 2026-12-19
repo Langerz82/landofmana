@@ -61,6 +61,7 @@ export default class Mob extends Character {
     }
 
     getSpriteName() {
-        return MobData.Kinds[this.kind].spriteName;
+        const data = MobData.Kinds[this.kind];
+        return data ? data.spriteName : null;
     }
 }

@@ -272,6 +272,7 @@ class MapEntities {
             entity = this.addMob(data.kind, data.x, data.y, null);
             if (data.level)
                 entity.level = data.level;
+            if (data.spriteName) entity.spriteOverride = data.spriteName;
         }
         else if (data.type === Types.EntityTypes.ITEM ||
             data.type === Types.EntityTypes.ITEMLOOT)
@@ -305,6 +306,7 @@ class MapEntities {
             }
             if (entity) {
                 if (data.name) entity.name = data.name;
+                if (data.spriteName) entity.spriteOverride = data.spriteName;
                 // An NPC's quests come from their ids (map index + entity
                 // id, questid.js), set when it's created -- not from a
                 // "quests" list here.
@@ -313,6 +315,7 @@ class MapEntities {
         else if (data.type === Types.EntityTypes.BLOCK) {
             entity = this.addBlock(data.kind, data.x, data.y, null, null);
             if (data.name) entity.name = data.name;
+            if (data.spriteName) entity.spriteOverride = data.spriteName;
         }
         else if (data.type === Types.EntityTypes.TRAP) {
 

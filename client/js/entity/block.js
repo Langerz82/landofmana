@@ -19,6 +19,7 @@
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import EntityMoving from './entitymoving/entitymoving.js';
 import Timer from '../timer.js';
+import { BlockData } from '../data/entitykinddata.js';
 
 export default class Block extends EntityMoving {
     // FIX: param order didn't match the call site in entityfactory.js
@@ -30,6 +31,10 @@ export default class Block extends EntityMoving {
         super(id, type, mapIndex, kind, x, y);
 
         this.name = name;
+    }
+
+    getSpriteName() {
+        return BlockData.getSpriteName(this.kind);
     }
 
     pickup(entity) {

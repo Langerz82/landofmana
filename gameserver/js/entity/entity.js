@@ -36,6 +36,10 @@ class Entity {
         // base index (100 for every part of map1), not its part's index, so
         // quest ids stay the same however the map is split (map/mapgroup.js).
         this.questMapIndex = mapBaseIndex(map.index);
+        // A sprite to draw this one entity with instead of its kind's own
+        // (the sprite the clients look up in the shared data). Set from a
+        // map/entity area's spriteName; sent by Messages.Spawn.
+        this.spriteOverride = null;
 
         // Position
         //this.setPosition(0, 0);

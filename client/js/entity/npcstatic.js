@@ -29,6 +29,10 @@ export default class NpcStatic extends Character {
     }
 
     getSpriteName() {
-        return NpcData.Kinds[this.kind].uid;
+        const data = NpcData.Kinds[this.kind];
+        if (!data) return null;
+        // An NPC is drawn with the sprite named by its uid, unless its
+        // npcs.json entry names a different one in spriteName.
+        return data.spriteName || data.uid;
     }
 }

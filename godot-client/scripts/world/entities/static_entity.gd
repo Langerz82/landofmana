@@ -25,4 +25,9 @@ var weapon_type := ""
 
 
 func get_sprite_name() -> String:
+	match type:
+		Types.EntityType.BLOCK:
+			return GameData.get_block_sprite(kind)
+		Types.EntityType.TRAP:
+			return GameData.get_trap_sprite(kind)
 	return ""
