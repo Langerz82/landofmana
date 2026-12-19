@@ -143,7 +143,6 @@ const initApp = function (server) {
         const jqChatButton = $('#chatbutton');
         const jqChatbox = $('#chatbox');
         const jqPopulation = $('#population');
-        const jqClickable = $('.clickable');
         const jqChangePassword = $('#change-password');
         const jqAttackShortcut = $('#attack-shortcut');
         const jqClose = $('.close');
@@ -166,10 +165,13 @@ const initApp = function (server) {
             app.togglePopulationInfo();
         });
 
-        jqClickable.click(function (event) {
-            // FIX: handler's parameter is named `event`; `e` was undeclared and would throw a ReferenceError on click
-            fnClickFunc(event);
-        });
+        // REMOVED: a jqClickable ($('.clickable')) click handler that called
+        // fnClickFunc() -- defined inside initGame() below, out of this
+        // scope, so it would have thrown a ReferenceError. It never fired:
+        // nothing has the "clickable" class when this runs (the game canvas
+        // is made later, in initGame(), and PIXI ignores the renderer's
+        // `class` option). Game clicks are handled by the #game click/touch
+        // handlers in maininput.js instead.
 
         jqChangePassword.click(function () {
             app.loadWindow('loginWindow', 'passwordWindow');
@@ -294,26 +296,6 @@ const initGame = function () {
     jqPwInput2.attr('value', '');
     jqEmailInput.attr('value', '');
     jqChatbox.attr('value', '');
-
-    const fnClickFunc = function (e) {
-        app.center();
-        app.setMouseCoordinates(e.data.global.x, e.data.global.y);
-        // FIX: typo'd property name (`auctioSellDialogPopuped`) never matched app.js's `auctionsellDialogPopuped`, so this check was always true and never blocked clicks while the auction-sell dialog was open
-        if (game && !app.dropDialogPopuped && !app.auctionsellDialogPopuped) {
-            if (!game.usejoystick) game.click();
-        }
-        app.hideWindows();
-        // FIX: was `event.stopPropagation()` -- this function's own parameter
-        // is named `e` (see signature above), not `event`. `event` isn't
-        // declared anywhere in this function or its enclosing scope, so this
-        // only "worked" via the deprecated implicit `window.event` global --
-        // which Firefox has never supported, so this threw
-        // `ReferenceError: event is not defined` on every click through
-        // `.clickable` in Firefox. This is the mirror image of the bug
-        // already fixed a few lines up (line ~124), where the click handler's
-        // parameter really is named `event`.
-        e.stopPropagation();
-    };
 
     $(document).ready(function () {
         const jqGui = $('#gui');

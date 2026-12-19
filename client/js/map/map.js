@@ -248,27 +248,6 @@ export default class GameMap {
         this.tilesetsLoaded = true;
     }
 
-    tileIndexToGridPosition(tileNum) {
-        let x = 0,
-            y = 0;
-
-        const getX = function (num, w) {
-            if (num === 0) {
-                return 0;
-            }
-            return num % w === 0 ? w - 1 : (num % w) - 1;
-        };
-
-        tileNum -= 1;
-        x = getX(tileNum + 1, this.width);
-        y = Math.floor(tileNum / this.width);
-
-        return {
-            x: x * TILESIZE,
-            y: y * TILESIZE
-        };
-    }
-
     GridPositionToTileIndex(x, y) {
         return y * this.width + x;
     }
