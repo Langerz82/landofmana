@@ -243,6 +243,14 @@ class AdminCommands {
             }
         }
         const self = target === p;
+        // Only real admin accounts can change someone else's admin mode.
+        // Temporary admins (made with "/setadmin on <player>") keep every
+        // other command, but can't make more admins or switch off another
+        // admin's mode.
+        if (!self && !p.isAdminAccount) {
+            this.reply('Only admin accounts can change another player\'s admin mode.');
+            return;
+        }
         if (!self && !p.isAdmin) {
             this.reply('Switch your own admin mode on first ("/setadmin on").');
             return;

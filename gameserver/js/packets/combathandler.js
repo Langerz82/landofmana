@@ -279,6 +279,11 @@ class CombatHandler {
         // player could also keep being hit, re-running the death penalty
         // (gold + item drop) on every hit.
         if (tEntity.isDead) return false;
+        // EXPLOIT FIX: only mobs and players can be fought. Moving NPCs are
+        // Characters too but have no `combat`, so attacking one threw (and
+        // logged a stack trace) on every swing, and targeted skills could
+        // apply their effects to NPCs.
+        if (!(tEntity instanceof Mob || tEntity instanceof Player)) return false;
         // PvP is only allowed on map3 (any split part of it -- groupName
         // strips the "/part" suffix). Everywhere else players can't
         // attack each other.

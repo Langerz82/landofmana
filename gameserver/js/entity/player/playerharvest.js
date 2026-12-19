@@ -328,8 +328,9 @@ class PlayerHarvest {
                 // FIX: same p.getWeaponType() -> p.items.getWeaponType() mismatch
                 // as above; both call sites here would throw and abort this
                 // harvest-completion callback before rewarding the player.
-                if (p.items.getWeaponType() === 'axe')
-                    p.stats.exp.logging += 10;
+                // EXPLOIT FIX: uses the weapon type captured when the harvest
+                // started (`type`), not the one equipped now -- see below.
+                if (type === 'axe') p.stats.exp.logging += 10;
                 p.map.entities.harvest[gp.gx + '_' + gp.gy] = Date.now();
                 if (p.items.inventory.hasRoom()) {
                     // NOTE: `kind` is only ever set for "axe" -- a "hammer"
@@ -346,7 +347,8 @@ class PlayerHarvest {
                     // minable tiles to isHarvestTile() also fills in the ore
                     // item kind here.
                     let kind;
-                    if (p.items.getWeaponType() === 'axe') kind = 320;
+                    if (type === 'axe') kind = 320;
+                    if (kind === undefined) return;
                     // FIX: was `[kind, 1, 0, 0]` -- baseitem.js's set() now
                     // only treats null/undefined as "use default
                     // durability" (see its FIX comment); null gives this
@@ -360,7 +362,14 @@ class PlayerHarvest {
                     );
                 }
             },
-            duration
+            duration,
+            // EXPLOIT FIX: no weapon type was passed here, so the completion
+            // check accepted any harvest weapon. Swapping the axe for a hammer
+            // mid-harvest then reached the callback with no item kind and put
+            // an itemKind=undefined item into the inventory (and threw on
+            // data.name inside the Scheduler). Require the same weapon type
+            // the harvest started with.
+            type
         );
     }
 }

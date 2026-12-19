@@ -83,7 +83,14 @@ function ensureTickerStarted() {
             // deleting first keeps this loop's view of `pending` consistent
             // no matter what the callback does.
             pending.delete(token);
-            entry.callback();
+            // FIX: one throwing callback used to abort the whole tick (the
+            // rest of this tick's due callbacks were skipped) -- catch and
+            // log it instead.
+            try {
+                entry.callback();
+            } catch (err) {
+                console.error('Scheduler: callback threw: ' + ((err && err.stack) || err));
+            }
         }
     }, TICK_MS);
 }
@@ -127,9 +134,17 @@ const Scheduler = {
     // world-tick loops) ever stop once started; they run for the life of
     // the process, same as the setIntervals they replace.
     every(callback, period) {
+        // FIX: if callback() threw, tick() never rescheduled itself, so a
+        // single error permanently stopped the job (mob AI, autosave, regen,
+        // idle kicks -- all run through every() in worldserver.js).
+        // Reschedule first, then run the callback guarded.
         function tick() {
-            callback();
             Scheduler.schedule(tick, period);
+            try {
+                callback();
+            } catch (err) {
+                console.error('Scheduler.every: callback threw: ' + ((err && err.stack) || err));
+            }
         }
         Scheduler.schedule(tick, period);
     }

@@ -37,6 +37,9 @@ class ShopHandler {
     // `if (!this._requireGold(price)) return;`.
     _requireGold(price) {
         const p = this.player;
+        // EXPLOIT FIX: a NaN price (getEnchantPrice() returns NaN at the
+        // enchant cap) passed `gold < NaN` (always false) as "affordable".
+        if (!Number.isFinite(price) || price <= 0) return false;
         if (p.items.gold[0] < price) {
             p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_NOGOLD'));
             return false;
@@ -295,8 +298,16 @@ class ShopHandler {
 
         if (item.itemDurability === item.itemDurabilityMax) return;
 
+        // EXPLOIT FIX: getRepairPrice() used getEnchantPrice(), which is NaN
+        // for items at +25 or higher, and `1 + ~~NaN` made those repairs cost
+        // 1 gold. Refuse when the underlying price isn't a real number.
+        if (
+            item.itemNumber > 1 &&
+            !Number.isFinite(ItemTypes.getEnchantPrice(item, true))
+        )
+            return;
         price = ~~ItemTypes.getRepairPrice(item);
-        if (price <= 0) return;
+        if (!Number.isFinite(price) || price <= 0) return;
 
         if (!this._requireGold(price)) return;
 
@@ -319,8 +330,13 @@ class ShopHandler {
         }
 
         console.info('itemNumber=' + item.itemNumber);
-        p.items.modifyGold(-price);
         item.slot = index;
+        // EXPLOIT FIX: the charge's result was ignored; a failed charge
+        // still repaired the item for free.
+        if (!p.items.modifyGold(-price)) {
+            p.sendPlayer(new Messages.ItemSlot(type, [item]));
+            return;
+        }
 
         p.sendPlayer(new Messages.ItemSlot(type, [item]));
         const itemName = ItemTypes.KindData[item.itemKind].name;
@@ -337,10 +353,18 @@ class ShopHandler {
 
         if (!ItemTypes.isEquipment(item.itemKind)) return;
 
+        // EXPLOIT FIX: at +24 getEnchantPrice() returns NaN (the enchant
+        // cap). `NaN <= 0` is false, _requireGold(NaN) passed, and
+        // modifyGold(-NaN) silently charged nothing -- so items at the cap
+        // could be enchanted forever for free. Reject non-finite prices, and
+        // charge first, applying the enchant only if the charge succeeded.
         price = ItemTypes.getEnchantPrice(item);
-        if (price <= 0) return;
+        if (!Number.isFinite(price) || price <= 0) return;
+        if (ItemTypes.itemExpForLevel[item.itemNumber - 1] === undefined)
+            return;
 
         if (!this._requireGold(price)) return;
+        if (!p.items.modifyGold(-price)) return;
 
         item.itemExperience = ItemTypes.itemExpForLevel[item.itemNumber - 1];
         item.itemNumber++;
@@ -349,7 +373,6 @@ class ShopHandler {
 
         p.sendPlayer(new Messages.ItemSlot(type, [item]));
         console.info('itemNumber=' + item.itemNumber);
-        p.items.modifyGold(-price);
         const itemName = ItemTypes.KindData[item.itemKind].name;
         p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_ENCHANTED', [itemName]));
     }
