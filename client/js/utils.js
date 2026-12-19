@@ -149,31 +149,6 @@ Utils._base64ToArrayBuffer = function (base64) {
 
 const TRANSITIONEND = 'transitionend webkitTransitionEnd oTransitionEnd';
 
-// http://paulirish.com/2011/requestanimationframe-for-smart-animating/
-window.requestAnimFrame = (function () {
-    // FIX: `return` followed by a newline before the expression triggered automatic
-    // semicolon insertion (ASI), silently turning this into `return;` - the IIFE always
-    // returned undefined, so window.requestAnimFrame was never actually assigned a working
-    // function (every caller, e.g. game.js's gametick(), threw "requestAnimFrame is not a
-    // function"). Keeping the return and its expression on the same line avoids the ASI trap.
-    //
-    // NOTE: no `function(callback){ setTimeout(callback, 16); }` fallback at the end of this
-    // chain (intentionally removed) - if none of window.*requestAnimationFrame exist,
-    // window.requestAnimFrame stays undefined rather than silently degrading to a timer-based
-    // polyfill. Every modern browser exposes unprefixed requestAnimationFrame, so this is a
-    // non-issue in practice; callers that might run somewhere it's missing (see gametick() in
-    // game.js) are expected to feature-check with `typeof requestAnimFrame !== 'undefined'`
-    // before calling it, rather than relying on this function always returning something
-    // callable.
-    return (
-        window.requestAnimationFrame ||
-        window.webkitRequestAnimationFrame ||
-        window.mozRequestAnimationFrame ||
-        window.oRequestAnimationFrame ||
-        window.msRequestAnimationFrame
-    );
-})();
-
 // FIX: String.prototype.format was defined twice in this file (once near the top, again down
 // here); the second definition silently overwrote the first, leaving that copy dead while `.f`
 // (aliased to the dead copy in the same statement) kept pointing at it - so `.format()` and

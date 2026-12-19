@@ -261,12 +261,8 @@ export default class Game {
         }
 
         this.gameTime = 0;
-        this.updateTime = 0;
 
         this.previousDelta = 0;
-        // FIX (dead code): removed this.animFrame - always evaluated to false (requestAnimFrame
-        // was never actually defined on window, see utils.js) and had no readers anywhere in
-        // the codebase.
 
         this.spritesReady = false;
 
@@ -516,36 +512,21 @@ export default class Game {
 
         this.gamepad = new GamePad(this);
 
-        this.gameFrame = 0;
-        this.pGameFrame = -1;
-        this.gameInterval = setInterval(
-            this.gametick.bind(this),
-            G_UPDATE_INTERVAL
-        );
+        this.gametick = this.gametick.bind(this);
+        requestAnimationFrame(this.gametick);
     }
 
-    // FIX (dead code): removed the never-called rAF-driven `render()` method and the
-    // `runUpdateInRender` flag it alone relied on. gametick() (setInterval-driven) is the
-    // only active loop and always calls updater.update() once per tick; the flag/branch
-    // were vestigial from an abandoned rAF loop and, if that loop were ever re-enabled
-    // without noticing gametick's unconditional call, would have caused update() to run
-    // twice per frame on non-mobile/tablet devices.
+    // One frame: update the game, then draw it. Runs on requestAnimationFrame, so it
+    // follows the display's refresh rate and pauses in background tabs. Movement
+    // (transition.js) keeps its own fixed timestep, so the frame rate doesn't change
+    // movement speed.
     gametick() {
-        const self = this;
+        requestAnimationFrame(this.gametick);
 
-        this.processLogic = true;
-
-        this.tickTime = Date.now();
         this.currentTime = Utils.getTime();
+        if (!this.started || this.isStopped) return;
 
-        if (!this.started || this.isStopped) {
-            this.stateChanged = true;
-            return;
-        }
-
-        this.updateTime = this.currentTime;
-
-        if (self.gamepad) this.gamepad.interval();
+        if (this.gamepad) this.gamepad.interval();
 
         this.updater.update();
 
@@ -553,21 +534,7 @@ export default class Game {
             this.updateCursorLogic();
         }
 
-        // NOTE: requestAnimFrame's polyfill (utils.js) no longer falls back to a setTimeout
-        // shim, so it can be undefined in environments with no native/prefixed
-        // requestAnimationFrame - feature-check before using it rather than assuming it's
-        // always callable (that assumption was the root cause of the original bug here).
-        // When available, render on the browser's next vsync via requestAnimFrame (async,
-        // decoupled from this fixed-interval tick - pauses while the tab is backgrounded).
-        // Otherwise, fall back to rendering synchronously within the tick, same as before
-        // requestAnimFrame was ever wired in here.
-        if (typeof requestAnimFrame !== 'undefined')
-            requestAnimFrame(this.renderer.renderFrame.bind(this.renderer));
-        else {
-            this.renderer.renderFrame();
-        }
-
-        this.processLogic = false;
+        this.renderer.renderFrame();
     }
 
     start() {
