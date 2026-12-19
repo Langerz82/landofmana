@@ -618,8 +618,10 @@ class MapEntities {
       return null;
     },*/
 
+    // Ids are numbers: entities get them from counters, and packet handlers
+    // parseInt() any id they read from a message.
     getEntityById(id) {
-        return this.entities.get(Number(id));
+        return this.entities.get(id);
     }
 
     getPlayerByName(name) {
