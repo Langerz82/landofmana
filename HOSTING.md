@@ -80,10 +80,8 @@ tmux attach -t lom-user
 ```
 To leave it running and return to your shell, press Ctrl+B, then D.
 
-To stop the userserver (it saves first, and tells the gameservers to save and close):
-```
-tmux send-keys -t lom-user C-c
-```
+To stop it, see [Stopping the servers](#stopping-the-servers) below.
+
 ### Run Game Server:
 ```
 sudo apt-get update
@@ -100,9 +98,11 @@ tmux attach -t lom-game
 ```
 To leave it running and return to your shell, press Ctrl+B, then D.
 
-To stop the gameserver (it saves first):
+### Stopping the servers:
+To stop the servers, run:
 ```
-tmux send-keys -t lom-game C-c
+./gameserver-stop-linux.sh
+./userserver-stop-linux.sh
 ```
 
 

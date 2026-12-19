@@ -525,6 +525,15 @@ main.closeServer = function () {
     }
     console.info('Main - closeServer!');
     IS_EXITING = true;
+    // FIX: checkSaved() polls world.isSaved() with no time limit, and once
+    // shutdown has started the SIGHUP from `tmux kill-session` is ignored as
+    // "already shutting down". A save that never completed (userserver gone,
+    // a lost reply) left the gameserver running forever with no terminal --
+    // still connected to the userserver, which then waited on it too.
+    setTimeout(function () {
+        console.error('Main - closeServer: saving did not finish in 60s -- forcing exit.');
+        process.exit(1);
+    }, 60 * 1000).unref();
     const saving = main.saveServer();
     readline.close();
     if (!saving) process.exit(1);

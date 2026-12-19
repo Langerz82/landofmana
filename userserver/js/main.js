@@ -492,7 +492,13 @@ function checkSaved() {
             clearInterval(allSavedInterval);
             console.info('All worlds saved -- telling the gameservers to close.');
             for (const wh of activeWorldHandlers()) {
-                wh.sendWorldClose();
+                // FIX: a send that threw here skipped waitForWorldsToClose()
+                // below, so the process never exited.
+                try {
+                    wh.sendWorldClose();
+                } catch (e) {
+                    console.error('sendWorldClose failed: ' + ((e && e.stack) || e));
+                }
             }
             waitForWorldsToClose();
         }
@@ -524,6 +530,16 @@ function closeServer() {
         return;
     }
     shuttingDown = true;
+    // FIX: SIGHUP is handled (so a closed terminal still saves), which means
+    // `tmux kill-session` no longer kills the process -- and once shutdown
+    // has started, that SIGHUP is ignored as "already shutting down". If
+    // anything in the save/close chain stalled, the process lived on with no
+    // terminal. This deadline ends it whatever happens; it is a little past
+    // the longest the normal path can take (save timeout + close timeout).
+    setTimeout(() => {
+        console.error('closeServer: shutdown did not finish in time -- forcing exit.');
+        process.exit(1);
+    }, SAVE_TIMEOUT_MS + CLOSE_TIMEOUT_MS + 5000).unref();
     console.info(
         'Shutting down: saving ' + activeWorldHandlers().length +
             ' gameserver(s), then closing them.'
