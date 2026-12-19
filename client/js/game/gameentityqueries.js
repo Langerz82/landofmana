@@ -26,43 +26,16 @@ import Node from '../entity/node.js';
 /* global Types, ItemTypes, _ */
 
 export function installGameEntityQueries(proto) {
-    // PERF: `this.entities` is a Map now, not a plain object -- see the
-    // PERF comment on its declaration in game.js. `in`/bracket access
-    // below became `.has()`/`.get()`.
-    //
-    // FIX: a plain object silently coerces every property key to a string,
-    // so `this.entities[42]` and `this.entities["42"]` were always the
-    // exact same lookup -- callers across the codebase are inconsistent
-    // about whether they pass a real Number (most do, e.g. `Number(data[0])`)
-    // or a raw, un-coerced value straight off a packet array (e.g.
-    // clientcallbackssocial.js's `const id = data[0];` for party members --
-    // confirmed via a repo-wide grep of every getEntityById/entityIdExists
-    // call site). Every entity is stored under a real Number key (entity.id
-    // is always constructed via Number(data[0])/parseInt(data[0]) -- see
-    // entityfactory.js's callers), but Map.get()/has() use strict
-    // (SameValueZero) key equality with no such coercion, so a caller
-    // passing e.g. the string "42" would silently never match a real
-    // Map key of 42 -- a correctness regression the old object version
-    // never had. Coercing here, once, at the lookup boundary, keeps every
-    // existing caller working exactly as before regardless of what type it
-    // passes in. `id == null` is checked first and returned as "not found"
-    // before coercing, rather than let `Number(null)` become 0 and
-    // potentially collide with a real entity id of 0.
+    // Ids are numbers everywhere: packet handlers convert them with Number()
+    // when they read the packet, and entities are stored under numeric ids.
     proto.entityIdExists = function (id) {
-        if (id == null) return false;
-        return this.entities.has(Number(id));
+        return this.entities.has(id);
     };
 
     proto.getEntityById = function (id) {
-        if (id == null) return undefined;
-        id = Number(id);
-        if (this.entities && this.entities.has(id)) {
-            return this.entities.get(id);
-        } else if (this.items && id in this.items) {
-            return this.items[id];
-        }
-        //else {
-        //}
+        const entity = this.entities.get(id);
+        if (entity) return entity;
+        if (this.items) return this.items[id];
     };
 
     // npcQuestIds of the NPCs the player should return to (guide arrows): a

@@ -91,7 +91,7 @@ export function installClientCallbacksSocial(proto) {
             game.socialHandler.setPartyMembers(data);
         }
         if (partyType === 2) {
-            const id = data[0];
+            const id = Number(data[0]);
             const player = game.getEntityById(id);
             game.socialHandler.inviteParty(player);
         }
