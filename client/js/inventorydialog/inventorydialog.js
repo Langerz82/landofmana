@@ -21,7 +21,7 @@
 // shortcuthandler.js, inventoryhandler.js, gamepad.js). It relies on js/globalstate.js
 // having already run to seed `window.DragItem` under strict-mode ES modules - see the
 // comment in globalstate.js for the full explanation.
-/* global Types, ItemTypes, Utils, Class */
+/* global Types, ItemTypes, Utils */
 import Button2 from '../button2.js';
 import Item from '../entity/item.js';
 import ItemLoot from '../data/itemlootdata.js';

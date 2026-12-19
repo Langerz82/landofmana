@@ -130,8 +130,3 @@ export class AppearanceArmorPage extends AppearancePage {
     }
 }
 
-/*var AppearanceWeaponPage = AppearancePage.extend({
-    init: function(parent, scale) {
-        this._super(parent, '#storeDialogStore', 1, scale, 1);
-    }
-});*/

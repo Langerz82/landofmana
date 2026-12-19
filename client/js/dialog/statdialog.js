@@ -262,7 +262,4 @@ export default class StatDialog extends Dialog {
         game.client.sendPlayerInfo();
     }
 
-    /*hide: function() {
-            this._super();
-        }*/
 }

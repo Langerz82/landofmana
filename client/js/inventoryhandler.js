@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global ItemTypes, Class */
+/* global ItemTypes */
 import Item from './entity/item.js';
 import Items from './data/items.js';
 import ItemLoot from './data/itemlootdata.js';

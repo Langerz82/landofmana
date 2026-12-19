@@ -19,7 +19,7 @@
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 // NOTE: 'lib/pako' and 'lib/bison' remain classic (non-module) <script> globals (`pako`,
 // `BISON`), same as jQuery/underscore/PIXI elsewhere, so they are not imported here.
-/* global Types, Utils, log, Class, pako, BISON, lang */
+/* global Types, Utils, log, pako, BISON, lang */
 import Detect from '../detect.js';
 import Player from '../entity/player/player.js';
 import EntityFactory from '../entityfactory.js';

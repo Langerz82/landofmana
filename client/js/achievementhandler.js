@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Utils, Class, _, questSerial */
+/* global Utils, _, questSerial */
 
 export default class AchievementHandler {
     constructor() {
