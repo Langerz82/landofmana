@@ -359,6 +359,8 @@ class AccountHandler {
                 return;
             }
             DBLogic.savePassword(this.name, bcryptHash, '');
+            // a pending forgot-password reset no longer applies
+            DBLogic.clearUserFields(this.name, ['resetHash', 'resetExpires']);
             DBLogic.revokeLoginTokens(this.name); // remembered devices must log in again
             this.madeLoginToken = false; // this device may ask for a new one
             console.info('Password changed: ' + this.name);
@@ -456,6 +458,16 @@ class AccountHandler {
                     );
                     return;
                 }
+                // How long the e-mailed temporary password can confirm the
+                // reset: config.json "password_reset_expiry_hours", default 24.
+                const configuredResetHours =
+                    typeof MainConfig !== 'undefined' && MainConfig
+                        ? MainConfig.password_reset_expiry_hours
+                        : undefined;
+                const resetHours =
+                    typeof configuredResetHours === 'number' && configuredResetHours > 0
+                        ? configuredResetHours
+                        : 24;
                 const serverName =
                     (typeof MainConfig !== 'undefined' &&
                         MainConfig &&
@@ -466,19 +478,30 @@ class AccountHandler {
                     'A new password was requested for your ' + serverName +
                     ' account.\n\n' +
                     'Your temporary password is: ' + tempPassword + '\n\n' +
-                    'Log in with it, then choose a new password with the PASSWORD ' +
-                    'button on the character screen. Your old password no longer works.\n\n' +
-                    'If you did not ask for this, log in with the temporary password ' +
-                    'and change it.\n';
+                    'To confirm the reset, log in with it within ' + resetHours +
+                    ' hours, then choose a new password with the PASSWORD button ' +
+                    'on the character screen. Your current password keeps working ' +
+                    'until you do.\n\n' +
+                    'If you did not ask for this, you can ignore this e-mail: nothing ' +
+                    'changes, and logging in with your current password cancels it.\n';
                 sendMail(
                     stored,
                     serverName + ' - your temporary password',
                     text,
                     (ok) => {
-                        if (!ok) return; // keep the old password
+                        if (!ok) return; // nothing stored, nothing changes
                         resetByName.set(name, Date.now());
-                        DBLogic.savePassword(name, bcryptHash, '');
-                        DBLogic.revokeLoginTokens(name);
+                        // SECURITY: the reset used to replace the password (and
+                        // log out remembered devices) right here, so anyone who
+                        // knew a player's username and e-mail could lock them out
+                        // of their account. Now the temporary password is only
+                        // kept as a pending reset; it replaces the real one when
+                        // it's used to log in (the e-mail is the confirmation),
+                        // see checkUser() in loginhandler.js.
+                        DBLogic.setUserFields(name, {
+                            resetHash: bcryptHash,
+                            resetExpires: String(Date.now() + resetHours * 3600 * 1000)
+                        });
                         loginFailures.delete(loginKey({ connection: this.connection, name }));
                         console.info('Forgot password: temporary password sent for ' + name);
                     }

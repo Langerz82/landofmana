@@ -812,6 +812,9 @@ class Player extends Character {
     // way a Character -> Mob import would have; it's just one fewer import
     // to reach for the same answer).
     die(attacker) {
+        // When this player died -- packethandler.js handleRevive() won't
+        // revive them until REVIVE_DELAY_MS after this.
+        this.deathTime = Date.now();
         this.forEachAttacker(function (entity) {
             if (entity.type === Types.EntityTypes.MOB) {
                 entity.returnToSpawn();

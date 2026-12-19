@@ -133,8 +133,13 @@ const isUseNodeWeaponAchievement = (achievement, event, player) => {
 
 const isHarvestAxeAchievement = (achievement, event, player) => {
     if (achievement.data.type === Types.EventType.HARVEST) {
-        const wtype = event.object.weaponType;
-        return player.items.hasWeaponType(wtype) && wtype === 'axe';
+        // FIX: read `weaponType` off event.object, but for HARVEST that
+        // object is the player (playerharvest.js onHarvest()), which has no
+        // weaponType -- so this achievement could never progress. Check the
+        // weapon actually equipped; the harvest only completes with the axe
+        // it started with still equipped (the client's auto-swap puts the
+        // old weapon back only after the server reports completion).
+        return player.items.getWeaponType() === 'axe';
     }
     return false;
 };

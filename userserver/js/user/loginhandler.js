@@ -177,7 +177,46 @@ class LoginHandler {
         // Check Password
         const decrypt = decryptPassword(this.hash, this.hashChallenge);
 
+        // PASSWORD RESET (accounthandler.js handleForgotPassword): a reset
+        // only stores the e-mailed temporary password as resetHash, with an
+        // expiry -- the account's real password is untouched until the
+        // temporary one is actually used. So:
+        //  - the real password matched: any pending reset is cancelled (the
+        //    owner can still get in; a reset someone else asked for dies);
+        //  - it didn't, but the unexpired temporary password does: that is
+        //    the confirmation -- it becomes the password, remembered devices
+        //    are logged out, and the login goes ahead.
+        const resetHash =
+            typeof db_user.resetHash === 'string' &&
+            /^\$2[aby]\$/.test(db_user.resetHash)
+                ? db_user.resetHash
+                : null;
         const finishCheck = (passwordMatches) => {
+            if (passwordMatches) {
+                if (resetHash)
+                    DBLogic.clearUserFields(this.name, ['resetHash', 'resetExpires']);
+                finishPasswordCheck(true);
+                return;
+            }
+            const resetExpires = parseInt(db_user.resetExpires, 10);
+            if (!resetHash || decrypt === null || !(resetExpires > Date.now())) {
+                finishPasswordCheck(false);
+                return;
+            }
+            bcrypt.compare(decrypt, resetHash, (err, match) => {
+                if (err || !match) {
+                    finishPasswordCheck(false);
+                    return;
+                }
+                DBLogic.savePassword(this.name, resetHash, '');
+                DBLogic.clearUserFields(this.name, ['resetHash', 'resetExpires']);
+                DBLogic.revokeLoginTokens(this.name);
+                console.info('Password reset confirmed (temporary password used): ' + this.name);
+                finishPasswordCheck(true);
+            });
+        };
+
+        const finishPasswordCheck = (passwordMatches) => {
             if (!passwordMatches) {
                 recordLoginFailure(loginKey(this));
                 // FIX: was hardcoded `> 3`, which (since it fires strictly *after* the increment)

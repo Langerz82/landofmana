@@ -33,6 +33,13 @@ import { G_DEBUG } from '../constants.js';
 import { handleClientDataPacket } from '../clientdata.js';
 
 const LEADERBOARD_REQUEST_MS = 2000;
+// EXPLOIT FIX: a revive was honoured the instant it arrived, in place and at
+// full HP. The normal client only offers Respawn after the death animation,
+// but a modified one could revive immediately -- making PvP deaths free and
+// letting two accounts farm kills (XP, item XP, leaderboard kill stats) on
+// each other. A revive that arrives earlier than this after death is held
+// and carried out once the delay is up, so a normal client still revives.
+const REVIVE_DELAY_MS = 5000;
 
 
 // This file used to be a single ~1300-line class handling every incoming
@@ -218,8 +225,24 @@ const DEAD_BLOCKED = new Set([
     Types.Messages.CW_STATADD,
     Types.Messages.CW_BLOCK_MODIFY,
     Types.Messages.CW_HARVEST,
-    Types.Messages.CW_USE_NODE
+    Types.Messages.CW_USE_NODE,
+    // EXPLOIT FIX: moving wasn't blocked either, so a dead (unseen) player
+    // could walk around before reviving. Their position is corrected by the
+    // Move the server sends on revive.
+    Types.Messages.CW_MOVE,
+    Types.Messages.CW_MOVEPATH
 ]);
+
+// Starting a map change (status 0) is refused while dead too -- otherwise a
+// dead player could go through a door before reviving. The arrival
+// confirmation (status 1) is still let through so a transition already in
+// progress can't get stuck.
+function isDeadBlocked(action, message) {
+    if (DEAD_BLOCKED.has(action)) return true;
+    return (
+        action === Types.Messages.CW_TELEPORT_MAP && parseInt(message[1]) === 0
+    );
+}
 
 function isPassivePacket(action, message) {
     switch (action) {
@@ -286,7 +309,7 @@ class PacketHandler {
             }
             message.shift();
 
-            if (self.player.isDead && DEAD_BLOCKED.has(action)) return;
+            if (self.player.isDead && isDeadBlocked(action, message)) return;
 
             if (!isPassivePacket(action, message)) {
                 self.player.lastActivityTime = Date.now();
@@ -349,6 +372,10 @@ class PacketHandler {
 
         this.connection.onClose(function () {
             if (self.movementHandler) self.movementHandler.close();
+            if (self.player.reviveTimer) {
+                clearTimeout(self.player.reviveTimer);
+                self.player.reviveTimer = null;
+            }
             console.info(
                 'Player: ' + self.player.name + ' has exited the world.'
             );
@@ -515,16 +542,28 @@ class PacketHandler {
 
     handleRevive(msg) {
         const p = this.player;
-        if (p.isDead === true) {
-            console.info('handled Revive!!');
-            p.respawn();
-            p.map.entities.sendNeighbours(p, new Messages.Spawn(p), p);
-            // NOTE: `handleRevive`'s `msg` parameter is unused in this
-            // function -- the outgoing message gets its own name (sendMsg)
-            // instead of reusing/overwriting the `msg` parameter binding.
-            const sendMsg = new Messages.Move(p, p.orientation, 2, p.x, p.y);
-            this.sendPlayer(sendMsg);
+        if (p.isDead !== true) return;
+        const wait = (p.deathTime || 0) + REVIVE_DELAY_MS - Date.now();
+        if (wait > 0) {
+            if (p.reviveTimer) return; // one held revive is enough
+            const self = this;
+            p.reviveTimer = setTimeout(function () {
+                p.reviveTimer = null;
+                // disconnected in the meantime (onClose also clears this)
+                if (self.movementHandler.closed || !p.map) return;
+                self.handleRevive(msg);
+            }, wait);
+            if (p.reviveTimer.unref) p.reviveTimer.unref();
+            return;
         }
+        console.info('handled Revive!!');
+        p.respawn();
+        p.map.entities.sendNeighbours(p, new Messages.Spawn(p), p);
+        // NOTE: `handleRevive`'s `msg` parameter is unused in this
+        // function -- the outgoing message gets its own name (sendMsg)
+        // instead of reusing/overwriting the `msg` parameter binding.
+        const sendMsg = new Messages.Move(p, p.orientation, 2, p.x, p.y);
+        this.sendPlayer(sendMsg);
     }
 
     handlePlayerInfo(msg) {
