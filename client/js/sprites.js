@@ -18,7 +18,7 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 /* global JSZipUtils, JSZip */
-import fetchJsonSync from './lib/fetchjsonsync.js';
+import fetchJson from './lib/fetchjson.js';
 
 export default class Sprites {
     constructor(data) {
@@ -69,17 +69,18 @@ export default class Sprites {
         });
     }
 
-    // FIX: fallback used whenever data/sprites/sprites.zip can't be loaded or parsed --
-    // loads data/sprites/sprites.json directly instead, via the same fetchJsonSync helper
-    // already used by the data/*.js modules (shared/data/items2.json etc.).
+    // Fallback when data/sprites/sprites.zip can't be loaded or parsed: loads
+    // data/sprites/sprites.json directly instead.
     loadSpritesJSON() {
-        try {
-            const spriteJson = fetchJsonSync('data/sprites/sprites.json');
-            this.makeSprites(JSON.stringify(spriteJson));
-            game.setSpriteJSON();
-        } catch (err) {
-            console.error('Failed to load sprites.json fallback:', err);
-        }
+        const self = this;
+        fetchJson('data/sprites/sprites.json')
+            .then(function (spriteJson) {
+                self.makeSprites(JSON.stringify(spriteJson));
+                game.setSpriteJSON();
+            })
+            .catch(function (err) {
+                console.error('Failed to load sprites.json fallback:', err);
+            });
     }
 
     makeSprites(data) {

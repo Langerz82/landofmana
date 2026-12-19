@@ -17,19 +17,21 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend + RequireJS's text! plugin to a native ES6 module.
-// See data/fetchjsonsync.js for why jQuery's synchronous $.ajax is used here instead of fetch()/
-// JSON import attributes/Node's fs module.
-//
 // `Items[itemKey+1] = Item.extend({ init: function(id) { this._super(...); } })` becomes a real
 // ES6 subclass declared per-iteration (a class expression inside the loop body, same as the
 // original per-iteration Class.extend() call) with the super call moved into constructor().
 /* global $, ItemTypes */
-import fetchJsonSync from '../lib/fetchjsonsync.js';
+import fetchJson from '../lib/fetchjson.js';
 import Item from '../entity/item.js';
 import ItemLoot from './itemlootdata.js';
 
+const [CraftData, Staticsheet, itemParse] = await Promise.all([
+    fetchJson('shared/data/craft.json'),
+    fetchJson('data/staticsheet.json'),
+    fetchJson('shared/data/items2.json')
+]);
+
 const Items = {};
-const CraftData = fetchJsonSync('shared/data/craft.json');
 let id = 0;
 for (let craft of CraftData) {
     craft.id = id++;
@@ -43,10 +45,8 @@ const getCraftData = function (index) {
     return data;
 };
 
-const Staticsheet = fetchJsonSync('data/staticsheet.json');
 const kindData = {};
 kindData[0] = null;
-const itemParse = fetchJsonSync('shared/data/items2.json');
 //log.info(JSON.stringify(itemParse));
 $.each(itemParse, function (itemKey, itemValue) {
     const kind = itemValue.id;

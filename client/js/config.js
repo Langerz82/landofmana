@@ -20,18 +20,9 @@
 const config = {};
 
 // Master switch for verbose client-side debug logging -- mirrors the
-// gameserver's G_DEBUG (gameserver/js/main.js), driven by config_build.json
-// (debug.html) or config_build_live.json (index.html)'s own "debug": 0/1 key
-// instead of a value hardcoded in source, so it can be toggled per
-// deployment (local dev vs. the live/production build) without editing any
-// .js file. `false` here is just the fallback for the window before the
-// fetch below resolves (or if it fails, or the key is absent); it's
-// reassigned to the real config-driven value once config.build is set.
-// Like the gameserver's G_DEBUG, this has to be `let`, not `const`: any
-// other module that does `import { G_DEBUG } from './config.js'` gets a
-// live binding, so this reassignment is all that's needed for every such
-// import to see the up-to-date value once the config loads -- no need to
-// re-check config.waitForConfig() at every gated call site.
+// gameserver's G_DEBUG, driven by the config file's "debug": 0/1 key so it can
+// be toggled per deployment without editing any .js file. Stays false if the
+// config can't be loaded or has no "debug" key.
 export let G_DEBUG = false;
 
 // "debug": 1 -> every log.debug()/log.info() message shows in the console
@@ -50,20 +41,18 @@ const CONFIG_FILE = /(^|\/)debug\.html$/i.test(location.pathname)
     ? 'config_build.json'
     : 'config_build_live.json';
 
-fetch('./config/' + CONFIG_FILE)
-    .then((response) => response.json())
-    .then((json) => {
-        config.build = json;
-        G_DEBUG = !!json.debug;
-        setLogLevel(G_DEBUG);
-    })
-    // FIX: no .catch meant a failed fetch (network blip, 404, offline) left config.build
-    // unset forever with no visible error; waitForConfig() below would then poll silently
-    // every 100ms with no way to ever succeed. Surface the failure so it's at least visible.
-    .catch((err) => {
-        console.error('Failed to load config/' + CONFIG_FILE + ':', err);
-        setLogLevel(false);
-    });
+// Loaded before any module that imports this one runs (top-level await), so
+// config.build is always set for them unless the file failed to load.
+try {
+    const response = await fetch('./config/' + CONFIG_FILE);
+    const json = await response.json();
+    config.build = json;
+    G_DEBUG = !!json.debug;
+    setLogLevel(G_DEBUG);
+} catch (err) {
+    console.error('Failed to load config/' + CONFIG_FILE + ':', err);
+    setLogLevel(false);
+}
 
 config.waitForConfig = function (callback) {
     if (config.hasOwnProperty('build')) {

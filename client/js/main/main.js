@@ -340,15 +340,9 @@ const initGame = function () {
         jqBody.addClass('tablet');
     }
 
-    document.addEventListener('DOMContentLoaded', function () {
-        // check whether the runtime supports screen.lockOrientation
-        if (screen.lockOrientation) {
-            // lock the orientation
-            screen.lockOrientation('landscape');
-        }
-
-        // ...rest of the application code...
-    });
+    // Not inside a DOMContentLoaded listener: the data files load before this runs
+    // (top-level await), so that event has usually fired already.
+    if (screen.lockOrientation) screen.lockOrientation('landscape');
 
     // FIX (conversion): was a bare 'console = {}' fallback assignment; console is a host global
     // that always exists in browser/NW.js contexts, so this branch is unreachable in practice,

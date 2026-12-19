@@ -17,15 +17,13 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + RequireJS's text! plugin to a native ES6 module.
-// See data/fetchjsonsync.js for why jQuery's synchronous $.ajax is used here instead of fetch()/
-// JSON import attributes/Node's fs module.
 /* global Types */
-import fetchJsonSync from '../lib/fetchjsonsync.js';
+import fetchJson from '../lib/fetchjson.js';
 
 const MobData = {};
 MobData.Kinds = {};
 MobData.Properties = {};
-const mobParse = fetchJsonSync('shared/data/mobs.json');
+const mobParse = await fetchJson('shared/data/mobs.json');
 for (const [key, value] of Object.entries(mobParse)) {
     const mob = {
         key: key.toLowerCase(),

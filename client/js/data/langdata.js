@@ -17,12 +17,10 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend + RequireJS's text! plugin to a native ES6 module/class.
-// See data/fetchjsonsync.js for why jQuery's synchronous $.ajax is used here instead of fetch()/
-// JSON import attributes/Node's fs module.
 /* global $ */
-import fetchJsonSync from '../lib/fetchjsonsync.js';
+import fetchJson from '../lib/fetchjson.js';
 
-const LangData = fetchJsonSync('shared/data/lang.json');
+const LangData = await fetchJson('shared/data/lang.json');
 
 export default class Lang {
     constructor(lang) {

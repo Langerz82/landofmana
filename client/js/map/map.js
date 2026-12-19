@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-import fetchJsonSync from '../lib/fetchjsonsync.js';
+import fetchJson from '../lib/fetchjson.js';
 import { loadMapText } from '../clientdata.js';
 import { installMapObjects } from './mapobjects.js';
 import { installMapQueries } from './mapqueries.js';
@@ -40,7 +40,7 @@ import { installMapCamera } from './mapcamera.js';
 //   _loadMapJson()/loadMapData() below), and mapcamera.js's render-grid setup and
 //   its ready() signal are simply called from loadMapData() once that data has
 //   parsed.
-export default class Map {
+export default class GameMap {
     constructor(game, mapIndex, mapName) {
         this.game = game;
         this.mapIndex = mapIndex;
@@ -79,20 +79,9 @@ export default class Map {
         // comment.
         this._initCamera();
 
-        // Kick off the real map<N>.json load. Deferred one microtask (rather than
-        // called directly here) so a caller's synchronous `.ready(fn)`
-        // registration - gamemovement.js's teleportMaps() calls it on the very
-        // next line after `new Map(...)` returns - has a chance to run BEFORE
-        // this could possibly fire it: fetchJsonSync (see _loadMapJson() below)
-        // is a genuinely blocking XHR call, so calling it straight from this
-        // constructor would run loadMapData() - and therefore
-        // _finishCameraLoading()'s ready() signal (mapcamera.js) - to completion
-        // before `new Map(...)` had even returned, leaving no chance for
-        // `.ready(fn)` to ever be registered in time to catch it.
-        const self = this;
-        Promise.resolve().then(function () {
-            self._loadMapJson();
-        });
+        // Load the map's data. Always finishes asynchronously, so a caller's
+        // `.ready(fn)` registered right after `new GameMap(...)` is in time.
+        this._loadMapJson();
     }
 
     loadMapData(data) {
@@ -120,8 +109,7 @@ export default class Map {
         this._initMapObjects(data);
     }
 
-    // Loads the map's data, kicked off once from the constructor (see its own comment on why that's
-    // deferred one microtask): the game server's pushed copy if there is one (clientdata.js), else this
+    // Loads the map's data, kicked off once from the constructor: the game server's pushed copy if there is one (clientdata.js), else this
     // build's own json file (_loadMapJsonLocal()).
     _loadMapJson() {
         const self = this;
@@ -159,7 +147,7 @@ export default class Map {
     }
 
     // This build's own copy of the map: its json file (shared/maps/<folder>/<name>.json), downloaded
-    // via the shared fetchJsonSync helper, which adds the ?v= cache-busting param. A sectional map's part
+    // via the shared fetchJson helper, which adds the cache-busting params. A sectional map's part
     // is listed with its folder ("map2/map2_0_0" -> maps/map2/map2_0_0.json); any other map lives in its
     // own folder (maps/map2/map2.json).
     _loadMapJsonLocal() {
@@ -168,23 +156,16 @@ export default class Map {
             this.mapName.indexOf('/') >= 0
                 ? this.mapName + '.json'
                 : this.mapName + '/' + this.mapName + '.json';
-        const filename = './shared/maps/' + name;
-        try {
-            self.loadMapData(fetchJsonSync(filename));
-        } catch (err) {
-            // FIX (carried over): loadMapData() (the only thing that calls
-            // _isDataReady()) not running here silently stalls everything
-            // downstream waiting on this map's data: mapcamera.js's
-            // _armAllReady() never fires, and game.currentMap's allReady()
-            // callback (registered in clientcallbacksmap.js's status===2 handler)
-            // never gets invoked either -- leaving the player stuck mid-transition.
-            console.error(
-                'Failed to load map data via fetchJsonSync for ' +
-                    self.mapName +
-                    ': ' +
-                    err
-            );
-        }
+        fetchJson('./shared/maps/' + name)
+            .then(function (data) {
+                self.loadMapData(data);
+            })
+            .catch(function (err) {
+                // Without loadMapData() nothing waiting on this map's data ever
+                // fires (mapcamera.js's allReady()), leaving the player stuck
+                // mid-transition -- so at least make it visible.
+                console.error('Failed to load map data for ' + self.mapName + ': ' + err);
+            });
     }
 
     // Fires once this map's own tile/collision + doors/checkpoints/camera-area/
@@ -330,6 +311,6 @@ export default class Map {
     }
 }
 
-installMapObjects(Map.prototype);
-installMapQueries(Map.prototype);
-installMapCamera(Map.prototype);
+installMapObjects(GameMap.prototype);
+installMapQueries(GameMap.prototype);
+installMapCamera(GameMap.prototype);

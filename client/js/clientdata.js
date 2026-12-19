@@ -25,7 +25,7 @@
 // The game client sends the hash of the files it uses in a hello just before its
 // login (gameclient.js onConnected()). When the game server's files hash
 // differently it pushes every one of them in one zip; they're kept here -- data/*.json and maps/maplist.json in
-// localStorage (read synchronously at start-up through fetchJsonSync(), see
+// localStorage (read at start-up through fetchJson(), see
 // cachedSharedJson()), the map files in IndexedDB (read as each map loads, see
 // loadMapText()). If the zip can't be used, the start-up files that need it are
 // asked for one by one straight away, and each map file only when that map is
@@ -63,42 +63,38 @@ function lsRemove(key) {
     }
 }
 
-// The files read at start-up (synchronously): kept in localStorage. The map
+// The files read at start-up: kept in localStorage. The map
 // files are big and read later: kept in IndexedDB.
 function isStartupFile(path) {
     return path.indexOf('data/') === 0 || path === 'maps/maplist.json';
 }
 
-// The shared hash of this build's own files, from shared/manifest.json (read once,
-// synchronously -- it's small); "" if it can't be read, which just means the game
-// server pushes its files.
-let builtin = null;
-// The built-in manifest's per-file sha1s: fetchJsonSync puts a file's sha1 on its URL, so a changed
-// file always has a new URL and the browser can't hand back a stale cached copy (the build
-// version on the URL only changes when someone bumps it, which a data change alone doesn't do).
+// This build's own manifest (shared/manifest.json), read once at start-up: the shared hash of
+// its files ("" if it can't be read, which just means the game server pushes its files) and each
+// file's sha1, which fetchJson puts on the file's URL so a changed file always has a new URL (the
+// build version only changes when someone bumps it, which a data change alone doesn't do).
+let builtin = '';
 let builtinFiles = {};
+try {
+    const version = config.build ? config.build.version : undefined;
+    // never from the browser cache: it says which data this build has (and each file's sha1)
+    const response = await fetch(
+        'shared/manifest.json?t=' + Date.now() + (version ? '&v=' + version : ''),
+        { cache: 'no-store' }
+    );
+    if (response.ok) {
+        const m = await response.json();
+        if (m && typeof m.hash === 'string') builtin = m.hash;
+        if (m && m.files && typeof m.files === 'object') builtinFiles = m.files;
+    }
+} catch (err) {
+    console.warn('ClientData: could not read shared/manifest.json (' + err + ')');
+}
+
 export function builtinFileHash(path) {
-    builtinHash();
     return builtinFiles[path] || null;
 }
 function builtinHash() {
-    if (builtin === null) {
-        builtin = '';
-        try {
-            const version = config.build ? config.build.version : undefined;
-            const xhr = new XMLHttpRequest();
-            // never from the browser cache: it says which data this build has (and each file's sha1)
-            xhr.open('GET', 'shared/manifest.json?t=' + Date.now() + (version ? '&v=' + version : ''), false);
-            xhr.send(null);
-            if (xhr.status === 200) {
-                const m = JSON.parse(xhr.responseText);
-                if (m && typeof m.hash === 'string') builtin = m.hash;
-                if (m && m.files && typeof m.files === 'object') builtinFiles = m.files;
-            }
-        } catch (err) {
-            console.warn('ClientData: could not read shared/manifest.json (' + err + ')');
-        }
-    }
     return builtin;
 }
 
@@ -334,7 +330,7 @@ async function applyPush(hash, files, zipBase64) {
 
 // ------------------------------------------------------------ reading files
 
-// fetchJsonSync()'s hook: the downloaded copy of a start-up file for this path
+// fetchJson()'s hook: the downloaded copy of a start-up file for this path
 // ("shared/data/lang.json", "./shared/maps/maplist.json"; any ?query ignored),
 // or undefined to use this build's.
 export function cachedSharedJson(url) {

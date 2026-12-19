@@ -17,15 +17,13 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + RequireJS's text! plugin to a native ES6 module.
-// See data/fetchjsonsync.js for why jQuery's synchronous $.ajax is used here instead of fetch()/
-// JSON import attributes/Node's fs module.
 /* global Types */
-import fetchJsonSync from '../lib/fetchjsonsync.js';
+import fetchJson from '../lib/fetchjson.js';
 
 const NpcData = {};
 
 NpcData.Properties = {};
-NpcData.Kinds = fetchJsonSync('shared/data/npcs.json');
+NpcData.Kinds = await fetchJson('shared/data/npcs.json');
 NpcData.Kinds.forEach(function (value, key) {
     value.title = value.name || value.uid;
     NpcData.Properties[value.uid] = value;

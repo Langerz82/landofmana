@@ -22,7 +22,14 @@
 // instead of building their names from the kind. npcmoves/blocks/traps are
 // arrays indexed by kind (like shared/data/npcs.json); nodes.json lists its
 // kinds with a "kind" field (Coal, Campfire... chests are kind 99).
-import fetchJsonSync from '../lib/fetchjsonsync.js';
+import fetchJson from '../lib/fetchjson.js';
+
+const [npcMoves, blocks, nodes, traps] = await Promise.all([
+    fetchJson('shared/data/npcmoves.json'),
+    fetchJson('shared/data/blocks.json'),
+    fetchJson('shared/data/nodes.json'),
+    fetchJson('shared/data/traps.json')
+]);
 
 function spriteOf(kinds, kind) {
     const data = kinds[kind];
@@ -30,7 +37,7 @@ function spriteOf(kinds, kind) {
 }
 
 export const NpcMoveData = {
-    Kinds: fetchJsonSync('shared/data/npcmoves.json'),
+    Kinds: npcMoves,
     // Moving NPC kinds go past the number of NPC sprites (maps use kinds up
     // to 56, there are 32 sprites), so kinds cycle through the list.
     getSpriteName(kind) {
@@ -40,14 +47,14 @@ export const NpcMoveData = {
 };
 
 export const BlockData = {
-    Kinds: fetchJsonSync('shared/data/blocks.json'),
+    Kinds: blocks,
     getSpriteName(kind) {
         return spriteOf(this.Kinds, kind);
     }
 };
 
 const nodeKinds = {};
-for (const data of fetchJsonSync('shared/data/nodes.json')) nodeKinds[data.kind] = data;
+for (const data of nodes) nodeKinds[data.kind] = data;
 
 export const NodeData = {
     Kinds: nodeKinds,
@@ -57,7 +64,7 @@ export const NodeData = {
 };
 
 export const TrapData = {
-    Kinds: fetchJsonSync('shared/data/traps.json'),
+    Kinds: traps,
     getSpriteName(kind) {
         return spriteOf(this.Kinds, kind);
     }

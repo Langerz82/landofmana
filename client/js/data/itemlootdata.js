@@ -17,11 +17,9 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + RequireJS's text! plugin to a native ES6 module.
-// See data/fetchjsonsync.js for why jQuery's synchronous $.ajax is used here instead of fetch()/
-// JSON import attributes/Node's fs module.
-import fetchJsonSync from '../lib/fetchjsonsync.js';
+import fetchJson from '../lib/fetchjson.js';
 
-const lootParse = fetchJsonSync('shared/data/itemloot.json');
+const lootParse = await fetchJson('shared/data/itemloot.json');
 const ItemLoot = lootParse.map((val) => ({
     name: val.name,
     rarity: val.rarity,

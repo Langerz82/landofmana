@@ -17,8 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend + RequireJS's text! plugin to a native ES6 module.
-// See data/fetchjsonsync.js for why jQuery's synchronous $.ajax is used here instead of fetch()/
-// JSON import attributes/Node's fs module.
 //
 // FIX (strict-mode compatibility): `EffectType = Class.extend({...})` and `Skill = {}` were bare
 // global assignments (no var/let/const) in the original AMD file. ES modules always run in strict
@@ -28,7 +26,7 @@
 // value (e.g. `define(['data/skilldata'], function(SkillData) {...})`), so scoping them to this
 // module only is safe.
 /* global Types */
-import fetchJsonSync from '../lib/fetchjsonsync.js';
+import fetchJson from '../lib/fetchjson.js';
 
 class EffectType {
     constructor(isTarget, phase, stat, modValue) {
@@ -53,7 +51,7 @@ const getSkillEffects = function (data) {
 
 const Skill = {};
 Skill.Data = [];
-const skillsParse = fetchJsonSync('shared/data/skills2.json');
+const skillsParse = await fetchJson('shared/data/skills2.json');
 for (const value of skillsParse) {
     Skill.Data.push({
         name: value.name,

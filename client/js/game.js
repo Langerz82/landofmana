@@ -25,7 +25,7 @@ import Detect from './detect.js';
 import InfoManager from './infomanager.js';
 import BubbleManager from './bubble.js';
 import Renderer from './renderer/renderer.js';
-import fetchJsonSync from './lib/fetchjsonsync.js';
+import fetchJson from './lib/fetchjson.js';
 import Animation from './animation.js';
 import Sprite from './sprite.js';
 import Sprites from './sprites.js';
@@ -102,6 +102,15 @@ let sprites;
 // window property). Now that gametypes.js is a real ES module, its top-level consts are scoped
 // to that module only, so this is aliased from Types.InventoryMode instead.
 const InventoryMode = Types.InventoryMode;
+
+// shared/maps/maplist.json (written by tools/maps/generator/split.py, read by the gameserver too),
+// loaded once before the game starts. null if it can't be loaded.
+let mapListJson = null;
+try {
+    mapListJson = await fetchJson('./shared/maps/maplist.json');
+} catch (err) {
+    console.error('Could not load maps/maplist.json: ' + err);
+}
 
 // maplist.json's "maps" -> { map index: file name }: map<N>'s files get N x 100 + their sub-index.
 // The older flat list (["map0", "map1", ...], index = position) still reads.
@@ -251,14 +260,10 @@ export default class Game {
         // gameserver (map/mapmanager.js). mapList.warps: the file "/warp map2" goes to.
         // mapList.areas: each split map part's area in the full map, name -> [worldX, worldY, width, height].
         this.mapList = { maps: {}, warps: [], areas: {} };
-        try {
-            const list = fetchJsonSync('./shared/maps/maplist.json');
-            if (list && list.maps && typeof list.maps === 'object') this.mapList.maps = flattenMapList(list.maps);
-            if (list && Array.isArray(list.warps)) this.mapList.warps = list.warps;
-            if (list && list.areas && typeof list.areas === 'object') this.mapList.areas = list.areas;
-        } catch (err) {
-            console.error('Could not load maps/maplist.json: ' + err);
-        }
+        const list = mapListJson;
+        if (list && list.maps && typeof list.maps === 'object') this.mapList.maps = flattenMapList(list.maps);
+        if (list && Array.isArray(list.warps)) this.mapList.warps = list.warps;
+        if (list && list.areas && typeof list.areas === 'object') this.mapList.areas = list.areas;
 
         this.gameTime = 0;
 
