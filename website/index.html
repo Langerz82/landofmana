@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Land of Mana - Free Online Action RPG in Your Browser</title>
+<meta name="description" content="Land of Mana is a free online action RPG in the spirit of Secret of Mana and classic Zelda. Real-time combat, hundreds of quests, crafting, guilds and PvP. Play in your browser with no download, or on Android.">
+<link rel="canonical" href="https://www.landofmana.com/">
+<link rel="icon" type="image/png" href="/play/img/common/favicon.png">
+<meta name="theme-color" content="#1f4f8c">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Land of Mana">
+<meta property="og:title" content="Land of Mana - Free Online Action RPG">
+<meta property="og:description" content="Real-time combat, quests, crafting and an online world inspired by Secret of Mana and classic Zelda. Play free in your browser or on Android.">
+<meta property="og:url" content="https://www.landofmana.com/">
+<meta property="og:image" content="https://www.landofmana.com/play/img/common/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A player exploring the Land of Mana world surrounded by monsters">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Land of Mana - Free Online Action RPG">
+<meta name="twitter:description" content="Real-time combat, quests, crafting and an online world inspired by Secret of Mana and classic Zelda. Play free in your browser or on Android.">
+<meta name="twitter:image" content="https://www.landofmana.com/play/img/common/og-image.jpg">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "Land of Mana",
+  "url": "https://www.landofmana.com/",
+  "image": "https://www.landofmana.com/play/img/common/og-image.jpg",
+  "description": "A free online action RPG in the spirit of Secret of Mana and classic Zelda, playable in the browser and on Android.",
+  "genre": ["Action RPG", "MMORPG"],
+  "playMode": ["MultiPlayer", "CoOp"],
+  "gamePlatform": ["Web browser", "Android"],
+  "applicationCategory": "Game",
+  "operatingSystem": "Any",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "sameAs": [
+    "https://play.google.com/store/apps/details?id=com.landofmana.godot",
+    "https://github.com/Langerz82/landofmana",
+    "https://discord.gg/NYV9aJtyK8"
+  ]
+}
+</script>
+
+<style>
+  :root {
+    --bg: #1f4f8c;
+    --panel: #2a63a6;
+    --panel-edge: #8fd0ff;
+    --text: #eef3fb;
+    --muted: #d3e3f7;
+    --gold: #f2b233;
+    --gold-dark: #b97c12;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--gold); }
+  img { max-width: 100%; height: auto; display: block; image-rendering: pixelated; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+
+  header.hero {
+    position: relative;
+    background: #000 url("/play/img/common/og-image.jpg") center / cover no-repeat;
+    image-rendering: pixelated;
+    min-height: 460px;
+    display: flex;
+    align-items: flex-end;
+  }
+  header.hero::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(to bottom, rgba(31,79,140,0.3) 0%, rgba(31,79,140,0.8) 50%, var(--bg) 100%);
+  }
+  .hero .wrap { position: relative; z-index: 1; padding-top: 60px; padding-bottom: 36px; }
+  h1 {
+    margin: 0 0 8px;
+    font-size: clamp(2.4rem, 7vw, 4rem);
+    line-height: 1.05;
+    color: var(--gold);
+    text-shadow: 3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+    letter-spacing: 0.02em;
+  }
+  h1 .logo { width: min(760px, 100%); height: auto; filter: drop-shadow(3px 4px 0 rgba(0,0,0,0.55)); }
+  .tagline { margin: 0 0 24px; font-size: 1.2rem; max-width: 640px; text-shadow: 1px 1px 2px #000; }
+
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-block;
+    padding: 12px 22px;
+    border-radius: 6px;
+    font-weight: 700;
+    text-decoration: none;
+    border: 3px solid #000;
+    box-shadow: 0 4px 0 #000;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #000; }
+  .btn-play { background: var(--gold); color: #1b1200; font-size: 1.15rem; }
+  .btn-play:hover { background: #ffc54d; }
+  .btn-alt { background: var(--panel); color: var(--text); border-color: var(--panel-edge); box-shadow: 0 4px 0 #12345e; }
+  .btn-alt:hover { background: #3574bd; }
+  .note { margin: 14px 0 0; color: var(--muted); font-size: 0.95rem; }
+
+  section { padding: 44px 0; }
+  h2 { font-size: 1.7rem; margin: 0 0 18px; color: var(--gold); }
+  .panel {
+    background: var(--panel);
+    border: 3px solid var(--panel-edge);
+    border-radius: 8px;
+    padding: 6px;
+  }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .features li { background: var(--panel); border-radius: 8px; padding: 16px 18px; border-left: 4px solid var(--gold); }
+  .features strong { display: block; margin-bottom: 4px; }
+  .features span { color: var(--muted); }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 760px) { .split { grid-template-columns: 1fr; } header.hero { min-height: 400px; } }
+
+  figure { margin: 0; }
+  figcaption { color: var(--muted); font-size: 0.9rem; padding: 8px 4px 2px; }
+
+  footer { border-top: 1px solid #3d6fae; padding: 26px 0 40px; color: var(--muted); font-size: 0.92rem; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1><img class="logo" src="img/logo.png" width="760" height="120" alt="Land of Mana"></h1>
+    <p class="tagline">A free online action RPG in the spirit of Secret of Mana and classic Zelda. Play it in your browser with no download, or on Android.</p>
+    <div class="buttons">
+      <a class="btn btn-play" href="/play-godot/index.html">&#9654; Play free now</a>
+      <a class="btn btn-alt" href="https://play.google.com/store/apps/details?id=com.landofmana.godot">Get it on Google Play</a>
+      <a class="btn btn-alt" href="https://discord.gg/NYV9aJtyK8">Join the Discord</a>
+    </div>
+    <p class="note">No account needed. Choose <em>Play as Guest</em>, and keep your character later if you enjoy it.</p>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="wrap split">
+      <div>
+        <h2>One world for every player</h2>
+        <p>Land of Mana is a real-time multiplayer RPG with a retro pixel-art look. Players in the browser and on Android all share the same world, so you can team up with friends on any device: computer, phone, tablet or a TV box with a game controller.</p>
+        <p>Guide Aria teaches you the basics and hands you your first sword and armor. After that, the townsfolk of Duskwater have hundreds of quests for you, and the wilds beyond town are full of rats, snakes, skeletons, ogres and worse.</p>
+        <p>It's free to play with <strong>no pay-to-win</strong>. Gems only buy cosmetics, and every account starts with 2,000 of them.</p>
+      </div>
+      <figure class="panel">
+        <img src="img/screenshot.jpg" width="1280" height="720" alt="Land of Mana gameplay: a player talks to Guide Aria in a village while snakes and rats roam nearby" loading="lazy">
+        <figcaption>Your first steps in Duskwater, with Guide Aria.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>What you can do</h2>
+      <ul class="features">
+        <li><strong>Fight in real time</strong><span>Swing swords, fire bows and use skills like Deadly Attack and Vampyrism.</span></li>
+        <li><strong>Go on quests</strong><span>Hundreds of quests from the people of Duskwater, plus daily tasks.</span></li>
+        <li><strong>Grow your character</strong><span>Level up, spend points on Attack, Defense, Health or Luck, and train your skills.</span></li>
+        <li><strong>Gear up</strong><span>Equip helmets, armor, gloves, boots and weapons, then enchant and repair them.</span></li>
+        <li><strong>Gather and craft</strong><span>Chop trees, mine rocks and turn what you find into equipment.</span></li>
+        <li><strong>Trade</strong><span>Use NPC shops or trade with other players at the Auction House.</span></li>
+        <li><strong>Play together</strong><span>Form parties, join a guild and climb the Rankings.</span></li>
+        <li><strong>Optional PvP</strong><span>Player fights only happen in one zone, so the rest of the world is safe.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>See it in action</h2>
+      <figure class="panel">
+        <img src="img/gameplay.gif" alt="Animated gameplay of Land of Mana showing real-time combat" loading="lazy">
+      </figure>
+      <p style="margin-top:22px"><a class="btn btn-play" href="/play-godot/index.html">&#9654; Start playing</a></p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Open source</h2>
+      <p>The whole game is open source. You can read the code, run your own server or help build new features on <a href="https://github.com/Langerz82/landofmana">GitHub</a>. Found a bug? Tell us on Discord or open an issue there.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav>
+      <a href="/play-godot/index.html">Play</a>
+      <a href="/play/index.html">Classic web client</a>
+      <a href="https://play.google.com/store/apps/details?id=com.landofmana.godot">Android</a>
+      <a href="https://discord.gg/NYV9aJtyK8">Discord</a>
+      <a href="https://github.com/Langerz82/landofmana">GitHub</a>
+      <a href="/play/privacy.html">Privacy</a>
+      <a href="/play/terms.html">Terms</a>
+    </nav>
+    <p>Land of Mana is in beta, and new features arrive regularly.</p>
+  </div>
+</footer>
+
+</body>
+</html>

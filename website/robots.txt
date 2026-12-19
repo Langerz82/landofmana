@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /play/debug.html
+Disallow: /play/test.html
+Disallow: /play/paypal.html
+
+Sitemap: https://www.landofmana.com/sitemap.xml
