@@ -36,7 +36,7 @@ Open this folder in **Godot 4.7** (`project.godot`) and press **F5**.
 | Party: invite / accept / kick / leader / leave, player right-click menu | done | `socialdialog.js`, `playerpopupmenu.js` |
 | Settings (chat, sound, music, joystick, fullscreen, menu/button/panel border/panel background colours, font size, zoom, shortcut layout, health bar speed, log out) | done | `settingsdialog.js` |
 | Gem shop (opens the payment page), leaderboard | done | `gemshop*`, `leaderboard*` |
-| Chat commands (`/w`, `//`, `///`, `/party`, `/invite`, `/kick`, `/leader`, `/leave`, `/guild`, `/g`, `/warp`, `/autopotion`, `/id`) | done | `chathandler.js` |
+| Chat commands (`/w`, `//`, `///`, `/party`, `/invite`, `/kick`, `/leader`, `/leave`, `/guild`, `/g`, `/warp`, `/autopotion`, `/debug`, `/id`) | done | `chathandler.js` |
 | Harvesting (axe/pickaxe on trees, rocks and nodes), pushing/placing blocks | done | `gameinteraction*.js` |
 | Gamepad, touch joystick, cursor shapes | done | `gamepad.js`, `joystick.js`, `cursor*.js` |
 
@@ -71,7 +71,7 @@ Open this folder in **Godot 4.7** (`project.godot`) and press **F5**.
 | Esc | close windows (or open settings when none is open) |
 | Enter | open chat, Enter again to send, Esc to cancel |
 | M | music on/off |
-| F3 | FPS / coordinate overlay |
+| F3, or `/debug on` / `/debug off` in chat | FPS / coordinate overlay (hidden by default) |
 
 Health bars (your HP, the target frame and the bars over heads) slide to
 new values over 500 ms; Settings -> Health bars changes it (instant, 250,

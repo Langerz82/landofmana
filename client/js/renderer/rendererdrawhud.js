@@ -459,16 +459,20 @@ export function installRendererDrawHud(proto) {
         lbl.y = Math.min(Math.max(py - ny * (size + fs), lh), H - lh);
     };
 
+    // The FPS / coordinate readout is hidden unless turned on with the
+    // "/debug on" chat command (chathandlercommands.js handleDebug).
     proto.drawDebugInfo = function () {
-        const c = game.camera;
-        let debugInfo = '';
-        debugInfo += this.getFPS() + '\n';
-        debugInfo += this.getCoordinates() + '\n';
-        if (this.isDebugInfoVisible)
-            debugInfo += this.getRealCoordinates() + '\n';
-
-        const s = this.scale;
+        const fps = this.getFPS(); // keeps counting frames while hidden
         let sprite = this.pxSprite['pc_coords'];
+        if (!this.isDebugInfoVisible) {
+            if (sprite) sprite.visible = false;
+            return;
+        }
+        let debugInfo = '';
+        debugInfo += fps + '\n';
+        debugInfo += this.getCoordinates() + '\n';
+        debugInfo += this.getRealCoordinates() + '\n';
+
         if (!sprite) {
             const style = new PIXI.TextStyle({
                 fontFamily: 'GraphicPixel',
@@ -484,6 +488,7 @@ export function installRendererDrawHud(proto) {
             Container.HUD.addChild(sprite);
             this.pxSprite['pc_coords'] = sprite;
         }
+        sprite.visible = true;
         sprite.text = debugInfo;
         sprite.x = ~~(this.renderer.screen.width / Container.HUD.scale.x);
         sprite.y = ~~(

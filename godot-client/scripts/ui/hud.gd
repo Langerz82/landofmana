@@ -60,7 +60,7 @@ var _error_text: Label
 var _loading: Label
 var _blackout: ColorRect
 var _debug: Label
-var _debug_on := true
+var _debug_on := false  # FPS / coordinates: off until /debug on (or F3)
 var _announcements: Array = []
 var _announce_until := 0
 var _target = null
@@ -612,6 +612,14 @@ func update_debug(w) -> void:
 
 func toggle_debug() -> void:
 	_debug_on = not _debug_on
+
+
+func set_debug(on: bool) -> void:
+	_debug_on = on
+
+
+func is_debug_on() -> bool:
+	return _debug_on
 
 
 func announce(text: String, duration_ms: int) -> void:

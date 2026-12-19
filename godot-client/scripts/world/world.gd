@@ -2520,6 +2520,15 @@ func _chat_command(message: String) -> bool:
 			auto_potion = int(arg)
 			hud.add_notification("Auto potion at %d%% health." % auto_potion if auto_potion > 0 else "Auto potion off.")
 			return true
+		"/debug":
+			# /debug on|off shows or hides the FPS / coordinate readout (no argument toggles it).
+			var a := arg.to_lower()
+			if a == "on" or a == "off" or a == "":
+				hud.set_debug(a == "on" or (a == "" and not hud.is_debug_on()))
+				hud.add_notification("Debug info %s." % ("on" if hud.is_debug_on() else "off"))
+			else:
+				hud.add_notification("Usage: /debug on|off")
+			return true
 		"/id":
 			var e = _hover
 			if e:

@@ -171,6 +171,23 @@ export function installChatHandlerCommands(proto) {
         game.client.sendPartyKick(data[0]);
     };
 
+    // /debug on|off shows or hides the FPS / coordinate readout (no argument
+    // toggles it). Client-side only, and it lasts until the page reloads.
+    proto.handleDebug = function (data) {
+        const arg = (data[0] || '').toLowerCase();
+        const r = game.renderer;
+        let on;
+        if (arg === 'on') on = true;
+        else if (arg === 'off') on = false;
+        else if (arg === '') on = !r.isDebugInfoVisible;
+        else {
+            this.addNotification('Usage: /debug on|off');
+            return;
+        }
+        r.isDebugInfoVisible = on;
+        this.addNotification('Debug info ' + (on ? 'on' : 'off') + '.');
+    };
+
     proto.handleAutoPotion = function (data) {
         game.useAutoPotion = parseInt(data[0]);
     };
@@ -267,6 +284,9 @@ export function installChatHandlerCommands(proto) {
                 return true;
             case '/autopotion':
                 this.handleAutoPotion(data);
+                return true;
+            case '/debug':
+                this.handleDebug(data);
                 return true;
         }
         // Guilds (gameserver/js/packets/guildhandler.js):
