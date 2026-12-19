@@ -27,7 +27,7 @@
   "max_accounts_per_ip_per_hour": 5,
   "production": "heroku",
   "database": "redis",
-  "version":143,
+  "version":144,
   "smtp_host": "",
   "smtp_port": 587,
   "smtp_secure": false,
