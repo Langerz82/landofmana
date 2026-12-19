@@ -25,7 +25,7 @@ import { mobState, G_DEBUG, G_TILESIZE } from '../../constants.js';
 import Utils from '../../utils.js';
 
 // Starter gear (equipment needing a level below STARTER_GEAR_MAX_LEVEL, e.g.
-// the Cloth Cap and Wooden Sword the Intro quests give out) drops from mobs
+// the Cloth Cap and Squire's Sword the Intro quests give out) drops from mobs
 // close to the item's own level instead of by the general rule in
 // setDrops(), so players who skip those quests can still find it: chance
 // STARTER_GEAR_DROP out of 1000 per piece from mobs between the item's level

@@ -2460,10 +2460,11 @@
 		"object": {"type": 2, "kind": 1, "count": 5, "level": [1, 10]},
 		"gold": 50,
 		"expMultiplier": 2,
+		"reward": [{"itemKind": 242}, {"itemKind": 124}],
 		"tutorial": {
 			"start": ["TUTORIAL_GUIDE_SKILL_USE", "TUTORIAL_GUIDE_SKILLS", "TUTORIAL_GUIDE_SKILL_ASSIGN"],
 			"ready": ["TUTORIAL_GUIDE_RETURN"],
-			"reward": ["TUTORIAL_GUIDE_DONE_1", "TUTORIAL_GUIDE_DONE_2", "TUTORIAL_GUIDE_DONE_3", "TUTORIAL_GUIDE_DONE_4"]
+			"reward": ["TUTORIAL_GUIDE_DONE_1", "TUTORIAL_GUIDE_GEAR", "TUTORIAL_GUIDE_DONE_2", "TUTORIAL_GUIDE_DONE_3", "TUTORIAL_GUIDE_DONE_4"]
 		}
 	},
 	"1010000023705": {
