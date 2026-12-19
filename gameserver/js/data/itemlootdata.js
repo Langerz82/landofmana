@@ -16,12 +16,11 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import ItemLootJson from '../../shared/data/itemloot.json' with { type: 'json' };
 
 const ItemLoot = [];
 
-_.each(ItemLootJson, function (val, key) {
+ItemLootJson.forEach(function (val, key) {
     ItemLoot[key] = {
         name: val.name,
         rarity: val.rarity,

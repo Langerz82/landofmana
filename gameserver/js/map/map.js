@@ -34,7 +34,6 @@ import EntityArea from '../area/entityarea.js';
 // break player/NPC spawn placement with no compile-time signal. Restored the
 // explicit import so this file's real dependency is visible at the top.
 import Utils from '../utils.js';
-import _ from 'underscore';
 import { G_TILESIZE, G_DEBUG } from '../constants.js';
 
 
@@ -401,10 +400,10 @@ class GameMap {
         ];
 
         // groups connected via doors
-        _.each(this.connectedGroups[id], function (position) {
+        Object.values(this.connectedGroups[id] || {}).forEach(function (position) {
             // don't add a connected group if it's already part of the surrounding ones.
             if (
-                !_.any(list, function (groupPos) {
+                !list.some(function (groupPos) {
                     return equalPositions(groupPos, position);
                 })
             ) {
@@ -412,8 +411,8 @@ class GameMap {
             }
         });
 
-        return _.reject(list, function (pos) {
-            return (
+        return list.filter(function (pos) {
+            return !(
                 pos.x < 0 ||
                 pos.y < 0 ||
                 pos.x >= self.groupWidth ||
@@ -424,7 +423,7 @@ class GameMap {
 
     forEachAdjacentGroup(groupId, callback) {
         if (groupId) {
-            _.each(this.getAdjacentGroupPositions(groupId), function (pos) {
+            this.getAdjacentGroupPositions(groupId).forEach(function (pos) {
                 callback(pos.x + '-' + pos.y);
             });
         }
@@ -434,7 +433,7 @@ class GameMap {
         const self = this;
 
         this.connectedGroups = {};
-        _.each(doors, function (door) {
+        Object.values(doors || {}).forEach(function (door) {
             const groupId = self.getGroupIdFromPosition(door.x, door.y);
             const connectedGroupId = self.getGroupIdFromPosition(
                 door.tx,
@@ -472,7 +471,7 @@ class GameMap {
     },*/
     initEntityAreas(areas) {
         const self = this;
-        _.each(areas, function (area) {
+        Object.values(areas || {}).forEach(function (area) {
             self.addEntityArea(area);
         });
     }
@@ -521,7 +520,7 @@ class GameMap {
         //this.mobAreas = {};
 
         //setTimeout(() => {
-            _.each(mobAreas, function (ma) {
+            Object.values(mobAreas || {}).forEach(function (ma) {
                 // "level": "35" or "35-36"; an area without a usable one is skipped
                 const lv = areaLevels(ma);
                 if (!lv) {
@@ -639,7 +638,7 @@ class GameMap {
         this.checkpoints = {};
         this.startingAreas = [];
 
-        _.each(cpList, function (cp) {
+        Object.values(cpList || {}).forEach(function (cp) {
             const checkpoint = new Checkpoint(
                 self,
                 cp.id,
@@ -667,7 +666,7 @@ class GameMap {
     _getStartAreas() {
         if (this.startingAreas && this.startingAreas.length > 0)
             return this.startingAreas;
-        return _.values(this.checkpoints || {});
+        return Object.values(this.checkpoints || {});
     }
 
     hasStartingPosition() {
@@ -676,7 +675,7 @@ class GameMap {
 
     getRandomStartingPosition(area) {
         const areas = this._getStartAreas();
-        const nbAreas = _.size(areas);
+        const nbAreas = areas.length;
         const i = Utils.randomInt(nbAreas - 1);
         if (!area) area = areas[i];
 
@@ -871,7 +870,7 @@ class GameMap {
         const self = this;
         if (G_DEBUG) console.info(JSON.stringify(map.doors));
         const doors = [];
-        _.each(map.doors, function (door) {
+        Object.values(map.doors || {}).forEach(function (door) {
             door.width = door.width ? door.width : 1;
             door.height = door.height ? door.height : 1;
             //console.info("door.tmap="+door.tmap);
@@ -916,13 +915,13 @@ class GameMap {
     }
 
     isDoor(x, y) {
-        return _.detect(this.doors, function (door) {
+        return (this.doors || []).find(function (door) {
             return door.contains({ x: x, y: y }) !== null;
         });
     }
 
     getDoor(entity) {
-        return _.detect(this.doors, function (door) {
+        return (this.doors || []).find(function (door) {
             //console.info("door.x="+door.x+",door.y="+door.y);
             //console.info("door.width="+door.width+",door.height="+door.height);
             return door.contains(entity);

@@ -16,12 +16,11 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import NPCsJSON from '../../shared/data/npcs.json' with { type: 'json' };
 
 const Properties = {};
 const Kinds = NPCsJSON;
-_.each(Kinds, function (value, key) {
+Kinds.forEach(function (value, key) {
     Properties[value.uid] = {
         uid: value.uid,
         kind: key,

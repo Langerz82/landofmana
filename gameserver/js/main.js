@@ -35,7 +35,6 @@ import UserMessages from './user/usermessage.js';
 
 //import RedisServer from 'redis-server';
 
-import _ from 'underscore';
 import WorldServer from './worldserver.js';
 import { Types } from './common.js';
 import readlineModule from 'readline';
@@ -137,7 +136,7 @@ function main(config) {
         path.join(__dirname, '../production_hosts')
     );
     if (production_config.inProduction()) {
-        _.extend(config, production_config.getProductionSettings());
+        Object.assign(config, production_config.getProductionSettings());
     }
 
     // Config-driven override of the G_DEBUG master switch (see the NOTE on
@@ -406,7 +405,7 @@ function getWorldDistribution(worlds) {
     // `world.playerCount` was always undefined. Every status poll of this
     // (e.g. server.onRequestStatus) reported `[undefined]` instead of the
     // real player count for each world. Use `players.length` instead.
-    _.each(worlds, function (world) {
+    Object.values(worlds || {}).forEach(function (world) {
         distribution.push(world.players.length);
     });
     return distribution;

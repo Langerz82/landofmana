@@ -16,13 +16,12 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import Mobs from '../../shared/data/mobs.json' with { type: 'json' };
 import { ATTACK_INTERVAL } from '../constants.js';
 
 const Properties = {};
 const Kinds = {};
-_.each(Mobs, function (value, key) {
+Object.entries(Mobs).forEach(function ([key, value]) {
     const mob = (Properties[key.toLowerCase()] = {
         key: key.toLowerCase(),
         kind: value.kind,

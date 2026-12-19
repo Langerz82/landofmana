@@ -16,12 +16,11 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import LangJson from '../../shared/data/lang.json' with { type: 'json' };
 
 const LangData = {};
 
-_.each(LangJson, function (val, key) {
+Object.entries(LangJson).forEach(function ([key, val]) {
     LangData[key] = val;
 });
 

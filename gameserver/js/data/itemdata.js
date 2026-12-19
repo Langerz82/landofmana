@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import ItemsJson from '../../shared/data/items2.json' with { type: 'json' };
 import CraftData from '../../shared/data/craft.json' with { type: 'json' };
 import ItemTypes from '../../shared/js/itemtypes.js';
@@ -41,7 +40,7 @@ const KindData = {};
 
 //console.info(ItemsJson);
 KindData[0] = null;
-_.each(ItemsJson, function (itemValue, key) {
+ItemsJson.forEach(function (itemValue, key) {
     const itemData = {
         name: itemValue.name,
         type: itemValue.type ? itemValue.type : 'object',

@@ -16,12 +16,11 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import NotifyJSON from '../../data/notifications.json' with { type: 'json' };
 
 const Notifications = {};
 let i = 0;
-_.each(NotifyJSON, function (value, key) {
+NotifyJSON.forEach(function (value) {
     Notifications[i++] = {
         textid: value.textid,
         interval: value.interval

@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import { toSavedPosition } from '../map/mapgroup.js';
 import { check as formatCheck } from '../format.js';
 import UserMessages from './usermessage.js';
@@ -336,7 +335,7 @@ class WorldHandler {
             if (
                 !quest ||
                 quest.status === Types.QuestStatus.COMPLETE ||
-                _.isEmpty(quest)
+                Object.keys(quest).length === 0
             )
                 continue;
             const [id, type, npcQuestId, count, status, data1, data2] = quest

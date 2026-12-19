@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import Player from '../player/player.js';
 import Timer from '../../../shared/server/timer.js';
 import { mobState, G_DEBUG } from '../../constants.js';
@@ -40,7 +39,7 @@ class MobAggro {
 
     hates(target) {
         const entity = this.entity;
-        return _.any(entity.hatelist, function (obj) {
+        return entity.hatelist.some(function (obj) {
             return obj.entity === target;
         });
     }
@@ -54,7 +53,7 @@ class MobAggro {
     // exist" and "get the entry" cases.
     increaseHateFor(target, points) {
         const entity = this.entity;
-        const existing = _.detect(entity.hatelist, function (obj) {
+        const existing = entity.hatelist.find(function (obj) {
             return obj.entity === target;
         });
         if (existing) {
@@ -97,8 +96,8 @@ class MobAggro {
 
     forgetPlayer(playerId) {
         const entity = this.entity;
-        entity.hatelist = _.reject(entity.hatelist, function (obj) {
-            return obj.entity.id === playerId;
+        entity.hatelist = entity.hatelist.filter(function (obj) {
+            return obj.entity.id !== playerId;
         });
         //this.tankerlist = _.reject(this.tankerlist, function(obj) { return obj.id === playerId; });
 

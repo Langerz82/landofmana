@@ -17,7 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Messages from './message.js';
-import _ from 'underscore';
 import Utils from './utils.js';
 import { Types } from './common.js';
 import { G_TILESIZE, G_DEBUG } from './constants.js';

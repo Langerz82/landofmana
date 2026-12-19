@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import SpawnJson from '../../data/entity_spawn.json' with { type: 'json' };
 import fs from 'fs';
 import path from 'path';
@@ -42,7 +41,7 @@ const EntitySpawnData = [];
 
 let i = 0;
 //console.info(QuestsJson);
-_.each(SpawnJson, function (value, key) {
+SpawnJson.forEach(function (value) {
     EntitySpawnData[i++] = value;
 });
 

@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import Area from './area.js';
 import Scheduler from '../scheduler.js';
 import { G_DEBUG } from '../constants.js';
@@ -101,13 +100,13 @@ class EntityArea extends Area {
     }
 
     isEmpty() {
-        return !_.any(this.entities, function (entity) {
+        return !this.entities.some(function (entity) {
             return !entity.isDead;
         });
     }
 
     isFull() {
-        return !this.isEmpty() && this.nbEntities === _.size(this.entities);
+        return !this.isEmpty() && this.nbEntities === this.entities.length;
     }
 
     // PERF: this runs on every mob death across every mob area in the world

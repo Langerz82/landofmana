@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import _ from 'underscore';
 import { Types } from './common.js';
 import Utils from './utils.js';
 import QuestText from './questtext.js';

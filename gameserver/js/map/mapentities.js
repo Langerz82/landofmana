@@ -20,7 +20,6 @@ import NpcStatic from '../entity/npcstatic.js';
 import NpcMove from '../entity/npcmove.js';
 import Messages from '../message.js';
 import MobAI from '../mobai.js';
-import _ from 'underscore';
 import Utils from '../utils.js';
 import { ItemTypes } from '../common.js';
 import Character from '../entity/character/character.js';
@@ -340,7 +339,7 @@ class MapEntities {
     spawnEntities(map) {
         const self = this;
 
-        _.each(self.map.spawnEntities, function (data) {
+        Object.values(self.map.spawnEntities || {}).forEach(function (data) {
             self.createEntity(data);
         });
     }

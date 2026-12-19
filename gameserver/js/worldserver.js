@@ -19,7 +19,6 @@
 /**
  * @type GameWorld Handler
  */
-import _ from 'underscore';
 import Entity from './entity/entity.js';
 
 import Character from './entity/character/character.js';
