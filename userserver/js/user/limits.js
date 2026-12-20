@@ -89,8 +89,36 @@ export function isLoginBlocked(key) {
     return rec.count >= LOGIN_FAIL_LIMIT;
 }
 
+// Failures per username from ANY address (see isAccountUnderAttack). Higher
+// than LOGIN_FAIL_LIMIT, so it only trips when guesses come from several
+// addresses.
+const ACCOUNT_FAIL_LIMIT = 20;
+const accountFailures = new Map(); // username -> { count, first }
+
+export function isAccountUnderAttack(name) {
+    const rec = accountFailures.get(name);
+    if (!rec) return false;
+    if (Date.now() - rec.first > LOGIN_FAIL_WINDOW_MS) {
+        accountFailures.delete(name);
+        return false;
+    }
+    return rec.count >= ACCOUNT_FAIL_LIMIT;
+}
+
+function recordAccountFailure(name, now) {
+    if (!name) return;
+    const rec = accountFailures.get(name);
+    if (!rec || now - rec.first > LOGIN_FAIL_WINDOW_MS) {
+        accountFailures.set(name, { count: 1, first: now });
+    } else {
+        rec.count++;
+    }
+}
+
 export function recordLoginFailure(key) {
     const now = Date.now();
+    // key is loginKey(): "<ip>|<username>" (usernames can't contain '|').
+    recordAccountFailure(key.slice(key.lastIndexOf('|') + 1), now);
     const rec = loginFailures.get(key);
     if (!rec || now - rec.first > LOGIN_FAIL_WINDOW_MS) {
         loginFailures.set(key, { count: 1, first: now });
@@ -104,6 +132,9 @@ setInterval(() => {
     const now = Date.now();
     for (const [key, rec] of loginFailures) {
         if (now - rec.first > LOGIN_FAIL_WINDOW_MS) loginFailures.delete(key);
+    }
+    for (const [name, rec] of accountFailures) {
+        if (now - rec.first > LOGIN_FAIL_WINDOW_MS) accountFailures.delete(name);
     }
     for (const [ip, times] of guestsByIp) {
         if (!times.some((t) => now - t < GUEST_WINDOW_MS)) guestsByIp.delete(ip);

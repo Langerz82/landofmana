@@ -31,6 +31,7 @@ import {
 } from './context.js';
 import Metrics from './metrics.js';
 import ProductionConfig from '../shared/server/productionconfig.js';
+import { isLoopback, warnIfNoTls } from '../shared/server/tlswarning.js';
 import User from './user/user.js';
 import WorldHandler from './worldhandler.js';
 import Leaderboard from './leaderboard.js';
@@ -115,6 +116,16 @@ async function main(config) {
         );
     }
     setMainConfig(config);
+
+    warnIfNoTls('The player listener (port ' + config.port + ')', config.protocol, !isLoopback(config.ip));
+    {
+        const ips = Array.isArray(config.world_allowed_ips) ? config.world_allowed_ips : [];
+        warnIfNoTls(
+            'The gameserver listener (world_port)',
+            config.world_protocol || config.protocol,
+            ips.length === 0 || ips.some((ip) => !isLoopback(ip))
+        );
+    }
 
     const server = new ws.WebsocketServer(config);
 
@@ -283,12 +294,13 @@ async function main(config) {
         );
 
         const reply = [GameTypes.UserMessages.UC_WORLDS];
-        let i = 0;
         for (const wh of worldHandlers) {
             const world = wh.world;
             if (!world) continue;
 
-            reply.push(i++);
+            // The world's stable id (see handleGameServerInfo in
+            // worldhandler.js), not its position in the list.
+            reply.push(wh.worldId);
             reply.push(world.name);
             reply.push(world.count);
             reply.push(world.maxCount);

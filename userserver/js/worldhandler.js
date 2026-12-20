@@ -61,6 +61,10 @@ function safeCompare(a, b) {
     return crypto.timingSafeEqual(bufA, bufB);
 }
 
+// Highest world id handed out (format.js accepts 0..10 for the world
+// number in CU_LOGIN_PLAYER / CU_CREATE_PLAYER).
+const MAX_WORLD_ID = 10;
+
 class WorldHandler {
     constructor(main, connection) {
         const self = this;
@@ -414,10 +418,31 @@ class WorldHandler {
             return;
         }
 
+        // FIX: clients pick a world by the number in UC_WORLDS, which used to
+        // be the world's position in worldHandlers. When a gameserver dropped,
+        // every later world moved up one place, so a player choosing from a
+        // list they got earlier was sent to (or had a character created on)
+        // a different world. Each world now keeps the same id while it is
+        // connected: the lowest id no other connected world is using. A
+        // gameserver that reconnects usually gets its old id back.
+        if (this.worldId === undefined) {
+            const used = new Set(
+                worldHandlers.filter((wh) => wh !== this && wh.world).map((wh) => wh.worldId)
+            );
+            let id = 0;
+            while (used.has(id)) id++;
+            if (id > MAX_WORLD_ID) {
+                this.rejectAuth('toomanyworlds');
+                return;
+            }
+            this.worldId = id;
+        }
+
         this.world = world;
         // Only now, authenticated, does this handler become a selectable
         // world (see handleConnectWorld in main.js).
         if (!worldHandlers.includes(this)) worldHandlers.push(this);
+        console.info('World "' + world.name + '" registered as world id ' + this.worldId);
 
         self.sendAuctionsToWorld(self.worldIndex);
         self.sendLooksToWorld(self.worldIndex);

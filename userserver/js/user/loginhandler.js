@@ -37,7 +37,8 @@ import {
     loginFailures,
     loginKey,
     isLoginBlocked,
-    recordLoginFailure
+    recordLoginFailure,
+    isAccountUnderAttack
 } from './limits.js';
 
 class LoginHandler {
@@ -136,6 +137,9 @@ class LoginHandler {
             // deleted account failed ('invalidlogin', connection left open),
             // a CU_LOGIN_USER for ANY other username skipped the password.
             this.tokenVerifiedFor = name;
+            // A remembered login proves less than the password does (the
+            // token sits on the device): see requirePasswordSession().
+            this.authMethod = 'token';
             this.hash = '';
             this.legacyHashes = null;
             this.loggedInDate = Date.now();
@@ -154,6 +158,28 @@ class LoginHandler {
         DBLogic.saveLoginToken(this.name, tokenHash(token), LOGIN_TOKEN_TTL, (ok) => {
             if (ok) this.connection.send([Types.UserMessages.UC_ERROR, 'logintoken', token]);
         });
+    }
+
+    // SECURITY: changing the password or e-mail, linking a CrazyGames
+    // account and deleting the account used to be allowed from a
+    // remember-me (token) login with no password, so anyone holding a copied
+    // token could lock the owner out for good. Returns true if this session
+    // may do `what`; otherwise tells the player why (UC_NOTICE, which both
+    // clients show in a dialog) followed by `failCode`, a code the clients
+    // already handle. Password and CrazyGames logins are allowed (a
+    // CrazyGames account has no password its player knows; the CrazyGames
+    // sign-in itself is fresh proof).
+    requirePasswordSession(what, failCode) {
+        if (this.authMethod !== 'token') return true;
+        console.info(what + ' refused for a remembered login: ' + this.name);
+        this.connection.send([
+            Types.UserMessages.UC_NOTICE,
+            'For your security, you can\'t ' + what + ' after a remembered login.',
+            'Log out, log in again with your password, then try again. ' +
+                'Forgot it? Use Forgot password on the login screen.'
+        ]);
+        if (failCode) this.connection.send([Types.UserMessages.UC_ERROR, failCode]);
+        return false;
     }
 
     // FIX: password verification now has to support bcrypt (see the FIX
@@ -354,9 +380,37 @@ class LoginHandler {
         //     for the new name and legacy_name is cleared. No match counts as
         //     a wrong password, as usual.
         // Logged in with a remember-me token (handleLoginToken already checked it).
-        if (this.tokenVerifiedFor && this.tokenVerifiedFor === this.name) {
+        if (
+            this.tokenVerifiedFor &&
+            this.tokenVerifiedFor === this.name &&
+            !this.forcePasswordCheck
+        ) {
             finishCheck(true);
             return;
+        }
+
+        // SECURITY: failed logins were only limited per (IP, username), so
+        // guesses spread over many addresses were never slowed down. Once an
+        // account has had many failures from anywhere (limits.js
+        // isAccountUnderAttack), logins to it from addresses it has never
+        // logged in from are paused -- refused before the password is even
+        // checked, so they reveal nothing. Addresses the owner has used keep
+        // working, so an attacker can't lock the owner out this way.
+        if (!skip_logged_in && isAccountUnderAttack(this.name)) {
+            const known = Array.isArray(db_user.ipAddresses) ? db_user.ipAddresses : [];
+            if (!known.includes(this.remoteIp())) {
+                console.warn('Login paused (account under attack, new address): ' + this.name);
+                this.connection.send([
+                    Types.UserMessages.UC_NOTICE,
+                    'There have been many failed logins to this account, so logins from ' +
+                        'new places are paused for a few minutes.',
+                    'Please try again later, or use Forgot password on the login screen.'
+                ]);
+                this.connection.send([Types.UserMessages.UC_ERROR, 'invalidlogin']);
+                this.connection.close('Login paused: ' + this.name);
+                done(false);
+                return;
+            }
         }
 
         if (decrypt !== null && db_user.legacy_name) {

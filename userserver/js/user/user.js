@@ -229,7 +229,10 @@ class User {
         // SECURITY: a token / CrazyGames verification only counts for the
         // login it was made for. If that login didn't complete, forget it so
         // a later password login on this connection can't inherit it.
-        if (!this.hasLoggedIn && !this.loadedUser) this.tokenVerifiedFor = null;
+        if (!this.hasLoggedIn && !this.loadedUser) {
+            this.tokenVerifiedFor = null;
+            this.authMethod = null;
+        }
     }
 
     onClose() {

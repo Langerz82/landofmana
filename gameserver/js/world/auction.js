@@ -25,6 +25,16 @@ import { GameTypes, ItemTypes } from '../common.js';
 // FIX: see the FIX comment on add() below -- this is the same bound
 // format.js already uses to validate the client-supplied auction index.
 import { auctionEntriesMax } from '../format.js';
+import { MainConfig } from '../context.js';
+
+// Most listings one character may have up at once (config.json
+// "auction_max_listings_per_player", default 20). Without a limit one player
+// could take every slot (auctionEntriesMax) and lock everyone else out.
+const DEFAULT_MAX_LISTINGS_PER_PLAYER = 20;
+function maxListingsPerPlayer() {
+    const v = MainConfig && MainConfig.auction_max_listings_per_player;
+    return typeof v === 'number' && v > 0 ? v : DEFAULT_MAX_LISTINGS_PER_PLAYER;
+}
 
 class AuctionRecord {
     constructor(playerName, price, item) {
@@ -169,9 +179,20 @@ class Auction {
         // slots in place, so existing auction indices already handed out to
         // clients via list() stay stable and never get silently reused for
         // a different listing.)
-        const activeCount = this.auctions.reduce((n, a) => n + (a ? 1 : 0), 0);
+        let activeCount = 0;
+        let ownCount = 0;
+        for (const a of this.auctions) {
+            if (!a) continue;
+            activeCount++;
+            if (a.playerName === player.name) ownCount++;
+        }
         if (activeCount >= auctionEntriesMax) {
             player.sendPlayer(new Messages.Notify('AUCTION', 'AUCTION_FULL'));
+            return false;
+        }
+        const ownLimit = maxListingsPerPlayer();
+        if (ownCount >= ownLimit) {
+            player.sendPlayer(new Messages.Notify('AUCTION', 'AUCTION_LIMIT', [ownLimit]));
             return false;
         }
 

@@ -112,7 +112,9 @@ class PlayerHandler {
         // written -- a bad world index left a character that was never added
         // to the account, and its name could not be used again.
         if (!worldHandler) {
-            this.connection.send([Types.UserMessages.UC_ERROR, 'noworldhandler']);
+            // 'noserver' is a code both clients show ('noworldhandler' isn't).
+            this.connection.send([Types.UserMessages.UC_ERROR, 'noserver']);
+            this.connection.close('chosen world is offline');
             return;
         }
 
@@ -210,17 +212,15 @@ class PlayerHandler {
         this.loginPlayer(worldIndex, this.players[playerIndex]);
     }
 
+    // worldIndex is the world id from UC_WORLDS (WorldHandler.worldId), not
+    // a position in worldHandlers -- positions shift when a gameserver drops.
     getWorldHandler(worldIndex) {
-        if (worldIndex < 0 || worldIndex >= worldHandlers.length) {
-            console.info('getWorldHandler - worldIndex out of range.');
-            return null;
-        }
-
-        console.info('worldIndex: ' + worldIndex);
-        const worldHandler = worldHandlers[worldIndex];
+        const worldHandler = worldHandlers.find(
+            (wh) => wh.worldId === worldIndex && wh.world && wh.game_server
+        );
         if (!worldHandler) {
-            console.info('No world Handler!');
-            this.connection.close('no world handler.');
+            // The world went offline since the client got its list.
+            console.info('getWorldHandler - no world with id ' + worldIndex);
             return null;
         }
         return worldHandler;
@@ -234,7 +234,11 @@ class PlayerHandler {
         this.playerName = playerName;
 
         if (!worldHandler) {
+            // The chosen world went offline. 'noserver' is a code both
+            // clients show; the client used to be left waiting.
             console.info('No world Handler!');
+            this.connection.send([Types.UserMessages.UC_ERROR, 'noserver']);
+            this.connection.close('chosen world is offline');
             return true;
         }
 

@@ -346,6 +346,7 @@ class AccountHandler {
     // `loadedUser` check), so the account is this.name and the old password isn't
     // asked for again. Answers 'passwordChanged' or 'passwordfail'.
     handleChangePassword(message) {
+        if (!this.requirePasswordSession('change your password', 'passwordfail')) return;
         // SECURITY: one change at a time, at most one every few seconds --
         // each is a bcrypt hash on libuv's small thread pool (which zlib and
         // file I/O share) plus several Redis writes.
@@ -528,6 +529,7 @@ class AccountHandler {
     // 'invalidemail' / 'emailfail'. The e-mail is what the forgot-password window
     // checks against.
     handleUpdateEmail(message) {
+        if (!this.requirePasswordSession('change your e-mail', 'emailfail')) return;
         const email = typeof message[0] === 'string' ? message[0].trim() : '';
         if (email !== '' && !Utils.checkInputEmail(email)) {
             this.connection.send([Types.UserMessages.UC_ERROR, 'invalidemail']);
@@ -566,6 +568,11 @@ class AccountHandler {
             }
 
             self.hash = hash;
+            // SECURITY: the password sent with the request is always checked,
+            // even after a remembered login (checkUser used to skip it). Not
+            // for a CrazyGames login: those accounts have no password their
+            // player knows, and the CrazyGames sign-in is fresh proof.
+            self.forcePasswordCheck = self.authMethod !== 'crazygames';
 
             DBLogic.removeUser(self);
         } catch (e) {

@@ -171,6 +171,7 @@ class CrazyGamesHandler {
                         // remember-me token.
                         this.name = name;
                         this.tokenVerifiedFor = name; // see handleLoginToken
+                        this.authMethod = 'crazygames';
                         this.hash = '';
                         this.legacyHashes = null;
                         this.crazyGamesId = cg.userId;
@@ -219,6 +220,9 @@ class CrazyGamesHandler {
 
     handleLinkCrazyGames(message) {
         if (!this.loadedUser || this.linkingCrazyGames) return;
+        // A copied remember-me token must not be able to tie the account to
+        // someone else's CrazyGames login (a permanent way back in).
+        if (!this.requirePasswordSession('link a CrazyGames account', 'cglinkfail')) return;
         this.linkingCrazyGames = true;
         const send = (code) => this.connection.send([Types.UserMessages.UC_ERROR, code]);
         const name = this.name;

@@ -28,6 +28,7 @@ const useBison = false;
 import WS from './ws/ws.js';
 
 import ProductionConfig from '../shared/server/productionconfig.js';
+import { isLoopback, warnIfNoTls } from '../shared/server/tlswarning.js';
 import UserHandler from './user/userhandler.js';
 import WorldHandler from './user/worldhandler.js';
 
@@ -177,6 +178,13 @@ function main(config) {
         );
     }
     setMainConfig(config);
+
+    warnIfNoTls('The player listener (port ' + config.port + ')', config.protocol, !isLoopback(config.ip));
+    warnIfNoTls(
+        'The link to the userserver (user_protocol)',
+        config.user_protocol,
+        !isLoopback(config.user_address)
+    );
 
     server = new WS.WebsocketServer(config);
     // shared data + client maps pushed to the game clients (clientdata.js)
