@@ -43,6 +43,7 @@ import { Types, Utils, AppearanceData } from '../common.js';
 import { worldHandlers, users } from '../context.js';
 import { redeemInvite } from '../invites.js';
 import { recordAccountFrom } from '../user/limits.js';
+import { DUMMY_BCRYPT_HASH } from '../user/security.js';
 import {
     SPRITE_FIELDS,
     PLAYER_FIELD_CODECS,
@@ -418,11 +419,19 @@ class DatabaseLogic {
     loadUser(user) {
         this.ExistsUsername(user.name, (name, res) => {
             if (!res) {
-                user.endAuthAttempt();
-                user.connection.send([
-                    Types.UserMessages.UC_ERROR,
-                    'invalidlogin'
-                ]);
+                // SECURITY: an unknown username used to be answered with a
+                // bare 'invalidlogin' straight away, while a wrong password
+                // for a real account got 'invalidlogin' + the tries left, and
+                // only after a bcrypt check -- so the reply (and its timing)
+                // told anyone which usernames exist. Run the same check
+                // against a hash nobody can match: same reply, same timing,
+                // same lockout counting. No token login can pass it.
+                user.tokenVerifiedFor = null;
+                user.checkUser(
+                    { hash: DUMMY_BCRYPT_HASH, salt: '', ipAddresses: [] },
+                    false,
+                    () => {}
+                );
                 return;
             }
 

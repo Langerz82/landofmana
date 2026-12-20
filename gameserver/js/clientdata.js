@@ -61,6 +61,39 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // CW_CLIENTDATA packets one connection may send (a hello, then the files it
 // needs one by one); anything past this is ignored.
 const MAX_REQUESTS = 200;
+// SECURITY: the full push (a ~1 MB zip, JSON-encoded and gzipped again on
+// every send) used to be answered for every hello -- 200 per connection,
+// before login, from any number of connections. A few bytes in, ~220 MB and
+// a lot of CPU out per connection. Now: one full push per connection, and at
+// most FULL_PUSHES_PER_IP per address in FULL_PUSH_WINDOW_MS (enough for
+// reconnects and a few devices behind one router).
+const FULL_PUSHES_PER_IP = 10;
+const FULL_PUSH_WINDOW_MS = 10 * 60 * 1000;
+const fullPushesByIp = new Map(); // ip -> [push times]
+
+function allowFullPush(ip) {
+    const now = Date.now();
+    const times = (fullPushesByIp.get(ip) || []).filter((t) => now - t < FULL_PUSH_WINDOW_MS);
+    if (times.length >= FULL_PUSHES_PER_IP) {
+        fullPushesByIp.set(ip, times);
+        return false;
+    }
+    times.push(now);
+    fullPushesByIp.set(ip, times);
+    return true;
+}
+
+setInterval(() => {
+    const now = Date.now();
+    for (const [ip, times] of fullPushesByIp) {
+        if (!times.some((t) => now - t < FULL_PUSH_WINDOW_MS)) fullPushesByIp.delete(ip);
+    }
+}, FULL_PUSH_WINDOW_MS).unref();
+
+function connIp(conn) {
+    const sock = conn && conn._connection;
+    return String((sock && (sock.remoteAddress || (sock.conn && sock.conn.remoteAddress))) || '');
+}
 
 class ClientData {
     constructor(config) {
@@ -71,6 +104,7 @@ class ClientData {
         this.hashes = {}; // path -> sha1
         this.hash = ''; // the shared hash of the files
         this.zip = ''; // base64 of the zip of the files ('' if there are none)
+        this.totalBytes = 0; // size of all the files: one connection's single-file budget
 
         this._load();
     }
@@ -80,6 +114,7 @@ class ClientData {
     _load() {
         const files = readSharedFiles(this.sharedDir, listSharedPaths(this.sharedDir));
         this.files = new Map(files.map((f) => [f.path, f]));
+        this.totalBytes = files.reduce((n, f) => n + f.data.length, 0);
         this.hashes = {};
         for (const f of files) this.hashes[f.path] = f.sha1;
         if (files.length === 0) {
@@ -128,15 +163,25 @@ class ClientData {
         }
         if (type === 0) {
             // hello: push everything when the client's files aren't this server's
-            if (String(message[1]) !== this.hash && this.files.size > 0)
-                conn.send([Types.Messages.WC_CLIENTDATA, 0, this.hash, this.hashes, this.zip]);
+            if (String(message[1]) === this.hash || this.files.size === 0) return;
+            if (conn.clientDataPushed) return; // once per connection
+            if (!allowFullPush(connIp(conn))) {
+                console.warn('ClientData: full push refused for ' + connIp(conn) + ' (too many recently).');
+                return;
+            }
+            conn.clientDataPushed = true;
+            conn.send([Types.Messages.WC_CLIENTDATA, 0, this.hash, this.hashes, this.zip]);
             return;
         }
 
         const rel = String(message[1]);
         const f = this._servableFile(rel);
-        if (f) conn.send([Types.Messages.WC_CLIENTDATA, 1, this.hash, rel, f.data.toString('utf8')]);
-        else conn.send([Types.Messages.WC_CLIENTDATA, 2, this.hash, rel]);
+        // Single files: at most the whole set's size per connection, which
+        // is everything a client could legitimately need this way.
+        if (f && (conn.clientDataBytes || 0) + f.data.length <= this.totalBytes) {
+            conn.clientDataBytes = (conn.clientDataBytes || 0) + f.data.length;
+            conn.send([Types.Messages.WC_CLIENTDATA, 1, this.hash, rel, f.data.toString('utf8')]);
+        } else conn.send([Types.Messages.WC_CLIENTDATA, 2, this.hash, rel]);
     }
 }
 

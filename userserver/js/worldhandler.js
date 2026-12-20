@@ -749,6 +749,11 @@ class WorldHandler {
         );
         this.abandonPendingLogin(playername);
         this.block = false;
+        if (user) {
+            // The client may try again (see handleLoginPlayer).
+            user.enteringWorld = false;
+            user.createPlayerPending = false;
+        }
         if (user && user.connection) {
             user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
         }

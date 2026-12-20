@@ -19,6 +19,7 @@
 // Password and token helpers for the account handlers (user/*.js).
 
 import crypto from 'crypto';
+import bcrypt from 'bcrypt';
 import CryptoJS from 'crypto-js';
 
 // FIX: added for checkUser()'s password-hash comparison below -- plain
@@ -83,6 +84,15 @@ export function makeTempPassword() {
 // to bcrypt on their next successful login. 10 rounds is bcrypt's own
 // documented reasonable-default cost factor as of this writing.
 export const BCRYPT_SALT_ROUNDS = 10;
+
+// A bcrypt hash of a random secret nobody knows, made once at start-up. A
+// login for a username that doesn't exist is checked against it (see
+// DBLogic.loadUser), so it takes as long, and is answered the same way, as a
+// wrong password for a real account.
+export const DUMMY_BCRYPT_HASH = bcrypt.hashSync(
+    crypto.randomBytes(32).toString('hex'),
+    BCRYPT_SALT_ROUNDS
+);
 
 // Remember-me tokens (handleMakeLoginToken / handleLoginToken): 32 random
 // bytes as hex, valid for LOGIN_TOKEN_TTL from their last use.

@@ -122,8 +122,9 @@ class PlayerHandler {
         // create packets sent at once all passed the MAX_PLAYERS_PER_USER
         // check. One create at a time; after a successful one this connection
         // is on its way into the world, so it stays blocked.
-        if (this.createPlayerPending) return;
+        if (this.createPlayerPending || this.enteringWorld) return;
         this.createPlayerPending = true;
+        this.enteringWorld = true; // see handleLoginPlayer
 
         const db_player = {
             name: tmpPlayer.name,
@@ -173,6 +174,7 @@ class PlayerHandler {
                     );
                 } else {
                     self.createPlayerPending = false;
+                    self.enteringWorld = false;
                     self.connection.send([
                         Types.UserMessages.UC_ERROR,
                         'playerexists'
@@ -191,6 +193,18 @@ class PlayerHandler {
         const playerIndex = parseInt(message[1]);
 
         if (playerIndex < 0 || playerIndex >= this.players.length) return false;
+
+        // SECURITY: one character into one world per login. Two CU_LOGIN_PLAYER
+        // packets sent together (or one after entering a world, while this
+        // connection was still open) loaded two characters of the same
+        // account on two different gameservers, both claimable with the
+        // connection's latest session key. Each gameserver only checks its
+        // own players, so the account was in two worlds at once with one
+        // shared bank -- withdraw it on both and the gold/items doubled when
+        // both saved. Cleared only when a load fails (failPendingLogin, or
+        // the character isn't on the account).
+        if (this.enteringWorld || this.createPlayerPending) return;
+        this.enteringWorld = true;
 
         const user = users.get(this.name);
         if (user) {
@@ -252,6 +266,7 @@ class PlayerHandler {
                     'loginPlayer: ' + this.name + ' tried to load player ' +
                         playerName + ' which is not on their account.'
                 );
+                this.enteringWorld = false;
                 this.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
                 return;
             }
