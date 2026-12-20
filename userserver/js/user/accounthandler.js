@@ -229,15 +229,20 @@ class AccountHandler {
             send('upgradefail');
             return;
         }
+        // One upgrade at a time (bcrypt + a rename in Redis).
+        if (this.upgradingGuest) return;
+        this.upgradingGuest = true;
 
         bcrypt.hash(decrypt, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
             if (err) {
+                this.upgradingGuest = false;
                 console.error('handleUpgradeGuest - bcrypt.hash failed: ' + err.message);
                 send('upgradefail');
                 return;
             }
             const oldName = this.name;
             DBLogic.upgradeGuest(this, newName, bcryptHash, email, (code) => {
+                this.upgradingGuest = false;
                 if (code) {
                     send(code);
                     return;
@@ -341,13 +346,21 @@ class AccountHandler {
     // `loadedUser` check), so the account is this.name and the old password isn't
     // asked for again. Answers 'passwordChanged' or 'passwordfail'.
     handleChangePassword(message) {
+        // SECURITY: one change at a time, at most one every few seconds --
+        // each is a bcrypt hash on libuv's small thread pool (which zlib and
+        // file I/O share) plus several Redis writes.
+        const now = Date.now();
+        if (this.changingPassword || now - (this.lastPasswordChange || 0) < 5000) return;
         const newHash = Utils.btoa(Utils.sanitize(message[0]));
         const newPassword = decryptPassword(newHash, this.hashChallenge);
         if (newPassword === null || !this.name) {
             this.connection.send([Types.UserMessages.UC_ERROR, 'passwordfail']);
             return;
         }
+        this.changingPassword = true;
+        this.lastPasswordChange = now;
         bcrypt.hash(newPassword, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
+            this.changingPassword = false;
             if (err) {
                 console.error(
                     'handleChangePassword - bcrypt.hash failed: ' + err.message

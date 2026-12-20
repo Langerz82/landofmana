@@ -144,6 +144,8 @@ class UserHandler {
                     case Types.UserMessages.UW_PLAYERS_DELETED:
                         if (self.world.guilds)
                             self.world.guilds.removeDeletedPlayers(message[0]);
+                        if (self.world.auction)
+                            self.world.auction.removeBySellers(message[0]);
                         return;
                 }
             } catch (err) {

@@ -130,7 +130,12 @@ class LoginHandler {
             }
             // checkUser() skips the password check for this connection (it
             // still applies bans and the already-logged-in checks).
-            this.tokenVerified = true;
+            // SECURITY: tied to this account name and cleared again if the
+            // login doesn't complete (User.endAuthAttempt). It used to be a
+            // bare flag that was never reset: after a token login for a
+            // deleted account failed ('invalidlogin', connection left open),
+            // a CU_LOGIN_USER for ANY other username skipped the password.
+            this.tokenVerifiedFor = name;
             this.hash = '';
             this.legacyHashes = null;
             this.loggedInDate = Date.now();
@@ -349,7 +354,7 @@ class LoginHandler {
         //     for the new name and legacy_name is cleared. No match counts as
         //     a wrong password, as usual.
         // Logged in with a remember-me token (handleLoginToken already checked it).
-        if (this.tokenVerified) {
+        if (this.tokenVerifiedFor && this.tokenVerifiedFor === this.name) {
             finishCheck(true);
             return;
         }
@@ -365,6 +370,11 @@ class LoginHandler {
                         finishCheck(true);
                         return;
                     }
+                    // SECURITY: this answer used to cost the client nothing,
+                    // so a renamed account could be password-guessed without
+                    // ever hitting the lockout. Count it against the
+                    // (IP, username) limit -- a real player needs it once.
+                    recordLoginFailure(loginKey(this));
                     this.connection.send([
                         Types.UserMessages.UC_ERROR,
                         'legacyname',

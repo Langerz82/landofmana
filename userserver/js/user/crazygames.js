@@ -170,7 +170,7 @@ class CrazyGamesHandler {
                         // (bans and "already logged in" still apply), as for a
                         // remember-me token.
                         this.name = name;
-                        this.tokenVerified = true;
+                        this.tokenVerifiedFor = name; // see handleLoginToken
                         this.hash = '';
                         this.legacyHashes = null;
                         this.crazyGamesId = cg.userId;

@@ -36,6 +36,9 @@ import CrazyGamesHandler from './crazygames.js';
 
 const isDebug = () => !!(MainConfig && MainConfig.debug);
 
+const USER_RATE_SOFT = 10;
+const USER_RATE_HARD = 50;
+
 class User {
     constructor(main, connection) {
         const self = this;
@@ -91,8 +94,15 @@ class User {
         // bcrypt or Redis. See canStartAuth().
         this.authPending = false;
 
+        this._rateWindowStart = 0;
+        this._rateCount = 0;
+
         this.listener = function (message) {
             if (isDebug()) console.info('recv[0]=' + message);
+            // SECURITY: the gameserver limits packets per connection
+            // (packethandler.js _checkRate) but the userserver didn't, and
+            // several packets here start a bcrypt hash or a Redis write.
+            if (!self._checkRate()) return;
             const action = parseInt(message[0]);
             if (!action) return;
 
@@ -111,9 +121,9 @@ class User {
                     JSON.stringify(message)
                 );
                 console.info('user: rejected ' + action + ' packet -- see reject.log');
-                self.connection.close(
-                    'Invalid value ' + action + ' packet format: ' + message
-                );
+                // The packet itself is in reject.log; don't copy up to 1 MB
+                // of it into console.log as well.
+                self.connection.close('Invalid value ' + action + ' packet format');
                 return;
             }
             message.shift();
@@ -198,8 +208,28 @@ class User {
         return !this.loadedUser && !this.hasLoggedIn && !this.authPending;
     }
 
+    // At most USER_RATE_SOFT packets a second are handled; USER_RATE_HARD
+    // closes the connection. The login screens send a handful per minute.
+    _checkRate() {
+        const now = Date.now();
+        if (now - this._rateWindowStart >= 1000) {
+            this._rateWindowStart = now;
+            this._rateCount = 0;
+        }
+        this._rateCount++;
+        if (this._rateCount === USER_RATE_HARD) {
+            this.connection.close('Too many packets');
+            return false;
+        }
+        return this._rateCount <= USER_RATE_SOFT;
+    }
+
     endAuthAttempt() {
         this.authPending = false;
+        // SECURITY: a token / CrazyGames verification only counts for the
+        // login it was made for. If that login didn't complete, forget it so
+        // a later password login on this connection can't inherit it.
+        if (!this.hasLoggedIn && !this.loadedUser) this.tokenVerifiedFor = null;
     }
 
     onClose() {

@@ -34,6 +34,11 @@ function safeJsonParse(raw, onError) {
     }
 }
 
+// A connection that keeps sending undecodable packets is closed after this
+// many: each one used to be logged in full (reject.log) without ever closing
+// the connection, so a single client could fill the disk.
+const MAX_MALFORMED_PER_CONNECTION = 5;
+
 function reportMalformed(info) {
     if (wsConfig.onMalformed) {
         wsConfig.onMalformed(info);
@@ -155,6 +160,37 @@ export class Connection {
         const addrSuffix = addr ? ' from ' + addr : '';
         const bison = wsConfig.bison;
 
+        // FIX: a listener that threw used to reject this message's promise,
+        // and every later .then() on the chain was skipped -- the connection
+        // stayed open but never handled another packet (for the userserver's
+        // gameserver link: no more logins or saves for that whole world). A
+        // throw inside the gunzip callback also skipped resolve(), leaving
+        // the chain pending forever. Every delivery now goes through
+        // deliver(), which contains the error, and the chain always settles.
+        const deliver = (parsed) => {
+            if (!this.listenCallback) return;
+            try {
+                this.listenCallback(parsed);
+            } catch (err) {
+                console.error(
+                    this.constructor.name + ': listener threw' + addrSuffix + ': ' +
+                        ((err && err.stack) || err)
+                );
+            }
+        };
+        const malformed = (info) => {
+            this._malformedCount = (this._malformedCount || 0) + 1;
+            if (this._malformedCount > MAX_MALFORMED_PER_CONNECTION) return;
+            reportMalformed(info);
+            if (this._malformedCount === MAX_MALFORMED_PER_CONNECTION) {
+                try {
+                    this.close('too many malformed packets');
+                } catch (e) {
+                    /* already closing */
+                }
+            }
+        };
+
         this._recvQueue = (this._recvQueue || Promise.resolve()).then(
             () =>
                 new Promise((resolve) => {
@@ -171,46 +207,50 @@ export class Connection {
                                 }
                                 if (!bison && wsConfig.isDebug())
                                     console.info('m=' + String(decompressed));
-                                if (this.listenCallback) {
-                                    if (bison) {
-                                        this.listenCallback(bison.decode(decompressed));
-                                    } else {
-                                        const parsed = safeJsonParse(decompressed, (e) =>
-                                            reportMalformed({
-                                                compressed: true,
-                                                addr,
-                                                addrSuffix,
-                                                error: e,
-                                                raw: String(decompressed)
-                                            })
-                                        );
-                                        if (parsed !== undefined)
-                                            this.listenCallback(parsed);
+                                try {
+                                    if (this.listenCallback) {
+                                        if (bison) {
+                                            deliver(bison.decode(decompressed));
+                                        } else {
+                                            const parsed = safeJsonParse(decompressed, (e) =>
+                                                malformed({
+                                                    compressed: true,
+                                                    addr,
+                                                    addrSuffix,
+                                                    error: e,
+                                                    raw: String(decompressed)
+                                                })
+                                            );
+                                            if (parsed !== undefined) deliver(parsed);
+                                        }
                                     }
+                                } finally {
+                                    resolve();
                                 }
-                                resolve();
                             }
                         );
                     } else {
-                        if (this.listenCallback) {
-                            const payload = msg.substr(1);
-                            if (bison) {
-                                this.listenCallback(bison.decode(payload));
-                            } else {
-                                const parsed = safeJsonParse(payload, (e) =>
-                                    reportMalformed({
-                                        compressed: false,
-                                        addr,
-                                        addrSuffix,
-                                        error: e,
-                                        raw: payload
-                                    })
-                                );
-                                if (parsed !== undefined)
-                                    this.listenCallback(parsed);
+                        try {
+                            if (this.listenCallback) {
+                                const payload = msg.substr(1);
+                                if (bison) {
+                                    deliver(bison.decode(payload));
+                                } else {
+                                    const parsed = safeJsonParse(payload, (e) =>
+                                        malformed({
+                                            compressed: false,
+                                            addr,
+                                            addrSuffix,
+                                            error: e,
+                                            raw: payload
+                                        })
+                                    );
+                                    if (parsed !== undefined) deliver(parsed);
+                                }
                             }
+                        } finally {
+                            resolve();
                         }
-                        resolve();
                     }
                 })
         );

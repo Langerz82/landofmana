@@ -95,8 +95,18 @@ export function checkWithReason(message) {
 // raw wire text as-is (no extra JSON.stringify) for a transport-level
 // parse failure -- see replay.js's decodePacketText() for why those need
 // different shapes.
+// Longest packet text kept per entry. Packets can be up to 1 MB (socket.io's
+// limit); writing each one whole let anyone grow reject.log without bound.
+const MAX_LOGGED_PACKET_CHARS = 4096;
+
 export function logRejectedPacket(reason, replayArg) {
-    const entry = '[' + new Date().toISOString() + '] ' + reason + '\nreplay ' + replayArg + '\n\n';
+    let packet = String(replayArg);
+    if (packet.length > MAX_LOGGED_PACKET_CHARS) {
+        packet =
+            packet.slice(0, MAX_LOGGED_PACKET_CHARS) +
+            ' ...[truncated, ' + packet.length + ' chars]';
+    }
+    const entry = '[' + new Date().toISOString() + '] ' + reason + '\nreplay ' + packet + '\n\n';
     // SECURITY: reject.log holds full packets (including login packets with
     // the encrypted password), so it goes through the same redaction as
     // console.log -- see redact.js.

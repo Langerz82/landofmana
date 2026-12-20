@@ -383,6 +383,11 @@ class DatabaseLogic {
                         this.deletePlayerRecord(playerNames[i]);
                     }
                     this.unlinkCrazyGames(user.name);
+                    // SECURITY: remembered devices' tokens used to outlive
+                    // the account (they only expire after 60 days), so a
+                    // deleted -- or deleted and re-registered -- name still
+                    // passed handleLoginToken().
+                    this.revokeLoginTokens(user.name);
                     this.deleteUserRecord(user.name);
                     this.unreserveUsername(user.name);
                     // Free the deleted characters' guild places (and any

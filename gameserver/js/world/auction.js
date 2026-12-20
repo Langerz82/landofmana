@@ -211,6 +211,30 @@ class Auction {
         if (end < this.auctions.length) this.auctions.length = end;
     }
 
+    // UW_PLAYERS_DELETED (user/userhandler.js): an account was deleted.
+    // Listings are keyed by character name and character names are freed on
+    // deletion, so a new character that took the name used to see these as
+    // its own listings (withdraw the items, collect the sale gold). Drop
+    // them. Indices aren't reused (remove() only trims the tail), so open
+    // auction views stay valid.
+    removeBySellers(names) {
+        if (!Array.isArray(names) || names.length === 0) return;
+        const gone = new Set(names.map((n) => String(n).toLowerCase()));
+        let changed = false;
+        for (let i = 0; i < this.auctions.length; i++) {
+            const a = this.auctions[i];
+            if (a && gone.has(String(a.playerName).toLowerCase())) {
+                this.auctions[i] = null;
+                changed = true;
+            }
+        }
+        if (!changed) return;
+        let end = this.auctions.length;
+        while (end > 0 && this.auctions[end - 1] === null) --end;
+        this.auctions.length = end;
+        if (this.world) this.save(this.world);
+    }
+
     putItem(player, item) {
         return player.items.inventory.putItem(item) >= 0;
     }

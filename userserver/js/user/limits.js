@@ -111,6 +111,17 @@ setInterval(() => {
     for (const [ip, times] of accountsByIp) {
         if (!times.some((t) => now - t < GUEST_WINDOW_MS)) accountsByIp.delete(ip);
     }
+    // FIX: the forgot-password maps were never pruned.
+    for (const [ip, times] of resetByIp) {
+        if (!times.some((t) => now - t < RESET_IP_WINDOW_MS)) resetByIp.delete(ip);
+    }
+    const resetCooldownMs =
+        ((MainConfig && typeof MainConfig.password_reset_cooldown_minutes === 'number'
+            ? MainConfig.password_reset_cooldown_minutes
+            : 15) * 60 * 1000);
+    for (const [name, last] of resetByName) {
+        if (now - last >= resetCooldownMs) resetByName.delete(name);
+    }
 }, 5 * 60 * 1000).unref();
 
 // SECURITY: full accounts had no per-address limit (guests did). Each new
