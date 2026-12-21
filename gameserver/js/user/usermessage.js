@@ -118,6 +118,14 @@ UserMessages.WorldSaveDone = class WorldSaveDone extends Message {
     }
 };
 
+// Asks the userserver for a confirmed save before a local shutdown (see
+// Lifecycle.closeServer); answered with UW_WORLD_SAVED.
+UserMessages.WorldSaveRequest = class WorldSaveRequest extends Message {
+    serialize() {
+        return [Types.UserMessages.WU_WORLD_SAVE_REQUEST];
+    }
+};
+
 UserMessages.SavePlayersList = class SavePlayersList extends Message {
     constructor(data) {
         super();

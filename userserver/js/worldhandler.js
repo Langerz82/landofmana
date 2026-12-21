@@ -46,6 +46,11 @@ const STARTER_FLASK_COUNT = 10;
 // the guide's skills lesson (Guide Aria, map1) can point straight at it.
 const STARTER_SKILL = 2;
 const LOGOUT_SAVE_WAIT_MS = 30 * 1000;
+// How long handleWorldSaveRequest waits for the database writes before
+// answering UW_WORLD_SAVED [0]. Below the gameserver's own 60s forced exit,
+// so the gameserver hears the outcome.
+const SAVE_CONFIRM_TIMEOUT_MS = 50 * 1000;
+const SAVE_CONFIRM_POLL_MS = 250;
 
 // FIX: added for handleGameServerInfo()'s shared-secret comparison below --
 // plain `===` on a password/secret string short-circuits on the first
@@ -192,6 +197,9 @@ class WorldHandler {
                 return;
             } else if (action === Types.UserMessages.WU_SAVE_GUILDS) {
                 self.handleSaveGuilds(message);
+                return;
+            } else if (action === Types.UserMessages.WU_WORLD_SAVE_REQUEST) {
+                self.handleWorldSaveRequest();
                 return;
             } else if (action === Types.UserMessages.WU_WORLD_SAVE_DONE) {
                 console.info('worldHandler - WU_WORLD_SAVE_DONE.');
@@ -1036,14 +1044,35 @@ class WorldHandler {
         this.send([Types.UserMessages.UW_WORLD_CLOSE]);
     }
 
-    savedWorldState() {
-        console.info('WorldHandler, savedWorldState');
-        console.info('SAVED_PLAYERS: ' + this.SAVED_PLAYERS);
-        console.info('SAVED_LOOKS: ' + this.SAVED_LOOKS);
-        console.info('SAVED_AUCTIONS: ' + this.SAVED_AUCTIONS);
-        console.info('SAVED_BANS: ' + this.SAVED_BANS);
-        console.info('SAVED_GUILDS: ' + this.SAVED_GUILDS);
-        console.info('saveDoneReceived: ' + this.saveDoneReceived);
+    // The gameserver is shutting down on its own and wants to exit only once
+    // its data is in the database: run the normal save, then answer
+    // UW_WORLD_SAVED [1] when every write has finished, or [0] on timeout.
+    handleWorldSaveRequest() {
+        if (this.saveConfirmTimer) return;
+        console.info('worldHandler - WU_WORLD_SAVE_REQUEST.');
+        this.sendWorldSave();
+        const deadline = Date.now() + SAVE_CONFIRM_TIMEOUT_MS;
+        this.saveConfirmTimer = setInterval(() => {
+            const saved = this.isWorldSaved();
+            if (!saved && Date.now() < deadline) return;
+            clearInterval(this.saveConfirmTimer);
+            this.saveConfirmTimer = null;
+            if (!saved) {
+                this.savedWorldState(); // logs which part is still missing
+                console.error(
+                    'worldHandler: save requested by the gameserver did not finish in ' +
+                        SAVE_CONFIRM_TIMEOUT_MS / 1000 + 's.'
+                );
+            }
+            try {
+                this.send([Types.UserMessages.UW_WORLD_SAVED, saved ? 1 : 0]);
+            } catch (e) {
+                console.error('UW_WORLD_SAVED send failed: ' + ((e && e.stack) || e));
+            }
+        }, SAVE_CONFIRM_POLL_MS);
+    }
+
+    isWorldSaved() {
         return (
             this.saveDoneReceived &&
             this.SAVED_GUILDS &&
@@ -1052,6 +1081,17 @@ class WorldHandler {
             this.SAVED_AUCTIONS &&
             this.SAVED_BANS
         );
+    }
+
+    savedWorldState() {
+        console.info('WorldHandler, savedWorldState');
+        console.info('SAVED_PLAYERS: ' + this.SAVED_PLAYERS);
+        console.info('SAVED_LOOKS: ' + this.SAVED_LOOKS);
+        console.info('SAVED_AUCTIONS: ' + this.SAVED_AUCTIONS);
+        console.info('SAVED_BANS: ' + this.SAVED_BANS);
+        console.info('SAVED_GUILDS: ' + this.SAVED_GUILDS);
+        console.info('saveDoneReceived: ' + this.saveDoneReceived);
+        return this.isWorldSaved();
     }
 
     sendPlayerToWorld(user, username, playername) {

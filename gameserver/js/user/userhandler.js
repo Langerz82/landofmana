@@ -113,6 +113,9 @@ class UserHandler {
                     case Types.UserMessages.UW_WORLD_SAVE:
                         self.handleWorldSave(message);
                         return;
+                    case Types.UserMessages.UW_WORLD_SAVED:
+                        self.lifecycle.handleWorldSaved(message[0] === 1);
+                        return;
                     case Types.UserMessages.UW_WORLD_CLOSE:
                         self.handleWorldClose(message);
                         return;
@@ -156,6 +159,10 @@ class UserHandler {
 
     send(message) {
         this.connection.send(message);
+    }
+
+    requestConfirmedSave() {
+        this.sendToUserServer(new UserMessages.WorldSaveRequest());
     }
 
     handleWorldSave(msg) {

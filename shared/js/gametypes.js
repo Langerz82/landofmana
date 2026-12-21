@@ -162,6 +162,10 @@ const Types = {
         // that answer a UW_WORLD_SAVE, so the userserver knows every one of
         // them has arrived (messages on the link stay in order); []
         WU_WORLD_SAVE_DONE: 513,
+        // gameserver -> userserver: the gameserver is shutting down on its own
+        // (Ctrl+C / a signal) and asks for a confirmed save: the userserver runs
+        // its normal UW_WORLD_SAVE and answers UW_WORLD_SAVED when done; []
+        WU_WORLD_SAVE_REQUEST: 514,
 
         UW_LOAD_PLAYER_AUCTIONS: 601,
         UW_LOAD_PLAYER_LOOKS: 602,
@@ -181,7 +185,11 @@ const Types = {
         UW_LOAD_GUILDS: 609,
         // userserver -> gameserver: characters deleted with their account, so
         // their guild places can be freed; [[playerName, ...]]
-        UW_PLAYERS_DELETED: 610
+        UW_PLAYERS_DELETED: 610,
+        // userserver -> gameserver: answer to WU_WORLD_SAVE_REQUEST once every
+        // database write for that save has finished ([1]), or after the
+        // userserver gave up waiting ([0]).
+        UW_WORLD_SAVED: 611
     },
 
     Messages: {

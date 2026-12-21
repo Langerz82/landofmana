@@ -103,11 +103,6 @@ class World {
         self.lastUpdateTime = Date.now();
 
         self._idleStart = Date.now();
-
-        self.PLAYERS_SAVED = false;
-        self.AUCTIONS_SAVED = false;
-        self.LOOKS_SAVED = false;
-        self.BANS_SAVED = false;
         /**
          * Handlers
          */
@@ -224,15 +219,6 @@ class World {
         this.save();
     }
 
-    isSaved() {
-        return (
-            this.PLAYERS_SAVED &&
-            this.AUCTIONS_SAVED &&
-            this.LOOKS_SAVED &&
-            this.BANS_SAVED
-        );
-    }
-
     savePlayers(update) {
         if (this.userHandler) {
             const playerNameList = [];
@@ -253,29 +239,15 @@ class World {
         return true;
     }
 
-    setSaves(setSave) {
-        this.PLAYERS_SAVED = setSave;
-        this.AUCTIONS_SAVED = setSave;
-        this.LOOKS_SAVED = setSave;
-        this.BANS_SAVED = setSave;
-    }
-
+    // Sends everything to the userserver. This only starts the save: whether
+    // it reached the database is confirmed by the userserver (UW_WORLD_SAVED,
+    // see Lifecycle.closeServer).
     save(update) {
-        if (this.savePlayers(update)) this.PLAYERS_SAVED = true;
-
-        if (this.auction.save(this)) this.AUCTIONS_SAVED = true;
-
-        if (this.looks.save(this)) this.LOOKS_SAVED = true;
-
+        this.savePlayers(update);
+        this.auction.save(this);
+        this.looks.save(this);
         this.guilds.save();
-
-        if (this.ban.save()) {
-            this.BANS_SAVED = true;
-        }
-
-        if (update) {
-            this.setSaves(false);
-        }
+        this.ban.save();
     }
 
     update() {

@@ -18,10 +18,16 @@
 
 // Process lifecycle: saving, graceful shutdown and signals.
 //
-// States move one way: RUNNING -> SAVING (closeServer: save, then wait for it)
-// -> EXITING (safeExit: disconnect and exit). safeExit can also be reached
-// straight from RUNNING (the userserver's UW_WORLD_CLOSE) or from SAVING
-// (losing the userserver mid-save, when the save can no longer finish).
+// States move one way: RUNNING -> SAVING (closeServer: a confirmed save is in
+// progress) -> EXITING (safeExit: disconnect and exit). safeExit can also be
+// reached straight from RUNNING (the userserver's UW_WORLD_CLOSE) or from
+// SAVING (losing the userserver mid-save, when the save can no longer finish).
+//
+// A local shutdown only exits once the userserver confirms the save reached
+// the database: closeServer() sends WU_WORLD_SAVE_REQUEST, the userserver
+// answers with its normal UW_WORLD_SAVE (UserHandler.handleWorldSave ->
+// saveServer()), waits for its database writes, then sends UW_WORLD_SAVED
+// (handleWorldSaved()).
 
 import Scheduler from './scheduler.js';
 
@@ -31,10 +37,14 @@ export const State = Object.freeze({
     EXITING: 'exiting'
 });
 
-const SAVE_POLL_MS = 500;
 // A save that never completes (userserver gone, a lost reply) must not leave
 // the process running forever with no console.
 const SAVE_TIMEOUT_MS = 60 * 1000;
+// If the userserver hasn't started the requested save by then, it is too old
+// to know WU_WORLD_SAVE_REQUEST: save unconfirmed, as before.
+const SAVE_REQUEST_FALLBACK_MS = 5 * 1000;
+// Unconfirmed fallback: time for the save messages to go out before exiting.
+const UNCONFIRMED_SAVE_WAIT_MS = 500;
 // Lets the disconnect packet flush before process.exit() cuts the socket.
 const EXIT_FLUSH_MS = 200;
 
@@ -48,6 +58,7 @@ export default class Lifecycle {
         // Set once the link to the userserver is up (bootstrap.js).
         this.userHandler = null;
         this._shutdownHooks = [];
+        this._saveStarted = false;
     }
 
     get isRunning() {
@@ -73,9 +84,11 @@ export default class Lifecycle {
         });
     }
 
+    // Sends everything to the userserver (console "save", UW_WORLD_SAVE).
     saveServer() {
         console.info('Lifecycle - saveServer!');
         if (this.world && this.userHandler) {
+            this._saveStarted = true;
             this.world.userHandler = this.userHandler;
             this.world.save();
             return true;
@@ -85,7 +98,7 @@ export default class Lifecycle {
     }
 
     // Local shutdown (signal or the console's quit command): save, wait for
-    // the save to finish, then exit.
+    // the userserver to confirm it, then exit.
     closeServer() {
         // A second signal, or UW_WORLD_CLOSE arriving while a local shutdown
         // is already saving, must not start another one.
@@ -96,24 +109,42 @@ export default class Lifecycle {
         console.info('Lifecycle - closeServer!');
         this.state = State.SAVING;
         setTimeout(() => {
-            console.error('Lifecycle - closeServer: saving did not finish in 60s -- forcing exit.');
+            console.error('Lifecycle - closeServer: the save was not confirmed in 60s -- forcing exit.');
             process.exit(1);
         }, SAVE_TIMEOUT_MS).unref();
-        const saving = this.saveServer();
         for (const hook of this._shutdownHooks) hook();
-        if (!saving) process.exit(1);
-        this._exitWhenSaved();
+
+        if (!this.userHandler) {
+            console.warn('Lifecycle - closeServer: user server not connected, nothing saved.');
+            process.exit(1);
+            return;
+        }
+        console.info('Lifecycle - closeServer: asking the userserver for a confirmed save...');
+        this._saveStarted = false;
+        this.userHandler.requestConfirmedSave();
+        setTimeout(() => {
+            if (this._saveStarted || this.state !== State.SAVING) return;
+            console.warn(
+                'Lifecycle - closeServer: the userserver did not start the save (older ' +
+                    'userserver?) -- saving without confirmation.'
+            );
+            if (!this.saveServer()) process.exit(1);
+            Scheduler.schedule(() => this.safeExit(), UNCONFIRMED_SAVE_WAIT_MS);
+        }, SAVE_REQUEST_FALLBACK_MS);
     }
 
-    _exitWhenSaved() {
-        const poll = () => {
-            if (this.world.isSaved()) {
-                this.safeExit();
-                return;
-            }
-            Scheduler.schedule(poll, SAVE_POLL_MS);
-        };
-        Scheduler.schedule(poll, SAVE_POLL_MS);
+    // UW_WORLD_SAVED: the userserver's answer to closeServer()'s request.
+    handleWorldSaved(ok) {
+        if (this.state !== State.SAVING) return;
+        if (ok) {
+            console.info('Lifecycle - the userserver confirmed the save.');
+        } else {
+            console.error(
+                'Lifecycle - the userserver could not confirm the save (timed out ' +
+                    'waiting for its database) -- see the userserver log.'
+            );
+        }
+        this.safeExit(ok ? 0 : 1);
     }
 
     // Disconnects and exits. Whichever caller gets here first wins.

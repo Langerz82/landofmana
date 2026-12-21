@@ -377,6 +377,8 @@ export function createWorldUserProtocol(z) {
         [UM.WU_CONNECT_WORLD]: tupleField([]),
         // [] -- end of the saves answering a UW_WORLD_SAVE.
         [UM.WU_WORLD_SAVE_DONE]: tupleField([]),
+        // [] -- asks for a save confirmed with UW_WORLD_SAVED.
+        [UM.WU_WORLD_SAVE_REQUEST]: tupleField([]),
 
         // [worldName, playerCount, maxPlayers, address, port, password, worldKey]
         [UM.WU_GAMESERVER_INFO]: tupleField([
@@ -530,6 +532,8 @@ export function createWorldUserProtocol(z) {
         // No fields are read.
         [UM.UW_WORLD_SAVE]: anyArray,
         [UM.UW_WORLD_CLOSE]: anyArray,
+        // [ok] -- 1 once every write is done, 0 if the userserver timed out.
+        [UM.UW_WORLD_SAVED]: tupleField([z.number().int().min(0).max(1)]),
         // [reason]
         [UM.UW_AUTH_FAILED]: anyArray,
         // [[[name, exp, pk, pd, [achievement totals]], ...]] -- rows are checked
