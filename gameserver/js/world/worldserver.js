@@ -56,7 +56,7 @@ import Utils from '../core/utils.js';
 import { players, MainConfig } from '../core/context.js';
 import { G_UPDATE_INTERVAL, G_DEBUG } from '../core/constants.js';
 import NotifyData from '../data/notificationdata.js';
-import Scheduler from '../core/scheduler.js';
+import { STEP_MS } from '../core/gameloop.js';
 
 class World {
     constructor(id, maxPlayers, socket) {
@@ -108,16 +108,18 @@ class World {
             notify.lastTime = Date.now() - self._idleStart;
         });
 
-        Scheduler.every(function () {
-            Utils.forEach(self.notify, function (notify) {
-                if (Date.now() - notify.lastTime >= notify.interval * 60000) {
-                    self.sendWorld(
-                        new Messages.Notify('NOTICE', notify.textid)
-                    );
-                    notify.lastTime = Date.now();
-                }
-            });
-        }, 60000);
+    }
+
+    // Every minute: the periodic world notices (data/notifications.json) that
+    // are due.
+    sendNotifications() {
+        const self = this;
+        Utils.forEach(self.notify, function (notify) {
+            if (Date.now() - notify.lastTime >= notify.interval * 60000) {
+                self.sendWorld(new Messages.Notify('NOTICE', notify.textid));
+                notify.lastTime = Date.now();
+            }
+        });
     }
 
     notifyWorld(msg) {
@@ -178,47 +180,43 @@ class World {
         });
     }
 
-    run() {
+    // Adds the world's recurring work to the game loop (core/gameloop.js),
+    // in the order it runs within a step. Movement comes first and the packet
+    // flush last, so anything a step produces reaches the clients that step.
+    run(loop) {
         const self = this;
 
-        // NOTE: these two stay on plain setInterval() rather than the
-        // shared Scheduler (gameserver/js/core/scheduler.js) -- Scheduler's tick
-        // resolution is 50ms, which is coarser than both of these periods
-        // (G_UPDATE_INTERVAL is ~32ms, this one is 16ms). Routing them
-        // through it would silently cap movement smoothness and packet-flush
-        // responsiveness to Scheduler's own tick rate instead of their
-        // actual configured rate -- a real, player-visible latency
-        // regression for zero benefit (neither of these scales with entity
-        // count the way the per-entity timers Scheduler targets did; there
-        // is and only ever will be exactly one of each).
-        setInterval(function () {
+        loop.every(G_UPDATE_INTERVAL, 'movement', function () {
             self.update();
-        }, G_UPDATE_INTERVAL);
+        });
 
-        const processPackets = function () {
-            self.forEachMap(function (map) {
-                if (map.updater && map.entities.players.size > 0) {
-                    map.entities.processPackets();
-                }
-            });
-        };
-        setInterval(processPackets, 16);
-
-        Scheduler.every(function () {
+        // 300ms: what mob AI has always actually run at (it asked for 256ms,
+        // but the old 50ms timer tick only fired it every 300ms).
+        loop.every(300, 'mob AI', function () {
             self.forEachMap(function (map) {
                 if (map.entities.players.size > 0) {
                     map.entities.mobAI.update();
                 }
             });
-        }, 256);
+        });
+
+        loop.every(1000, 'mob roaming', function () {
+            self.forEachMap(function (map) {
+                for (const p of map.entities.players.values()) {
+                    map.entities.mobAI.Roaming(p);
+                }
+            });
+        });
+
+        loop.every(10000, 'regen', function () {
+            self.regenTick();
+        });
 
         // Idle timeout: disconnect players who haven't done anything
         // themselves for `idle_timeout_minutes` (config.json; default 30,
         // 0 or negative disables). Uses player.lastActivityTime, which
-        // ignores the client's automatic background packets -- the old
-        // check here used user.lastPacketTime, which those packets refresh
-        // every few seconds, so it never fired. Checked every 30s, so a
-        // kick lands at most ~30s after the limit.
+        // ignores the client's automatic background packets. Checked every
+        // 30s, so a kick lands at most ~30s after the limit.
         const idleMinutes =
             MainConfig && MainConfig.idle_timeout_minutes !== undefined
                 ? Number(MainConfig.idle_timeout_minutes)
@@ -226,7 +224,7 @@ class World {
         if (idleMinutes > 0) {
             const idleMs = idleMinutes * 60000;
             console.info('Idle timeout: ' + idleMinutes + ' minutes.');
-            Scheduler.every(function () {
+            loop.every(30000, 'idle timeout', function () {
                 const now = Date.now();
                 // Copy: players leave self.players as their disconnects complete.
                 for (const p of self.players.slice()) {
@@ -241,26 +239,26 @@ class World {
                     );
                     p.packetHandler.timeout();
                 }
-            }, 30000);
+            });
         } else {
             console.info('Idle timeout: disabled.');
         }
 
-        Scheduler.every(function () {
-            self.regenTick();
-        }, 10000);
+        loop.every(60000, 'notifications', function () {
+            self.sendNotifications();
+        });
 
-        Scheduler.every(function () {
+        loop.every(600000, 'autosave', function () {
+            self.save(true);
+        });
+
+        loop.every(STEP_MS, 'packet flush', function () {
             self.forEachMap(function (map) {
-                for (const p of map.entities.players.values()) {
-                    map.entities.mobAI.Roaming(p);
+                if (map.updater && map.entities.players.size > 0) {
+                    map.entities.processPackets();
                 }
             });
-        }, 1000);
-
-        Scheduler.every(function () {
-            self.save(true);
-        }, 600000);
+        });
     }
 
     loggedInPlayer(name) {

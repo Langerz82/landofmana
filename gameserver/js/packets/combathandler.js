@@ -68,7 +68,7 @@ class CombatHandler {
         //   1000ms however the packets bunch up; one that arrives late
         //   starts the next interval from now.
         // Held with its own setTimeout (at most one per player) rather than
-        // the shared Scheduler, whose 50ms tick would make it land late.
+        // the shared Scheduler, whose ~48ms tick would make it land late.
         if (p.pendingAttack && heldUntil === undefined) {
             if (G_DEBUG) console.warn('attack dropped: one is already held');
             return;

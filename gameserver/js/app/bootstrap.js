@@ -29,6 +29,8 @@ import { Types } from '../core/common.js';
 import UserHandler from '../user/userhandler.js';
 import WorldHandler from '../user/worldhandler.js';
 import WorldServer from '../world/worldserver.js';
+import GameLoop from '../core/gameloop.js';
+import Scheduler, { TICK_MS as SCHEDULER_TICK_MS } from '../core/scheduler.js';
 import { initClientData } from '../net/clientdata.js';
 import { State } from './lifecycle.js';
 
@@ -127,7 +129,12 @@ export function startGameServer(config, lifecycle) {
 
     console.info('Initializing RRO2 GameServer - World ' + config.world_id);
     const world = new WorldServer('world', config.nb_players_per_world, server);
-    world.run();
+
+    // The one game loop: one-shot timers first, then the world's jobs.
+    const loop = new GameLoop();
+    loop.every(SCHEDULER_TICK_MS, 'timers', (now) => Scheduler.tick(now));
+    world.run(loop);
+    loop.start();
     world.name = config.world_name;
     // The link to the userserver: one handler for the life of the process,
     // attached to the connection once it is up (connectToUserServer).
