@@ -21,7 +21,6 @@ import Timer from '../../../shared/server/timer.js';
 import { mobState, G_DEBUG } from '../../constants.js';
 import { effectTotal } from '../character/effectstats.js';
 
-
 // Split out of entity/mob.js -- hate-list tracking and the aggro decision
 // it feeds (who a mob is currently mad at, and picking/attacking its most-
 // hated target) was one of the largest self-contained clusters directly on
@@ -44,13 +43,6 @@ class MobAggro {
         });
     }
 
-    // PERF: this used to call this.hates(entity) (a linear scan of
-    // hatelist) and then, when it returned true, run a second linear scan
-    // via _.detect() to find that same entry. hatelist is small (bounded by
-    // however many characters are currently attacking this one mob) so this
-    // was never a hot-path emergency, but there's no reason to scan it
-    // twice for one lookup -- a single _.detect() covers both the "does it
-    // exist" and "get the entry" cases.
     increaseHateFor(target, points) {
         const entity = this.entity;
         const existing = entity.hatelist.find(function (obj) {
@@ -70,21 +62,6 @@ class MobAggro {
         }
     }
 
-    // FIX: _.sortBy sorts ascending, so sorted[0] was the LEAST-hated
-    // entity, not the most-hated one -- the opposite of what this method's
-    // name and its only caller (handleMobHate, picking an aggro target)
-    // need. Every mob was consistently attacking the weakest-threat player
-    // instead of whoever had actually generated the most hate. Taking the
-    // last element of the ascending sort gives the highest-hate entry.
-    // NOTE: was `getMostHated(hateRank)` with unused `i`/`playerId`/`size`
-    // locals -- `hateRank` has never had a caller (the only call site,
-    // handleMobHate() below, always calls this with no argument), and
-    // `i`/`playerId`/`size` were never read anywhere in the body.
-    // PERF: this only ever needs the single highest-hate entry but was
-    // allocating a new array and doing a full O(n log n) sort to get it.
-    // Called from handleMobHate() -- i.e. on every hit landed on an
-    // aggro'd mob. A single O(n) scan for the max is equivalent and
-    // avoids the allocation + sort on that hot path.
     getMostHated() {
         const entity = this.entity;
         let best = null;
@@ -99,7 +76,6 @@ class MobAggro {
         entity.hatelist = entity.hatelist.filter(function (obj) {
             return obj.entity.id !== playerId;
         });
-        //this.tankerlist = _.reject(this.tankerlist, function(obj) { return obj.id === playerId; });
 
         if (entity.hatelist.length === 0 /*|| this.tankerlist === 0*/) {
             entity.returnToSpawn();
@@ -129,10 +105,6 @@ class MobAggro {
 
     handleMobHate(tEntity, hatePoints) {
         const entity = this.entity;
-        // PERF: fires on every successful hit landed on any mob -- the
-        // single highest-frequency combat event in the game. Every other
-        // per-hit log site in this codebase is gated behind G_DEBUG for
-        // exactly this reason; this one was missed.
         if (G_DEBUG) console.info('handleMobHate');
         // ADMIN: mobs never build hate toward (and so never target) an admin.
         if (tEntity && tEntity.isAdmin) return;
@@ -156,11 +128,6 @@ class MobAggro {
         entity.attackingMode = true;
         entity.handleMobHate(player, 1);
         entity.setAiState(mobState.AGGRO);
-        // FIX: was an unconditional `freeze = false`. dealDamage() calls
-        // this on every hit (and DoT ticks aggro too), so a mob frozen by
-        // Daze / Thunderclap was released by the very next hit. Keep it
-        // frozen while a skill effect still holds it (effecttype.js
-        // applyFreezeStacking()).
         entity.freeze = effectTotal(entity, 'freeze') > 0;
     }
 }

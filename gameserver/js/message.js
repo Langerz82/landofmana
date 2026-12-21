@@ -73,19 +73,6 @@ Messages.Despawn = class extends Message {
     }
 };
 
-/*Messages.SwapSprite = class extends Message {
-    constructor(entity, animId) {
-        super();
-    	this.entity = entity;
-      //this.spriteId = spriteId;
-      this.animId = animId;
-    }
-    serialize() {
-        return [Types.Messages.WC_SWAPSPRITE,
-          this.entity.id, this.entity.kind, this.animId];
-    }
-};*/
-
 Messages.Move = class extends Message {
     constructor(entity, orientation, state, x, y) {
         super();
@@ -250,14 +237,6 @@ Messages.Achievement = class extends Message {
 };
 
 Messages.Log = class extends Message {
-    // FIX: was `this.message.unshift(...)`, mutating the caller's array
-    // directly in the constructor instead of building a fresh one like
-    // every other Message subclass in this file. Currently unused (no call
-    // sites), but a landmine the moment it is: unshift on the caller's own
-    // array corrupts any reference they still hold, and calling
-    // serialize() more than once would double-prepend the type tag. Now
-    // stores the array as-is and builds a new array on serialize(),
-    // matching the pattern used everywhere else here.
     constructor(message) {
         super();
         this.message = message;
@@ -331,21 +310,7 @@ Messages.SkillXP = class extends Message {
         this.skillXPs = skillXPs;
     }
     serialize() {
-        // FIX: was `Types.Messages.WC_SKILLXP` (no underscore) -- the real
-        // constant, defined in shared/js/gametypes.js, is `WC_SKILL_XP`
-        // (332), so this resolved to `undefined` instead of a real message
-        // type. skillhandler.js's setXPs() sends this on every skill-XP
-        // flush (i.e. routinely, via any XP-granting action -- see
-        // callbacks/mobcallback.js's onKilled), so every skill-XP packet's
-        // very first field -- the type the client's packet router switches
-        // on -- was `undefined`, silently failing to match any client-side
-        // handler instead of updating the skill XP display.
         const arr = [Types.Messages.WC_SKILL_XP];
-        // FIX: `skillXPs` isn't a parameter of serialize() -- only the
-        // constructor's `this.skillXPs` exists here. The bare identifier threw
-        // a ReferenceError every time a skill-XP message was sent. Also,
-        // Array#concat doesn't mutate `arr` in place; its return value must be
-        // reassigned or the pushed skill XP data is silently dropped.
         arr.push(this.skillXPs.length);
         return arr.concat(this.skillXPs);
     }
@@ -424,10 +389,6 @@ Messages.Damage = class extends Message {
             // don't know this field ignore it.
             this.isAttack
         ];
-        // FIX: Array#concat returns a new array instead of mutating `arr`, so
-        // the previous `arr.concat(this.effects);` (return value discarded)
-        // silently dropped combat effect data from every damage packet sent
-        // to clients. Reassign/return the concat result instead.
         if (Array.isArray(this.effects) && this.effects.length > 0)
             return arr.concat(this.effects);
         return arr;
@@ -526,7 +487,6 @@ Messages.ItemSlot = class extends Message {
             let arr = null;
             if (item.itemKind === -1) arr = [item.slot, item.itemKind];
             else {
-                //log.warn("Messages.ItemSlot - item:" + JSON.stringify(item));
                 arr = item.toArray();
             }
             msg = msg.concat(arr);
@@ -606,13 +566,6 @@ Messages.Leaderboard = class extends Message {
 };
 
 Messages.List = class extends Message {
-    // FIX: serialize() used to `unshift()` the type tag onto `this.ids`
-    // directly -- mutating the caller's own array instead of returning a
-    // fresh one like every other Message subclass here. Currently unused
-    // (no call sites), but the same landmine as Messages.Log above: it
-    // corrupts any array reference the caller still holds, and a second
-    // serialize() call would double-prepend the tag. Builds a new array
-    // instead.
     constructor(ids) {
         super();
         this.ids = ids;
@@ -764,26 +717,6 @@ Messages.PlayerInfo = class extends Message {
         ];
     }
 };
-
-/*Messages.Looks = class extends Message {
-    constructor(player) {
-        super();
-        this.player = player;
-        this.sprite1 = player.sprites[0];
-        this.sprite2 = player.getWeaponSprite();
-        if (player.isArcher()) {
-          this.sprite1 = player.sprites[2];
-          //this.sprite2 = player.sprites[3];
-        }
-    }
-    serialize() {
-        return [Types.Messages.WC_LOOKS,
-          this.player.id,
-          (this.player.isArcher() ? 1 : 0), //].concat(this.player.sprites);
-          this.sprite1,
-          this.sprite2];
-    }
-};*/
 
 Messages.setSprite = class extends Message {
     constructor(entity, sprite1, sprite2, animName) {

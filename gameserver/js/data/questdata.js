@@ -43,8 +43,6 @@ function levelRange(level) {
 }
 
 function buildQuest(id, data) {
-    // PERF: module-load-time only (once per quest) -- gated behind G_DEBUG
-    // for consistency with the same fix applied elsewhere.
     if (G_DEBUG) console.info('data:' + JSON.stringify(data));
     const quest = {};
     quest.id = id;
@@ -84,17 +82,6 @@ function buildQuest(id, data) {
     quest.reward = data.reward || [];
     quest.expMultiplier = data.expMultiplier || 1;
 
-    // FIX: was passing `data.object.level` (a 2-element [low, high] array,
-    // e.g. [3,5] -- see shared/data/quests.json) as a single element of the
-    // outer array, producing a 5-element array. getQuestObject() (quest.js)
-    // branches on `arr.length === 5` for that shape and does
-    // `self.level = [parseInt(arr[4], 10), 99]` -- parseInt() on an array
-    // argument coerces it via .toString() first (`[3,5]` -> "3,5" ->
-    // parseInt -> 3), so the authored upper bound was silently discarded
-    // and every quest's level ceiling became 99 instead of its real value.
-    // Spreading the level array into the outer array instead produces a
-    // proper 6-element array, which hits getQuestObject()'s 6-arg branch
-    // and reads both bounds correctly.
     if (data.object) {
         quest.object = getQuestObject([
             data.object.type,
@@ -185,7 +172,6 @@ export function rewardGold(def, player) {
     return gold + perLevel * (player ? parseInt(player.level, 10) || 1 : 1);
 }
 
-//console.info(QuestData);
 export const Data = QuestData;
 
 export default { Data, addQuest, questsForNpc, hasReward, rewardGold, canTake };

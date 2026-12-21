@@ -29,12 +29,8 @@ class ShopHandler {
         this.player = this.ph.player;
     }
 
-    // SIMPLIFY: the "does the player have enough gold? if not, notify
-    // SHOP_NOGOLD and bail" check was copy-pasted (with minor formatting
-    // differences) in handleAuctionBuy, _repairItem, _enchantItem,
-    // handleStoreBuy, and handleCraft below. Centralized here -- already
-    // sends the notify on failure, so callers just do
-    // `if (!this._requireGold(price)) return;`.
+    // Returns false (after telling the player SHOP_NOGOLD) if they can't
+    // afford `price`.
     _requireGold(price) {
         const p = this.player;
         // EXPLOIT FIX: a NaN price (getEnchantPrice() returns NaN at the
@@ -47,11 +43,6 @@ class ShopHandler {
         return true;
     }
 
-    // FIX: auction indices get reused -- remove() trims trailing empty slots
-    // and add() then appends into them -- so a client holding a stale list
-    // could buy (or delete) a different listing, at a different price, than
-    // the one it was shown. Only honour an index that still points at the
-    // exact listing this player was last sent (Auction.list() records it).
     _isListingCurrent(index, auction) {
         const view = this.player.auctionView;
         return !!view && view.get(index) === auction;
@@ -73,15 +64,6 @@ class ShopHandler {
         const type = parseInt(message[0]);
         const itemIndex = parseInt(message[1]);
 
-        // FIX: unlike its sibling handlers (handleAuctionSell,
-        // handleStoreModItem, both just below), this had no explicit
-        // bounds check on itemIndex before indexing into the store. Not
-        // currently exploitable -- `rooms` is a plain object keyed by
-        // index, not an array, so an out-of-range numeric key just reads
-        // back `undefined` and the `!item` guard right after catches it --
-        // but it's a landmine for a future refactor to an array-backed
-        // store, and inconsistent with the pattern used everywhere else in
-        // this file. Aligning it here.
         const itemStore = p.items.itemStore[0];
         if (itemIndex < 0 || itemIndex >= itemStore.maxNumber) return;
 
@@ -96,19 +78,12 @@ class ShopHandler {
         if (price < 0) return;
 
         const itemKind = item.itemKind;
-        //gold = p.gold[0];
         p.items.inventory.makeEmptyItem(itemIndex);
         p.items.modifyGold(price);
         const itemName = ItemTypes.KindData[itemKind].name;
         p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_SOLD', [itemName]));
     }
 
-    // NOTE: was flagged "Revise below!!!!!!!!!!!!!!" -- the specific issues
-    // that comment was almost certainly about (missing empty-slot guard,
-    // and the auction-full/declined-listing item-loss bug) are already
-    // covered by the two FIX comments below. Nothing else stood out on
-    // review; left as a plain NOTE rather than deleting outright in case
-    // there's a concern this pass didn't catch.
     handleAuctionSell(message) {
         if (!isNearServiceNpc(this.player, 'Auction')) return;
         const p = this.player;
@@ -123,10 +98,6 @@ class ShopHandler {
             return;
 
         const item = p.items.inventory.rooms[itemIndex];
-        // FIX: itemIndex being within range doesn't mean the slot is
-        // occupied -- an empty room is a falsy/null entry, and dereferencing
-        // item.itemKind below crashed the handler on client-triggerable
-        // input (e.g. selling from an empty inventory slot).
         if (!item) return;
 
         const kind = item.itemKind;
@@ -134,16 +105,6 @@ class ShopHandler {
             return;
 
         if (kind) {
-            // FIX: add() now reports whether the listing actually happened
-            // (see the FIX comment on Auction.add() in world/auction.js --
-            // it can decline once the auction house is at capacity). It
-            // already clears the inventory slot itself on success, so the
-            // extra unconditional `p.items.inventory.setItem(itemIndex,
-            // null)` that used to run here regardless was both redundant on
-            // success and, on a declined/full listing, would have wiped the
-            // item out of the player's inventory anyway even though it was
-            // never actually listed -- a real item-loss bug. Only refresh
-            // the auction listing view if the item was actually added.
             if (this.world.auction.add(this.player, item, price, itemIndex)) {
                 this.world.auction.list(this.player, 0);
             }
@@ -272,15 +233,10 @@ class ShopHandler {
         if (!isNearServiceNpc(this.player, modType === 0 ? 'Repair' : 'Enchant'))
             return;
 
-        //console.info("type=" + type + ",invNumber=" + inventoryNumber1);
         if (type === 0 || type === 2) {
             const itemStore = p.items.itemStore[type];
-            // FIX: used `&&` instead of `||` -- an index can't simultaneously
-            // be negative AND >= maxNumber, so this condition could never be
-            // true and out-of-range indices were never rejected here.
             if (itemIndex < 0 || itemIndex >= itemStore.maxNumber) return;
             const item = p.items.itemStore[type].rooms[itemIndex];
-            //console.info("item=" + JSON.stringify(item));
             if (modType === 0) this._repairItem(type, item, itemIndex);
             if (modType === 1) this._enchantItem(type, item, itemIndex);
         }
@@ -313,13 +269,6 @@ class ShopHandler {
 
         item.itemDurabilityMax -= 50;
         item.itemDurability = item.itemDurabilityMax;
-        // FIX: when an item's durability is fully worn out, `item` was set to
-        // null and the store slot emptied, but the code right after
-        // unconditionally did `item.slot = index` and then used `item` again
-        // to build the response messages -- throwing on every full-durability
-        // repair attempt instead of notifying the player it broke. Moved the
-        // slot/notify logic into each branch so the null case sends a
-        // "repaired but destroyed" style response instead of crashing.
         if (item.itemDurabilityMax <= 0) {
             item = null;
             p.items.itemStore[type].makeEmptyItem(index);
@@ -381,18 +330,6 @@ class ShopHandler {
         if (!isNearServiceNpc(this.player, 'Beginner shop')) return;
         const p = this.player;
 
-        // NOTE: this used to be one `var` chain declaring all seven of
-        // these together, including `itemName = null` -- dead, since
-        // nothing read it before it was redeclared as `var itemName =
-        // itemData.name` further down (once itemData exists). Split by
-        // actual mutability: itemType/itemKind are never reassigned
-        // (const); itemCount/price are (let); itemName's real declaration
-        // moved down to where its value is actually available. Also dropped
-        // a `const buyCount = 0;` from that same chain -- dead, nothing in
-        // this function ever read it (the real buy-count check below
-        // correctly reads itemData.buyCount instead). `goldCount` (also
-        // part of the original chain) is gone entirely now -- see
-        // ShopHandler._requireGold().
         const itemType = parseInt(message[0]);
         const itemKind = parseInt(message[1]);
         let itemCount = parseInt(message[2]);
@@ -402,36 +339,14 @@ class ShopHandler {
             return;
         }
 
-        // FIX: ItemTypes.KindData is a plain object (keyed by item id), not
-        // an array -- `.length` is always undefined, so `itemKind >=
-        // undefined` is always false and this bounds check silently never
-        // rejected an out-of-range itemKind. `itemData` then came back
-        // undefined and `itemData.name` below threw. Use the same
-        // hasOwnProperty check the sibling handleCraft() already does correctly.
         if (itemKind < 0 || !ItemTypes.KindData.hasOwnProperty(itemKind))
             return;
 
-        //console.info("itemKind="+itemKind);
-        //console.info(JSON.stringify(ItemTypes));
         const itemData = ItemTypes.KindData[itemKind];
 
         const itemName = itemData.name;
         price = ItemTypes.getBuyPrice(itemKind);
         if (price > 0) {
-            // FIX: for a "buy multiple" item kind, itemCount is correctly
-            // overridden from the server-side itemData.buyCount, ignoring
-            // whatever the client sent. But for every OTHER item kind,
-            // itemCount was left as-is -- the raw client-supplied value
-            // (format.js allows 0-100 for this field), while `price` stays
-            // the flat single-unit price and is never scaled by itemCount
-            // (unlike the sibling handleCraft(), which does `price = price
-            // * itemCount`). A client could request itemCount=100 on any
-            // non-buy-multiple item and receive 100 units of it for the
-            // price of 1 -- a straightforward gold/item duplication
-            // exploit. Non-buy-multiple items are only ever meant to be
-            // purchased one at a time, so force itemCount to 1 here,
-            // matching handleCraft()'s equivalent `else { itemCount = 1;
-            // }` branch.
             if (ItemTypes.Store.isBuyMultiple(itemKind)) {
                 itemCount = itemData.buyCount;
             } else {
@@ -441,13 +356,6 @@ class ShopHandler {
 
             const consume = ItemTypes.isConsumableItem(itemKind);
             if (consume || (!consume && p.items.inventory.hasRoom())) {
-                // FIX: was `new ItemRoom([itemKind, itemCount, 0, 0, 0])` --
-                // baseitem.js's set() now only treats null/undefined as
-                // "use the default durability", not 0 (see its own FIX
-                // comment: a literal 0 here used to be indistinguishable
-                // from a genuinely-broken reloaded item's real saved
-                // durability). Passing null for a freshly bought item
-                // correctly gives it full default durability.
                 const item = new ItemRoom([itemKind, itemCount, null, null, 0]);
                 const res = p.items.inventory.putItem(item);
                 if (res === -1) return;
@@ -465,10 +373,6 @@ class ShopHandler {
         if (!isNearServiceNpc(this.player, 'Craft')) return;
         const p = this.player;
 
-        // NOTE: same story as handleStoreBuy above -- split a single `var`
-        // chain (which included a dead `itemName = null` initializer and a
-        // dead `buyCount = 0` never read anywhere in this function) by
-        // actual mutability.
         const craftId = parseInt(message[0]);
         let itemCount = parseInt(message[1]);
         let price = 0;
@@ -483,8 +387,6 @@ class ShopHandler {
 
         const itemKind = Number(craftData.o);
 
-        //console.info("itemKind="+itemKind);
-        //console.info(JSON.stringify(ItemTypes));
         if (!ItemTypes.KindData.hasOwnProperty(itemKind)) {
             console.error(
                 'handleCraft - itemData not found for kind: ' + itemKind
@@ -523,30 +425,10 @@ class ShopHandler {
             return;
         }
 
-        // FIX: isWeapon()/isArmor() were called with no argument, so `kind`
-        // was always undefined inside them and both always returned false
-        // -- every crafted item (weapons and armor included) silently got
-        // durability 0/0 instead of 900. Worse, _repairItem() above bails
-        // out early when `item.itemDurability === item.itemDurabilityMax`
-        // (0 === 0 here), so a crafted weapon/armor piece came out
-        // permanently stuck at 0 durability with no way to repair it.
-        // Passing itemKind (already resolved above from craftData.o) fixes
-        // both checks.
         let durability = 0;
         if (ItemTypes.isWeapon(itemKind) || ItemTypes.isArmor(itemKind))
             durability = 900;
 
-        // FIX: gold and crafting materials used to be deducted BEFORE
-        // attempting to place the crafted item, with no rollback if
-        // putItem() then returned -1 (no room) -- unlike handleStoreBuy()
-        // just above, which already creates+places the item first and only
-        // deducts gold once that succeeds. hasRoom() is checked right
-        // above and nothing between here and putItem() can consume a room
-        // slot, so this wasn't practically triggerable today, but it's the
-        // same "deduct first, trust a later step" ordering that's a latent
-        // risk the moment inventory/stacking logic changes. Creating and
-        // placing the item first, deducting only on success, matches
-        // handleStoreBuy()'s safer ordering.
         const item = new ItemRoom([
             itemKind,
             itemCount,

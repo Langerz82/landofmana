@@ -39,12 +39,6 @@ class TrapGroup {
         this.map = map;
         this.damaging = false;
         this.switchTimer = new Timer(interval || 1000);
-        // FIX: was `this.damage = this.damage || 0` -- reading
-        // `this.damage` before it was ever assigned, so it was always
-        // `undefined` and this always evaluated to 0, silently discarding
-        // the real `damage` constructor parameter (passed in from
-        // area/traparea.js's addRandomGroup()). Every trap group dealt 0
-        // damage regardless of configuration.
         this.damage = damage || 0;
         this.damageInterval = 1000;
 
@@ -99,21 +93,6 @@ class TrapGroup {
         );
     }
 
-    // FIX: this method threw before ever applying trap damage, and had further
-    // broken references even past that first throw. Fixed, in order:
-    // (1) called this.isTouchingEntity(entity), but the only defined method on
-    //     this class is isTouching(entity) above -- name mismatch, threw immediately.
-    // (2) inside the `for (const trap of this.traps)` loop, checked
-    //     `trip.isTouchingEntity(entity)` -- "trip" is a typo for the loop's own
-    //     `trap` variable, and isTouchingEntity doesn't exist (same as #1); should
-    //     be `trap.isTouching(entity)`.
-    // (3) referenced a bare `player` identifier below even though this method's
-    //     parameter is named `entity` -- ReferenceError.
-    // (4) `this.entities.getOwnProperty(id)` isn't a real method (it's
-    //     `hasOwnProperty`), and `this.entities[id].isOverEntity(player)` isn't a
-    //     real Timer method either -- Timer only exposes `isOver()` (see timer.js),
-    //     which already returns true/restarts the cooldown once the damage
-    //     interval has elapsed, so no second argument is needed.
     update(entity) {
         const dmg = this.damaging;
 
@@ -137,16 +116,6 @@ class TrapGroup {
 
         let victim = null;
         for (const trap of this.traps) {
-            // FIX: `isTouching` is a bounding-box check defined only on
-            // TrapGroup (above) and TrapArea, using this.width/this.height
-            // -- individual Trap instances (entity/trap.js) don't have
-            // those and don't define isTouching themselves, so this threw
-            // "trap.isTouching is not a function" the instant a damaging
-            // group's update() ran with an entity inside its bounding box.
-            // Trap extends EntityMoving -> Entity, which already provides
-            // isOverEntity() (a "within half a tile" point check) -- the
-            // right per-tile check for "is this entity standing on this
-            // specific trap tile."
             if (trap.isOverEntity(entity)) {
                 victim = entity;
                 break;

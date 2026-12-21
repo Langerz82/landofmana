@@ -112,13 +112,6 @@ class Node extends Entity {
 
     respawn() {
         this.isDead = false;
-        // FIX: nothing previously reset `droppedItem` after the first
-        // harvest, and respawn() reuses the same Node instance in place
-        // (see EntityArea.respawn()) rather than creating a new one -- so
-        // lootmanager.getDrop()'s `target.droppedItem === true` guard
-        // stayed tripped forever, silently making every node (and now every
-        // chest) drop once and then stay empty forever after its first
-        // respawn.
         this.droppedItem = false;
         this.map.entities.sendNeighbours(this, new Messages.Spawn(this));
     }
@@ -130,10 +123,6 @@ class Node extends Entity {
             // Respawn inside the area if part of a MobArea
             this.area.respawn(this, this.spawnDelay);
         } else {
-            // PERF: was its own setTimeout per depleted node without an
-            // area; routed through the shared Scheduler
-            // (gameserver/js/scheduler.js) instead of a live Node timer per
-            // call.
             Scheduler.schedule(function () {
                 self.respawn();
                 if (self.respawnCallback) {

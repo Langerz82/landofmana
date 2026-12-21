@@ -46,7 +46,6 @@ export function installCharacterCombat(proto) {
         this.stats.hpMax = max;
         const diff = max - this.stats.hp;
         this.stats.hp = max;
-        //try { throw new Error(); } catch(err) { console.info(err.stack); }
         const msg = new Messages.ChangePoints(this, diff, 0);
         this.map.entities.sendNeighbours(this, msg);
     };
@@ -57,16 +56,6 @@ export function installCharacterCombat(proto) {
         this.stats.ep = max;
     };
 
-    // FIX: these four used `val = val || default`, which treats an explicit
-    // 0 the same as "no argument passed" and silently substitutes the max
-    // instead. Every current call site only ever calls these with no
-    // argument (entity/player.js, packets/packethandler.js), where falling
-    // back to the max is exactly the intended default, so this was never hit
-    // in practice -- but it's a live trap for the next caller that needs
-    // e.g. setHp(0) (an instant-kill effect), which would silently full-heal
-    // instead. Checking for null/undefined instead of falsiness preserves
-    // the "no argument -> default to max" behavior while letting an explicit
-    // 0 through.
     proto.setHp = function (val) {
         val = val == null ? this.getHpMax() : val;
         this.stats.hp = val;
@@ -197,10 +186,6 @@ export function installCharacterCombat(proto) {
         this.death_callback = callback;
     };
 
-    // PERF: hurt() fires on every single hit landed, by every player/mob in
-    // combat -- the highest-frequency of the codebase's one-shot timer sites.
-    // Was its own setTimeout per hit; routed through the shared Scheduler
-    // (gameserver/js/scheduler.js) instead of a live Node timer per hit.
     proto.hurt = function () {
         const self = this;
 
@@ -245,10 +230,6 @@ export function installCharacterCombat(proto) {
      * @param {Character} character The attacking character.
      * @returns {Boolean} Whether this is an attacker of this character.
      */
-    // PERF: `attackers` is a Map (see constructor) -- has()+get() identity
-    // check below are both O(1) with no allocation, same as the array-
-    // allocation-free behavior this PERF fix originally established when
-    // `attackers` was still a plain object.
     proto.isAttackedBy = function (character) {
         return (
             this.attackers.has(character.id) &&
@@ -343,21 +324,6 @@ export function installCharacterCombat(proto) {
     proto.followAttack = function (entity) {
         const spot = this.getClosestSpot(entity, 1, this.attackRange);
 
-        // FIX: this never returned a value, but its only caller, Player.makeAttack(), branches
-        // on the return value (`if (!this.followAttack(entity)) return "attack_toofar"; else
-        // return "attack_moving";`) - so makeAttack() always reported "attack_toofar" even when
-        // a valid spot was found and movement started. Return true/false like the analogous
-        // EntityMoving.follow().
-        //
-        // FIX: also switched `spot.x && spot.y` to a null check -- a
-        // truthiness check treats a legitimate spot at world-pixel x===0 or
-        // y===0 (the map's left/top edge) as "no spot found", the same bug
-        // class already fixed for entity registration in
-        // map/spatialindex.js's add() (see its FIX comment). Left as-is here
-        // it would make a mob/player next to the map's edge unable to move
-        // into attack range of an otherwise reachable target.
-        // Returns the spot it is heading for (truthy, like the old `true`), or null
-        // when every spot next to the target is blocked or taken.
         if (spot && spot.x != null && spot.y != null) {
             this.moveTo_(spot.x, spot.y);
             return spot;

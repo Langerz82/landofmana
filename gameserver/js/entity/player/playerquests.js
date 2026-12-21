@@ -73,10 +73,6 @@ class PlayerQuests {
             mob.level >= quest.object.level[0] &&
             mob.level <= quest.object.level[1];
         if ((b || c) && d) {
-            // PERF: fires on every mob kill that progresses a
-            // KILLMOBKIND/KILLMOBS quest -- routine during normal grinding.
-            // Gated behind G_DEBUG like the equivalent per-event logging
-            // elsewhere (e.g. mobrespawn.js's RETURNING-DEBUG logs).
             if (G_DEBUG) console.info('_questAboutKill - conditions met.');
             quest.data1 += ~~(mob.stats.xp / 1.5);
             if (++quest.count === quest.object.count) {
@@ -95,9 +91,6 @@ class PlayerQuests {
             quest.object2.type === Types.EntityTypes.ITEMLOOT &&
             quest.object.type === Types.EntityTypes.MOB &&
             quest.object.kind === target.kind &&
-            // FIX: was `!=` -- switched to `!==` for consistency with the
-            // strict equality used elsewhere in this file (quest.status is
-            // always a numeric enum, so no behavior change).
             quest.status !== Types.QuestStatus.COMPLETE &&
             (quest.count < quest.object2.count ||
                 p.items.inventory.hasItemCount(lootKind) < quest.object2.count)
@@ -123,10 +116,6 @@ class PlayerQuests {
     questAboutItem(quest) {
         const p = this.player;
 
-        // PERF: fires on every GETITEMKIND quest progress check (effectively
-        // per relevant item pickup while such a quest is active) --
-        // unconditional JSON.stringify, gated behind G_DEBUG like equivalent
-        // per-event logging elsewhere.
         if (G_DEBUG) console.info(JSON.stringify(quest));
         const kind = quest.object2.kind + 1000;
         const countItems = p.items.inventory.hasItemCount(kind);
@@ -140,37 +129,13 @@ class PlayerQuests {
         }
     }
 
-    // NOTE: questAboutFind() (would have handled Types.QuestType.HIDEANDSEEK
-    // -- shared/js/gametypes.js) was removed from here. It had no callers
-    // anywhere in the codebase -- taskhandler.js's processEvent() only ever
-    // dispatches KILLMOBKIND/GETITEMKIND/USENODE quest types (there's no
-    // EventType for "found" something, and no quest in shared/data/quests.json
-    // uses type 4/HIDEANDSEEK either), so this was unreachable dead code, not
-    // a live feature with a broken call site. A previous pass already fixed
-    // an off-by-one in its completion check (postfix vs. prefix `++quest.count`)
-    // without noticing it was unreachable either way. Left out rather than
-    // fixed-in-place, matching how other confirmed-dead methods have been
-    // handled elsewhere in this codebase (e.g. mapentities.js's
-    // getEachEntityAround) -- if HIDEANDSEEK quests are wired up later, this
-    // logic (and the fix) can be resurrected from version control.
-
     questAboutItemComplete(quest, callback) {
         const p = this.player;
         if (
             quest.count >= quest.object2.count &&
-            // FIX: was `==` -- switched to `===` for consistency.
             quest.status === Types.QuestStatus.INPROGRESS
         ) {
             const kind = quest.object2.kind + 1000;
-            // FIX: hasItemCount(kind) returns the raw total count, used
-            // here only as a truthy "has at least 1" gate instead of "has
-            // at least quest.object2.count". quest.count (checked above) is
-            // a cached snapshot from the last LOOTITEM event and can be
-            // stale if the player has since spent/dropped/sold the item, so
-            // this was the only live check standing between an
-            // under-stocked player and a free completion. hasItems() (used
-            // correctly elsewhere in this file, e.g. questAboutItemCheck)
-            // checks real sufficiency.
             if (!p.items.inventory.hasItems(kind, quest.object2.count)) return;
 
             p.items.inventory.removeItemKind(kind, quest.object2.count);
@@ -194,7 +159,6 @@ class PlayerQuests {
 
     sendQuest(quest) {
         const p = this.player;
-        //var entityId = this.player.map.entities.getNpcByQuestId(quest.npcQuestId);
         p.sendPlayer(new Messages.Quest(quest));
         this.sendNpcQuestState();
     }
@@ -274,16 +238,12 @@ class PlayerQuests {
     }
 
     removeQuest(quest) {
-        // FIX: removeVal() was an Array.prototype monkey-patch; migrated to
-        // the named Utils.removeFromArray() helper (see utils.js).
         Utils.removeFromArray(this.quests, quest);
-        //this.quests.splice(this.quests.indexOf(quest), 1);
         //delete quest;
         quest = null;
     }
 
     foundQuest(quest) {
-        //console.info("foundQuest="+questId);
         this.quests.push(quest);
         quest.status = Types.QuestStatus.STARTED;
         this.sendQuest(quest);
@@ -309,13 +269,6 @@ class PlayerQuests {
     hasQuest(id) {
         return this.getQuestById(id) != null;
     }
-
-    /*forQuestsType: function (type, callback) {
-      for (var q of this.quests) {
-        if (q.type === type && callback)
-            callback(q);
-      }
-    },*/
 
     // Use modern array methods
     forQuestsType(type, callback) {

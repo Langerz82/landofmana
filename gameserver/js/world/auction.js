@@ -18,12 +18,7 @@
 
 import Messages from '../message.js';
 import ItemRoom from '../items/itemroom.js';
-// FIX: list() below calls ItemTypes.isArmor()/isWeapon() but ItemTypes was
-// never imported here (only Types was) -- threw ReferenceError every time a
-// player browsed the armor or weapon auction category.
 import { GameTypes, ItemTypes } from '../common.js';
-// FIX: see the FIX comment on add() below -- this is the same bound
-// format.js already uses to validate the client-supplied auction index.
 import { auctionEntriesMax } from '../format.js';
 import { MainConfig } from '../context.js';
 
@@ -43,7 +38,6 @@ class AuctionRecord {
         this.item = item;
     }
 
-    // { seller, price, item: { kind, count, durability, durabilityMax,
     // experience } } -- the JSON the userserver saves.
     save() {
         const [kind, count, durability, durabilityMax, experience] = this.item.toArrayNoSlot();
@@ -67,13 +61,6 @@ class Auction {
         this.world = world;
     }
 
-    // FIX: listings used to reach the database only with the 10-minute world
-    // save or at shutdown, while the players involved were saved on logout.
-    // A crash in between could hand a bought item back to the auction (and
-    // pay the seller again on the next sale) or lose a newly listed item.
-    // Save the players who changed and the whole list straight away; both go
-    // to the userserver in order on the same link, so Redis applies them
-    // together.
     persist(...players) {
         for (const p of players) {
             if (p && typeof p.save === 'function') p.save(true);
@@ -81,24 +68,10 @@ class Auction {
         if (this.world) this.save(this.world);
     }
 
-    // NOTE: `auctions` was a bare (undeclared) assignment in the original
-    // CommonJS source, which created an implicit global there; declared with
-    // `var` here since ES modules are always strict mode and forbid implicit
-    // globals.
     load(data) {
         const self = this;
         console.info('auction - load: ' + JSON.stringify(data));
 
-        // FIX: this only ever gets real data pushed asynchronously from
-        // the userserver (see user/userhandler.js#handleLoadPlayerAuctions),
-        // but main.js's "reloadauction" console command called this with no
-        // argument at all. `Array.isArray(undefined)` is false, so the old
-        // `Array.isArray(data) && data.length === 0` guard didn't catch
-        // that case, and `for (const rec of data)` below threw
-        // "data is not iterable" -- only caught by the top-level
-        // uncaughtException handler, so the command silently did nothing
-        // useful. Guard against any non-array `data` explicitly so a bad or
-        // missing call degrades to a safe no-op instead of throwing.
         if (!Array.isArray(data)) {
             console.warn('auction - load: no data supplied, skipping.');
             return;
@@ -155,30 +128,7 @@ class Auction {
         return false;
     }
 
-    // FIX: nothing here ever capped this.auctions.length, even though
-    // CW_AUCTIONBUY/CW_AUCTIONDELETE (see format.js) only ever validate a
-    // client-supplied index up to auctionEntriesMax (9999). remove() below
-    // never shrinks the array (it just nulls out a slot), so length only
-    // ever grows -- once more than auctionEntriesMax listings had ever been
-    // created, any new one landed at an index no client could ever
-    // reference again: permanently un-buyable and un-deletable, silently
-    // losing that player's item for good. Rejecting new listings once at
-    // capacity (and telling the player, instead of silently swallowing
-    // their item) closes that off. Returns true/false so callers (see
-    // packets/shophandler.js's handleAuctionSell) can avoid removing the
-    // item from the player's inventory when the listing didn't happen.
     add(player, item, price, invIndex) {
-        // FIX: remove() below only nulls a slot rather than shrinking the
-        // array, so this.auctions.length only ever grew. Gating capacity on
-        // raw array length meant that once auctionEntriesMax listings had
-        // EVER been created, every future add() was rejected permanently --
-        // even with thousands of sold/delisted (null) slots sitting empty.
-        // Count only the still-active (non-null) listings against the cap
-        // instead, so capacity is actually reclaimed as items sell or get
-        // delisted. (Left as an append-only array rather than reusing null
-        // slots in place, so existing auction indices already handed out to
-        // clients via list() stay stable and never get silently reused for
-        // a different listing.)
         let activeCount = 0;
         let ownCount = 0;
         for (const a of this.auctions) {
@@ -204,23 +154,6 @@ class Auction {
         return true;
     }
 
-    // FIX: this used to just null the slot and never shrink the array, so
-    // this.auctions.length only ever grew for the life of the process --
-    // once a listing sold/expired, its slot stayed as a permanent null
-    // placeholder that list()/save() still had to scan past forever. Full
-    // compaction/reindexing isn't safe here: packets/shophandler.js's
-    // handleAuctionBuy/handleAuctionDelete hold onto a client-supplied
-    // `auctionIndex` across several checks and callbacks before finally
-    // calling remove(index) -- reassigning a *different* listing to that
-    // same index in between (as a naive compact-and-reindex would) could
-    // let a buy/delete meant for one item silently resolve against whatever
-    // new listing got shuffled into its old slot. Instead, after nulling
-    // the slot, trim any now-trailing run of null slots off the end of the
-    // array. This is always safe (nothing still references an index past
-    // the new end -- those slots are empty) and, since listings tend to
-    // resolve roughly in the order they were created, keeps
-    // this.auctions.length tracking "highest index still in use + 1"
-    // instead of "total listings ever created" in the common case.
     remove(index) {
         if (index < 0 || index >= this.auctions.length) return;
 
@@ -266,12 +199,6 @@ class Auction {
         // Remember exactly which listing each index pointed at when this
         // player was shown the list -- see ShopHandler._isListingCurrent().
         const view = new Map();
-        // FIX: this used to be a `for...of` loop that called
-        // `this.auctions.indexOf(auction)` per matching entry -- indexOf is
-        // itself an O(n) linear scan, so building a full listing was O(n^2)
-        // in the number of auction slots (up to auctionEntriesMax, see
-        // format.js). Iterating with an explicit index instead makes this
-        // O(n) overall.
         for (let index = 0; index < this.auctions.length; index++) {
             const auction = this.auctions[index];
             if (!auction) {

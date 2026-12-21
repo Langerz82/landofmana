@@ -76,7 +76,6 @@ class MapEntities {
         this.broadcaster = new MapBroadcaster(this);
         this.pathfindingService = new MapPathfindingService(this);
 
-        //this.mobAreas = [];
         this.groups = {};
 
         this.pathfinder = null;
@@ -124,18 +123,10 @@ class MapEntities {
     _createNpc(name) {
         const self = this;
 
-        // NOTE: `pos` was a bare (undeclared) assignment in the original CommonJS
-        // source, which created an implicit global there; declared with `var`
-        // here since ES modules are always strict mode and forbid implicit
-        // globals.
         const pos = this.spaceEntityRandomApart(2, function () {
             return self.map.getRandomPosition();
         });
 
-        // FIX: Map#getRandomPosition() already returns world (pixel)
-        // coordinates, so multiplying by G_TILESIZE again threw the NPC far
-        // off the map; and addNpcMove() takes (kind, x, y) and builds the
-        // NPC itself -- it was being handed an already-built NpcMove.
         return self.addNpcMove(0, pos.x, pos.y);
     }
 
@@ -143,27 +134,12 @@ class MapEntities {
         this.pathfindingService.initPathingGrid();
     }
 
-    /*pushSpawnsToPlayer: function(player, ids) {
-        this.processWho(this.player);
-    },*/
-
     processWho(player, dist) {
         const width = player.config.screenWidth;
         const height = player.config.screenHeight;
         const self = this;
         const screens = [];
 
-        // PERF: processWho is the single most frequently invoked query in the
-        // codebase (see the G_SPATIAL_SIZE comment in main.js -- it fires on
-        // essentially every move/attack/chat/spawn/despawn/harvest/block
-        // broadcast). `ids` used to be run through Utils.ArrayParseInt(),
-        // allocating a whole new array and calling parseInt() on every
-        // element -- but knownIds is only ever populated via
-        // `knownIds.push(entity.id)` (mapentities.js addPlayer/addEntity,
-        // playeritems.js), and entity ids are always real numbers (assigned
-        // from a numeric ++entityCount), never strings. That conversion was
-        // pure allocation+parsing overhead on data that was already numeric,
-        // paid on the hottest path in the game.
         const ids = player.knownIds;
 
         const pgx = ~~(player.x / G_TILESIZE);
@@ -173,29 +149,11 @@ class MapEntities {
         const entities = this.getSpatialEntities(arr);
 
         for (const entity of entities) {
-            // FIX: skip dead mobs and harvested nodes. A killed mob stays on the map (entities, spatial
-            // index) at its spawn point until it respawns (Mob.destroy() -> resetPosition() ->
-            // handleRespawn()), and nodes the same way (node.js). Players normally never see them again
-            // because knownIds already holds them, but a teleport resets knownIds -- so every dead mob in
-            // range was spawned to the arriving player: monsters that don't exist on the server, with no
-            // updates, until they respawn (Spawn, sent to neighbours) or the client culls them.
-            // Dead players are still sent (they are real, just dead).
             if (entity && entity.isDead && !(entity instanceof Player)) continue;
             if (entity && !(entity === player) && self.isOffset(player, entity))
                 screens.push(entity.id);
         }
 
-        // PERF: `_.difference(screens, ids)` calls `_.contains(ids, ...)` (a
-        // linear indexOf-style scan of `ids`) once per element of `screens`,
-        // so this was O(screens.length * ids.length) -- on the single
-        // hottest query in the codebase (see the PERF comment on `ids`
-        // above), paid on essentially every move/attack/chat/spawn/despawn.
-        // `ids` (player.knownIds) only grows as a player explores/fights, so
-        // this got quadratically worse the longer someone played and the
-        // busier the area around them was. Building a Set from `ids` once
-        // and filtering `screens` against it does the same de-dup in
-        // O(screens.length + ids.length), with O(1) membership checks
-        // instead of O(ids.length) ones.
         const knownSet = ids && ids.length > 0 ? new Set(ids) : null;
         const screenIds = knownSet
             ? screens.filter((id) => !knownSet.has(id))
@@ -277,9 +235,6 @@ class MapEntities {
             data.type === Types.EntityTypes.ITEMLOOT)
         {
             let itemRoom = new ItemRoom([data.kind, 1, null, null, 0]);
-            // FIX: read `data.durabilty` and checked `durabilityMax` but read
-            // `durabiltyMax` (both misspelt), so an item placed by a map/entity
-            // area never got its durability.
             if (data.durability)
                 itemRoom.itemDurability = data.durability;
             if (data.durabilityMax)
@@ -317,7 +272,6 @@ class MapEntities {
             if (data.spriteName) entity.spriteOverride = data.spriteName;
         }
         else if (data.type === Types.EntityTypes.TRAP) {
-
         }
         else if (data.type === Types.EntityTypes.NODE) {
             entity = this.addNode(data.kind, data.x, data.y);
@@ -325,12 +279,6 @@ class MapEntities {
             if (data.name) entity.name = data.name;
             if (data.spriteName) entity.spriteOverride = data.spriteName;
             if (data.weaponType) entity.weaponType = data.weaponType;
-            // FIX: Node's constructor builds its drop table before the level
-            // above is known, and nothing rebuilt it (not even a respawn), so
-            // every ore node dropped Hard Iron whatever its level and every
-            // chest (drop level NaN) dropped nothing. Rebuild it now the
-            // level is set -- as MapEntityStore already did for entity.json
-            // nodes.
             entity.setDrops();
         }
         return entity;
@@ -396,9 +344,6 @@ class MapEntities {
         return mob;
     }
 
-    // SIMPLIFY: addNpcStatic/addNpcMove were identical apart from which NPC
-    // class to construct and which Map to register the result in.
-    // Consolidated into this helper; each public method is now a one-liner.
     _addNpc(NpcClass, targetMap, kind, x, y) {
         const pos = Utils.fixGridPosition(G_TILESIZE, x, y);
         const npc = new NpcClass(
@@ -459,28 +404,7 @@ class MapEntities {
         this.spatialIndex.update(entity);
     }
 
-    // FIX: `destroy` defaults to true (unchanged behavior for every existing
-    // caller -- mob death, item pickup/despawn, block pickup, and a real
-    // player disconnect all still route through entity.destroy() exactly as
-    // before). movementhandler.js's handleTeleportMap() now passes `false`
-    // here (via removePlayer() below) for a same-session map transition --
-    // that call was going through entity.destroy() -> Player.destroy() ->
-    // Character.die(), which unconditionally sets isDead=true and
-    // freeze=true. Since nothing on the map-transition path ever calls
-    // revive()/respawn() (those only run from the client's explicit
-    // "Respawn" button after a real death), a perfectly alive player got
-    // permanently stuck with isDead=true/freeze=true the moment they were
-    // moved onto their first real map -- unable to attack (canAttack()/
-    // modHp() both gate on `!this.isDead`) or move, forever, with no death
-    // screen and no way to trigger a revive to clear it.
     removeEntity(entity, destroy = true) {
-        // PERF: removeEntity runs on every mob death, item pickup/despawn,
-        // and block pickup -- not the absolute hottest path in the game,
-        // but frequent enough during active combat/looting that it doesn't
-        // belong on the unconditional path. Also mislabeled as an error:
-        // this fires on ordinary, expected entity removal, not an anomaly.
-        // Gated behind G_DEBUG (and downgraded to info) to match the
-        // logging convention used elsewhere in this file/codebase.
         if (G_DEBUG) console.info('removeEntity: ' + entity.id);
         this.removeSpatial(entity);
 
@@ -494,23 +418,8 @@ class MapEntities {
 
         if (this.characters.has(entity.id)) this.characters.delete(entity.id);
 
-        // FIX: removeEntity() cleaned up every other per-type registry
-        // (mobs/items/players/blocks/characters/entities) but not `npcs`
-        // (static NPCs, see addNpcStatic() above) -- static NPCs are
-        // effectively immortal today so nothing currently exercises this,
-        // but the moment anything does remove one through this generic
-        // path, it would stay referenced here forever.
         if (this.npcs.has(entity.id)) this.npcs.delete(entity.id);
 
-        // FIX: same gap as the `npcs` FIX just above, for its sibling
-        // registry -- `npcplayers` (roaming NpcMove instances, see
-        // addNpcMove() above) was never cleaned up by the generic
-        // removeEntity() path either, only by the dedicated (currently
-        // uncalled) removeNpcPlayer(). Latent today for the same reason
-        // (nothing currently routes a roaming NPC's removal through this
-        // generic path), but the moment something does, this would leak the
-        // reference forever and leave a stale "removed but still iterated"
-        // entry for forEachNpcPlayer() callers.
         if (this.npcplayers.has(entity.id)) this.npcplayers.delete(entity.id);
 
         if (this.entities.has(entity.id)) this.entities.delete(entity.id);
@@ -518,17 +427,7 @@ class MapEntities {
         if (destroy) entity.destroy();
     }
 
-    // FIX: `destroy` defaults to true, matching removeEntity()'s default --
-    // every pre-existing caller (the real disconnect path, via
-    // worldserver.js's packetHandler.onExit -> this.removePlayer(player))
-    // still kills the player exactly as before. movementhandler.js's
-    // handleTeleportMap() passes `false` for an in-session map transition
-    // (including the very first teleport off the login map into the real
-    // world), so leaving a map no longer runs the player through
-    // Player.destroy() -> Character.die() and leaves isDead/freeze alone.
     removePlayer(player, destroy = true) {
-        //try { throw new Error(); } catch (e) { console.error(e.stack); }
-
         console.info('removePlayer-called');
         const self = this;
 
@@ -549,13 +448,6 @@ class MapEntities {
         this.sendBroadcast(player.despawn(0));
         this.removeEntity(player);
 
-        // FIX: `this.npcplayers` is a Map, not a plain object -- `delete`
-        // only removes object properties, so `delete this.npcplayers.get(...)`
-        // was a complete no-op (it deleted a property off the *returned
-        // value*, then discarded that too). Use Map#delete() to actually
-        // remove the entry. (No current callers of removeNpcPlayer exist in
-        // the codebase today, so this was latent rather than an active
-        // leak -- flagging for whenever NPC-player removal gets wired up.)
         this.npcplayers.delete(player.id);
     }
 
@@ -572,50 +464,14 @@ class MapEntities {
         return item;
     }
 
-    /*createChest: function(x, y, items) {
-        var self = this;
-        var chest = self.createItem(37, x, y); // CHEST
-        chest.map = self.map;
-        return chest;
-    },*/
-
     addStaticItem(map, item) {
         const self = this;
 
         item.isStatic = true;
-        // FIX: was `item.onRespawn(self.addStaticItem.bind(self, item))` --
-        // item.onRespawn()'s callback (entity/item.js) is invoked with ZERO
-        // arguments, but `bind(self, item)` pre-fills addStaticItem's
-        // *first* parameter with `item`, so on respawn the call became
-        // `addStaticItem(item, undefined)`: `map` bound to the item, `item`
-        // itself undefined, and `item.isStatic = true` threw on undefined.
-        // No current callers of addStaticItem exist anywhere in the
-        // codebase, so this was inert, but a real crash the moment
-        // static-item respawn is wired up. `map` was unused inside this
-        // method anyway, so the respawn callback just needs to re-add the
-        // same `item`.
         item.onRespawn(() => self.addItem(item));
 
         return self.addItem(item);
     }
-
-    /*addItemFromChest: function(kind, x, y) {
-        var item = this.createItem(kind, x, y);
-        item.isFromChest = true;
-        return this.addItem(item);
-    },*/
-
-    /*getNpcByQuestId:function(id) {
-      var self = this;
-      var npc;
-      for (var id in self.npcs) {
-        npc = self.npcs[id];
-        // DANGER - if questhandler variable changes so should this.
-        if (npc.entityQuests.questEntityKind === id)
-          return npc;
-      }
-      return null;
-    },*/
 
     // Ids are numbers: entities get them from counters, and packet handlers
     // parseInt() any id they read from a message.
@@ -632,17 +488,9 @@ class MapEntities {
 
     setModifyGoldByName(name, mod) {
         const player = this.getPlayerByName(name);
-        // FIX: modifyGold() is defined on PlayerItems (player.items), not on
-        // Player itself -- this threw "not a function" whenever gold was
-        // credited to an online player by name (e.g. auction payouts).
         if (player) player.items.modifyGold(mod);
-        //else
     }
 
-    // NOTE: `entities` was a bare (undeclared) assignment in the original
-    // CommonJS source, which created an implicit global there; declared with
-    // `var` here since ES modules are always strict mode and forbid implicit
-    // globals.
     getEntitiesByPosition(x, y) {
         const entities = [];
         this.forEachEntity(function (e) {
@@ -694,25 +542,12 @@ class MapEntities {
         }
     }
 
-    // NOTE: was flagged "TODO - Minimize function calls..." -- the same
-    // build-an-array-just-for-.length pattern fixed for getEntityCount()/
-    // getAroundCount() below via countEntityAround() (see that comment).
-    // Left this one as-is rather than giving it the same treatment: a
-    // repo-wide grep for getEntitySpatialCount() turns up no callers
-    // anywhere in the codebase, so unlike getAroundCount() (genuinely
-    // called in a hot retry loop) there's no actual cost to remove here,
-    // only a theoretical one. Not worth the risk of a counting-variant
-    // rewrite of getEntityAroundSpatial() for a method nothing currently
-    // calls.
     getEntitySpatialCount(entity, range, conditional) {
         return this.getEntityAroundSpatial(entity, range, conditional).length;
     }
 
     getEntityAroundSpatial(entity, range, conditional) {
         const r = range || 1;
-        // FIX: removed unused `const x = entity.x; const y = entity.y;` --
-        // never read; `gx`/`gy` below (the values actually used for the
-        // spatial query) are computed independently.
         const gx = ~~(entity.x / G_TILESIZE);
         const gy = ~~(entity.y / G_TILESIZE);
 
@@ -721,10 +556,6 @@ class MapEntities {
             return e1 !== e2;
         };
         conditional = conditional || def_conditional;
-        // NOTE: there used to be a `var e2;` here too, ahead of the loop --
-        // dead (nothing read it before the `for` loop below redeclared/
-        // reinitialized `e2` on its own), and would collide with `const`
-        // (redeclaration in the same scope) if kept.
         const group = this.getSpatialEntities([gx - r, gy - r, gx + r, gy + r]);
         for (const e2 of group) {
             if (conditional(entity, e2)) {
@@ -738,19 +569,6 @@ class MapEntities {
         return this.countEntityAround(group, e1, range, conditional);
     }
 
-    // PERF: getEntityCount()/getAroundCount() below used to just call
-    // getEntityAround() and read `.length` off the result -- building and
-    // pushing into a whole match array purely to throw it away and keep the
-    // count. getAroundCount() is the real cost here: spaceEntityRandomApart()
-    // (below) calls it on every iteration of its spacing retry loop (up to
-    // `threshold` times per call, default 100), and that function itself
-    // runs for every NPC/node/chest/block placement and once per second per
-    // player for every roaming-eligible mob (MobAI.Roaming). Counting
-    // matches directly, without ever allocating the array, does the same
-    // work with none of that churn. Mirrors the same
-    // build-an-array-just-for-.length pattern already fixed for
-    // getCharactersAround/getMobsAround's redundant double-distance-check
-    // above, just for the two callers that only ever wanted a count.
     countEntityAround(group, e1, range, conditional) {
         range *= G_TILESIZE;
         conditional =
@@ -815,16 +633,6 @@ class MapEntities {
         return entities;
     }
 
-    // FIX: getEachEntityAround was unused anywhere in the codebase and was
-    // also broken -- it converted x/y to grid coordinates (dividing by
-    // G_TILESIZE) and then passed that grid-scale {x,y} as e1 into
-    // getEntityAround(), which compares against real-world entity
-    // coordinates (e2.x/e2.y) using a real-world-scale range. Comparing
-    // grid-scale numbers against world-scale numbers meant the distance
-    // filter would almost never match. Removed as dead code rather than
-    // fixed in place, since getEntitiesAround() below already covers the
-    // same "entities around a point" need for every real caller.
-
     getEntitiesAround(entity, range) {
         const x = ~~(entity.x / G_TILESIZE);
         const y = ~~(entity.y / G_TILESIZE);
@@ -833,29 +641,12 @@ class MapEntities {
         return this.getEntityAround(entities, entity, r);
     }
 
-    // FIX: this used to re-run getEntityAround() (a second full distance
-    // check) over a list that getEntitiesAround() had already
-    // distance-filtered, just to additionally apply the `instanceof
-    // Character` check -- doubling the distance math for no reason. Filter
-    // directly instead, matching the pattern already used by
-    // getMobsAround/getPlayerAround right below.
     getCharactersAround(entity, range) {
         return this.getEntitiesAround(entity, range).filter(
             (e) => e !== entity && e instanceof Character
         );
     }
 
-    // PERF: getMobsAround/getPlayerAround used to call getEntityAround(this.mobs, ...)
-    // / getEntityAround(this.players, ...) directly, which linearly scans
-    // *every* mob or player on the whole map and distance-checks each one --
-    // even though this class already maintains a spatial hash grid
-    // (this.spatial / getSpatialEntities) specifically to avoid that. These
-    // two are called a lot: getPlayerAround backs sendNeighbours (every
-    // move/attack/chat/block-place broadcast) and getMobsAround backs
-    // MobAI.Roaming (once per second per player). Routing them through
-    // getEntitiesAround first means they only ever look at entities in the
-    // nearby spatial cells, then filter that (much smaller) set down to the
-    // instance type wanted, instead of walking every mob/player on the map.
     getMobsAround(entity, range) {
         return this.getEntitiesAround(entity, range).filter(
             (e) => e instanceof Mob
@@ -869,14 +660,9 @@ class MapEntities {
     }
 
     getAroundCount(entities, entity, range) {
-        // PERF: see the countEntityAround() comment above -- this is the hot
-        // caller that motivated it (spaceEntityRandomApart()'s retry loop).
         return this.countEntityAround(entities, entity, range);
     }
 
-    // FIX: same redundant-double-distance-check issue as getCharactersAround
-    // above -- getEntitiesAround() already distance-filters, so re-running
-    // getEntityAround() on its result just repeated the same check.
     getEntityAroundCount(entity, range) {
         return this.getEntitiesAround(entity, range).length;
     }
@@ -886,12 +672,6 @@ class MapEntities {
     }
 
     getPartyAround(entity, range) {
-        // FIX: `entity.party` is routinely undefined for unparted players --
-        // every other call site that touches `.party` in this codebase
-        // guards it first (world/partymanager.js, packets/partyhandler.js,
-        // entity/player/playerprogression.js). This method has no current
-        // callers, but as written it would throw the first time one is
-        // added and an unparted entity reached it.
         if (!entity.party) return [];
         return this.getEntityAround(entity.party.players, entity, range);
     }
@@ -970,23 +750,6 @@ class MapEntities {
     }
 
     spaceEntityRandomApart(dist, callback_func, entities, entity, threshold) {
-        // FIX: was `this.entities.values()` -- a one-shot MapIterator, not
-        // an Array or a Map. getAroundCount() below routes into
-        // getEntityAround(), which only knows how to walk an Array or a
-        // real Map (`group instanceof Map`); anything else (including a
-        // MapIterator) falls through to Utils.forEach(), which does
-        // `for...in` + hasOwnProperty() -- a MapIterator has no enumerable
-        // own properties, so that loop always ran zero times. That made
-        // getAroundCount() always return 0, so the `while (count > 0 ...)`
-        // spacing loop below always exited after exactly one attempt,
-        // silently accepting the very first randomly-generated candidate
-        // position with no actual overlap check. Every call site that
-        // relies on this default (player spawn placement in map.js, NPC
-        // placement, node/chest placement in mapmanager.js, block
-        // placement in blockarea.js) could end up stacking an entity
-        // directly on top of another. Passing the live Map itself (instead
-        // of an iterator over it) lets getEntityAround()'s existing
-        // `instanceof Map` branch iterate it correctly.
         entities = entities || this.entities;
         threshold = threshold || 100;
         let pos = null;
@@ -1011,19 +774,6 @@ class MapEntities {
         const pos = { x: x, y: y };
         const entities = this.getEntitiesAround(pos, 1);
         if (entities.length === 0) return true;
-        // FIX: isOverPosition(x, y) (entity.js) takes two separate numeric
-        // coordinates -- it's the "*Position" half of that class's own
-        // convention (compare isOverEntity(entity), which unpacks an
-        // object; isOverPosition(x, y) does not). Passing the whole `pos`
-        // object as the single `x` argument left `y` undefined, so
-        // isWithinDist()'s `this.x - x` subtracted an object from a number
-        // (NaN) every time, making this overlap check always return false
-        // regardless of actual position -- this function would always
-        // report a position as empty even when occupied. Only reachable
-        // today via TrapArea.isGroupEmptyPositions() (area/traparea.js),
-        // which is dead code (TrapArea is never instantiated -- see the
-        // NOTE in map/mapmanager.js), so fixed for correctness rather than
-        // for any currently-observed symptom.
         for (const entity of entities) {
             if (entity.isOverPosition(pos.x, pos.y)) return false;
         }

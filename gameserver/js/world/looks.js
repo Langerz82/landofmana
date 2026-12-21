@@ -41,25 +41,15 @@ class Looks {
 
     load(data) {
         const self = this;
-        //console.info("LOOKS LOAD: "+JSON.stringify(data));
 
-        // FIX: missing return/else -- when `data` was falsy (e.g. first-ever
-        // world load with no saved looks data), this called this.reset() and
-        // then fell straight through to `data.parseInt()` anyway, throwing
-        // on the exact case it was trying to handle.
         if (!data) {
             this.reset();
             return;
         }
 
-        // FIX: parseInt() was an Array.prototype monkey-patch; migrated to
-        // Utils.ArrayParseInt() (see utils.js).
         this.prices = Utils.ArrayParseInt(data);
     }
 
-    // NOTE: `data` was a bare (undeclared) assignment in the original CommonJS
-    // source, which created an implicit global there; declared with `var` here
-    // since ES modules are always strict mode and forbid implicit globals.
     save(world) {
         console.info('LOOKS SAVED');
 

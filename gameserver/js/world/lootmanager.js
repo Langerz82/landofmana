@@ -57,7 +57,6 @@ class LootManager {
             item.handleDespawn({
                 beforeBlinkDelay: 20000,
                 blinkCallback: function () {
-                    //item.map.entities.pushToAdjacentGroups(item.group, new Messages.Blink(item));
                 },
                 blinkingDuration: 10000,
                 despawnCallback: function () {
@@ -90,33 +89,15 @@ class LootManager {
         return null;
     }
 
-    // FIX: operator precedence meant `!target instanceof Mob` evaluated as
-    // `(!target) instanceof Mob` (always false, since `!target` is a
-    // boolean, and booleans are never instances of Mob) instead of the
-    // intended `!(target instanceof Mob)`. This guard clause never actually
-    // fired, so non-Mob targets (e.g. players) fell through into mob-only
-    // quest-drop logic.
     getLootItem(source, target, stolen) {
         const self = this;
 
         if (!(target instanceof Mob)) return;
 
-        // NOTE: `itemId2` used to be declared twice with `var` -- once here
-        // (`= null`) and once more, bare, right after the `if` above.
-        // Redeclaring without an initializer is a no-op under `var` (the
-        // `null` from the first declaration survived); a SyntaxError under
-        // `let`. Consolidated to the one declaration -- now just the return
-        // value of the shared _pickWeighted() scan above.
         const drops = target.questDrops;
         const itemId2 = this._pickWeighted(drops);
 
         if (itemId2) {
-            //console.info("itemName: "+itemName);
-            //var kind = ItemTypes.getKindFromString(itemName);
-            // FIX: was `[..., 0, 0, 0]` -- baseitem.js's set() now only
-            // treats null/undefined as "use default durability" (see its
-            // FIX comment). null gives this fresh quest-drop item its
-            // correct default durability instead of landing at durability 0.
             const itemRoom = new ItemRoom([
                 parseInt(itemId2),
                 1,
@@ -139,17 +120,6 @@ class LootManager {
         return null;
     }
 
-    // FIX: three bugs here. (1) `target.inventory` doesn't exist -- inventory
-    // lives on `target.items.inventory` everywhere else in this codebase
-    // (including two lines below, and takeOutItems() at the bottom), so this
-    // threw immediately on every call. (2) the else-branch referenced a bare
-    // `type` identifier that was never defined anywhere in this function.
-    // (3) it called target.map.entities.createItem(...) with 5 arguments even
-    // though that method's signature is (itemRoom, x, y) -- and createItem()
-    // already adds the item internally, so the extra wrapping addItem() call
-    // below would have double-added the entity even if the arguments were
-    // right. Building a proper ItemRoom clone (same pattern as the `stolen`
-    // branch just above) and calling createItem() directly fixes all three.
     getPlayerDrop(source, target, stolen) {
         const itemIndex = target.items.inventory.getRandomItemNumber();
         if (itemIndex === -1) return;
@@ -176,9 +146,6 @@ class LootManager {
                 target.x,
                 target.y
             );
-            // FIX: the item was added to the map but its spawn was never sent,
-            // so nobody nearby could see (or click) what a killed player
-            // dropped until they walked away and back.
             target.map.entities.sendNeighbours(target, item2.spawn());
         }
         target.items.inventory.takeOutItems(itemIndex, count);
@@ -186,7 +153,6 @@ class LootManager {
     }
 
     getDrop(source, target, stolen) {
-        //console.info("getDroppedItem");
         if (target.droppedItem === true) return;
 
         target.droppedItem = true;
@@ -194,41 +160,15 @@ class LootManager {
         const drops = target.drops;
         let itemId2 = this._pickWeighted(drops);
 
-        // FIX: `itemId` from a `for...in` loop is always a string (object
-        // keys are strings even when numeric-looking, the same class of
-        // bug already fixed elsewhere in this codebase -- see
-        // entity/components/playercombat.js's baseCritDef/baseDamageDef).
-        // `itemId2` was left as that string and used directly below in
-        // `ItemTypes.isEquippable(itemId2)` -- this is exactly what the
-        // "ITEM IS NOT PROVIDING ITEM KIND" TODO was flagging: an
-        // equippable drop's kind wouldn't compare/lookup correctly as a
-        // string, misclassifying it as non-equippable and building the
-        // dropped ItemRoom with the wrong durability/experience defaults
-        // for its actual kind. `new ItemRoom(...)` further down happens to
-        // self-heal via its own `Number(arr[0])` coercion, but that's after
-        // the isEquippable check already ran on the raw string. Coercing
-        // once here fixes it at the source.
         if (!itemId2) return null;
         itemId2 = Number(itemId2);
 
-        //console.info("itemName: "+itemName);
-        //var kind = ItemTypes.getKindFromString(itemName);
         let itemRoom;
         if (ItemTypes.isEquippable(itemId2)) {
             const count = Utils.setEquipmentBonus(itemId2);
-            // FIX: was `[itemId2, count, 0, 0, 900, 900]` -- durability/
-            // durabilityMax (arr[2]/arr[3]) now use null instead of 0 for
-            // "use default durability" (see baseitem.js's FIX comment). The
-            // trailing `900, 900` were arr[4]/arr[5]: arr[4] would be
-            // itemExperience, but it's immediately overwritten by the
-            // itemExpForLevel assignment right below, and set() only ever
-            // reads arr[0..4] -- arr[5] was never read at all. Left both
-            // out rather than guessing at unexplained intent.
             itemRoom = new ItemRoom([itemId2, count, null, null]);
             itemRoom.itemExperience = ItemTypes.itemExpForLevel[count - 1];
         } else {
-            // FIX: was `[itemId2, 1, 0, 0, 0, 0]` -- same null-for-default
-            // fix; arr[5] here was likewise never read by set().
             itemRoom = new ItemRoom([itemId2, 1, null, null, 0]);
         }
         const item = target.map.entities.createItem(
@@ -280,10 +220,6 @@ class LootManager {
     }
 
     getDroppedOrStolenItem(source, target, stolen) {
-        // FIX: removed `const item = null;` (never read; every branch below
-        // returns directly instead of assigning into it) and `const self =
-        // this;` (also never read -- every branch below already uses
-        // `this` directly).
         if (source instanceof Player && target instanceof Player) {
             this.getGoldDrop(source, target, stolen);
             return this.getPlayerDrop(source, target, stolen);
@@ -291,9 +227,6 @@ class LootManager {
             this.getGoldDrop(source, target, stolen);
             return this.getDrop(source, target, stolen);
         }
-        /*else if (target instanceof Gather) {
-          return this.getDrop(source, target, stolen);
-        }*/
         return null;
     }
 }

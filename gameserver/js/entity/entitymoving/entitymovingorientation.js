@@ -98,11 +98,6 @@ export function installEntityMovingOrientation(proto) {
     };
 
     proto.isInReach = function (x, y, o, r, rs) {
-        // NOTE: these three were `var o = o || ...`/`var rs = rs || ...`/
-        // `var r = r || ...` -- redeclaring a parameter with `var` just
-        // reassigns the existing binding (legal); doing the same with
-        // `let`/`const` throws ("already been declared"). All three are
-        // already parameters, so these are just plain reassignments.
         o = o || this.orientation;
         const ts = G_TILESIZE;
         rs = rs || ts >> 1;

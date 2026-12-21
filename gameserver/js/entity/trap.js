@@ -32,11 +32,6 @@ import { Types } from '../common.js';
 // whole subsystem should be treated as not-implemented until: (1) something
 // actually wires TrapArea into mapmanager.js, and (2) Messages.SwapSprite is
 // implemented for real.
-//
-// NOTE: the original CommonJS source named this exported class/identifier "Block"
-// (a copy-paste artifact from block.js) even though the file is trap.js and
-// trapgroup.js imports it as "Trap". Renamed to Trap here since it's only the
-// internal identifier behind the default export — behavior is unchanged.
 class Trap extends EntityMoving {
     // See block.js note: `type` is computed into a local before super() since
     // `this` cannot be touched beforehand under native ES6 class rules.
@@ -55,12 +50,6 @@ class Trap extends EntityMoving {
         ]);
     }
 
-    // FIX: Messages.SwapSprite is commented out in message.js (it's not a
-    // real export), so `new Messages.SwapSprite(...)` used to throw
-    // "Messages.SwapSprite is not a constructor" at runtime unconditionally.
-    // Guarded so an accidental call (this subsystem is currently unwired,
-    // see the file-level NOTE above) fails safely with a clear warning
-    // instead of an opaque crash.
     on() {
         this.active = true;
         if (typeof Messages.SwapSprite !== 'function') {

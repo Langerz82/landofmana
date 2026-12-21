@@ -94,7 +94,7 @@ export const PLAYER_SAVE_INTERVAL = 1800000;
 // mob.setAiState(mobState.STUCK), even though mobai.js's checkReturn() has a
 // branch that treats it the same as CHASING/ROAMING. It looks like it was
 // meant to be set from checkChase()'s "can't reach a target that hasn't
-// moved" case (see the FIX comment there), but never was -- which used to
+// moved" case, but never was -- which used to
 // mean a mob in that situation could sit forever, never re-checked by
 // checkReturn() at all. That's fixed now by re-running checkReturn() from
 // inside the existing CHASING state instead (mobai.js), so introducing an

@@ -125,7 +125,6 @@ export default class DailyTasks {
     }
 
     // The saved state ({ day, tasks }) at login: kept if it is today's, else a
-    // new day starts.
     load(saved) {
         const today = dailyDay();
         const tasks =

@@ -41,7 +41,6 @@ const LEADERBOARD_REQUEST_MS = 2000;
 // and carried out once the delay is up, so a normal client still revives.
 const REVIVE_DELAY_MS = 5000;
 
-
 // This file used to be a single ~1300-line class handling every incoming
 // packet type directly. It's now just the connection lifecycle (listen/
 // onClose), the dispatch table below, and a handful of small, genuinely
@@ -280,18 +279,9 @@ class PacketHandler {
         const self = this;
 
         this.connection.listen(function (message) {
-            // PERF: this fires for every single incoming packet from every
-            // connected player (movement, attacks, chat, ...). JSON.stringify
-            // on a hot path like this is real, measurable CPU cost even when
-            // nothing reads the output, so it's gated behind G_DEBUG instead
-            // of unconditionally stringifying every packet.
             if (G_DEBUG) console.info('recv=' + JSON.stringify(message));
             const action = parseInt(message[0]);
             if (isNaN(action)) {
-                // FIX: this callback is a plain (non-arrow) function, so `this`
-                // here is not the PacketHandler instance -- it's `self`, captured
-                // a few lines above, that correctly refers to it. `this.connection`
-                // threw a TypeError instead of closing the malformed connection.
                 self.connection.close('Invalid message');
                 return;
             }
@@ -315,16 +305,6 @@ class PacketHandler {
                 self.player.lastActivityTime = Date.now();
             }
 
-            // FIX: wrapped in try/catch -- this listen() callback runs directly
-            // on socket.io's event emitter, which has no catch of its own around
-            // listener callbacks. Previously, any handler throwing (malformed
-            // payload, unexpected null, etc.) would propagate out of here
-            // uncaught; depending on where/how Node surfaces an exception thrown
-            // from inside an event emitter's listener, that risked taking down
-            // the whole process -- and every other connected player's
-            // connection with it -- over one bad packet from one client.
-            // Containing it here means a single player can, at worst, break
-            // their own connection.
             const run = function () {
                 try {
                     const handler = PACKET_HANDLERS.get(action);
@@ -380,10 +360,6 @@ class PacketHandler {
                 'Player: ' + self.player.name + ' has exited the world.'
             );
 
-            // FIX: if save() threw, exit_callback never ran -- the player
-            // stayed in the global `players` map and every later login for
-            // that account was refused with USER_ALREADY_LOGGEDIN until a
-            // restart. Always remove the player, even if the save fails.
             try {
                 self.player.save();
             } catch (err) {
@@ -559,9 +535,6 @@ class PacketHandler {
         console.info('handled Revive!!');
         p.respawn();
         p.map.entities.sendNeighbours(p, new Messages.Spawn(p), p);
-        // NOTE: `handleRevive`'s `msg` parameter is unused in this
-        // function -- the outgoing message gets its own name (sendMsg)
-        // instead of reusing/overwriting the `msg` parameter binding.
         const sendMsg = new Messages.Move(p, p.orientation, 2, p.x, p.y);
         this.sendPlayer(sendMsg);
     }
@@ -571,63 +544,14 @@ class PacketHandler {
     }
 
     handleWho(message) {
-        // FIX (real, still-live bug on top of the string/number one below):
-        // client/js/gameclient.js's sendWho(ids) sends
-        // `[Types.Messages.CW_WHO, ids]` -- `ids` (a real array, e.g.
-        // `delist` built in game.js via `delist.push(entity.id)`) is one
-        // NESTED element of the outer message, matching CW_WHO's format.js
-        // schema (`tupleField([arrayField(numberField(...),0,999)])` --
-        // i.e. "one field, which is an array"). So after packethandler.js's
-        // outer `message.shift()` removes the packet type, `message` here
-        // is `[idsArray]` -- a ONE-ELEMENT array whose sole element is the
-        // real ids array -- not the flat ids list this code assumed.
-        // `if (message.length > 0) ids = message;` therefore always set
-        // `ids` to that one-element wrapper, so the loop below ran exactly
-        // once with `id` bound to the whole ids ARRAY, and
-        // `Number(idsArray)` is NaN for any array with more than one entry
-        // (confirmed: sending ids=[5,17,42] computed Number()->NaN every
-        // time, never 5/17/42). Utils.removeFromArray()'s indexOf() never
-        // matches NaN against a real stored id, so this was a silent
-        // no-op regardless of what the client sent -- this.player.knownIds
-        // was never actually pruned, just grew for the life of the
-        // session. The FIX comment this replaces already fixed the
-        // string-vs-number half of that (Number(id) is still correct and
-        // needed once `ids` is unwrapped correctly below); it just didn't
-        // catch that `ids` itself was still the wrong, one-level-too-deep
-        // array. Read message[0] (the real ids array) instead of treating
-        // `message` itself as the ids list.
         const ids = message[0] && message[0].length > 0 ? message[0] : [];
 
-        // PERF: Utils.removeFromArray() is indexOf+splice, O(n) per call.
-        // Calling it once per id against the same knownIds array made this
-        // O(n*m) (n = knownIds size, m = ids to remove) -- and knownIds is
-        // "the single most frequently invoked query in the game" per the
-        // processWho comments elsewhere in this file. A CW_WHO request can
-        // carry dozens-to-hundreds of stale ids at once (map transitions).
-        // Build a Set of ids to drop and do a single filter() pass instead.
         const removeSet = new Set(ids.map(Number));
         this.player.knownIds = this.player.knownIds.filter(
             (id) => !removeSet.has(id)
         );
     }
 
-    // FIX: format.js only bounds this packet's numeric value against
-    // mapCoordsMax (16384) -- a generic pixel-coordinate limit, not a real
-    // limit on screenWidth/screenHeight specifically. Those two config keys
-    // are the radius MapEntities.processWho() (the hottest spatial query in
-    // the engine, run on every move/attack/chat/spawn/despawn) uses to decide
-    // how much of the map to scan for a player. Without a dedicated clamp
-    // here, a client could set either to something close to 16384 to (a)
-    // see/track every entity on the whole map regardless of its actual
-    // camera size (a wallhack/radar-style cheat), and (b) force a full-map
-    // scan on every single hot-path call instead of a local-neighborhood
-    // one, for a cheap, repeatable perf hit. Clamped to the real default
-    // (50, see player.js's constructor) plus a little headroom for
-    // legitimately larger screens/zoom levels, independent of whatever
-    // format.js allows generically for this field. (Using inline
-    // Math.min/max rather than a Utils helper here since utils.js re-exports
-    // from a shared module outside this project's tree that wasn't
-    // reachable to confirm a clamp() helper exists on it.)
     static MAX_SCREEN_DIM = 100;
 
     // NOTE: CW_SHORTCUT binds an item/skill to a hotbar slot -- it doesn't
@@ -651,12 +575,6 @@ class PacketHandler {
         // CW_SHORTCUT schema now enforces this same [0, 5] range via
         // playerShortcutsMax, so -- like the type check above -- this is a
         // second explicit guard, not the source of truth for it.
-        //
-        // FIX: this bound used to only run inside an `if (type === 1)`
-        // branch, leaving type === 2 (skill) shortcuts free to save into
-        // slot 6/7 (back when format.js's own bound was also looser, 0-7).
-        // Slot validity doesn't depend on shortcut type, so this check now
-        // runs unconditionally for both.
         if (slot < 0 || slot > 5) return;
 
         // type === 1 (item): shortcutId is an item kind, already bounded
@@ -682,8 +600,6 @@ class PacketHandler {
             if (!p.config.hasOwnProperty(key)) continue;
 
             if (key === 'screenWidth' || key === 'screenHeight') {
-                // FIX: a string value went through Math.min/max as NaN and
-                // left processWho() scanning a NaN-sized area.
                 if (typeof value !== 'number' || !Number.isFinite(value))
                     continue;
                 value = Math.max(

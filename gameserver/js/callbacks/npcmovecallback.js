@@ -22,18 +22,6 @@ class NpcMoveCallback {
     constructor() {}
 
     setCallbacks(entity) {
-        //const self = entity;
-        //console.info("assigning callbacks to "+self.entity.id);
-
-        // FIX: was `function (entity, x, y)`, but entitymoving.js's
-        // nextStep() always invokes this as `this.step_callback()` with zero
-        // args -- entity/x/y were always undefined, so
-        // `entitygrid[y][x] = 1` threw on every single movement step of
-        // every roaming NPC. The exception was caught locally so gameplay
-        // wasn't broken, but every NPC step paid for a try/catch plus 5
-        // console.info calls (incl. a full stack trace) as pure log
-        // spam/wasted CPU, scaling with NPC count.
-        //
         // NOTE: a fully correct fix would clear the entity's *previous*
         // grid cell and mark its *new* one, but tracing this further found
         // a separate, pre-existing issue: entity.x/entity.y are never
@@ -56,7 +44,6 @@ class NpcMoveCallback {
 
         entity.onRequestPath(function (x, y) {
             const path = this.map.entities.findPath(this, x, y);
-            //console.info("path="+JSON.stringify(path));
             if (path && path.length > 0) {
                 const msg = new Messages.MovePath(this, path);
                 this.map.entities.sendNeighbours(this, msg);

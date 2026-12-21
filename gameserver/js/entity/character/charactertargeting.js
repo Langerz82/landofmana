@@ -76,9 +76,6 @@ export function installCharacterTargeting(proto) {
     /**
      * Removes the current attack target.
      */
-    // NOTE: was `const self = this;` here, unused -- nothing in this method
-    // needed a captured reference to `this` (no nested callback loses binding
-    // the way hurt()/setFreeze() elsewhere in this file do).
     proto.removeTarget = function () {
         if (this.target) {
             if (this.target instanceof Character) {

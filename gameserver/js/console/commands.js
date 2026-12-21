@@ -22,39 +22,19 @@
 
 function modgems(args, { world }) {
     const playerName = args[0];
-    // FIX: unparsed, so `modgems bob abc` set that player's gems to NaN.
     const gems = parseInt(args[1], 10);
     if (isNaN(gems)) return;
 
     const player = world.getPlayerByName(playerName);
-    // FIX: modifyGems() is defined on PlayerItems (player.items), not on
-    // player.user (which just holds account data like .gems/.looks) -- this
-    // threw "not a function" whenever an admin ran the modgems console command.
     if (player && player.items) player.items.modifyGems(gems);
 }
 
 function modgold(args, { world }) {
     const playerName = args[0];
-    // FIX: this was passed straight through as the raw console-input
-    // string. PlayerItems.modifyGold() checks `this.gold[type]+gold < 0`
-    // BEFORE parseInt-ing `gold` (it only parses right before applying the
-    // change), so a string argument here triggered JS string concatenation
-    // in that guard (e.g. 100 + "-50" -> "100-50", a non-numeric string
-    // that always fails `< 0`) -- silently defeating the check meant to
-    // stop this admin command from driving a player's gold negative.
-    // Parsing here, like every other caller of modifyGold already does,
-    // keeps the guard working as a real numeric comparison.
     const gold = parseInt(args[1], 10);
-    // FIX: a non-numeric args[1] (bad console input) parses to NaN, and
-    // `NaN < 0` is false, so the same negative-balance guard above would
-    // let it straight through and corrupt this.gold[type] to NaN. Reject
-    // it here rather than trusting the guard to catch it.
     if (isNaN(gold)) return;
 
     const player = world.getPlayerByName(playerName);
-    // FIX: modifyGold() is defined on PlayerItems (player.items), not on
-    // Player itself -- this threw "not a function" whenever an admin ran
-    // the modgold console command.
     if (player && player.items) player.items.modifyGold(gold);
 }
 
@@ -141,20 +121,6 @@ export function runCommand(cmd, server) {
     }
 }
 
-// FIX: same undefined `worlds` (plural) issue as onRequestStatus above --
-// this server only ever has the single module-scoped `world`. Beyond that,
-// world.auction.load() was called with no argument at all -- auction data
-// only ever arrives asynchronously as a push from the userserver (see
-// user/userhandler.js#handleLoadPlayerAuctions), there's no message this
-// server can send to request a fresh copy on demand. That undefined `data`
-// made it into Auction.load()'s `for (const rec of data)` loop and threw
-// "data is not iterable", caught only by the top-level uncaughtException
-// handler -- so the command silently did nothing useful (and spammed the
-// error log) instead of reloading anything. auction.js's load() now guards
-// against non-array input and no-ops safely, but there's still nothing
-// meaningful for this command to do until a request/response message to
-// the userserver exists, so it just logs that explicitly instead of
-// pretending to succeed.
 function reloadAuction() {
     console.info(
         'reloadauction: no on-demand auction data source from the ' +

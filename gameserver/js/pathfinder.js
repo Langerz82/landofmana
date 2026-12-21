@@ -21,21 +21,6 @@ import Utils from './utils.js';
 import { G_TILESIZE, G_DEBUG } from './constants.js';
 import { log } from './context.js';
 
-// NOTE: the original source called a bare, capitalized `AStar`/`AStar.AStar`
-// here instead of using the lowercase `astar` module it actually required.
-// That only worked because `lib/astar.js` declared its export with no `var`
-// (`AStar = (function(){...}())`), which leaked a second, real global also
-// named `AStar` in the old sloppy-mode CommonJS world. Now that astar.js is
-// a real ES module (no global leakage), these calls have been updated to go
-// through the properly imported `astar` module instead.
-
-// PERF: hoisted out of isValidGridPath, which used to recreate these as 3
-// closures (c1to2on3, xf, yf) on every single call. isValidGridPath is
-// called up to 3x per path request from findDirectPath -- the path tried
-// first for every mob chase, mob roam, and player click-to-move -- so this
-// was allocating 3 functions per call on the hottest pathfinding code path.
-// Now these are plain module-level functions that take `grid` as an
-// explicit argument instead of closing over it, so nothing is allocated.
 function gridCollidesOnAxis(grid, n1, n2, n3, axisX) {
     n1 = Math.floor(n1);
     n2 = Math.floor(n2);
@@ -74,20 +59,6 @@ class Pathfinder {
     }
 
     initBlankGrid_() {
-        // FIX: this method's body was entirely commented out, so
-        // `this.blankGrid` (pre-allocated as `[]` in the constructor) was
-        // never actually populated -- it stayed an empty array for the
-        // Pathfinder instance's entire lifetime. findIncompletePath_()
-        // below passes it straight to astar.AStar(), which immediately does
-        // `grid[0].length` -- `grid[0]` is `undefined` on an empty array,
-        // so that throws instantly the moment anything calls
-        // findIncompletePath_(). Confirmed via a repo-wide search that
-        // nothing in this codebase currently calls findIncompletePath_()
-        // (it's dead code today), so this was latent rather than a live
-        // crash -- restoring the originally-intended body (just
-        // uncommented, unchanged) so blankGrid is actually an all-walkable
-        // grid the moment anything does wire this back up.
-        //
         // NOTE: findIncompletePath_() has a second, independent problem
         // this doesn't fix: it also reads `this.grid[y][x]` directly, but
         // `this.grid` (distinct from `this.blankGrid` here) is initialized
@@ -110,32 +81,12 @@ class Pathfinder {
         }
     }
 
-    // NOTE: was flagged "Incorrect when moving left." Manually traced this
-    // function against several leftward/upward multi-segment paths (including
-    // interrupts landing exactly on a turn corner) and it computed the correct
-    // cumulative distance in every case -- both the vertical-segment and
-    // horizontal-segment partial-distance branches use Math.abs()/Utils.isBetween()
-    // (order-independent, see shared/js/utils.js), so nothing here is actually
-    // direction-sensitive. This looks like a stale comment from before some
-    // other change in this file/codebase, not a live bug -- left in place as
-    // documentation rather than deleted, in case there's a repro this trace
-    // missed. If you hit an actual wrong-distance case, please note the exact
-    // path/interrupt point that triggers it here.
     /*
      * getPathSubDistance:
      * path - The path to check. x,y = x-position and y-position
      * of the final coordinate that should be in the path.
      */
     getPathSubDistance(path, x, y) {
-        /*
-      var subpath = this.getSubPath(path, x, y);
-      if (!subpath)
-        return 0;
-      console.warn("getPathSubDistance: subpath="+JSON.stringify(subpath));
-      var dist = this.getPathDistance(subpath);
-      console.warn("getPathSubDistance: dist="+dist);
-      */
-
         let count = 0;
         let n2 = null;
 
@@ -144,10 +95,6 @@ class Pathfinder {
         for (const n1 of path) {
             if (n2) {
                 if (
-                    // FIX: was `==`/`!=` here and below -- switched to
-                    // strict equality for consistency with the rest of the
-                    // file (operands are always numbers, so no behavior
-                    // change).
                     x === n1[0] &&
                     x === n2[0] &&
                     Utils.isBetween(y, n1[1], n2[1])
@@ -168,12 +115,6 @@ class Pathfinder {
             }
             n2 = n1;
         }
-        // PERF: getPathSubDistance runs on every move/path packet from every
-        // player (via packets/movevalidator.js -- see the PERF
-        // comments in callbacks/playercallback.js for why that's the hottest
-        // packet-handling path in the game). This console.info ran
-        // unconditionally on every call; gated behind G_DEBUG like the rest
-        // of the per-packet logging in this file.
         if (G_DEBUG)
             console.info('pathfinder - getPathSubDistance: count=' + count);
         return count;
@@ -245,9 +186,6 @@ class Pathfinder {
         let n2 = null;
         for (const n1 of path) {
             if (n2) {
-                // FIX: only checked the coordinate along the segment, not
-                // that the node actually lies on the segment's line, so
-                // e.g. (60,60) counted as "in" a path running along y=48.
                 if (
                     (n1[0] === n2[0] &&
                         node[0] === n1[0] &&
@@ -371,8 +309,6 @@ class Pathfinder {
                 subpath[j][0] = (subpath[j][0] + offsetX) * ts;
                 subpath[j][1] = (subpath[j][1] + offsetY) * ts;
             }
-            // PERF: runs on every path computed by any entity -- gated behind
-            // G_DEBUG.
             if (G_DEBUG) console.info(JSON.stringify(subpath));
             return subpath;
         }
@@ -380,15 +316,9 @@ class Pathfinder {
     }
 
     findDirectPath(grid, start, end) {
-        //var dx = Math.abs(Math.floor(start[0]) - Math.floor(end[0]));
-        //var dy = Math.abs(Math.floor(start[1]) - Math.floor(end[1]));
         const dx = Math.abs(start[0] - end[0]);
         const dy = Math.abs(start[1] - end[1]);
 
-        // PERF: findDirectPath is tried first for every path request (mob
-        // chasing, roaming, player click-to-move); the log.info/JSON.stringify
-        // calls below used to run unconditionally on every attempt/branch, so
-        // they're gated behind G_DEBUG.
         let mp = [start, end];
         if (dx === 0 || dy === 0) {
             if (this.isValidGridPath(grid, mp)) {
@@ -496,7 +426,6 @@ class Pathfinder {
     AStar(grid, start, end) {
         const path = astar.AStar(grid, start, end);
         if (path) {
-            // PERF: runs on every A* solve -- gated behind G_DEBUG.
             if (G_DEBUG) log.info(JSON.stringify(path));
             return path;
         }
@@ -505,7 +434,6 @@ class Pathfinder {
 
     findShortPath(crop, offsetX, offsetY, start, end) {
         const path = this.AStar(crop, start, end);
-        // PERF: runs on every short-path solve -- gated behind G_DEBUG.
         if (path && G_DEBUG) {
             console.info(
                 'pathfinder.findShortPath - path: ' + JSON.stringify(path)
@@ -515,15 +443,10 @@ class Pathfinder {
     }
 
     findPath(grid, start, end, findIncomplete) {
-        // NOTE: `path` used to be declared twice with `var` -- an empty
-        // `var path;` up here (dead: nothing read it before the real
-        // assignment below) and then `var path = this.AStar(...)`.
-        // Consolidated to the one live declaration.
         this.applyIgnoreList_(grid, true);
         this.applyIncludeList_(grid, true);
 
         const path = this.AStar(grid, start, end);
-        // PERF: runs on every findPath call -- gated behind G_DEBUG.
         if (path && G_DEBUG) {
             console.info('pathfinder.findPath - path: ' + JSON.stringify(path));
         }
@@ -575,18 +498,12 @@ class Pathfinder {
         }
     }
 
-    // PERF/SIMPLIFY: `this.ignored`/`this.included` are plain arrays, and
-    // findPath() calls both of these on every single pathfinding request
-    // (mob chase/roam, player click-to-move, etc). Swapped the underscore
-    // _.each() closures for plain for...of loops -- same behavior, one less
-    // function-call layer per entity on a genuinely hot path.
     applyIgnoreList_(grid, ignored) {
         for (const entity of this.ignored) {
             const x = entity.isMoving() ? entity.nextGridX : entity.gx;
             const y = entity.isMoving() ? entity.nextGridY : entity.gy;
 
             if (x >= 0 && y >= 0) {
-                //console.info("path.grid=["+x+","+y+"]");
                 grid[y][x] = ignored ? 0 : 1;
             }
         }
@@ -606,7 +523,6 @@ class Pathfinder {
                 : entity.gy;
 
             if (x >= 0 && y >= 0) {
-                //console.info("path.grid=["+x+","+y+"]");
                 grid[y][x] = included ? 1 : 0;
             }
         }
@@ -619,11 +535,6 @@ class Pathfinder {
 
     clearIncludeList(grid) {
         this.applyIncludeList_(grid, false);
-        // FIX: this was clearing `this.ignored` (copy-pasted from
-        // clearIgnoreList above) instead of `this.included`. Entities added via
-        // includeEntity() were therefore never actually removed from
-        // `this.included`, so their old grid tiles stayed marked and the list
-        // only ever grew -- a slow-building pathfinding correctness bug.
         this.included = [];
     }
 }

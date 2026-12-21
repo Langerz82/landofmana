@@ -43,11 +43,6 @@ class TrapArea extends EntityArea {
 
     addRandomGroup(kind, width, height, threshold) {
         let pos = null;
-        // NOTE: this used to be `var threshold = threshold || 50;` --
-        // `var` redeclaring a parameter name just reassigns the existing
-        // binding (legal, if confusing); `let`/`const` doing the same
-        // throws a SyntaxError ("already been declared"). `threshold` is
-        // already a parameter, so this is just a plain reassignment.
         threshold = threshold || 50;
 
         let t = 0;
@@ -106,21 +101,6 @@ class TrapArea extends EntityArea {
         return true;
     }
 
-    // FIX: was multiplying this.x/this.y/this.width/this.height by
-    // G_TILESIZE, treating them as grid-scale coordinates. But Area's
-    // constructor (area.js) stores x/y/width/height exactly as passed in
-    // (this.x = x, no /G_TILESIZE conversion -- that's what the separate
-    // this.gx/this.gy grid-scale fields are for), the same convention
-    // Area.contains() already relies on (`x < this.x + this.width`,
-    // comparing directly against world-scale coordinates with no scaling).
-    // entity.x/entity.y are always world-scale too, so multiplying this
-    // area's bounds by G_TILESIZE here inflated them by a factor of
-    // G_TILESIZE, making isTouching() true almost everywhere (or, past
-    // map edges, effectively never matching intended trap placement) --
-    // whichever direction it broke, trap bounds would never correspond to
-    // where the trap was actually placed. Currently dead code -- TrapArea
-    // is never instantiated anywhere (see mapmanager.js's own NOTE) -- but
-    // fixed for correctness in case the trap system is re-enabled later.
     isTouching(entity) {
         const ts = G_TILESIZE;
         const half = ts >> 1;
@@ -137,9 +117,6 @@ class TrapArea extends EntityArea {
         );
     }
 
-    // FIX: was calling the nonexistent this.isTouchingEntity(entity); the only
-    // defined method on this class is isTouching(entity) above. This threw on
-    // every update() call, so traps never actually applied damage.
     update(entity) {
         if (!this.checkTimer.isOver()) return;
 

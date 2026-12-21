@@ -23,18 +23,12 @@ import fs from 'fs';
 import crypto from 'crypto';
 import { teeConsoleToFile } from '../shared/server/logging.js';
 import { setMainConfig } from './context.js';
-import BISON from 'bison';
-const useBison = false;
 import WS from './ws/ws.js';
 
 import ProductionConfig from '../shared/server/productionconfig.js';
 import { isLoopback, warnIfNoTls } from '../shared/server/tlswarning.js';
 import UserHandler from './user/userhandler.js';
 import WorldHandler from './user/worldhandler.js';
-
-import UserMessages from './user/usermessage.js';
-
-//import RedisServer from 'redis-server';
 
 import WorldServer from './worldserver.js';
 import { Types } from './common.js';
@@ -45,9 +39,6 @@ import Scheduler from './scheduler.js';
 import { initClientData } from './clientdata.js';
 import { runCommand } from './console/commands.js';
 
-// NOTE: ES modules have no `__dirname`/`__filename` (those are CommonJS-only
-// module wrapper variables). This is the standard replacement, needed so
-// the `log_file` stream below (which uses `__dirname`) keeps working.
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -56,78 +47,23 @@ const readline = readlineModule.createInterface({
     output: process.stdout
 });
 
-let packageName = 'com.retrorpgonline2';
-
-//let verifier = null;
-
-// FIX: was `let` but never reassigned anywhere in this file.
-const IO_STATES = {
-    MSG_BUYPRODUCT: 1,
-    MSG_ERRORPRODUCT: 2
-};
-
-// The G_*/ATTACK_*/mobState constants that used to live here have moved to
-// constants.js -- main.js is the process entry point (config loading,
-// bootstrap, shutdown), not a natural home for values that ~25 unrelated
-// files across area/, entity/, map/, packets/, etc. need just to get a tile
-// size or a debug flag. See constants.js for the full history/rationale.
-// G_DEBUG is re-exported here (via `export { G_DEBUG }` below) purely so
-// main() can read the post-startup value in its own console.info call;
-// setG_DEBUG() is what actually flips it once config.json is read.
 import {
     setG_DEBUG,
     G_DEBUG,
     setG_MAX_LATENCY,
     G_MAX_LATENCY
 } from './constants.js';
-export { G_DEBUG };
-
-let SAVING_SERVER = false;
-let AUCTION_SAVED = false;
-let PLAYERS_SAVED = false;
-let LOOKS_SAVED = false;
 
 let IS_EXITING = false;
 
-//GDATE = new Date();
-
-
-//var worldHandler;
 let userHandler = null;
-//var main = null;
-//var world = null;
 
-//var userHandler;
-
-//worlds = [];
 let server = null;
 let world = null;
-
-// `players`/`hashes` (and `log`, MainConfig) live in context.js.
-
-const Main = {};
-
-// NOTE: kept exactly as in the original -- `Main` is exported here, but
-// every method actually added below (checkSaved, safe_exit, saveServer,
-// closeServer) is attached to the lowercase `main` *function*, not to this
-// `Main` object. That mismatch is a pre-existing quirk of the original
-// source (and, since nothing in this project ever required './main' for
-// its exports, it was never actually exercised); it has not been "fixed"
-// here since that's a logic change outside the scope of the ES module
-// conversion.
-export default Main;
-
-export let gConnection;
 
 // Every console line is redacted and copied to console.log (see
 // shared/server/logging.js).
 teeConsoleToFile(path.join(__dirname, '../console.log'));
-
-/*var get_connect_string = function () {
-    if (MainConfig)
-      return MainConfig.protocol+'://'+MainConfig.address+':'+MainConfig.port;
-    return null;
-}*/
 
 function main(config) {
     console.isEnabled = true;
@@ -140,8 +76,7 @@ function main(config) {
         Object.assign(config, production_config.getProductionSettings());
     }
 
-    // Config-driven override of the G_DEBUG master switch (see the NOTE on
-    // its declaration above): `"debug": 1` in config.json (or
+    // G_DEBUG master switch: `"debug": 1` in config.json (or
     // config_local.json, or a production_hosts/*.js override merged in just
     // above) turns on the verbose per-packet/per-tick logging this server
     // otherwise keeps off; `0` (or the key being absent -- `config.debug` is
@@ -190,20 +125,12 @@ function main(config) {
     // shared data + client maps pushed to the game clients (clientdata.js)
     initClientData(config);
 
-    // FIX: removed `const lastTotalPlayers = 0;` -- never read or updated
-    // anywhere below; the world-status reporting code recomputes the player
-    // distribution fresh via getWorldDistribution() instead, so this was
-    // dead leftover state from an earlier version of that reporting logic.
-
     console.info('Initializing RRO2 GameServer - World ' + worldId);
 
     world = new WorldServer('world', config.nb_players_per_world, server);
     world.run();
     world.name = config.world_name;
 
-    //server.closeServer = main.closeServer;
-    //server.exit = main.exit;
-    //server.saveServer = main.saveServer;
     server.onStart(function (server) {
         console.info('server - onInit called.');
         if (!server.userConn) {
@@ -233,16 +160,9 @@ function main(config) {
             });
         }
 
-        // FIX: closeCallback was never set, so when the userserver went away
-        // without sending UW_WORLD_CLOSE (its `forcequit`, a crash, a hard
-        // kill) this gameserver only logged "USER CONNECTION CLOSED" and
-        // kept running -- cut off for good, since the disconnect handler's
-        // disconnect() also turns off socket.io's auto-reconnect. Nothing it
-        // does from then on can be saved, and reconnecting to a restarted
-        // userserver would leave its players logged in on a userserver that
-        // doesn't know about them. Shut down instead, like UW_WORLD_CLOSE.
-        // "io client disconnect" is our own disconnect() (safe_exit, or a
-        // rejected password in UserHandler.handleAuthFailed), not a loss.
+        // Without the userserver nothing more can be saved, so shut down.
+        // 'io client disconnect' is our own disconnect() (shutdown, or a
+        // rejected password in UserHandler.handleAuthFailed).
         server.userConn.onClose(function (reason) {
             if (reason === 'io client disconnect' || main._exiting) return;
             // Mid-shutdown (local quit) the pending save can no longer
@@ -257,7 +177,6 @@ function main(config) {
         });
 
         server.userConn.onConnectUser(function (conn) {
-            gConnection = conn;
             console.info('onConnectUser - Connected');
             this.send([Types.UserMessages.WU_CONNECT_WORLD]);
 
@@ -266,16 +185,12 @@ function main(config) {
             server.userHandler = userHandler;
             world.userHandler = userHandler;
 
-            //setTimeout(function () {
             userHandler.sendWorldInfo(config);
-            //}, 10000);
         });
     });
     server.start();
 
     server.onConnect(function (conn) {
-        //var self = this;
-
         const current_date = new Date().valueOf().toString();
         const random = Math.random().toString();
         const hash = crypto
@@ -285,9 +200,6 @@ function main(config) {
         conn.hash = hash;
         console.info('main - onConnect: hash=' + hash);
 
-        // PERF: this dumped the entire (unchanging, since startup) server
-        // config on every single client connection -- gated behind
-        // G_DEBUG like the rest of this file's per-connection logging.
         if (G_DEBUG) console.info(JSON.stringify(config));
         console.info('version sent');
         console.info(Types.Messages.WC_VERSION);
@@ -302,47 +214,17 @@ function main(config) {
                 '"]'
         );
         const wh = new WorldHandler(server, conn);
-        // FIX: this used to snapshot `wh.userConnection = server.userHandler
-        // ? server.userHandler.connection : null` once, right here, at
-        // player-connect time. `server.userHandler` is only assigned inside
-        // the async server.userConn.onConnectUser(...) callback above (fires
-        // once this gameserver's own connection to the userserver
-        // completes), so any player who connected before that finished (a
-        // server restart racing reconnecting clients, or a slow/flaky
-        // userserver link) got a permanent `null` snapshot -- it was never
-        // re-assigned for the rest of that session. Since disconnect-time
-        // save is normally the only save a session gets, every subsequent
-        // sendToUserServer() call (including the disconnect save itself)
-        // silently no-op'd, silently dropping that player's data (e.g. an
-        // item equipped right before disconnecting never persisted).
-        // worldhandler.js's sendToUserServer() now looks up
-        // `this.main.userHandler` live at send-time instead of relying on a
-        // cached snapshot, so no assignment is needed here at all.
 
         conn.worldHandler = wh;
     });
 
-    server.enterWorld = function (conn) {
-        console.info('server.enterWorld');
-        //console.info(JSON.stringify(conn));
-        //var user = new User(self, conn);
-        /*var user = {};
-        user.hashChallenge = conn.hash;
-        user.world = world;
-        user.conn = conn;
-
-        return user;*/
-    };
+    // Called by UserHandler when a player enters; nothing to do here.
+    server.enterWorld = function () {};
 
     server.onError(function () {
         console.error(Array.prototype.join.call(arguments, ', '));
     });
 
-    // FIX: `worlds` (plural) was never declared anywhere -- this server is
-    // single-world (the module-scoped `world`, singular, used everywhere
-    // else). Underscore's _.each on undefined silently no-ops instead of
-    // throwing, so this status callback always returned an empty
-    // distribution. Wrap the single world in an array for the helper below.
     server.onRequestStatus(function () {
         return JSON.stringify(getWorldDistribution([world]));
     });
@@ -353,23 +235,6 @@ function main(config) {
         console.error('uncaughtException: ' + e.stack);
     });
 
-    server._ioServer.on('connection', (socket) => {
-        console.log('connected');
-    });
-
-    server._ioServer.on('disconnect', function () {
-        console.log('disconnected');
-    });
-
-    server._ioServer.on('msg', (message) => {
-        console.log('msg=' + JSON.stringify(message));
-        //io.emit('msg', message);
-    });
-
-    /*server._ioServer.connect(1342, "localhost", function () {
-    console.info("connected");
-  })*/
-
     const signalHandler = function () {
         main.closeServer();
     };
@@ -379,25 +244,10 @@ function main(config) {
     process.on('SIGQUIT', signalHandler);
     process.on('SIGHUP', signalHandler);
 
-    // FIX: this SIGINT-forwarding registration used to live inside cmdPrompt
-    // itself, which re-invokes on every command via setTimeout -- each call
-    // added a NEW "SIGINT" listener to the shared `readline` object without
-    // ever removing the previous one. After enough admin commands, a single
-    // Ctrl+C would re-emit "SIGINT" once per accumulated listener, running
-    // main.closeServer() (and its saveServer/readline.close/checkSaved chain)
-    // multiple times concurrently. Register it once, here, outside the
-    // recursive function.
-    // FIX: was Windows-only. readline puts the terminal in raw mode on
-    // Linux too, so Ctrl+C arrives as a keypress, not a signal -- without
-    // this it just closed the console and the server kept running.
     readline.on('SIGINT', function () {
         process.emit('SIGINT');
     });
 
-    // FIX: this used readline.question(), which takes one line and was
-    // re-armed 100 ms later, so lines arriving together (a paste of several
-    // commands, or commands piped in) were dropped after the first. Every
-    // line is run now, in order.
     const cmdPrompt = function () {
         if (!readline) return;
         let consoleClosed = false;
@@ -416,26 +266,13 @@ function main(config) {
         });
         readline.prompt();
     };
-    /*var cmdStart = function () {
-    cmdPrompt();
-  };*/
 
     cmdPrompt();
-    //setInterval(cmdPrompt, 1000);
-    /*process.nextTick(function () {
-    for (var w of worlds)
-      worlds.update();
-  });*/
 }
 
 function getWorldDistribution(worlds) {
     const distribution = [];
 
-    // FIX: World (worldserver.js) never defines a `playerCount` property --
-    // connected players are tracked in `self.players`, an array, so
-    // `world.playerCount` was always undefined. Every status poll of this
-    // (e.g. server.onRequestStatus) reported `[undefined]` instead of the
-    // real player count for each world. Use `players.length` instead.
     Object.values(worlds || {}).forEach(function (world) {
         distribution.push(world.players.length);
     });
@@ -445,16 +282,8 @@ function getWorldDistribution(worlds) {
 function getConfigFile(path, callback) {
     fs.readFile(path, 'utf8', function (err, json_string) {
         if (err) {
-            //console.info("This server can be customized by creating a configuration file named: " + err.path);
             callback(null);
         } else {
-            // FIX: this JSON.parse ran unguarded -- a config file with a
-            // syntax error (a stray comma, a missing quote) crashed with a
-            // raw, unhelpful "Unexpected token" SyntaxError instead of
-            // pointing at the actual problem. This is a startup-time,
-            // operator-controlled file (not client input), so failing loudly
-            // is the right call -- but with a clear error naming the file,
-            // not an opaque stack trace.
             try {
                 callback(JSON.parse(json_string));
             } catch (parseErr) {
@@ -479,22 +308,9 @@ process.argv.forEach(function (val, index, array) {
     }
 });
 
-// PERF: was setInterval(fn, 500) + clearInterval() once world.isSaved()
-// went true. Routed through the shared Scheduler (gameserver/js/scheduler.js)
-// as a self-rescheduling schedule() call instead -- Scheduler.every() isn't
-// used here because it has no cancel support (nothing else that uses it
-// needs to stop), but this loop genuinely needs to stop once saving
-// completes; not rescheduling the next poll is the equivalent of the old
-// clearInterval(). 500ms is far coarser than Scheduler's 50ms resolution,
-// and this only ever runs once, briefly, during graceful shutdown, so
-// there's no measurable win here -- purely for consistency with the rest of
-// the codebase's timer usage.
 main.checkSaved = function () {
     console.info('Main - checkSaved!');
     const poll = function () {
-        //console.info("world.PLAYERS_SAVED:"+world.PLAYERS_SAVED);
-        //console.info("world.AUCTIONS_SAVED:"+world.AUCTIONS_SAVED);
-        //console.info("world.LOOKS_SAVED:"+world.LOOKS_SAVED);
         if (world.isSaved()) {
             main.safe_exit();
             return;
@@ -523,25 +339,13 @@ main.safe_exit = function (code) {
     // Give the disconnect packet a moment to actually flush over the
     // socket before the process dies; process.exit() is immediate and can
     // otherwise cut off the pending write.
-    // PERF: was its own setTimeout; routed through the shared Scheduler
-    // (gameserver/js/scheduler.js) instead. Fires exactly once per server
-    // process lifetime (shutdown), so like checkSaved() above this is a
-    // consistency change, not a measurable win -- 200ms tolerates
-    // Scheduler's 50ms resolution with room to spare either way.
     Scheduler.schedule(function () {
         process.exit(code || 0);
     }, 200);
 };
 
-/*function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}*/
-
 main.saveServer = function () {
     console.info('Main - saveServer!');
-    // FIX: used to process.exit(1) when the userserver wasn't connected,
-    // so typing `save` too early killed the server. Report instead, and let
-    // closeServer() decide whether to exit.
     if (world && userHandler) {
         world.userHandler = userHandler;
         world.save();
@@ -560,11 +364,6 @@ main.closeServer = function () {
     }
     console.info('Main - closeServer!');
     IS_EXITING = true;
-    // FIX: checkSaved() polls world.isSaved() with no time limit, and once
-    // shutdown has started the SIGHUP from `tmux kill-session` is ignored as
-    // "already shutting down". A save that never completed (userserver gone,
-    // a lost reply) left the gameserver running forever with no terminal --
-    // still connected to the userserver, which then waited on it too.
     setTimeout(function () {
         console.error('Main - closeServer: saving did not finish in 60s -- forcing exit.');
         process.exit(1);

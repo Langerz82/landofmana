@@ -22,7 +22,6 @@ import { Types } from './common.js';
 import { G_TILESIZE, G_DEBUG } from './constants.js';
 import Player from './entity/player/player.js';
 
-
 class Updater {
     constructor(ws, map) {
         const self = this;
@@ -35,17 +34,6 @@ class Updater {
         // TODO - Changed Path check is messy.
         this.charPath = function (c, x, y) {
             if (c.map.isCollidingPoint(x, y)) {
-                // PERF: this is on the movement hot path -- charPath runs
-                // for every step of every moving character -- and used to
-                // capture+log a full stack trace unconditionally on every
-                // collision, unlike comparable diagnostic logging elsewhere
-                // in this codebase which is gated behind G_DEBUG. Gated the
-                // same way; if path-smoothing/rounding produces frequent
-                // off-by-one collisions under load, this avoids paying for
-                // a stack capture on every one of them in production.
-                // PERF/FIX: also consolidated the try/throw/catch itself
-                // into Utils.captureStack() (utils.js) -- it was never
-                // needed; `new Error().stack` alone gives the same trace.
                 if (G_DEBUG) console.error(Utils.captureStack());
             }
             c.setPosition(x, y);
@@ -85,10 +73,6 @@ class Updater {
                 c.forceStop();
                 return true;
             };
-            // FIX: stop() was called but its return value discarded, so execution
-            // fell through to c.setPosition(x, y) regardless -- the collision
-            // check "fired" but never actually stopped the player from moving
-            // into the blocked tile. Return immediately once stopped.
             if (self.checkCollide(c, x, y)) {
                 return stop();
             }
@@ -146,13 +130,6 @@ class Updater {
             return false;
         }
     }
-
-    // NOTE: `moveCharacter(char, axis, x, y)` was removed from here -- it was
-    // dead code (no callers anywhere in the codebase) and also broken: it
-    // referenced an undefined `c` (should have been `char`) and called
-    // `checkCollide(c, x, y)` with a mismatched argument list
-    // (`char, axis, x, y` instead of `char, x, y`), so it would have thrown a
-    // ReferenceError the moment anything actually called it.
 
     updateCharacterPathMovement(c) {
         const self = this;
@@ -213,7 +190,6 @@ class Updater {
         const o = c.orientation;
 
         if (c.freeze || c.isMovingPath()) {
-            //console.info("character is frozen.")
             return;
         }
 

@@ -37,7 +37,7 @@ export default class UserConnection extends Connection {
         // uses the same '2' prefix this class's own send() (shared
         // Connection.send()) uses, so both ends of this link agree on one
         // format. The shared decoder (wsbase.js's _decodeAndDispatch) no
-        // longer accepts a 'z|' variant at all -- see its FIX comment.
+        // longer accepts a 'z|' variant at all.
         this.fnOnMessage = function (msg) {
             self._decodeAndDispatch(msg);
         };
@@ -49,26 +49,11 @@ export default class UserConnection extends Connection {
 
         this._connection = io_client.connect(connectString, {
             reconnect: true,
-            // FIX: was hard-coded `false` -- over https the gameserver
-            // accepted ANY certificate, so anyone able to intercept the link
-            // could impersonate the userserver. Verified by default now; see
-            // main.js for the user_tls_ca / user_tls_insecure config keys.
             rejectUnauthorized: tls.rejectUnauthorized !== false,
             ...(tls.ca ? { ca: tls.ca } : {})
         });
 
         this._connection.on('connect_error', function (err) {
-            // FIX: was `console.info(String((err && err.message) || err))`, which prints `{}`
-            // for an Error (its fields aren't enumerable), hiding the reason.
-            // socket.io-client puts the transport's own error (e.g.
-            // ECONNREFUSED, a TLS certificate error, or the HTTP status when
-            // the userserver refuses the handshake) in err.description.
-            // With the default polling transport, err.context is the
-            // request: status 0 means no HTTP response at all (port closed,
-            // host unreachable, firewall, TLS failure), and the socket-level
-            // error is in context.statusText. A non-zero status is the HTTP
-            // status the userserver answered with (403 = refused by
-            // world_allowed_ips).
             const ctx = err && err.context;
             let detail = '';
             if (ctx && ctx.status) {
@@ -104,7 +89,6 @@ export default class UserConnection extends Connection {
         });
 
         const fnDisconnect = function (reason) {
-            //try { throw new Error(); } catch (e) { console.error(e.stack); }
             console.info('USER CONNECTION CLOSED. reason=' + reason);
             // The reason tells main.js whether this was our own disconnect()
             // ("io client disconnect") or the userserver going away.
@@ -112,8 +96,6 @@ export default class UserConnection extends Connection {
                 self.closeCallback(reason);
             }
             self.disconnect();
-            //self._connection.disconnect();
-            //self._connection.offAny();
             //delete self._connection;
         };
         this._connection.on('disconnect', fnDisconnect);
@@ -140,20 +122,14 @@ export default class UserConnection extends Connection {
 
     disconnect() {
         console.info('USER CONNECTION - DISCONNECT.');
-        //this._connection.removeAllListeners(['message']);
         this._connection.disconnect();
-        //this._connection.off();
     }
 
     sendUTF8(data) {
-        //console.info("sendUTF8 - "+data);
         if (this._connection) {
             this._connection.emit('message', data);
         } else {
             console.error('this connection not set.');
-            // PERF/FIX: consolidated into Utils.captureStack() (utils.js) --
-            // the throw/catch was unnecessary; `new Error().stack` alone
-            // gives the same trace.
             console.warn(Utils.captureStack());
         }
     }

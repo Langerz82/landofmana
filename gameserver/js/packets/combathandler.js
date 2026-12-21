@@ -45,9 +45,6 @@ class CombatHandler {
     // until it was due (the due time it was held for).
     handleAttack(message, heldUntil) {
         const self = this;
-        // FIX: removed `const time = parseInt(message[0]);` -- never used
-        // anywhere in this method; computed on every single attack packet
-        // for no purpose.
         const p = this.player;
 
         if (p.isDead || !p.map) return;
@@ -114,16 +111,6 @@ class CombatHandler {
             orientation = parseInt(message[2]),
             skillId = parseInt(message[3]);
 
-        // PERF/FIX: every console.warn/console.info below in this reject-path
-        // sequence used to run unconditionally. These are all reached by
-        // rejected CW_ATTACK packets, and unlike the equivalent "happy path"
-        // logging elsewhere in this codebase (which is G_DEBUG-gated),
-        // rejection is entirely client-controlled -- a client attacking
-        // faster than ATTACK_INTERVAL, out of range, or at an invalid
-        // target hits these on every packet at whatever rate the connection
-        // allows. That's a client-triggerable log-volume/string-concat cost
-        // vector, not just diagnostic noise. Gated the same way the rest of
-        // this codebase gates per-packet logging.
         if (targetId < 0) {
             if (G_DEBUG) console.warn('invalid targetId');
             return;
@@ -135,15 +122,6 @@ class CombatHandler {
             return;
         }
 
-        // FIX: nothing here rejected `targetId === sEntity.id` -- a client
-        // could send CW_ATTACK naming its own entity id. Every gate below
-        // (the PvP level-diff check, canReach()/distance, attackedTime)
-        // trivially passes at distance 0, so `dealDamage` ran with attacker
-        // === target: real self-damage applied, and if it killed the
-        // player, `sEntity.pStats.pk++`/`tEntity.pStats.pd++` both
-        // incremented on the very same player (corrupting their kill/death
-        // stats) alongside a COMBAT_PLAYERKILLED broadcast naming the same
-        // player as both killer and victim.
         if (tEntity === sEntity) {
             if (G_DEBUG) console.warn('cannot attack self');
             return;
@@ -193,15 +171,6 @@ class CombatHandler {
             sEntity.isHarvesting = false;
         }
 
-        // FIX: a skill armed on an attack (skillId >= 0) used to be applied
-        // above, before setOrientation() and the canReach() gate. A player
-        // who had just walked up to the target was still facing their walk
-        // direction server-side at that point, so handleSkill()'s own
-        // canReach() check failed and the skill was silently dropped while
-        // the attack itself still landed. Apply it here, once the attack's
-        // orientation, range and timing checks have passed (and, since
-        // handleAttack() queues attacks while moving, after the move ends) -
-        // still before the attack's own damage, so the skill applies first.
         if (skillId >= 0) {
             this.ph.skillActionHandler.handleSkill([
                 skillId,
@@ -240,12 +209,6 @@ class CombatHandler {
                     const damageObjAOE = this.calcDamageAOE(sEntity, null, 0);
                     for (const target of skillEffect.targets) {
                         if (target === tEntity) continue;
-                        // FIX: the area targets were picked when the skill
-                        // was cast and were hit again on every later swing
-                        // for the effect's whole duration, without the checks
-                        // a normal hit gets -- a target that had died, left
-                        // the map, gone invincible or (for players) left the
-                        // PvP map still took damage.
                         if (
                             !target ||
                             target.isDead ||
@@ -259,7 +222,6 @@ class CombatHandler {
             }
         }
         fnDamage(sEntity, tEntity, damageObj);
-
 
         if (sEntity.effectHandler) {
             sEntity.effectHandler.interval('afterhit', {});
@@ -360,9 +322,6 @@ class CombatHandler {
         if (sEntity instanceof Player) sEntity.weaponDamage += dmg;
 
         if (tEntity instanceof Player) {
-            // FIX: only the hit that kills counts. Hitting a player who was
-            // already dead (an area attack still holding them as a target)
-            // added a PvP kill and announced the kill again on every swing.
             if (tEntity.isDead && !wasDead) {
                 if (sEntity === this.player)
                     this.player.map.entities.sendBroadcast(
@@ -372,11 +331,6 @@ class CombatHandler {
                         ])
                     );
 
-                // FIX: was sEntity.pStats.pk++ / tEntity.pStats.pd++ --
-                // pStats is an array ([pk, pd], saved as pStats.join(','),
-                // see user/worldhandler.js), so those named properties were
-                // never saved and every PvP kill/death was lost on logout.
-                // Index 0 = kills, 1 = deaths (new players start at "0,0").
                 sEntity.pStats[0] = (sEntity.pStats[0] || 0) + 1;
                 tEntity.pStats[1] = (tEntity.pStats[1] || 0) + 1;
             }

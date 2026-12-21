@@ -45,25 +45,20 @@ class Area {
         this.map = map;
 
         this.elipse = elipse || false;
-        //this.elipseId = elipseId || -1;
         this.excludeId = excludeId || -1;
         // Optional {x, y, w, h} (pixels): the only part of the area that may be
         // used. Set on an ellipse that crosses the edge of a split map's part
         // (map/mapgroup.js localizeArea()): the ellipse keeps its whole shape,
         // and spawns and roaming stay inside both it and this rectangle.
         this.clip = null;
-        //console.info("this.elipse="+this.elipse+",this.excludeId="+this.excludeId);
     }
 
     _getRandomPosition(xandy, dist, threshold) {
         threshold = threshold || 100;
-        //console.info("_getRandomPositionInsideArea - threshold="+threshold);
         const pos = {};
         const valid = false;
 
-        //console.info("pos.x: "+this.x+",pos.y:"+this.y);
         let count = 0;
-        //console.info("threshold = "+threshold);
 
         const dw = dist.width;
         const dh = dist.height;
@@ -94,43 +89,25 @@ class Area {
             pos.x = Utils.floorToGrid(pos.x, G_TILESIZE) + (G_TILESIZE >> 1);
             pos.y = Utils.floorToGrid(pos.y, G_TILESIZE) + (G_TILESIZE >> 1);
 
-            //if (pos.x % 16 !== 0 || pos.y % 16 !== 0)
-            //console.error("not multiple of 16");
-
-            //console.warn("pos.x: "+pos.x+",pos.y:"+pos.y);
-            //console.info("count="+count);
             if (!this.contains(pos.x, pos.y, 0)) {
-                //console.info("_getRandomPosition: contains - false "+pos.x+","+pos.y);
-                //console.info("_getRandomPosition: contains "+this.x+","+this.y+","+this.width+","+this.height);
-                //try { throw new Error(); } catch(err) { console.info(err.stack); }
-                //process.exit(1);
                 count++;
                 continue;
             }
 
             if (this.map.isColliding(pos.x, pos.y)) {
-                //console.info("isColliding - true: "+pos.x+","+pos.y);
-                //console.info("_getRandomPosition: map colliding.");
                 count++;
                 continue;
             }
-            // NOTE: there used to be a trailing `count++;` here, after this
-            // if/else -- both branches above either `continue` or `break`,
-            // so it could never actually execute. Removed as dead code; it
-            // wasn't causing a double-increment (or anything else), just
-            // never ran.
             break;
         }
         if (count >= threshold) {
             console.error('_getRandomPosition exceeded:' + pos.x + ',' + pos.y);
-            //process.exit(1);
             return null;
         }
         return pos;
     }
 
     _getRandomPositionForEntity(entity, dist, threshold) {
-        //var obj = {x: entity.x, y: entity.y};
         return this._getRandomPosition(
             entity,
             { width: dist, height: dist },
@@ -142,19 +119,6 @@ class Area {
         return this._getRandomPosition(this, this, threshold);
     }
 
-    // PERF: map/mapentities.js's spaceEntityRandomApart() defaults its
-    // `entities` argument to the WHOLE map's entity list whenever a caller
-    // omits it -- and its retry loop dist-checks that list up to 100 times
-    // per call (see the PERF comment there). BlockArea.randomizeBlocks()
-    // and MobArea._createMob() (used for both initial spawn and respawn,
-    // the latter via entity/mob/mobrespawn.js) both used to omit it, so
-    // every block placement and every mob spawn/respawn paid up to 100 x
-    // O(every entity on the map) just to find a spot -- on a server sized
-    // for ~875 mobs across 51 areas (see G_SPATIAL_SIZE in constants.js),
-    // that's real, continuous cost during active combat/farming, unlike
-    // mobai.js's Roaming(), which was already deliberately narrowed to a
-    // spatially-filtered nearby-mob list for exactly this reason.
-    //
     // Returns a spatially-prefiltered entity list, wide enough to safely
     // replace the full map-entities default for any candidate position this
     // area could ever generate: every candidate spaceEntityRandomApart() is
@@ -227,7 +191,6 @@ class Area {
     }
 
     contains(x, y, iteration) {
-        //iteration = iteration;
         if (
             this.clip &&
             (x < this.clip.x ||

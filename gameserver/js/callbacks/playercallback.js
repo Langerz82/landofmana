@@ -31,10 +31,6 @@ class PlayerCallback {
 
         p.onRequestPath(function (x, y) {
             const path = this.entities.findPath(this, x, y);
-            // PERF: fires on every click-to-move path request from every
-            // player -- this JSON.stringify ran unconditionally, unlike the
-            // equivalent per-path-request logging already gated elsewhere
-            // (pathfinder.js findPath, etc.).
             if (G_DEBUG)
                 console.info(
                     'onRequestPath, id:' +
@@ -42,14 +38,6 @@ class PlayerCallback {
                         ', path:' +
                         JSON.stringify(path)
                 );
-            // FIX: was a bare `return` (undefined), discarding the computed
-            // `path` -- the sibling mob/NPC onRequestPath callbacks
-            // (callbacks/mobcallback.js, callbacks/npcmovecallback.js) both
-            // correctly return their computed path. Whatever calls this
-            // callback (entitymoving.js's requestPathfindingTo -> _moveTo)
-            // checks `if (path) this.followPath(path)`, so returning
-            // undefined here silently meant a player's path request never
-            // resulted in movement.
             return path;
         });
 
@@ -62,9 +50,6 @@ class PlayerCallback {
         };
 
         const stopPathing = function (p, x, y) {
-            // PERF: onStopPathing fires whenever a moving player's path
-            // completes/stops -- gated behind G_DEBUG like the rest of the
-            // per-movement-event logging in this file.
             if (G_DEBUG) console.info('onStopPathing');
             p.setPosition(x, y);
 
@@ -73,12 +58,6 @@ class PlayerCallback {
                     'onStopPathing - p.id' + p.id + 'p.x:' + p.x + ',p.y=' + p.y
                 );
             attackFunc(p);
-            // FIX: drains any CW_HARVEST/CW_USE_NODE queued by
-            // worldActionHandler.handleHarvest()/handleUseNode() while this player was
-            // still mid-click-to-move - same "queue while moving, replay once the
-            // server's own path simulation actually stops" pattern attackFunc() above
-            // already uses for CW_ATTACK. See worldactionhandler.js's FIX comment on
-            // handleHarvest() for the click-to-move race this closes.
             p.packetHandler.worldActionHandler.processHarvest();
         };
 

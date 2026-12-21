@@ -63,42 +63,13 @@ class SkillActionHandler {
         if (targetId) {
             target = p.map.entities.getEntityById(targetId);
             if (!target) return;
-            // FIX: any entity id the client has seen (Item, Block, Node,
-            // NpcStatic -- not just Player/Mob) is a valid, reachable
-            // getEntityById() result, but only Character (Player/Mob)
-            // subclasses have the `activeEffects` skill-effect state that
-            // effectHandler.cast() below needs for "enemy"/"ally"-targeted
-            // skills. Casting at a non-Character id reached
-            // effecthandler.js's applyEffect() -> target.activeEffects
-            // .indexOf(...) and threw -- but only *after* skill.xp(1) had
-            // already run and the SkillEffect was already registered in
-            // skillEffects with no cleanup path, since the "end" phase that
-            // normally deregisters it was never reached. Reject before any
-            // of that happens.
             if (!(target instanceof Character)) return;
             // EXPLOIT FIX: see combathandler.js canAttackTarget() -- dead
             // mobs/players must not be targetable.
             if (target.isDead) return;
 
-            // FIX: unlike handleHitEntity() (the plain-attack path, in
-            // combathandler.js, which gates on sEntity.canReach(tEntity)
-            // before doing anything), this had no distance check at all --
-            // a client could send CW_SKILL with any entity id it had ever
-            // seen on the map and get full skill damage/heal/effects
-            // applied instantly, regardless of actual distance from the
-            // caster. That's a map-wide ranged-attack/heal hack, and it
-            // also let skill.xp(1) (below) be farmed for free from a safe
-            // distance. Reuse the same canReach() range gate the base
-            // attack path already trusts -- it's keyed off the caster's own
-            // attackRange, so melee and ranged characters are still bound
-            // by whatever range rules already apply to their normal
-            // attacks.
             if (!p.canReach(target)) return;
 
-            // FIX: plain attacks enforce the PvP level rules and the
-            // invincible flag; skills skipped both, so a damage skill could
-            // hit any player. Every skill in skills2.json targets "self" or
-            // "enemy", so any other target goes through the same gate.
             if (
                 target !== p &&
                 !this.ph.combatHandler.canAttackTarget(p, target)
@@ -106,10 +77,6 @@ class SkillActionHandler {
                 return;
         }
 
-        // FIX: an enemy/AoE skill cast with no target (targetId 0) used to
-        // grant skill XP, then throw inside the effect code, leaving a
-        // half-applied SkillEffect registered forever. Only "self" skills
-        // may be cast without a target.
         if (!target && skill.skillData && skill.skillData.targetType !== 'self')
             return;
 

@@ -126,9 +126,7 @@ class BanManager {
         // the userserver pushes the updated ban list (see loadBans()).
         this.kickBannedPlayers();
 
-        // CHANGE: bans are userserver-wide now. Send the new ban to the
-        // userserver straight away (it used to sit only in this
-        // gameserver's memory until shutdown); the userserver stores it in
+        // Bans are userserver-wide: send the ban now; the userserver stores it in
         // the shared ban list and pushes it to every gameserver.
         if (this.world.userHandler) {
             this.world.userHandler.sendBansData([{ username, banTime }]);

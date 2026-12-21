@@ -21,13 +21,9 @@ import { G_DEBUG } from './constants.js';
 import Mob from './entity/mob/mob.js';
 import Player from './entity/player/player.js';
 
-
 const Formulas = {};
 
 Formulas.crit = function (attacker, defender) {
-    // FIX: rolled 0-200 (201 values) with `<=`, so a chance of c out of 200
-    // actually hit (c+1)/201 of the time. A 0-199 roll below c is exactly
-    // c/200 (2.5%-97.5% after the clamp).
     const chance =
         Utils.randomRangeInt(0, 199) <
         Utils.clamp(
@@ -37,17 +33,6 @@ Formulas.crit = function (attacker, defender) {
         );
     return chance;
 };
-
-/*Formulas.hit = function(attacker, defender) {
-// TODO
-  return true;
-
-  console.info("attacker.baseHit(): "+ attacker.baseHit());
-  console.info("defender.baseHitDef(): "+ defender.baseHitDef());
-
-  var chance = (Utils.randomRangeInt(0,200) <= Utils.clamp(5, 195, ~~(120 + attacker.baseHit() - defender.baseHitDef())));
-	return chance;
-}*/
 
 // Damage multiplier from how long the attacker waited since its last attack.
 // It used to be ~~(clamp(ATTACK_INTERVAL, ATTACK_MAX, delay + 100) /
@@ -62,9 +47,7 @@ Formulas.getAttackPower = function (attacker) {
 Formulas.dmgAOE = function (attacker) {
     const attackPower = Formulas.getAttackPower(attacker);
 
-    //console.warn("attackPower="+attackPower);
     const attacker_damage = ~~(attacker.combat.baseDamage() / 2);
-    // PERF: runs on every AOE hit -- gated behind G_DEBUG.
     if (G_DEBUG) console.info('attacker baseDamage=' + attacker_damage);
     const dmg = ~~(attacker_damage * attackPower);
 
@@ -76,18 +59,14 @@ Formulas.dmgAOE = function (attacker) {
 Formulas.dmg = function (attacker, defender) {
     const attackPower = Formulas.getAttackPower(attacker);
 
-    //console.warn("attackPower="+attackPower);
     const attacker_damage = attacker.combat.baseDamage(defender);
     const defender_defense = defender.combat.baseDamageDef(attacker);
-    // PERF: runs on every single attack in the game (this is the main
-    // damage formula) -- gated behind G_DEBUG.
     if (G_DEBUG) {
         console.info('attacker baseDamage=' + attacker_damage);
         console.info('defender baseDamageDef=' + defender_defense);
     }
     let dmg = ~~(attacker_damage * attackPower);
     const defensePower = attackPower;
-    //var defensePower = (2/3)*Math.pow(1.5,attackPower);
     const def = ~~(defender_defense * defensePower);
     dmg = ~~(dmg - def);
 
@@ -100,7 +79,6 @@ Formulas.dmg = function (attacker, defender) {
     if (defender instanceof Player && dmg > 0) defender.incDefenseExp(dmg);
 
     return ~~dmg;
-    //return 1;
 };
 
 Formulas.pickPocket = function (source, target, chance) {
@@ -110,12 +88,6 @@ Formulas.pickPocket = function (source, target, chance) {
 };
 
 Formulas.mindControl = function (source, target) {
-    // FIX: divided by source.level with no guard -- a level-0 source (any
-    // future entity that can reach this formula without going through the
-    // normal player/mob leveling paths, e.g. a scripted/test entity) would
-    // divide by zero, making the upper bound Infinity/NaN and
-    // Utils.randomRange() behave unpredictably instead of the intended
-    // "never mind-controllable" outcome.
     if (source.level <= 0) return false;
     if (
         target.level <= source.level &&
@@ -135,12 +107,4 @@ Formulas.energy = function (entityLevel) {
     //This requires more work, look around "kind".
 };
 
-// FIX: removed Formulas.getExpArray() -- an unimplemented stub that always
-// returned undefined, with no call site anywhere in the server codebase
-// (confirmed via a repo-wide grep for getExpArray()) or the client. Left in
-// place previously in case it was part of a planned/external API surface,
-// but a silently-undefined stub is a worse trap for a future caller than
-// a missing method (which fails loudly as "not a function" instead of
-// quietly propagating `undefined`) -- if this is needed later, it should
-// be added back actually implemented.
 export default Formulas;

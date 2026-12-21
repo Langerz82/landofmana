@@ -46,8 +46,6 @@ AppearancesJson.forEach(function (value, key) {
     }
 });
 
-//console.log(JSON.stringify(ItemGearTypes));
-
 export { ItemGearTypes };
 export const Data = AppearanceData;
 

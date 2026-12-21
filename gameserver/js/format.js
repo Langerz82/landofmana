@@ -16,37 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// ============================================================================
-// MIGRATION NOTE: this file used to implement its own small positional-array
-// "DSL" for describing message shapes (tags like 'n'/'s'/'ns'/'no'/'so'/
-// 'array' packed into arrays like ['n',0,99]), plus a hand-rolled recursive
-// checker (isTypeValid / _isTypeValid / checkFormatData / checkFormat) to
-// walk it. That approach caused several real bugs that shipped silently
-// because the DSL itself was never type-checked and its recursion rules were
-// easy to get subtly wrong:
-//   - `_.isNumber(Number(msg))` is true for ANY input (Number("abc") is NaN,
-//     and NaN's typeof is still 'number'), so every 'n'/'ns'/'no'/'nso' field
-//     accepted objects, arrays, and garbage strings no matter what.
-//   - A nested array-of-tuples (e.g. CW_CONFIG's ["key", value] pairs,
-//     CW_MOVEPATH's [x,y] waypoints) needed an extra, easy-to-forget
-//     wrapping level to be read correctly; without it the checker misread
-//     the tuple's own min/max numbers as message fields and failed (or,
-//     combined with the bug above, silently passed) every real payload.
-//   - `ignoreLength: true` was used almost everywhere, so fields past what a
-//     format described were never checked at all.
-//
-// Rather than keep patching one-off bugs in a bespoke validator, this file
-// now uses Zod (https://zod.dev) to describe every message shape. Each
-// schema below is commented with the old DSL tag it replaces so this is
-// reviewable line-by-line against the previous version. Zod handles the
-// things the old DSL got wrong for free: real number/NaN checking,
-// exact-length tuples, and clear per-field error paths from `safeParse`.
-//
-// REQUIRES: `npm install zod` in this project (gameserver). I don't have
-// access to package.json from here to install it myself -- please run that
-// before deploying this.
-// ============================================================================
-
 import { Types } from './common.js';
 import { G_NPC_QUEST_ID_MAP_OFFSET } from './constants.js';
 import { z } from 'zod';
@@ -66,13 +35,6 @@ const itemStoreTypeMax = 2;
 const craftIdMax = 99;
 const craftItemCount = 100;
 
-// FIX: exported (was a plain module-local const) so world/auction.js can
-// cap how many listings it will ever actually create at the same number
-// this file already uses to bound the client-supplied auction index for
-// CW_AUCTIONBUY/CW_AUCTIONDELETE. Previously those were two independent
-// numbers that happened to only be enforced on the read side -- see the
-// FIX comment on Auction.add() in world/auction.js for what that let
-// happen once more than this many auctions had ever been listed.
 export const auctionEntriesMax = 9999;
 const auctionActionMax = 3;
 
@@ -92,33 +54,9 @@ const entityIdMax = 99999;
 const mapStatusMax = 3;
 const mapPortalMax = 999;
 
-// NOTE: the original code declared `questCountMax` twice (999, then 99).
-// var's redeclare-and-overwrite behavior meant 99 was the value actually in
-// effect at runtime, so that's the value kept here (const disallows the
-// duplicate declaration outright).
 const questCountMax = 99;
 const questIdMax = 999999999999999;
 const questTypeMax = 9;
-// FIX: was a flat 100 -- big enough for the old scheme (npcQuestId ===
-// entity.kind, a small NPC-species id) but not the current one.
-// entity/npcstatic.js and entity/npcmove.js now set
-// `npcQuestId = mapIndex * G_NPC_QUEST_ID_MAP_OFFSET + entity.id` (see the
-// G_NPC_QUEST_ID_MAP_OFFSET comment in constants.js) so every NPC instance
-// gets a globally-unique, ascending id instead of one shared by every NPC of
-// the same kind. mapsCountMax (above) is this codebase's existing cap on
-// how many maps can ever exist (only 3 are defined today -- mapmanager.js's
-// maps[0..2] -- but the format layer has always allowed up to 10), so the
-// highest npcQuestId any of those maps' NPCs could ever be assigned is just
-// under mapsCountMax * G_NPC_QUEST_ID_MAP_OFFSET.
-//
-// NOTE: this constant isn't actually read anywhere in this file today --
-// CW_QUEST (below) only validates questId/questType, since npcQuestId is
-// server-generated and never trusted from an inbound client packet. Bumped
-// anyway to stay in lockstep with userserver/js/format.js's same-named,
-// same-value constant (see the NOTE on questCountMax above for why these two
-// files keep matching constants in sync), which *does* enforce this bound,
-// on the full quest record persisted via saveQuests()/loadQuests()
-// (userserver/js/redis.js).
 const questNpcIdMax = mapsCountMax * G_NPC_QUEST_ID_MAP_OFFSET - 1;
 const questStatusMax = 5;
 const questStrDataLen = 32;
@@ -137,15 +75,6 @@ const questObjectLevelMax = 999;
 const entityTypeNPCMin = 5;
 const entityTypeNPCMax = 6;
 
-// REMOVED: shortcutIndexMax/shortcutTypeMax/shortcutTypeIdMax. Audited
-// against every use of these names in this file (see the packet-validation
-// audit) and found unused -- CW_SHORTCUT below bounds its three fields with
-// playerShortcutsMax/playerShortcutsType/itemKindMax instead, so these three
-// were dead leftovers that didn't match what's actually enforced. Left
-// dead, they'd mislead the next reader into thinking CW_SHORTCUT uses a
-// 0-6/0-2/0-999 bound when it doesn't. (userserver/js/format.js has its own
-// same-named constants that ARE live there, for its shortcuts save-data
-// record -- unrelated to this file.)
 
 const usernameLenMin = 2;
 const usernameLenMax = 16;
@@ -167,30 +96,7 @@ const playerLooksTotal = 177;
 const playerLooksTotalCost = 10000;
 const playerStatMax = 5;
 const playerSkillMax = 50;
-// REMOVED: playerPartyMax. Was only ever used, incorrectly, as CW_PARTY's
-// name-length bound (see the FIX comment at that schema) -- the real
-// "max players in a party" limit is enforced separately in
-// partyhandler.js's handleInvite (`party.players.length >= 5`), not via
-// this constant. Nothing else in this file or the wider gameserver
-// referenced it, so removing it rather than leaving a same-looking, never-
-// consulted constant for the next reader to trip over the same way.
-// FIX: was 7 (allowing slots 0-7), but player.js's load path
-// (fillPlayerInfo) only restores slots < 6, and packethandler.js's
-// handleShortcut only ever writes into slots 0-5 -- so a shortcut saved into
-// slot 6/7 would pass this schema check but then silently vanish on the
-// next login. Lowered to 5 so CW_SHORTCUT's slot field is bounded to the
-// same 0-5 range that's actually persisted and handled, instead of
-// format.js being looser than every other layer that touches shortcuts.
 const playerShortcutsMax = 5;
-// CORRECTION: a previous pass here lowered playerShortcutsTypeMin from 1 to
-// 0, on the mistaken assumption that CW_SHORTCUT's type field reused the
-// unrelated 0=Armor/1=Weapon scheme documented on player.js's
-// setSprite/getSprite (those two methods are about equipment sprite slots,
-// not shortcuts, and just happen to sit near shortcut-handling code).
-// Confirmed with the project owner: a shortcut's type is always either 1
-// (item) or 2 (skill) -- there is no type 0 for shortcuts. Restored the
-// original, correct bound of [1, 2] so a malformed/bogus type 0 is rejected
-// by format.js as intended, instead of being let through.
 const playerShortcutsTypeMin = 1;
 const playerShortcutsTypeMax = 2;
 
@@ -209,18 +115,8 @@ const serverAddressLenMin = 7;
 const serverAddressLenMax = 15;
 const serverPortMin = 1024;
 const serverPortMax = 65535;
-// REMOVED: serverProtocolLenMin/serverProtocolLenMax (were 2/2, matching
-// only a 2-char protocol like "ws"). Unused in this file -- this side never
-// validates its own outgoing WU_PLAYER_LOADED message here -- all WU_/UW_
-// messages are described in shared/server/protocol/worlduser.js, which
-// allows up to 5 chars for "https". Left in, a future CW_/WU_ schema added
-// here that reused this name would silently inherit a bound too narrow for
-// the protocol strings this codebase actually sends.
 
 const userBansTotal = 1000;
-// REMOVED: banDateMin/banDateMax. Unused in this file -- WU_SAVE_USER_BANS
-// is a gameserver -> userserver message, described (banDateMin/banDateMax
-// included) in shared/server/protocol/worlduser.js, not here.
 
 const serverDateMin = 1730000000000;
 
@@ -240,24 +136,6 @@ const numberField = (min, max) => z.number().min(min).max(max);
 
 // A client-supplied timestamp field (BI_SYNCTIME's arg, and the leading
 // "time" field of CW_ATTACK/CW_MOVE/CW_MOVEPATH).
-//
-// FIX: this used to be `numberField(serverDateMin, serverDateMax)` with
-// serverDateMax hardcoded to 1800000000000 -- January 15, 2027. Every
-// schema in this file is built ONCE, when this module first loads, and
-// reused for the life of the process, so that ceiling doesn't move with
-// the calendar: the moment a real client's clock (Date.now()) passes that
-// date, EVERY sync/attack/move/movepath packet from EVERY player fails
-// this check, and packethandler.js's check() closes the sender's
-// connection on format failure -- i.e. this was a scheduled outage with no
-// code change required to trigger it. Re-evaluating the upper bound
-// against Date.now() at *parse* time (via .refine(), not .max(), which
-// bakes its bound in at schema-build time) removes the expiration date
-// while keeping the same "reject wildly bogus timestamps" sanity check
-// this field actually needs. The window is generous (1 day either side of
-// server time) to tolerate real client clock drift/skew without needing to
-// know exactly how these fields get used downstream (lag compensation /
-// interpolation, not strict clock sync -- see handleSyncTime/
-// handleMoveEntity in packethandler.js).
 const serverDateWindowMs = 24 * 60 * 60 * 1000; // 1 day
 const serverDateField = () =>
     z
@@ -275,12 +153,6 @@ const serverDateField = () =>
 const optionalNumberField = (min, max) =>
     z.union([z.null(), numberField(min, max)]);
 
-// FIX: z.number() accepts fractions, and several handlers read fields with
-// Number() rather than parseInt() -- e.g. a CW_ITEMSLOT swap to slot 2.5
-// stored the item under rooms["2.5"], which iteration and saving never see,
-// so the item vanished and the store's occupied count stayed inflated. Every
-// id/index/count/type field in the message schemas below is a whole number;
-// only pixel coordinates (mapCoordsMax) and timestamps keep numberField.
 const intField = (min, max) => numberField(min, max).int();
 const optionalIntField = (min, max) =>
     z.union([z.null(), intField(min, max)]);
@@ -309,7 +181,7 @@ const arrayField = (element, min, max) => z.array(element).min(min).max(max);
 // itself -- there's no need to separately track a min/max count the way the
 // old DSL had to, and no need for the "is fmt[3] one descriptor applied to
 // every element, or several positional ones" guesswork that the old
-// checkFormatData had to do (see the FIX comment that used to live there).
+// checkFormatData had to do.
 const tupleField = (schemas) => z.tuple(schemas);
 
 // Turns a list of Zod issue objects into a readable "which field, and why"
@@ -482,19 +354,6 @@ class FormatChecker {
             intField(0, itemInventoryMax),
             intField(0, itemPriceMax)
         ]);
-        // REMOVED: CW_BANKRETRIEVE, CW_BANKSTORE, CW_COLOR_TINT. Audited against
-        // the real client and gameserver source (see the packet-validation
-        // audit) and found to be dead: no client code anywhere sends any of
-        // these three message types (grepped client/js for CW_BANKRETRIEVE,
-        // CW_BANKSTORE, CW_COLOR_TINT, sendColorTint -- only the enum constant
-        // definitions turned up, no callers), and gameserver has no
-        // handleBankRetrieve/handleBankStore/handleColorTint anywhere either.
-        // Keeping schemas for packets nothing sends or handles just invites the
-        // next reader to assume they're wired up when they aren't. If/when bank
-        // retrieve/store or color tinting are actually implemented, re-add their
-        // schemas here validated against the real sender/handler code at that
-        // time (the same rigor the rest of this file was audited with), not
-        // against a guess.
         this.formats[Types.Messages.CW_CHAT] = tupleField([
             stringField(1, maxChatLength)
         ]);
@@ -552,20 +411,6 @@ class FormatChecker {
             intField(entityTypeNPCMin, entityTypeNPCMax), // npc type but not used?
             intField(0, entityIdMax)
         ]);
-        // FIX: field 0 here is the destination map id (see
-        // packethandler.js's handleTeleportMap: `parseInt(msg[0])`, checked
-        // against `self.server.maps.length`), not a "map status" -- it was
-        // bounded with mapStatusMax (0-3), which happens to just barely cover
-        // today's 3 loaded maps (mapmanager.js currently only loads maps 0-2)
-        // but would silently start rejecting valid teleports the moment a 4th
-        // map is added. mapIndexMax (already defined, unused until now, and
-        // matching the mapsCountMax=10 "up to 10 maps" convention shared with
-        // userserver/js/format.js) is the bound that actually matches this
-        // field's meaning. Field 1 really is the separate 0/1 "status" flag
-        // client callers send (game.js/clientcallbacks.js only ever send 0 or
-        // 1 here) and field 4 (portal id, checked against `p.map.doors.length`)
-        // already reused mapIndexMax as a generous static ceiling since there's
-        // no dedicated "max doors per map" constant.
         this.formats[Types.Messages.CW_TELEPORT_MAP] = tupleField([
             intField(0, mapIndexMax),
             intField(0, 1),
@@ -584,20 +429,6 @@ class FormatChecker {
         ]);
         this.formats[Types.Messages.CW_PARTY] = tupleField([
             intField(0, 4),
-            // FIX: this field is the target PLAYER'S NAME (see partyhandler.js's
-            // handleInvite/handleKick/handleLeader, all of which read it as
-            // `msg[0]` and pass it to getPlayer(name)) -- but it was bounded with
-            // playerPartyMax (6, the max *number of players in a party*, used
-            // correctly elsewhere for `party.players.length >= 5` checks), not a
-            // name-length constant. Since real player names are 2-16 characters
-            // (playerNameLenMin/playerNameLenMax, the bound every other
-            // player-name field in this file uses), any invite/kick/leader-
-            // transfer aimed at a player with a name over 6 characters (the vast
-            // majority of real names) failed this check -- and packethandler.js
-            // closes the SENDER's connection on format failure, so this didn't
-            // just silently no-op the party action, it disconnected the player
-            // who tried it. Confirmed with a quick check: "Bob" (3 chars) passed,
-            // "Langerz82" (9 chars) did not.
             optionalStringField(playerNameLenMin, playerNameLenMax),
             optionalIntField(0, 3)
         ]);
@@ -657,17 +488,6 @@ class FormatChecker {
         this.formats[Types.Messages.CW_CONFIG] = tupleField([
             // Each entry is a ["key", value] pair, where value can be a number or
             // a string; 0-10 entries per message.
-            //
-            // FIX: the old DSL entry used ['ns',0,99,0,99] here -- a numeric range
-            // of 0-99 for the VALUE, which is almost certainly a copy-paste of the
-            // adjacent string-length bound rather than an intentional limit. That
-            // range check was dead code in the old checker (see migration note),
-            // so it never actually rejected anything -- but camera.js's real
-            // sendConfig() call sends screenWidth/screenHeight values like 1920
-            // and 1080, both well over 99. Now that the numeric range genuinely
-            // gets enforced, it needs a bound that fits real config values; using
-            // mapCoordsMax (16384) here since these are still screen/pixel-scale
-            // numbers, well short of anything that indicates abuse.
             arrayField(
                 tupleField([
                     stringField(0, 99),
@@ -685,30 +505,6 @@ class FormatChecker {
         // which is the authority on this shape and does its own
         // per-store-type bounds checking against the real
         // inventory/equipment/bank sizes).
-        //
-        // FIX: the old code guarded the 6-field variant with `message.len === 7`
-        // -- `.len` isn't a real Array property (it's always undefined), and
-        // even ignoring that typo, handleItemSlot checks `msg.length === 6`, not
-        // 7. So the extra 2 fields were never actually validated; this checks
-        // the real, both-cases-correct shape. It also replaces
-        // `this.inventoryMax`/`this.itemCountMax`, which were never assigned
-        // anywhere on this class (always undefined) -- the closest real
-        // constants are itemBankMax (the largest of the three item stores, used
-        // here as a generous shared upper bound since the handler re-validates
-        // the exact per-store-type size itself) and itemNumberMax (the
-        // stack/magic-number bound used for item counts elsewhere in this
-        // file).
-        //
-        // PERF: this schema used to be rebuilt from scratch (a fresh
-        // `baseSlot` array plus a fresh z.union([...]) call) inside check() on
-        // EVERY CW_ITEMSLOT packet, unlike every other message type in this
-        // file, whose schema is built once here in the constructor and just
-        // safeParse()'d per packet. check() is called from
-        // packets/packethandler.js for every incoming client packet, and
-        // CW_ITEMSLOT covers eating/swapping/dropping/equipping items -- one of
-        // the most frequent player actions in an active session. Building it
-        // once here, like everything else in this file, removes that
-        // per-packet schema-construction cost.
         const itemSlotBaseSlot = [
             intField(0, 2), // action: 0 eat, 1 swap, 2 drop
             intField(0, 2), // slot type: 0 inventory, 1 equipment, 2 bank
@@ -747,29 +543,8 @@ class FormatChecker {
         if (type === Types.Messages.CW_ITEMSLOT) {
             const res = this.itemSlotFormat.safeParse(message);
             if (!res.success) {
-                // BUG FIX: this used to read res.error.issues[i].unionErrors
-                // (an array of ZodError objects), which was the Zod v3 shape
-                // for a failed z.union(). This project is on Zod v4
-                // (package.json), where a failed union instead produces a
-                // single issue with code 'invalid_union' and an `errors`
-                // property holding one raw issue-array PER union branch (not
-                // ZodError instances -- see Zod v4's ZodInvalidUnionIssue).
-                // `issue.unionErrors` is always undefined under v4, so
-                // `issue.unionErrors || []` silently evaluated to `[]` on
-                // every single CW_ITEMSLOT format failure, `branchErrors` was
-                // always the empty string, and the per-branch detail this
-                // comment (and the log line below) claims to add was never
-                // actually printed -- only the generic outer "(root):
-                // Invalid input" from describeZodError(res.error) ever
-                // showed up, regardless of which branch the message actually
-                // failed and why. CW_ITEMSLOT is the one message format in
-                // this file shaped as a union (two valid lengths -- see
-                // itemSlotFormat above), so this was the only format-
-                // validation failure in the whole file that could never be
-                // diagnosed from the logs. Reading `issue.errors` (the real
-                // v4 field) and formatting each branch's raw issue array
-                // with describeIssues() (see its declaration above) restores
-                // the intended per-branch detail.
+                // Zod v4 reports a failed union as one 'invalid_union' issue whose
+                // `errors` holds one raw issue array per branch.
                 const branchErrors = res.error.issues
                     .flatMap((issue) => issue.errors || [])
                     .map((issues) => describeIssues(issues))
@@ -794,9 +569,6 @@ class FormatChecker {
             return res.success;
         }
 
-        // PERF/FIX: consolidated the try/throw/catch stack capture into
-        // Utils.captureStack() (utils.js) -- the throw/catch was
-        // unnecessary; `new Error().stack` alone gives the same trace.
         console.info(Utils.captureStack());
         console.error('Unknown message type: ' + type);
         console.warn('msg=' + JSON.stringify(msg));

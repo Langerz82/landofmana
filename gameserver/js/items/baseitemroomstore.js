@@ -35,57 +35,16 @@ class BaseItemRoomStore {
         this.number = number;
 
         this.typeIndex = 0;
-        // FIX: this used to be hardcoded to 50 here regardless of the
-        // `number` constructor parameter, relying on subclasses (Bank)
-        // to overwrite `this.maxNumber` right after calling super(). That
-        // was harmless while `rooms` was a Map/plain object (nothing sized
-        // off maxNumber until later reads), but rooms below is now a
-        // fixed-length array allocated in THIS constructor, before any
-        // subclass override runs -- so it has to be sized off the real
-        // capacity from the start. `number` is exactly that value (every
-        // caller already passes the correct capacity: 30 for Inventory, 96
-        // for Bank, 5 for Equipment -- see user/userhandler.js), so use it
-        // directly; `|| 50` only covers a caller omitting it entirely.
         this.maxNumber = number || 30;
         this.maxStack = 100;
         this.fullMessage = new Messages.Notify('ITEMSTORE', 'ITEMSTORE_FULL');
 
-        // PERF: was a plain object (`{}`), then a Map, keyed by slot index.
-        // The object version's `for...in` iteration yielded string keys,
-        // causing real string-vs-number `===` bugs (already fixed
-        // individually in playercombat.js/player.js for the sibling
-        // Equipment.rooms object before that was fixed at the source too).
-        // The Map version fixed that, but slot indices here are a small,
-        // fixed, dense range (0..maxNumber-1, maxNumber <= 96) known
-        // up front -- exactly the case a plain array is faster at: no
-        // hashing/bucket lookup per get/set, and V8 keeps a fully-populated
-        // numeric array in its fast "packed elements" representation, which
-        // is a plain contiguous-memory scan on iteration (hasItems(),
-        // toString(), etc. all walk every slot). Pre-filling every slot
-        // with `null` up front (rather than leaving indices unset) is what
-        // keeps it in that packed mode instead of degrading to a sparse/
-        // "holey" array. Real `for`/`for...of` loops over an array (used
-        // throughout this file) yield real numeric indices, same as the Map
-        // did -- the original bug class doesn't come back.
         this.rooms = new Array(this.maxNumber).fill(null);
-        // PERF: fires on every Inventory/Bank/Equipment load (every
-        // login/reconnect) -- gated behind G_DEBUG like equivalent
-        // load-time logging elsewhere.
         if (G_DEBUG) console.info('number=' + number);
-        //console.info("itemSlots="+JSON.stringify(itemSlots));
 
         if (items) {
             for (let i = 0; i < items.length; i++) {
                 const slot = items[i].slot;
-                // FIX: a Map/plain object accepted any key with no bounds
-                // implications; a fixed-length array does not -- writing
-                // past the end via bracket assignment would silently grow
-                // the array and (worse) leave it in "holey" mode for every
-                // index in between, undoing the whole point of this being a
-                // fixed array. Guard against a corrupted/out-of-range slot
-                // in saved data instead of letting it quietly widen the
-                // array. `this.constructor.name` reports the real subclass
-                // (Inventory/Bank/Equipment) rather than a generic label.
                 if (slot < 0 || slot >= this.maxNumber) {
                     console.warn(
                         this.constructor.name +
@@ -101,20 +60,6 @@ class BaseItemRoomStore {
             }
         }
 
-        // PERF/FIX: hasRoom()/hasRoomCount() used to compute
-        // Object.keys(this.rooms).length on every call -- besides the
-        // allocation, this actually counts every slot INDEX ever touched,
-        // not the number currently holding an item: makeEmptyItem() sets an
-        // emptied slot to `null` rather than truly removing it (see
-        // setItem() below), so once a store had ever been filled to
-        // maxNumber, Object.keys().length stayed at maxNumber forever after
-        // -- hasRoom() would report "full" permanently even after most
-        // items were sold/used, silently blocking store purchases/crafting
-        // (see shophandler.js/playerharvest.js callers). `_occupiedCount`
-        // tracks the real number of non-null rooms incrementally (see
-        // setItem()); seeded here with one one-time scan of the initial
-        // `items` rather than trusting a running count of `items.length`,
-        // in case of null/duplicate-slot entries in saved data.
         this._occupiedCount = this.rooms.filter(Boolean).length;
     }
 
@@ -143,12 +88,6 @@ class BaseItemRoomStore {
         return a;
     }
 
-    // FIX: dropped the `start`/`end` parameters -- confirmed via search that
-    // no caller anywhere in the codebase passes them (every call site uses
-    // hasRoom()/hasRoomCount() with no args), and they were never actually
-    // used by either method despite being accepted and normalized -- the
-    // signature promised ranged behavior (unlike getEmptyIndex() below,
-    // which does honor the same params correctly) it never delivered.
     hasRoomCount() {
         return this.maxNumber - this._occupiedCount;
     }
@@ -158,18 +97,10 @@ class BaseItemRoomStore {
     }
 
     makeEmptyItem(index) {
-        // SIMPLIFY: the direct `this.rooms[index] = null; delete
-        // this.rooms[index];` that used to be here was a no-op in practice
-        // -- the setItem(index, null) call right after it unconditionally
-        // rewrites this.rooms[index] to null anyway, so nothing downstream
-        // ever observed the brief deleted state. setItem() is also now
-        // where _occupiedCount is maintained (see constructor/setItem), so
-        // routing through it here (instead of mutating rooms directly) keeps
-        // that count correct.
         this.setItem(index, null);
     }
 
-    // SIMPLIFY: backs getItemIndex() below -- scans for the first room
+    // Backs getItemIndex() below -- scans for the first room
     // holding a matching itemKind and returns both its index and the item.
     // (getItemCount() below now delegates to hasItemCount() instead of this,
     // since "first match" was the wrong semantics for a count -- see its
@@ -189,13 +120,6 @@ class BaseItemRoomStore {
         return found ? found.index : -1;
     }
 
-    // FIX: this used to return just the first matching room's itemNumber
-    // (via the same "first match wins" scan getItemIndex() above uses)
-    // instead of the total held across every room slot with this itemKind
-    // -- a single itemKind can be split across multiple stacks/slots (see
-    // ItemRoomStore.combineItem()'s maxStack-overflow handling), so this
-    // undercounted whenever that happened. Iterates every room and sums
-    // from 0 instead, same as hasItemCount() (now identical to it).
     getItemCount(itemKind) {
         return this.hasItemCount(itemKind);
     }
@@ -238,20 +162,8 @@ class BaseItemRoomStore {
     // which both call this via `super.setItem(...)` and use the returned
     // item to build their notification.
     setItem(index, item) {
-        // FIX: rooms is now a fixed-length array (see the constructor
-        // comment above), and writing past its bounds via bracket
-        // assignment would silently grow it and leave it "holey", undoing
-        // the point of it being a fixed array. Every current caller already
-        // keeps `index` in range (getEmptyIndex()/_putItem() only ever hand
-        // back 0..maxNumber-1 or -1, and callers elsewhere bounds-check
-        // against maxNumber before calling in -- see shophandler.js), but
-        // this method should enforce its own contract rather than rely on
-        // every future caller remembering to.
         if (index < 0 || index >= this.maxNumber) return false;
 
-        // PERF/FIX: this is also where _occupiedCount is kept in sync --
-        // see the constructor comment above for why this replaced
-        // Object.keys(this.rooms).length.
         const wasOccupied = !!this.rooms[index];
 
         if (!item) {
@@ -273,16 +185,6 @@ class BaseItemRoomStore {
 
     save() {}
 
-    // FIX: this used to walk `this.rooms` and destroy every matching stack
-    // it found -- even when the total available was less than `number` --
-    // before falling through to `return false`. A caller checking the
-    // return value for "did this actually succeed" got a false negative
-    // AFTER the items were already gone, with no rollback (e.g.
-    // playerquests.js's questAboutItemComplete used to gate on a cheaper
-    // "has at least 1" check instead of "has enough", so it could reach
-    // here with too few items and still lose them all for nothing).
-    // Checking sufficiency via hasItems() up front, before mutating
-    // anything, makes an insufficient-quantity call a true no-op.
     removeItemKind(kind, number) {
         if (!this.hasItems(kind, number)) return false;
 
@@ -300,13 +202,6 @@ class BaseItemRoomStore {
                     r = null;
                 }
                 this.setItem(i, r);
-                // FIX: also fixes a separate pre-existing bug -- without
-                // this early return, fully consuming the *exact* remaining
-                // amount across one or more whole stacks (no leftover
-                // remainder to hit the `r.itemNumber > j` branch above)
-                // fell through to the loop's own `return false` at the
-                // bottom, misreporting a fully-successful removal as a
-                // failure.
                 if (j <= 0) return true;
             }
         }
@@ -332,10 +227,6 @@ class BaseItemRoomStore {
         return item;
     }
 
-    // FIX: pushed a bare `id` identifier instead of the loop variable `i`,
-    // throwing a ReferenceError on every call (e.g. lootmanager.js's
-    // getPlayerDrop, which indexes back into `rooms` with the returned value
-    // -- `i` is exactly the right key to push for that).
     getRandomItemNumber() {
         const itemNums = [];
         for (let i = 0; i < this.rooms.length; i++) {

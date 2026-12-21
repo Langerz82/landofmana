@@ -27,10 +27,6 @@ class MapArea {
         this.height = height;
     }
 
-    // FIX: `contains` was reading the bare `elipse` identifier instead of the
-    // constructor parameter captured on `this.elipse`. That threw a
-    // ReferenceError on every call, breaking door/portal detection entirely
-    // (map.js's isDoor/getDoor call into this). Using `this.elipse` below.
     contains(entity) {
         if (!this.elipse) {
             if (entity) {

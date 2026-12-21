@@ -21,7 +21,6 @@ import { EffectType } from '../effecthandler/effecthandler.js';
 import { G_DEBUG } from '../constants.js';
 
 const Skills = [];
-//var SkillNames = {};
 
 const getSkillEffects = function (data) {
     const effects = [];
@@ -39,18 +38,10 @@ const getSkillEffects = function (data) {
     return effects;
 };
 
-// NOTE: was `const i = 0;` here, unused -- dead even under the old `var i=0;`
-// this was ported from (nothing in the loop below ever read it; same pattern
-// already cleaned up in a couple of other files in this codebase).
-//console.info(JSON.stringify(SkillsJSON));
 for (const index in SkillsJSON) {
     const value = SkillsJSON[index];
-    // PERF: module-load-time only (once per skill, once for the table
-    // below) so low runtime cost, but same unaddressed anti-pattern as the
-    // per-request logging fixed elsewhere -- gated behind G_DEBUG.
     if (G_DEBUG) console.info(index + '=' + JSON.stringify(value));
 
-    //if (!value.skillType)
     //continue;
 
     Skills.push({

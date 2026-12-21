@@ -59,18 +59,6 @@ Object.entries(Mobs).forEach(function ([key, value]) {
             : 500,
         //tick: 1, //(value.moveSpeedMod) ? (value.moveSpeedMod*2) : 2,
         respawn: value.respawnMod ? value.respawnMod * 30000 : 30000,
-        // FIX: was `value.dropRate ? value.dropRate : 1` / `value.spawnChance
-        // ? value.spawnChance : 50` -- a truthy check, same bug class
-        // documented and fixed in items/baseitem.js's durability handling.
-        // A mob authored with dropRate:0 or spawnChance:0 (intentionally no
-        // drops / never spawns) would silently get the non-zero default
-        // instead. Checking for undefined instead of falsiness treats an
-        // explicit 0 as the real value it is. (Not applied to the other
-        // *Mod fields above/below -- those are multipliers where 0 would
-        // make the mob non-functional (0 hp, 0 attack, etc.), a far less
-        // plausible intentional authored value, and changing them risks
-        // altering existing mob balance without visibility into the actual
-        // shared/data/mobs.json values.)
         dropRate: value.dropRate === undefined ? 1 : value.dropRate,
         spawnChance:
             value.spawnChance === undefined ? 50 : value.spawnChance,
@@ -90,13 +78,6 @@ const isMob = function (kind) {
     return Kinds[kind] ? true : false;
 };
 
-// FIX: `MobKinds` was never declared/imported anywhere in this file (only
-// `Kinds`, built above, exists) -- threw a ReferenceError on the first call.
-// This export isn't currently called anywhere in the codebase, so it never
-// actually fired in practice, but it's fixed here since it's still public
-// API. Note `Kinds[k]` is the mob properties object itself (not an array),
-// so `Kinds[k][0]` still won't resolve to anything meaningful -- left as-is
-// since there are no existing callers to confirm what indexing was intended.
 const forEachMobKind = function (callback) {
     for (const k in Kinds) {
         callback(Kinds[k][0], k);
@@ -118,7 +99,6 @@ const getByLevelRange = function (min, max) {
             levelRange.push(mobKind);
     }
     return levelRange;
-    //console.info("levelRange.length: " + levelRange.length);
 };
 
 export { Properties, Kinds, isMob, forEachMobKind, getByLevelRange };

@@ -21,7 +21,6 @@ import { Types, ItemTypes } from '../../common.js';
 import Mob from '../mob/mob.js';
 import { log } from '../../context.js';
 
-
 class PlayerCombat {
     constructor(entity) {
         this.entity = entity;
@@ -183,32 +182,14 @@ class PlayerCombat {
             1 +
             div +
             Utils.clamp(-diff, diff, entity2.level - entity.level) * div;
-        // NOTE: was a second `var xp = ...` -- redeclaring is a no-op under
-        // `var` (same binding), but `let` forbids redeclaring in the same
-        // scope. This is a genuine reassignment (xp built from its own prior
-        // value), so it's just `xp =` here, not a second `let`.
         xp = ~~(xp * mod);
 
         entity.incExp(xp);
         entity.incWeaponExp(xp);
 
-        // NOTE: still needed below for the explicit weapon-degrade call
-        // (degradeItem(weaponSlot, ...)) after the armor loop -- only the
-        // armor-degrade loop's own hand-rolled weapon-slot exclusion was
-        // removed in favor of forEachArmor() (see the FIX comment below).
         const weaponSlot = entity.items.equipment.weaponSlot;
         const armorDamage = Math.min(5, Math.ceil(dealt / 300));
         log.info('player - armorDamage:' + armorDamage);
-        // FIX: `it` used to come from a for...in loop over equipment.rooms
-        // (originally a plain object, then briefly a Map), which yields
-        // string keys, so `it === weaponSlot` (a number) never matched --
-        // the weapon slot was never excluded from this armor-degrade loop,
-        // so the weapon got degraded and given "armor" XP here in addition
-        // to the explicit weapon-degrade code a few lines below. equipment.js
-        // already has forEachArmor() (added for playercombat.js's defense
-        // calc) which both excludes the weapon slot and hands back real
-        // numeric ids -- reusing it here instead of hand-rolling the same
-        // loop/exclusion a second time.
         entity.items.equipment.forEachArmor((it, equippedItem) => {
             if (!equippedItem) return;
             if (armorDamage > 0) {

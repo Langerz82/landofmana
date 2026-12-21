@@ -18,41 +18,17 @@
 
 import Messages from '../../message.js';
 import Utils from '../../utils.js';
-// FIX: onHarvest()'s completion callback below calls ItemTypes.getData(...)
-// but ItemTypes was never imported here (only Types was) -- threw
-// ReferenceError every time a basic tile-harvest completed successfully.
 import { GameTypes, ItemTypes } from '../../common.js';
 import Item from '../item.js';
 import ItemRoom from '../../items/itemroom.js';
 import { PlayerEvent } from '../../world/taskhandler.js';
 import Scheduler from '../../scheduler.js';
 
-
 class PlayerHarvest {
     constructor(player) {
         this.player = player;
     }
 
-    // FIX: `_harvest()` had no idea what weapon type (if any) the entity
-    // being harvested actually requires -- both its own up-front check
-    // (_checkHarvest()) and its completion check below called
-    // `p.items.hasWeaponType()` with no argument at all, which skips the
-    // `type === 'any'` short-circuit and falls straight to "does the player
-    // have *some* harvest-capable weapon equipped" (see PlayerItems.
-    // hasWeaponType()). That's correct for tile-harvesting (onHarvest()
-    // below never had a fixed "required type" to check against; the
-    // already-equipped weapon's type is what's being harvested with in that
-    // case), but wrong for onHarvestEntity(): an entity like a chest with
-    // `weaponType: 'any'` is supposed to mean "no tool required at all", yet
-    // a player with nothing equipped got rejected here even though
-    // onHarvestEntity()'s own up-front check (which *does* pass the real
-    // `entity.weaponType`) had just approved them -- the harvest looked like
-    // it started, then failed with the generic "cannot use this" abort
-    // message the moment this ran. Threading the entity's actual required
-    // type through as `weaponType` (left `undefined` by onHarvest()'s
-    // tile-harvest call site, preserving its existing generic-check
-    // behavior exactly) lets `hasWeaponType()`'s `'any'` short-circuit
-    // actually take effect here too.
     _harvest(x, y, callback, duration, weaponType) {
         const p = this.player;
 
@@ -87,23 +63,7 @@ class PlayerHarvest {
             1 - GameTypes.getSkillLevel(exp) / 20
         );
         duration = ~~(duration * durationMod);
-        // PERF: was clearTimeout()/setTimeout() per harvest attempt; routed
-        // through the shared Scheduler (gameserver/js/scheduler.js) instead
-        // of a live Node timer per call. Scheduler.cancel() is a safe no-op
-        // for an already-fired/never-set token, exactly like clearTimeout()
-        // was on an invalid id.
         Scheduler.cancel(p.harvestTimeout);
-        // FIX: was `Scheduler.schedule(function () {...})` -- a plain
-        // function expression. Scheduler invokes scheduled callbacks as a
-        // bare `entry.callback()` (scheduler.js), so in strict-mode ES
-        // modules `this` inside a plain function called that way is
-        // `undefined`, not the PlayerHarvest instance. `this._abortHarvest`
-        // below threw a TypeError every time a harvest was interrupted
-        // before completing (player moved, swapped weapon, or got attacked
-        // mid-harvest -- packethandler.js clears `isHarvesting` on attack)
-        // -- i.e. on the normal "walked away mid-chop" path, not just a
-        // rare edge case. An arrow function closes over the enclosing
-        // `this` lexically instead of depending on how it's invoked.
         p.harvestTimeout = Scheduler.schedule(() => {
             let complete = true;
 
@@ -116,7 +76,6 @@ class PlayerHarvest {
 
             if (!(p.x === px && p.y === py)) complete = false;
 
-            // FIX: also abort if the player died or changed map mid-harvest.
             if (p.isDead || p.map !== startMap) complete = false;
 
             if (!p.items.hasWeaponType(weaponType)) complete = false;
@@ -163,21 +122,9 @@ class PlayerHarvest {
             y = entity.y;
 
         if (!p.items.hasWeaponType(type)) {
-            // FIX: `this` is the PlayerHarvest component, which has no
-            // sendPlayer() -- only the Player instance (`p`) does. Threw a
-            // TypeError on every harvest attempt with the wrong tool
-            // equipped, before ever reaching the _abortHarvest() cleanup
-            // below.
             p.sendPlayer(
                 new Messages.Notify('CHAT', 'HARVEST_WRONG_TYPE', type)
             );
-            // FIX: this used to fall through into the shared `_abortHarvest`
-            // call below instead of returning here -- so a wrong-tool
-            // attempt showed HARVEST_WRONG_TYPE *and* the generic
-            // HARVEST_INVALID ("cannot use this") notify back-to-back,
-            // making the real reason easy to miss under a second, vaguer
-            // message. Return immediately; there's nothing left to abort
-            // that this notify doesn't already cover.
             return;
         }
 
@@ -270,18 +217,9 @@ class PlayerHarvest {
         const p = this.player;
         const gp = Utils.getGridPosition(x, y);
 
-        // NOTE: `time` was a bare (undeclared) assignment in the original CommonJS
-        // source, which created an implicit global there; declared with `var` here
-        // since ES modules are always strict mode and forbid implicit globals. This
-        // is local-only in both versions in practice (no other file reads it).
         const time = p.map.entities.harvest[gp.gx + '_' + gp.gy];
 
         let res = true;
-        // FIX: getWeaponType() is defined on PlayerItems (p.items), not on
-        // Player itself -- as correctly called elsewhere in this same file
-        // (_checkHarvest/_harvest use p.items.getWeaponType()/hasWeaponType()).
-        // Calling p.getWeaponType() threw "not a function", breaking the
-        // harvesting flow entirely.
         const type = p.items.getWeaponType();
         if (!type) {
             res = false;
@@ -302,12 +240,6 @@ class PlayerHarvest {
             return;
         }
 
-        // FIX: was `p._harvest(...)` -- `_harvest` is defined on
-        // PlayerHarvest (this class), not on Player (`p`). This threw a
-        // TypeError immediately, before the completion callback below ever
-        // ran, which is exactly the symptom the old "TODO CHECK WHY NOT
-        // ADDING ITEM AND NOT NOTIFYING CLIENT" comment above was
-        // describing -- basic tile harvesting never actually completed.
         const duration = 6000;
         this._harvest(
             x,
@@ -325,9 +257,6 @@ class PlayerHarvest {
                     p,
                     PlayerEvent(GameTypes.EventType.HARVEST, p, 1)
                 );
-                // FIX: same p.getWeaponType() -> p.items.getWeaponType() mismatch
-                // as above; both call sites here would throw and abort this
-                // harvest-completion callback before rewarding the player.
                 // EXPLOIT FIX: uses the weapon type captured when the harvest
                 // started (`type`), not the one equipped now -- see below.
                 if (type === 'axe') p.stats.exp.logging += 10;
@@ -349,11 +278,6 @@ class PlayerHarvest {
                     let kind;
                     if (type === 'axe') kind = 320;
                     if (kind === undefined) return;
-                    // FIX: was `[kind, 1, 0, 0]` -- baseitem.js's set() now
-                    // only treats null/undefined as "use default
-                    // durability" (see its FIX comment); null gives this
-                    // freshly-harvested item its correct default durability
-                    // instead of durability 0.
                     const item = new ItemRoom([kind, 1, null, null]);
                     if (p.items.inventory.putItem(item) === -1) return;
                     const data = ItemTypes.getData(item.itemKind);

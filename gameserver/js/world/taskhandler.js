@@ -29,13 +29,7 @@ import {
     achievementXpOwed
 } from '../../shared/js/achievementtotals.js';
 import { Types } from '../common.js';
-// FIX: processAchievement() below calls Utils.getNumShortHand() but Utils
-// was never imported -- threw ReferenceError every time a player completed
-// an achievement rank.
 import Utils from '../utils.js';
-
-
-//var AchievementData = AchievementJson;
 
 // An achievement: { index, total, xpPaid, data } -- total is the running total
 // (everything counted towards it, ever), xpPaid the XP given for it so far,
@@ -98,16 +92,6 @@ export function PlayerEvent(eventType, object, count) {
     return playerEvent;
 }
 
-// PERF: these 5 condition checks used to be anonymous closures allocated
-// fresh on every single processEvent() call (once per KILLMOB/DAMAGE/
-// LOOTITEM/USE_NODE/HARVEST event -- see callbacks/mobcallback.js's
-// per-kill calls, and per-loot/per-harvest elsewhere), regardless of
-// whether any achievement in the player's list actually matched. None of
-// them close over anything but their own (achievement, event) parameters
-// plus `player` (only used by the USE_NODE/HARVEST checks, for
-// hasWeaponType), so they're hoisted here to module scope and built once,
-// with `player` passed in as an explicit third argument instead of being
-// captured.
 const isKillMobAchievement = (achievement, event) =>
     achievement.data.type === Types.EventType.KILLMOB &&
     (achievement.data.objectKind === 0 ||
@@ -133,21 +117,12 @@ const isUseNodeWeaponAchievement = (achievement, event, player) => {
 
 const isHarvestAxeAchievement = (achievement, event, player) => {
     if (achievement.data.type === Types.EventType.HARVEST) {
-        // FIX: read `weaponType` off event.object, but for HARVEST that
-        // object is the player (playerharvest.js onHarvest()), which has no
-        // weaponType -- so this achievement could never progress. Check the
-        // weapon actually equipped; the harvest only completes with the axe
-        // it started with still equipped (the client's auto-swap puts the
-        // old weapon back only after the server reports completion).
         return player.items.getWeaponType() === 'axe';
     }
     return false;
 };
 
-//   {"type": 1, "rank": 1, "objectType": 2, "objectKind": 0, "count": 10},
 class TaskHandler {
-    // NOTE: was `const i=0;` here, unused -- dead even under the old `var i=0;`
-    // this was ported from (nothing in the constructor ever read it).
     constructor() {
         this.data = AchievementJson;
     }
@@ -201,20 +176,6 @@ class TaskHandler {
                 break;
         }
 
-        // PERF: was `for (const achievement of player.achievements)`, with
-        // processAchievement() below recovering the achievement's index via
-        // `player.achievements.indexOf(achievement)` -- an O(n) linear scan
-        // repeated on every one of the 5 processAchievement() calls per
-        // achievement per event (so O(n^2) overall across a player's whole
-        // achievement list, up to achievementIndexMax=99 entries per
-        // format.js). .entries() keeps the same for-of shape as the
-        // original while handing back the index for free, same as a plain
-        // indexed loop would.
-        // FIX: isUseNodeWeaponAchievement was listed twice (identical args),
-        // so every USE_NODE event double-processed that one achievement --
-        // double-counting its progress and double-paying its XP reward.
-        // Removed the duplicate call; only 5 distinct conditions are defined
-        // above, so there was no missing 6th check to restore.
         for (const [ti, achievement] of player.achievements.entries()) {
             this.processAchievement(
                 player,

@@ -43,16 +43,8 @@ const getQuestObject = function (arr) {
     return self;
 };
 
-// NOTE: the original CommonJS file did `module.exports = getQuestObject`
-// and then, further down, `module.exports = Quest = ...`, so the second
-// assignment silently overwrote the first -- `require('./quest')` only ever
-// resolved to `Quest`. That default-export behavior is preserved below;
-// `getQuestObject` is additionally exposed as a named export (entityquests.js
-// relies on it and previously reached it only because both files shared the
-// same leaked global scope).
 class Quest {
     constructor(qArray) {
-        //qArray = qArray.parseInt(, 10);
         if (!qArray) return;
 
         this.id = parseInt(qArray[0], 10);

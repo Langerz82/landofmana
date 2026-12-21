@@ -238,7 +238,6 @@ class MapManager {
         this.mapCount++;
         console.info('mapCount=' + this.mapCount);
         if (this.isMapsReady() && !this.loaded) {
-            //console.info(JSON.stringify(this.maps));
             console.info('maps ready');
             this.readyFunc();
             this.loaded = true;

@@ -69,11 +69,6 @@ class Player extends Character {
 
         this.mapStatus = 0;
         this.mapIndex = 0;
-        // FIX: guards movementhandler.js's handleTeleportMap against
-        // processing a second CW_TELEPORT_MAP(status=0) request while a
-        // transition is already committed and in flight for this player --
-        // see the comment at that check for why. Cleared once the
-        // transition's final ack (status=1 from the client) completes.
         this.teleportPending = false;
 
         this.stats = {
@@ -118,11 +113,6 @@ class Player extends Character {
         // was restarted on movement but never actually checked anywhere.
         this.lastActivityTime = Date.now();
 
-        // FIX: movement (packets/movevalidator.js) and attacks (attackedTime) are
-        // both rate-limited, but chat had no cooldown at all -- a client
-        // could send CW_CHAT as fast as the socket allowed, and every
-        // message is broadcast to the whole world (sendWorld), so this was
-        // an easy flood vector. 500ms mirrors the existing attack cooldown.
         this.chatCooldown = new Timer(500);
         this.chatBanEndTime = 0; // ms timestamp; 0 = not muted
 
@@ -168,33 +158,6 @@ class Player extends Character {
         this.sendPlayerToClient();
     }
 
-    // FIX: was an empty stub. removeEntity() (map/mapentities.js) calls
-    // destroy() on every entity it removes -- Mob.destroy() already uses
-    // that hook to clean up its own combat state (forgetEveryone/
-    // clearTarget/endEffects), but Player never did anything equivalent.
-    // Since map/mapentities.js's removePlayer() (reached from every
-    // disconnect, via worldserver.js's packetHandler.onExit) is the only
-    // place a player is actually removed, and nothing else ever told mobs
-    // attacking a departed player to let go: any mob whose target was this
-    // player kept `target.isDead === false` forever (isDead is only set by
-    // die(), never by disconnect) and stayed locked onto a ghost -- landing
-    // "damage" that drops loot for nobody, and via mobai.js's checkAggro()
-    // early-returning while hasTarget() is true, making that mob
-    // permanently unavailable to aggro any real nearby player. This is not
-    // a rare edge case -- "player disconnects mid-fight" (tab close,
-    // connection drop) happens constantly on a live server. Routing through
-    // die() rather than reimplementing cleanup here puts a disconnecting
-    // player through the same death path a normal kill uses -- isDead=true,
-    // freeze=true, own target/attackers/effects cleared, death_callback
-    // fired (safe with `attacker` left undefined: Player's onDeath in
-    // playercallback.js only drops loot for a Player attacker, and there
-    // isn't one on a disconnect) -- and, per the FIX on this class's own
-    // die() override below, immediately returns every attacking Mob to
-    // spawn instead of leaving them stuck in place. That override has to
-    // live here rather than in the inherited Character.die() (character.js)
-    // so it can run its forEachAttacker() walk before super.die() reaches
-    // Character's removeAttackers() -- doing the walk after would iterate
-    // an already-emptied attackers map and silently return no one to spawn.
     destroy() {
         // No more daily task updates for a player who has left.
         this.daily.stop();
@@ -241,33 +204,8 @@ class Player extends Character {
         attacker.onHitEntity(this, hpDiff);
 
         if (this.stats.hp <= 0) {
-            // FIX: this callback is a plain function passed to underscore's
-            // _.each, so `this` is undefined inside it (ES modules are always
-            // strict mode). Reading `this.id` threw a TypeError here on
-            // essentially every player death. Capture `self` before the loop and
-            // reference the dying player's id through it instead.
             const self = this;
-            // SIMPLIFY/PERF: `attackers` is a Map now (see character.js
-            // constructor) -- underscore's _.each() reads plain-object keys via
-            // Object.keys(), which is always empty for a Map, so the old
-            // `_.each(this.attackers, ...)` here would have silently iterated
-            // zero attackers after that change. Iterating .values() directly
-            // avoids that trap entirely.
             for (const attacker of this.attackers.values()) {
-                // FIX/PERF: knownIds is a plain array of numeric entity ids (see
-                // mapentities.js addPlayer/addEntity -> knownIds.push(entity.id)),
-                // not an object keyed by id -- `delete attacker.knownIds[self.id]`
-                // was deleting (at best) an unrelated numeric index, so this dying
-                // player's id was never actually removed from the attacker's
-                // known-entities list. Worse, `delete` on an array index leaves a
-                // hole behind, which knocks V8 out of fast "packed array" mode for
-                // every future read of that array for the rest of its lifetime --
-                // paid by processWho() (mapentities.js), the single most
-                // frequently invoked query in the game, since it reads
-                // player.knownIds on essentially every move/attack/chat/spawn.
-                // Utils.removeFromArray() (the same helper packethandler.js
-                // already uses to forget ids the client has un-learned) does the
-                // actual removal without leaving a hole.
                 if (attacker.hasOwnProperty('knownIds'))
                     Utils.removeFromArray(attacker.knownIds, self.id);
             }
@@ -357,20 +295,6 @@ class Player extends Character {
 
         console.info('sendMessage - Equipment');
         // Send All Equipment
-        // FIX: this used to push Object.keys(self.items.equipment.rooms).length
-        // as the item count, then loop `for...in` over every key -- including
-        // slots that had been un-equipped and were left sitting there as
-        // `null` (Equipment.makeEmptyItem() sets a slot to null rather than
-        // actually removing its key -- same underlying pattern as
-        // itemroomstore.js's ItemStore, see the _occupiedCount FIX comment
-        // there) -- and called item.toArray() on them unconditionally.
-        // getState() backs Messages.Spawn.serialize(), so any player who had
-        // ever unequipped something would throw a TypeError here on every
-        // subsequent login/respawn/spawn-to-nearby-player. Filtering out null
-        // slots up front keeps the item list AND the pushed count consistent
-        // with each other -- the client parses exactly `count` item entries
-        // next, so a mismatch between the two would misalign every field
-        // after this in the message, not just the equipment list.
         const equipItems = self.items.equipment.rooms.filter(Boolean);
         sendMessage.push(equipItems.length);
         for (const item of equipItems) {
@@ -384,11 +308,6 @@ class Player extends Character {
 
         console.info('sendMessage - Inventory');
         // Send All Inventory
-        // FIX: same bug as equipment above. `_occupiedCount` (itemroomstore.js)
-        // already tracks the real number of occupied rooms incrementally, so
-        // it's used for the pushed count here instead of the stale
-        // Object.keys(rooms).length; the loop below still null-guards
-        // defensively rather than assuming the two can never drift apart.
         sendMessage.push(self.items.inventory._occupiedCount);
         for (const item of self.items.inventory.rooms) {
             if (!item) continue;
@@ -439,12 +358,6 @@ class Player extends Character {
         // Send install skills
         self.effectHandler = new SkillEffectHandler(self);
         sendMessage.push(self.skills.length);
-        // NOTE: there used to be an unused `var i = 0;` all the way up near
-        // the top of this function (dead -- nothing read it before this loop
-        // re-initialized `i` to 0 again anyway, since `var` is function-scoped
-        // and this was the only real use). Removed it and scoped `i` to the
-        // loop with `let`, which is block-scoped and can't leak/collide the
-        // way the old function-wide `var i` could.
         for (let i = 0; i < self.skills.length; ++i) {
             sendMessage.push(parseInt(self.skills[i].skillXP));
         }
@@ -564,13 +477,6 @@ class Player extends Character {
 
     // data = time, interrupted. path
     movePath(data, path) {
-        // PERF: movePath() runs on every click-to-move path packet from every
-        // player -- one of the two or three hottest packet types in the game
-        // (see the "hottest path" PERF comments in map/mapentities.js's
-        // processWho and packets/movevalidator.js). This
-        // console.info fired unconditionally, unlike the equivalent per-packet
-        // logging already gated behind G_DEBUG everywhere else in this
-        // codebase (packethandler.js, playercallback.js, pathfinder.js).
         if (G_DEBUG) console.info('set path');
 
         this.forceStop();
@@ -611,18 +517,6 @@ class Player extends Character {
         this.map.entities.sendNeighbours(this, msg);
     }
 
-    // FIX: added an on-death durability penalty -- respawn() (reached from
-    // packethandler.js's handleRevive(), the CW_PLAYER_REVIVE response to a
-    // dead player choosing to respawn) previously only cleared isDead/
-    // freeze and refilled hp/ep, with no cost at all for dying. Every
-    // equipped item (weapon included -- forEachArmor() deliberately skips
-    // it, so this uses equipment.js's forEachItem() instead) loses 100
-    // durability here. degradeItem() (equipment.js) already does the actual
-    // clamping/breaking/client-notify work identically to the existing
-    // per-hit combat degrade (playercombat.js) -- durability floors at 0,
-    // and an item whose durabilityMax is low enough (<= 30) breaks outright
-    // (removed from the slot) rather than sitting at 0 forever, same as a
-    // combat-degraded item would.
     respawn() {
         if (this.isDead) {
             const equipment = this.items.equipment;
@@ -636,7 +530,6 @@ class Player extends Character {
     }
 
     setPosition(x, y) {
-        //try { throw new Error(); } catch (e) { console.info(e.stack); }
         super.setPosition(x, y);
 
         if (this.holdingBlock) {
@@ -683,17 +576,6 @@ class Player extends Character {
     }
 
     resetMove(x, y) {
-        // PERF: resetMove() is the server's "reject/correct this move" path --
-        // called from movementhandler.js's handleMoveEntity/handleMovePath on
-        // every move that movevalidator.js rejects. Rejections can be
-        // routine outcomes under ordinary network jitter/lag, not just
-        // malicious clients, so this runs on a fairly frequent path. Capturing a full stack trace (throw+catch)
-        // purely to log it is real, avoidable cost; gated behind G_DEBUG like
-        // the equivalent diagnostic-only stack captures elsewhere in the
-        // codebase (e.g. map/mapentities.js's findPath).
-        // PERF/FIX: consolidated the try/throw/catch into Utils.captureStack()
-        // (utils.js) -- the throw/catch was unnecessary; `new Error().stack`
-        // alone gives the same trace. Still gated behind G_DEBUG as before.
         if (G_DEBUG) console.error(Utils.captureStack());
         this.fixMove(x, y);
         setMoveAnchor(this, x, y);
@@ -794,23 +676,6 @@ class Player extends Character {
         return this.combat.dropGold();
     }
 
-    // FIX: see the comment on destroy() above for the full "mob doesn't
-    // return to spawn" bug this closes -- covers both that disconnect path
-    // (destroy() -> this.die()) and an ordinary in-combat kill
-    // (onDamage() -> this.die(attacker)) the same way. Has to walk
-    // forEachAttacker() *before* calling super.die() (Character.die(),
-    // character.js): that method's removeAttackers() clears this player's
-    // own `attackers` map, so doing the walk after -- e.g. from the
-    // death_callback fired at the end of Character.die() -- would iterate
-    // an already-emptied map and return nobody to spawn. Tagged via
-    // `entity.type === Types.EntityTypes.MOB` rather than `instanceof Mob`
-    // -- `Types` (common.js) is already imported here for other reasons, so
-    // this reuses it instead of adding a new `import Mob from
-    // '../mob/mob.js'` (playercallback.js already does that import safely
-    // for the same check, so it'd work here too -- Mob extends Character,
-    // not Player, so there's no `class X extends Y`-time cycle danger the
-    // way a Character -> Mob import would have; it's just one fewer import
-    // to reach for the same answer).
     die(attacker) {
         // When this player died -- packethandler.js handleRevive() won't
         // revive them until REVIVE_DELAY_MS after this.

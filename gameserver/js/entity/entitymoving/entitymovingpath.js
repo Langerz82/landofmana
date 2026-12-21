@@ -25,9 +25,6 @@
 // movement/AI update loops -- updater.js on both sides, plus mobai.js on the server)
 // keeps working unchanged -- Character (and everything that extends it) inherits this
 // exactly as if it were still written directly in the class body.
-// NOTE: file renamed from entitymovingmovement.js to entitymovingpath.js (and
-// installEntityMovingMovement -> installEntityMovingPath) to match the client's naming
-// for this same split (client's entitymovingpath.js).
 import Timer from '../../../shared/server/timer.js';
 import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../constants.js';
 import { Types } from '../../common.js';
@@ -57,31 +54,6 @@ export function installEntityMovingPath(proto) {
         }
     };
 
-    // FIX: the `Array.isArray(this.path) && this.path.length > 0` branch used
-    // to short-circuit here and just hand back the *existing* `this.path`
-    // unchanged, without ever calling the real pathfinder (request_path_callback
-    // -> map/pathfindingservice.js's findPath()) -- for the requested `x, y`
-    // or otherwise. There are exactly two callers of this method: _moveTo()'s
-    // `else` branch below only reaches this function when `!this.isMovingPath()`,
-    // i.e. `this.path` is already empty there, so that branch could never
-    // actually fire from that call site. The other caller is nextStep()'s
-    // `hasChangedItsPath()` redirect (this file, further down) -- the exact
-    // mechanism mobrespawn.js's returnToSpawn() relies on via continueTo() to
-    // redirect a mob that's *currently mid-chase-path* toward its spawn point
-    // once its target dies. That's precisely when `this.path` is guaranteed
-    // non-empty (it's still the old chase path), so this branch fired on
-    // every single one of those redirects and handed back the stale chase
-    // path -- computed to reach the target's last known position, not the
-    // new destination -- instead of ever pathfinding to spawnX/spawnY. The
-    // mob then kept walking (a restarted, from-step-0 replay of) that
-    // no-longer-relevant route, whose waypoints/orientations were never
-    // validated against this new leg of travel -- exactly what let
-    // updater.js's charPath() land on a genuinely blocked tile (its own
-    // isCollidingPoint() check firing on a "should be collision-free" path)
-    // for RETURNING mobs after a player died. Always calling the real
-    // pathfinder here means every redirect -- return-to-spawn or otherwise --
-    // gets a fresh, collision-checked path to the actual requested
-    // destination.
     proto.requestPathfindingTo = function (x, y) {
         if (this.request_path_callback) {
             return this.request_path_callback(x, y);
@@ -92,9 +64,6 @@ export function installEntityMovingPath(proto) {
             log.info(
                 'char x:' + this.x + ',y: ' + this.y + ', x:' + x + 'y: ' + y
             );
-            // PERF/FIX: consolidated into Utils.captureStack() (utils.js) --
-            // the throw/catch was unnecessary; `new Error().stack` alone
-            // gives the same trace.
             log.info(Utils.captureStack());
             return null;
         }
@@ -166,15 +135,6 @@ export function installEntityMovingPath(proto) {
 
         const spot = this.getClosestSpot(entity, min, max);
 
-        // FIX: was `spot && spot.x && spot.y` -- a truthiness check treats a
-        // legitimate spot at world-pixel x===0 or y===0 (the map's left/top
-        // edge, a real value returned by getClosestSpot/getSpotsAroundFrom)
-        // as "no spot found", same bug class already fixed for entity
-        // registration in map/spatialindex.js's add() (see its FIX comment).
-        // Here it made follow() spuriously return false for a legitimate
-        // destination, so a mob/player next to the map's edge would fail to
-        // start moving toward a target it should have been able to reach.
-        // Checking for a real object plus non-null coordinates lets 0 through.
         if (spot && spot.x != null && spot.y != null) {
             this.moveTo_(spot.x, spot.y);
             return true;
@@ -227,9 +187,6 @@ export function installEntityMovingPath(proto) {
 
         this._stopPath();
         this.movement.stop();
-        // FIX: was `freeze = false`, which also released a Daze /
-        // Thunderclap freeze whenever the entity was stopped. Only clear it
-        // when no skill effect is holding the entity frozen.
         this.freeze = effectTotal(this, 'freeze') > 0;
 
         // Always force idle when stopping (unless pathing)
@@ -295,11 +252,6 @@ export function installEntityMovingPath(proto) {
 
     // New function to make coding easier.
     proto.getPathIndex = function (step) {
-        // FIX (carried over): was `if (!this.path === null || ...)` - operator precedence
-        // bug (!this.path evaluated first, then compared to null) made the null-path check
-        // effectively dead, and `this.path.length` would throw if this.path really were
-        // null; fixed to `this.path === null`. No current callers exercise this path
-        // (dead code either way), but fixed for correctness.
         if (this.path === null || this.path.length === 0) return null;
         if (step < 0 || step >= this.path.length) return null;
         return this.path[step];
@@ -368,18 +320,6 @@ export function installEntityMovingPath(proto) {
 
             this.newDestination = null;
 
-            // FIX: mirrors the client's identical fix (client's
-            // entitymovingpath.js). followPath(null) is a silent no-op (see
-            // its own `if (!path) return;` above) when requestPathfindingTo()
-            // can't find a route to the new destination -- e.g.
-            // mobrespawn.js's returnToSpawn() redirect failing to path back to
-            // spawn -- this used to leave `this.path`/`this.step` exactly as
-            // they were left by nextStepPath() above (a partially-consumed
-            // *old* path toward a destination this entity is no longer trying
-            // to reach), so the entity kept walking out the rest of a stale
-            // route instead of stopping. Mirrors the `stop` branch below ("no
-            // path to continue on" -> forceStop()) for the same situation
-            // reached via a redirect instead of path completion/interruption.
             if (path) {
                 this.followPath(path);
             } else {

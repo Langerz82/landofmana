@@ -218,14 +218,6 @@ class MovementHandler {
         }
 
         const map = self.world.maps[mapId];
-        // FIX: was `map.ready` -- that's map.js's method that registers the
-        // onLoad callback, not a load-state flag (see the FIX comments in
-        // map.js's initMap() and worldserver.js's forEachMap() for the same
-        // issue). A function reference is always truthy, so this check
-        // never actually caught a target map that hadn't finished loading
-        // yet -- it passed unconditionally as long as `map` existed at all,
-        // letting a player teleport onto a map whose `entities`/`doors`
-        // might not be initialized yet. `isReady` is the real boolean.
         if (!(map && map.isReady)) {
             reject('Map non-existant or not ready');
             return;
@@ -237,40 +229,8 @@ class MovementHandler {
         }
 
         if (status === 0) {
-            // FIX: this whole door/level validation block (and the
-            // destination `pos`/`isDoor` it produces) used to run *after*
-            // forceStop()/mapStatus=0/clearTarget()/handleTeleport()/
-            // removePlayer() below had already mutated the player's state --
-            // in particular p.map.entities.removePlayer(p), which despawns
-            // the player for every nearby player, unregisters them from the
-            // map's broadcaster, and drops them from the entity/spatial
-            // index (see mapentities.js's removePlayer()). If door.tmap or
-            // the level gate then rejected the request and `return`ed early
-            // -- which a client with a stale door list, or a player simply
-            // below the door's level requirement, hits in completely normal
-            // play, not just a malicious client -- the player was left in
-            // that half-removed state permanently: still nominally on their
-            // current map, but invisible/unregistered on it, with mapStatus
-            // stuck at 0 forever (movevalidator.js requires mapStatus>=2, so
-            // they couldn't move again either), and no WC_TELEPORT_MAP
-            // response ever sent to tell the client the transition didn't
-            // happen. That's very likely what the old "Going through portal
-            // when returning its looping" TODO here was actually describing
-            // -- a rejected teleport leaving the player stuck mid-transition
-            // looks exactly like an unresponsive loop from the client's
-            // side. Validation now runs first and returns before touching
-            // the player's map/entity state at all, same as the
-            // mapId/map-ready/portalId-bounds checks above it already do.
             let pos = { x: p.x, y: p.y };
             let isDoor = false;
-            // FIX: a teleport with no door (portalId -1) used to send the
-            // player to a random start point on ANY ready map, from anywhere.
-            // The clients only do that for (a) the initial entry, which
-            // targets the map the player was already placed on at login
-            // (WorldServer's onPlayerEnter), and (b) the town warp button /
-            // warp chat command, which target map 0. Allow exactly those.
-            // The "/warp [map]" chat command sends WARP_PORTAL (-2) instead, and is for admins only:
-            // they may warp to any map. The town warp button (-1, map 0) stays open to everyone.
             if (portalId === WARP_PORTAL && !p.isAdmin) {
                 self.ph.send(new Messages.Notify('CHAT', 'ADMIN_DENIED').serialize());
                 reject('Warp command from a player who is not an admin rejected.');
@@ -298,19 +258,6 @@ class MovementHandler {
             }
             if (portalId >= 0) {
                 const door = p.map.doors[portalId];
-                // FIX: `portalId` was only checked as a valid index into the
-                // CURRENT map's doors array -- it names one specific real
-                // door, but that door's own destination (`door.tmap`, set
-                // in map.js's _getDoors) was never cross-checked against the
-                // client-supplied `mapId` this handler otherwise trusts.
-                // Nor was the door's level gate (`door.minLevel`/
-                // `door.maxLevel`, also set in _getDoors) ever enforced. A
-                // client could pick any valid door index on their current
-                // map and pair it with any other ready map's id to land at
-                // that door's tx/ty on an arbitrary destination map,
-                // bypassing whatever level requirement that door was
-                // configured with. Both are cheap, well-defined checks
-                // against data the door object already carries.
                 if (door.tmap !== mapId) {
                     // The client's copy of this map (from shared/, sent in shared.zip) and the server's
                     // own (maps/) disagree about where this door leads -- see check-maps.mjs.
@@ -321,8 +268,6 @@ class MovementHandler {
                     );
                     return;
                 }
-                // FIX: nothing checked the player was actually at this door,
-                // so any door on the current map worked from anywhere on it.
                 if (!isNearDoor(p, door)) {
                     reject('Player is not at teleport door ' + portalId + '.');
                     return;
@@ -393,26 +338,6 @@ class MovementHandler {
                 return;
             }
 
-            // FIX: guards against a second CW_TELEPORT_MAP(status=0)
-            // arriving while this player's previous transition is still in
-            // flight -- committed past this point (mapStatus about to drop
-            // to 0, player about to be removed/re-added), but before the
-            // status=1 ack below sets mapStatus back to 2. Processing a
-            // second one here would run removePlayer()/setMap()/addPlayer()
-            // again on top of an already-in-progress transition -- duplicate
-            // despawn/spawn broadcasts, and a second WC_TELEPORT_MAP
-            // response racing the first -- which reads exactly like the
-            // repeated map-load the old "portal looping" TODO described. A
-            // well-behaved client only ever sends one status=0 request per
-            // transition and waits for the full 0->1->2 round trip before
-            // sending another, so this is defense against an out-of-sync or
-            // buggy client re-sending, not something normal play should hit.
-            // A door without a destination tile (no x/y on the door in the
-            // map editor), and any other teleport without a set position,
-            // lands on the destination map's starting checkpoint (see
-            // Map.getRandomStartingPosition). Refuse it here, before the
-            // player's state is touched below, if that map has nowhere to
-            // land -- otherwise the player would be left half-removed.
             if (!isDoor && !warpPos && !map.hasStartingPosition()) {
                 reject(
                     'Map ' + mapId + ' has no starting checkpoint to land on.'
@@ -435,27 +360,7 @@ class MovementHandler {
 
             p.handleTeleport();
 
-            // FIX: was `removePlayer(p)` (destroy defaulting to true) --
-            // removePlayer()/removeEntity() (mapentities.js) route a
-            // destroying removal through Player.destroy() -> Character.die(),
-            // which sets isDead=true and freeze=true. This call fires on
-            // every same-session map transition, including the very first
-            // teleport off the login map into the real world on entry -- so
-            // a perfectly alive player got permanently marked isDead/frozen
-            // the moment they entered the world, with no death screen and no
-            // Respawn click available to clear it (canAttack()/modHp() both
-            // gate on `!this.isDead`). The player is being moved to another
-            // map, not removed from the game -- pass `false` so this leaves
-            // the old map's registries without killing them.
             p.map.entities.removePlayer(p, false);
-
-            // FIX (cleanup): `map.enterCallback(p)` was called here but its
-            // result was immediately discarded by the `pos = {x: p.x, y: p.y}`
-            // reassignment right below, and its actual purpose (a random
-            // starting position for non-door teleports) is already handled
-            // later in this function at `pos = p.map.getRandomStartingPosition()`
-            // once `p.map` has been updated to the destination map. Removed the
-            // dead call rather than leaving a no-op that looks load-bearing.
 
             p.setMap(map);
 
@@ -479,15 +384,8 @@ class MovementHandler {
                 portalId
             ]);
         } else if (status === 1) {
-            // FIX: the ack was honoured with no transition in flight, letting
-            // a client re-run the spawn / processWho / move-anchor reset on
-            // demand. Only accept it for the status=0 request it answers.
             if (!p.teleportPending) return;
             p.mapStatus = 2;
-            // FIX: clears the in-flight guard set above once the client has
-            // acked the transition (status=1) and the server has finished
-            // the corresponding status=2 response below -- see the
-            // teleportPending comment above for what this protects against.
             p.teleportPending = false;
 
             p.knownIds = [];

@@ -51,21 +51,11 @@ class MobAIState {
     }
 
     setAiState(state) {
-        //if (this.aiState === mobState.RETURNING)
-        //console.error("mob, setAiState - state:"+state);
-        //try { throw new Error(); } catch(err) { console.error(err.stack); }
         this.entity.aiState = state;
-        //console.info(this.id + " has set aiState: " + state);
     }
 
     goRoam(pos) {
         const entity = this.entity;
-        // FIX (mobs roaming out of their area): the roam destination was always
-        // inside the area, but the route to it wasn't checked -- an L-shaped
-        // direct path can cut outside an ellipse, and a path round an obstacle
-        // can detour well outside the area. While roamArea is set, the mob's
-        // onRequestPath (callbacks/mobcallback.js) refuses any path that leaves
-        // it, so the mob just stays put and tries another spot later.
         entity.roamArea = entity.area || null;
         try {
             entity.go(pos.x, pos.y);
@@ -80,14 +70,6 @@ class MobAIState {
         }
     }
 
-    // FIX: dropped a dead `!entity.isReturning` check. `isReturning` was set
-    // to `false` once in the Mob constructor and never assigned anywhere
-    // else, so it was always `true`-negated here -- a no-op condition that
-    // implied a "returning to spawn" guard this method didn't actually have.
-    // The real guard is `entity.aiState === mobState.IDLE` below: a mob
-    // that's returning to spawn has aiState === mobState.RETURNING (see
-    // MobRespawn.returnToSpawn()), which already fails this check on its
-    // own, so removing the dead field changes nothing behaviorally.
     canRoam() {
         const entity = this.entity;
         return (

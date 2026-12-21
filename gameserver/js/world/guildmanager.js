@@ -255,13 +255,6 @@ class GuildManager {
 
     // ---- login / logout ----------------------------------------------
 
-    // FIX: guilds remember members by character name. When an account was
-    // deleted its characters stayed in their guilds, and a new character
-    // given one of those names later stepped into the old place -- even as
-    // guild leader. A brand-new character can't really be in a guild, so drop
-    // any place found under its name. (removeDeletedPlayers() below also
-    // frees the places as soon as an account is deleted, when this world is
-    // online at the time.)
     dropStaleMembership(player) {
         if (!player || !player.isNewCharacter) return;
         player.isNewCharacter = false;

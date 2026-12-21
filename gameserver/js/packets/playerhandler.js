@@ -43,14 +43,6 @@ class PlayerHandler {
             gold = parseInt(message[1]),
             type2 = parseInt(message[2]);
 
-        // FIX: gold[]/modifyGold() live on PlayerItems (player.items), not
-        // directly on Player -- every line below threw "not a function"
-        // (or read undefined), so bank<->inventory gold transfers were
-        // completely broken. Also added a bounds check on type/type2: the
-        // two `if (type===X && type2===Y)` branches below only ever fire for
-        // the two valid combinations, but nothing stopped an out-of-range
-        // type from indexing player.items.gold[type] above with a garbage
-        // index (gold only has 2 slots: 0 inventory, 1 bank).
         if (type !== 0 && type !== 1) return;
 
         if (gold < 0) return;

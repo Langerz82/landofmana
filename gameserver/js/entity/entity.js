@@ -22,7 +22,6 @@ import Utils from '../utils.js';
 import { G_TILESIZE } from '../constants.js';
 import { log } from '../context.js';
 
-
 class Entity {
     constructor(id, type, kind, x, y, map) {
         const self = this;
@@ -42,7 +41,6 @@ class Entity {
         this.spriteOverride = null;
 
         // Position
-        //this.setPosition(0, 0);
 
         // Modes
         this.isLoaded = false;
@@ -53,15 +51,11 @@ class Entity {
 
         // Position
         this.setPosition(Number(x), Number(y));
-        //this.x = ;
-        //this.y = Number(y);
 
         this.orientation = 2;
     }
 
     setPosition(x, y) {
-        //console.info("setPosition - x:"+x+",y:"+y);
-        //try { throw new Error(); } catch (e) { console.info(e.stack); }
         this._setPosition(x, y);
     }
 
@@ -77,31 +71,8 @@ class Entity {
         this.gx = gx;
         this.gy = gy;
 
-        // PERF/FIX: previously always called removeSpatial()+addSpatial()
-        // here, unconditionally, on every position update -- see the
-        // updateSpatial() comment in map/mapentities.js for why that both
-        // wasted work on nearly every movement step and (via a related bug in
-        // the old removeSpatial()) leaked stale duplicate entries into the
-        // spatial grid whenever an entity crossed a cell boundary.
-        // updateSpatial() only touches the spatial grid when this entity's
-        // cell actually changes.
         this.map.entities.updateSpatial(this);
     }
-
-    /*
-    setPositionGrid(x, y) {
-        var ts = G_TILESIZE;
-
-        this.x = x;
-        this.y = y;
-
-        var gx = ~~(x / ts);
-        var gy = ~~(y / ts);
-
-        this.gx = gx;
-        this.gy = gy;
-    },
-*/
 
     setPositionSpawn(x, y) {
         log.info('setPositionSpawn - x:' + x + 'y:' + y);

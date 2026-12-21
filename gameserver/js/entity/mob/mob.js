@@ -39,13 +39,9 @@ import { mobState, G_TILESIZE } from '../../constants.js';
 // onDamage/modHp/modEp.
 class Mob extends Character {
     constructor(id, kind, x, y, map, mobArea) {
-        //console.info("map.index"+map.index);
         super(id, Types.EntityTypes.MOB, kind, x, y, map);
 
         this.world = this.map.entities.world;
-
-        //console.info("constructor x:"+x+",y:"+y);
-        //console.info("this.kind="+this.kind);
 
         this.combat = new MobCombat(this);
         this.aggro = new MobAggro(this);
@@ -53,7 +49,6 @@ class Mob extends Character {
         this.aiHandler = new MobAIState(this);
 
         this.data = MobData.Kinds[this.kind];
-        //console.info(JSON.stringify(this.data));
 
         if (this.data.level > 0) this.level = this.data.level;
         else {
@@ -71,36 +66,24 @@ class Mob extends Character {
                     this.data.maxLevel
                 );
         }
-        // NOTE: was `this.level = this.level;` -- a no-op self-assignment
-        // left over from a previous edit (this.level is already fully set by
-        // whichever branch above ran). Removed rather than "fixed", since
-        // there's nothing for it to do.
 
         const tx = Number(x),
             ty = Number(y);
         this.spawnX = tx;
         this.spawnY = ty;
 
-        //this.stats = {};
         this.stats.attack = this.data.attack * this.level;
         this.stats.defense = this.data.defense * this.level;
         this.stats.hpMax = this.getHpMax();
-        //console.info("this.data.hp="+this.data.hp);
-        //this.stats.hpMax = this.stats.hp;
-        //console.info("this.stats.hpMax="+this.stats.hpMax);
         this.stats.epMax = this.getEpMax();
-        //this.stats.epMax = this.stats.ep;
 
         this.stats.xp = this.data.xp * this.level;
-        //this.setHpMax();
-        //this.setEpMax();
 
         // stats.mod (what active skill effects add) is installed by
         // Character, see entity/character/effectstats.js.
 
         this.hatelist = [];
         this.hateCount = 0;
-        //this.tankerlist = [];
 
         this.respawnTimeout = null;
         this.returnTimeout = null;
@@ -222,17 +205,11 @@ class Mob extends Character {
         this.on_killed_callback = callback;
     }
 
-    /*onDeath(callback) {
-      this.on_death_callback = callback;
-    },*/
-
     onDamage(attacker, hpMod, epMod, crit, effects, isAttack) {
         // EXPLOIT FIX: a dead mob waits for respawn at full HP; damaging it
         // used to kill it again and pay out XP/gold/quest credit again.
         if (this.isDead) return;
         const hp = this.stats.hp;
-        //var dmgRatio = (hpMod / this.stats.hpMax);
-        //log.info("dmgRatio: "+dmgRatio)
 
         let hpDiff = this.stats.hp;
 
@@ -240,7 +217,6 @@ class Mob extends Character {
 
         hpDiff -= this.stats.hp;
         if (hpDiff > 0) {
-            //console.info ("onDamage hpDiff:"+hpDiff)
             this.onHitByEntity(attacker, hpDiff);
         }
 
@@ -253,8 +229,6 @@ class Mob extends Character {
         this.isDead = true;
         this.endEffects();
         this.forgetEveryone();
-        //this.clearAttackerRefs();
-        //this.removeAttackers();
         this.clearTarget();
 
         this.resetBars();
@@ -281,13 +255,6 @@ class Mob extends Character {
         this.stats.hp = this.stats.hpMax;
         this.stats.ep = this.stats.epMax;
     }
-
-    /*receiveDamage(points, playerId) {
-        this.stats.hp -= points;
-        if (this.stats.hp < 0) {
-          this.stats.hp = 0;
-        }
-    },*/
 
     hates(entity) {
         return this.aggro.hates(entity);
@@ -344,7 +311,6 @@ class Mob extends Character {
 
     move(x, y) {
         this.setPosition(x, y);
-        //this.orientation = Utils.getOrientationFromLastMove(this);
         if (this.moveCallback) {
             this.moveCallback(this);
         }
@@ -367,7 +333,6 @@ class Mob extends Character {
     }
 
     getState() {
-        //console.info("mob_state:"+JSON.stringify(basestate.concat(state)));
         return this._getBaseState().concat([
             this.level,
             this.stats.hp,
@@ -387,25 +352,8 @@ class Mob extends Character {
     die(attacker) {
         const self = this;
 
-        //console.info("Entity is dead");
-
-        // FIX: was `sendBroadcast(this.despawn())` -- broadcast the death
-        // notification to every player on the whole map, regardless of
-        // distance. Mob death is the highest-frequency despawn event in the
-        // game (this server targets ~875 mobs across 51 areas under active
-        // combat, see G_SPATIAL_SIZE in constants.js), unlike node.js's die()
-        // (a much rarer event), which already scopes its despawn to nearby
-        // players via sendNeighbours(). despawn() returns the same
-        // Messages.Despawn(this) node.js's own despawn broadcast uses, so
-        // this switches to the same nearby-only scoping.
         this.map.entities.sendNeighbours(this, this.despawn());
 
-        // SIMPLIFY/PERF: `attackers` is a Map now (see character.js
-        // constructor) -- underscore's _.each() reads plain-object keys via
-        // Object.keys(), which is always empty for a Map, so the old
-        // `_.each(this.attackers, ...)` here would have silently iterated
-        // zero attackers after that change. Iterating .values() directly
-        // avoids that trap entirely.
         for (const attacker of this.attackers.values()) {
             if (self.on_killed_callback) {
                 self.on_killed_callback(
@@ -420,29 +368,6 @@ class Mob extends Character {
             );
         }
 
-        // FIX: `super.die(attacker)` (Character.die(), character.js) calls
-        // `this.removeAttackers()`, clearing this mob's own `attackers` Map,
-        // before this method's `this.destroy()` call below reaches
-        // `forgetEveryone()` -> `clearAttackerRefs()`. clearAttackerRefs()'s
-        // whole job is to walk `this.attackers` and tell each attacking
-        // player to drop *this mob* from *their own* `attackers` Map
-        // (`c.removeAttacker(self)`) -- but by the time it used to run,
-        // `this.attackers` was already empty (cleared above), so it silently
-        // iterated zero entries and never reached a single player. Every
-        // player who ever landed a hit on a mob that fought back (i.e.
-        // essentially any mob, via handleMobHate()'s createAttackLink())
-        // kept that dead mob stuck in their own `attackers` Map forever --
-        // and worldserver.js's passive regen tick gates on
-        // `!player.isAttacked()` (`attackers.size !== 0`), so this
-        // permanently disabled passive HP regeneration for that player for
-        // the rest of their session. Calling clearAttackerRefs() here, while
-        // `this.attackers` is still populated (same map the notify loop
-        // above already read from), lets it actually reach the attackers
-        // it's meant to clean up. destroy()'s own
-        // forgetEveryone() -> clearAttackerRefs()/removeAttackers() calls are
-        // left in place below as harmless no-ops on the by-then-already-empty
-        // map, rather than reordering destroy()'s internals for every other
-        // caller of it.
         this.clearAttackerRefs();
 
         super.die(attacker);
@@ -461,15 +386,6 @@ class Mob extends Character {
     }
 
     canReach(entity) {
-        // FIX (mobs not attacking an off-centre player): melee reach used to be a
-        // straight-line distance of at most one tile (16 px). Mobs now stand on
-        // the centre of a tile next to the target's tile (mobai.js
-        // predictedTile()), but a player can stand anywhere inside their tile, so
-        // that distance ranges from 8 to 23 px and the mob could arrive and still
-        // be "out of reach". Melee mobs reach the four tiles next to their own
-        // instead (not diagonals, like the spots they pick). Ranged mobs keep the
-        // distance check. Only Mob is changed - player attack validation still
-        // uses Character.canReach().
         if (this.attackRange === 1) {
             const a = this._tileOf(this),
                 b = this._tileOf(entity);
@@ -482,9 +398,6 @@ class Mob extends Character {
         return res;
     }
 
-    // FIX: "overlapping" (mobai.js: step off a character it is standing on) used
-    // to mean within 15 px, so a mob on the tile next to an off-centre player
-    // (as little as 8 px away) counted as standing on it. Same tile instead.
     isOverlappingEntity(entity) {
         const a = this._tileOf(this),
             b = this._tileOf(entity);

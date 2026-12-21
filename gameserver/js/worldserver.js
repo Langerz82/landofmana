@@ -88,11 +88,6 @@ class World {
 
         self.itemCount = 0;
 
-        // FIX: removed `self.uselessDebugging = false;` -- dead, never read
-        // anywhere in the codebase, just a leftover from an earlier debug
-        // pass that was misleading future readers into thinking it did
-        // something.
-
         self.mapManager.onMapsReady(function () {
             console.info('ALL MAPS LOADED BITCHES!');
             self.maps = self.mapManager.maps;
@@ -102,19 +97,12 @@ class World {
             self.initStartMap();
         });
 
-        //self.products = JSON.parse(JSON.stringify(Products));
-
         self.auction = new Auction(self);
         self.looks = new Looks();
         self.leaderboard = new Leaderboard();
 
         self.lastUpdateTime = Date.now();
 
-        // FIX: `self._idleStart` was read (in the notification-timer setup
-        // further down) but never assigned anywhere, so `notify.lastTime`
-        // became NaN at startup and the periodic world-notification system
-        // (NotifyData.Notifications) never fired -- `Date.now() - NaN` and
-        // any comparison against it is always NaN/false.
         self._idleStart = Date.now();
 
         self.PLAYERS_SAVED = false;
@@ -126,7 +114,6 @@ class World {
          */
         self.onPlayerConnect(function (player) {
             console.info('worldServer - onPlayerConnect.');
-            //try { throw new Error(); } catch (e) { console.info(e.stack); }
             if (self.players.indexOf(player) < 0) {
                 self.players.push(player);
                 self.userHandler.sendWorldPlayerCount(
@@ -140,10 +127,7 @@ class World {
         self.onPlayerRemoved(function (player) {
             console.info('worldServer - onPlayerRemoved.');
             delete self.objPlayers[player.name.toLowerCase()];
-            // FIX: removeVal() was an Array.prototype monkey-patch; migrated to
-            // the named Utils.removeFromArray() helper (see utils.js).
             Utils.removeFromArray(self.players, player);
-            //self.players.splice(self.players.indexOf(player),1);
             self.userHandler.sendPlayerLogout(player);
             self.userHandler.sendWorldPlayerCount(
                 self.players.length,
@@ -181,7 +165,6 @@ class World {
 
             player.packetHandler.onExit(function (player) {
                 console.info('worldServer, packetHandler.onExit.');
-                //console.info("Player: " + player.name + " has exited the world.");
 
                 self.party.removePlayer(player);
                 self.guilds.onPlayerLogout(player);
@@ -206,12 +189,6 @@ class World {
                         !player.hasFullHealth() &&
                         !player.isAttacked()
                     ) {
-                        // FIX: was `const packet = player.modHp(...)` --
-                        // the return value was never used. Verified
-                        // modHp() (player.js) already sends the
-                        // change-points notification internally via
-                        // sendChangePoints(), so this wasn't a missed
-                        // notification, just a dead local.
                         player.modHp(Math.floor(player.stats.hpMax / 6));
                     }
                 }
@@ -228,11 +205,6 @@ class World {
             notify.lastTime = Date.now() - self._idleStart;
         });
 
-        // PERF: was its own setInterval(fn, 60000); routed through the
-        // shared Scheduler (gameserver/js/scheduler.js) instead. 60s period
-        // is far coarser than Scheduler's 50ms resolution, so this is a
-        // free consolidation (one fewer live Node timer) with no timing
-        // impact.
         Scheduler.every(function () {
             Utils.forEach(self.notify, function (notify) {
                 if (Date.now() - notify.lastTime >= notify.interval * 60000) {
@@ -276,15 +248,6 @@ class World {
             return false;
         }
 
-        // FIX: this used to disconnect every connected player instead of
-        // saving them whenever `update` was falsy -- and the only live caller
-        // of world.save() with no argument is main.js's saveServer(), which is
-        // bound to the interactive "save"/"s" console command. Typing "save"
-        // was actually mass-kicking the server instead of persisting player
-        // data. savePlayers() should always persist; shutdown-time disconnects
-        // are already handled separately by main.safe_exit() (server.close()
-        // / server.userConn.disconnect()), so the disconnect branch here was
-        // both misnamed-condition and redundant.
         Utils.forEach(this.players, function (p) {
             p.save(update);
         });
@@ -320,7 +283,6 @@ class World {
         const self = this;
 
         this.lastUpdateTime = Date.now();
-        //console.info("world update called.");
 
         self.forEachMap(function (map) {
             if (map.updater && map.entities.players.size > 0) {
@@ -331,12 +293,6 @@ class World {
 
     forEachMap(callback) {
         Utils.forEach(this.maps, function (map) {
-            // FIX: was `map.ready` -- map.js's `ready` is a method (registers
-            // the onLoad callback), not a flag; see the FIX comment in
-            // map.js's initMap() for why relying on it as a boolean here was
-            // fragile (it only read "truthy" because a function reference is
-            // always truthy, not because it meaningfully signaled load state).
-            // `isReady` is the actual boolean map.js sets once loading finishes.
             if (map && map.isReady && map.isLoaded && map.entities && callback)
                 callback(map);
         });
@@ -368,15 +324,6 @@ class World {
         };
         setInterval(processPackets, 16);
 
-        // PERF: the remaining ticks below were all their own independent
-        // setInterval() calls. All run at 256ms or coarser, well above
-        // Scheduler's 50ms resolution, so routing them through
-        // Scheduler.every() (self-rescheduling on top of the same shared
-        // tick every other one-shot timer in this codebase now uses)
-        // trades 6 live Node timers for 0 additional ones, with at most a
-        // ~50ms/period (<=20%, and far less for the coarser ones) timing
-        // jitter that's irrelevant for mob AI/roaming/regen/idle-checks/
-        // saves/notifications.
         Scheduler.every(function () {
             self.forEachMap(function (map) {
                 if (map.entities.players.size > 0) {
@@ -447,19 +394,8 @@ class World {
     }
 
     handleDamage(entity, attacker, damage, crit) {
-        // FIX: `effects` was declared with `var` *inside* the `if
-        // (entity.effects)` block, so for any entity without an `.effects` map
-        // (most mobs/players most of the time) `effects` stayed `undefined`
-        // for the rest of this function -- silently passing `undefined`
-        // instead of an empty array into `JSON.stringify` and into
-        // `entity.onDamage(...)` below. Declaring it up front keeps it a
-        // well-defined `[]` regardless of which branch runs.
         const effects = [];
         if (entity.effects) {
-            // PERF: handleDamage runs on every single hit landed in the game.
-            // JSON.stringify-ing the effects map here unconditionally was pure
-            // overhead outside of active debugging, so it's gated behind
-            // G_DEBUG like the other per-hit/per-packet logging below.
             if (G_DEBUG)
                 console.info(
                     'entity.effects: ' + JSON.stringify(entity.effects)
@@ -472,8 +408,6 @@ class World {
 
         const hpMod = -damage;
         const epMod = 0;
-        //var ep= entity.stats.ep || 0;
-        //var epMax= entity.stats.epMax || 0;
 
         if (G_DEBUG) {
             console.info('effects: ' + JSON.stringify(effects));
@@ -535,10 +469,6 @@ class World {
         });
     }
 
-    /*getPopulation()
-    {
-      return this.players.length;
-    },*/
 }
 
 export default World;

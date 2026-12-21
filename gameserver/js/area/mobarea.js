@@ -84,25 +84,11 @@ class MobArea extends EntityArea {
 
         this.setNumberOfEntities(this.nb);
 
-        //console.info(JSON.stringify(this.mobs));
-
     }
 
     addMobs() {
         this.mobs = [];
 
-        // NOTE: `levelMobs` was a bare (undeclared) assignment in the original
-        // CommonJS source, which created an implicit global there; declared with
-        // `var` here since ES modules are always strict mode and forbid implicit
-        // globals.
-        // `include` (a map file's comma-separated mobarea property, e.g.
-        // "1,2") lists the mob kinds this area spawns: when it names any
-        // valid kind, ONLY those kinds spawn, at the area's levels. Was
-        // "add these kinds on top of every mob whose level range overlaps
-        // the area's", which stopped meaning anything once every mob in
-        // shared/data/mobs.json covered levels 1-99. An empty include keeps
-        // the level-range lookup (every mob kind whose levels overlap the area's).
-        // the kindWeight of each include kind (kind -> weight), in include order; 1 each by default
         this.kindWeights = new Map();
         if (Array.isArray(this.include) && this.include.length > 0) {
             let w = this.kindWeight;
@@ -136,7 +122,6 @@ class MobArea extends EntityArea {
     }
 
     spawnMobs() {
-        //console.info("spawnMobs - nb: "+this.nb);
         for (let i = 0; i < this.nb; ++i) {
             this.addToArea(this._createRandomMobInsideArea());
         }
@@ -145,13 +130,6 @@ class MobArea extends EntityArea {
     _createMob(kind) {
         const self = this;
 
-        //console.info("_createMob:"+kind);
-        // PERF: see the PERF comment on Area#getNearbyEntities() (area.js)
-        // -- narrows spaceEntityRandomApart()'s overlap-check scope down to
-        // entities actually near this mob area (used for both initial
-        // spawn, via spawnMobs() above, and every later respawn, via
-        // entity/mob/mobrespawn.js) instead of the full map-entities
-        // default.
         const pos = self.map.entities.spaceEntityRandomApart(
             2,
             self._getRandomPositionInsideArea.bind(self, 100),
@@ -162,38 +140,19 @@ class MobArea extends EntityArea {
             return null;
         }
 
-        //console.info("pos-x:"+pos.x+", pos-y:"+pos.y+", kind="+kind);
         const mob = self.map.entities.addMob(kind, pos.x, pos.y, this);
-
-        //self.addToArea(mob);
 
         return mob;
     }
 
     _createRandomMobInsideArea() {
         const randomMob = 0;
-        //console.info("_createRandomMobInsideArea");
 
-        //console.info(JSON.stringify(this.mobs));
         if (!this.mobs || this.mobs.length === 0) return null;
 
         if (this.mobs.length === 1) {
-            //console.info("kind_first: "+this.mobs[0].kind);
             return this._createMob(this.mobs[0].kind);
         }
-        // FIX/PERF: this used to also build a `mobRatio` array here (one
-        // entry per unit of spawnChance, for every mob in this area) as an
-        // alternate way to pick a weighted-random kind by direct index. That
-        // approach was superseded by the cumulative-weight loop below (`for
-        // (let i=0; i < this.mobs.length; ++i) { ... if (r < sc) ... }`,
-        // see its own FIX comment a few lines down) -- mobRatio was left
-        // populated but never read again (the one place that used it,
-        // `kind = mobRatio[randNum];` below, has been commented out for a
-        // while). Building it cost an O(sum of every mob's spawnChance)
-        // loop -- with enough mob kinds/weights configured for an area,
-        // potentially a lot of wasted array writes on every single mob
-        // spawn -- purely to compute mobRatioTotal, which a plain sum does
-        // just as well without the throwaway array.
         let mobRatioTotal = 0;
         const l = this.mobs.length;
         if (l === 0) {
@@ -209,25 +168,10 @@ class MobArea extends EntityArea {
         }
         if (!(mobRatioTotal > 0)) return null;     // every kind weighted 0
 
-        // NOTE: this used to be a second `var kind = 0;` -- harmless under
-        // `var` (function-scoped, redeclaration is a no-op) but a
-        // SyntaxError under `let`/`const` (block-scoped, redeclaration in
-        // the same scope throws). The first declaration above was never
-        // read before this point, so this is the only live one; converted
-        // to `let` since `kind` is reassigned in the loop below.
         let kind = 0;
         const randNum = Utils.randomInt(mobRatioTotal - 1);
-        //console.info("randNum="+randNum);
         let r = randNum;
         let sc = 0;
-        // FIX: was `r <= sc` -- for cumulative-weight selection over
-        // `r` in [0, total-1], the correct boundary is `r < sc`; `<=` let
-        // each mob's slot "steal" one extra value from the next mob's
-        // range, which both skewed the distribution toward earlier mobs in
-        // the list and could make the last mob in the list unreachable
-        // entirely (e.g. 3 equal-weight mobs, total=3, r in {0,1,2}: mob0
-        // matched both r=0 and r=1, mob1 only matched r=2, mob2 never
-        // matched anything).
         for (let i = 0; i < this.mobs.length; ++i) {
             sc = chance(this.mobs[i]);
             if (r < sc) {

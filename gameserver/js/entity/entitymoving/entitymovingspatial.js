@@ -23,9 +23,6 @@
 // Installed directly onto EntityMoving.prototype via install*(...) call in
 // entitymoving.js; not a standalone class -- see entitymovingpath.js's header comment
 // for why a mixin rather than a composed sub-object.
-// NOTE: file renamed from entitymovinggrid.js to entitymovingspatial.js (and
-// installEntityMovingGrid -> installEntityMovingSpatial) to match the client's naming
-// for this same split (client's entitymovingspatial.js).
 import Utils from '../../utils.js';
 import { G_TILESIZE } from '../../constants.js';
 
@@ -99,25 +96,8 @@ export function installEntityMovingSpatial(proto) {
         const sx = this.x,
             sy = this.y;
 
-        // PERF/FIX (carried over): the walkability filter here used to be declared
-        // without `var`/`let` (an implicit global leak) and both filtering passes
-        // below used to do `poss.splice(poss.indexOf(p), 1)` while iterating `poss`
-        // with a `for...of` loop. Splicing during for-of iteration shifts every
-        // following element down one index, so the iterator (which just advances
-        // to "the next index") silently skips the element that slid into the
-        // spot of the one just removed -- a colliding tile or an
-        // entity-occupied tile immediately after a removed one could survive the
-        // filter uninspected. This let mobs/players occasionally path onto a
-        // blocked or occupied spot. It was also O(n^2) (indexOf + splice per
-        // removal) where this is called on every follow()/followAttack() -- i.e.
-        // every mob chase step and every player attack-move. Using .filter()
-        // instead removes both the correctness bug and the O(n^2) cost.
         poss = poss.filter((p) => !this.isColliding(p.x, p.y));
 
-        // FIX (mobs stacking on one spot): this looked for other characters around
-        // *this* entity, but the spots are around `dest` - a chasing mob a few tiles
-        // away never saw the mobs already standing next to its target, and walked onto
-        // their spot. Every spot is within adjEnd tiles of dest, so look there.
         const entities = this.getEntitiesAroundPos(dest.x, dest.y, adjEnd + 1);
 
         const ts = G_TILESIZE;
@@ -155,12 +135,6 @@ export function installEntityMovingSpatial(proto) {
                     e2.isMoving() &&
                     typeof e2.predictTile === 'function'
                 ) {
-                    // FIX (mobs not taking the closest spot): a character walking
-                    // without a path (a player on the keys) is about to leave its
-                    // tile, but it blocked that tile here - so a mob chasing a player
-                    // from behind couldn't take the spot right behind them (the tile
-                    // being left) and went round to the side or the front instead.
-                    // Like a path-walker above, count it where it's heading.
                     const tp = e2.predictTile();
                     tx = tp[0];
                     ty = tp[1];
@@ -235,23 +209,6 @@ export function installEntityMovingSpatial(proto) {
     };
 
     proto.nextDist = function (x, y, o, dist) {
-        // FIX: `x || this.x` treats an explicit, legitimate `x=0` (a real
-        // grid position at the map's left/top edge) the same as "x wasn't
-        // passed at all" and silently substitutes this entity's own
-        // position instead. Reached via Mob.followAttack()'s
-        // this.nextTile(entity.x, entity.y, entity.orientation) call
-        // (entity/mob/mob.js) when predicting a moving target's next tile --
-        // a target sitting exactly on column/row 0 would have its predicted
-        // position corrupted to the mob's own position instead, sending the
-        // mob pathing toward the wrong spot. Using a nullish check instead
-        // of `||` only substitutes the default when the argument is
-        // genuinely missing (undefined/null), not when it's a legitimate
-        // falsy coordinate. `o`/`dist` are left as `||` below deliberately:
-        // orientation is never 0 in this codebase (Types.Orientations
-        // starts at 1, shared/js/gametypes.js) and `dist=0` has no
-        // meaningful "explicit zero" caller today, so there's no live bug
-        // there to fix, and changing that arithmetic unprompted risks an
-        // unrelated behavior change.
         x = x ?? this.x;
         y = y ?? this.y;
         o = o || this.orientation;
@@ -271,15 +228,11 @@ export function installEntityMovingSpatial(proto) {
     };
 
     proto.nextMove = function (x, y, o, dist) {
-        // FIX: `dist` was computed via `dist || 1` and then ignored - a hardcoded `1` was
-        // passed to nextDist() regardless, making the parameter dead/misleading. Use it.
         dist = dist || 1;
         return this.nextDist(x, y, o, dist);
     };
 
     proto.nextTile = function (x, y, o, dist) {
-        // FIX: same issue as nextMove() above - the computed `dist` was discarded in favor of
-        // a hardcoded G_TILESIZE.
         dist = dist || G_TILESIZE;
         return this.nextDist(x, y, o, dist);
     };

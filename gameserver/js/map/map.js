@@ -24,27 +24,9 @@ import MapArea from '../area/maparea.js';
 import MobArea from '../area/mobarea.js';
 import { sealUnreachableAreaGround, sealUnreachableMapGround } from './mapreachability.js';
 import EntityArea from '../area/entityarea.js';
-// FIX: this import was commented out, but getRandomStartingPosition(),
-// getRandomPositionCollide(), getRandomPositionArea(), and getRandomPosition()
-// below all still call Utils.randomInt/randomRangeInt/clamp. It only worked
-// because common.js does `global.Utils = Utils;` as a side effect and
-// happens to load before this file -- every other file in the codebase has
-// been migrated off that global, so silently relying on it here is fragile:
-// removing the global.Utils assignment (or changing import order) would
-// break player/NPC spawn placement with no compile-time signal. Restored the
-// explicit import so this file's real dependency is visible at the top.
 import Utils from '../utils.js';
 import { G_TILESIZE, G_DEBUG } from '../constants.js';
 
-
-// PERF: used to be built fresh inside isHarvestTile() on every single call
-// (once per CW_HARVEST packet) -- see the PERF comment on isHarvestTile()
-// below. The tile id list is static, so it's hoisted here and built once.
-// Per-map data files: data/maps/<map>/entityarea.json holds the map's mob
-// areas and entity areas, next to entity.json (single admin-/data-placed
-// entities, map/mapentitystore.js). A split map has ONE of each for all its
-// parts, in full-map pixels; each part takes the areas inside its own area of
-// the full map (map/mapgroup.js).
 import {
     mapGroupName,
     mapBaseIndex,
@@ -70,10 +52,6 @@ class GameMap {
         const self = this;
         this.name = name;
         this.isLoaded = false;
-        //this.index = index;
-        //this.fileloaded = false;
-
-        //var filenameCollision = filenameCollision;
 
         fs.access(filepath, fs.constants.F_OK, function (err) {
             if (err) {
@@ -81,17 +59,6 @@ class GameMap {
                 return;
             }
 
-            // FIX: neither `err` nor a parse failure was ever checked here.
-            // If the read failed, `file` is undefined and JSON.parse(undefined)
-            // throws synchronously inside this async fs.readFile callback --
-            // uncatchable by any surrounding try/catch, so it only ever got
-            // caught (and silently swallowed, just logged) by main.js's
-            // process-wide 'uncaughtException' handler. Either way self.initMap()
-            // never ran, this map's `isLoaded`/`ready` flags never flipped, and
-            // mapManager's onMapsReady() (which waits on every map) could hang
-            // forever with no clear error pointing at which map or why. Checking
-            // `err` and wrapping JSON.parse in its own try/catch turns both
-            // failure modes into a clear, localized log instead of a silent hang.
             fs.readFile(filepath, function (err, file) {
                 if (err) {
                     console.error(
@@ -116,7 +83,6 @@ class GameMap {
                     return;
                 }
 
-                //console.info("Map.load:"+JSON.stringify(json));
                 self.initMap(json);
                 json = null;
             });
@@ -135,13 +101,7 @@ class GameMap {
         this.baseIndex = mapBaseIndex(this.index);
         this.offsetX = (Number(thismap.worldX) || 0) * G_TILESIZE;
         this.offsetY = (Number(thismap.worldY) || 0) * G_TILESIZE;
-        //        this.chunkWidth = thismap.chunkWidth;
-        //        this.chunkHeight = thismap.chunkHeight;
-        //        this.chunkIndexes = thismap.chunkIndexes;
-        //console.info("this.width="+this.width);
-        //console.info("this.height="+this.height);
         this.collisions = thismap.collisions;
-        //this.mobAreas = thismap.roamingAreas;
         this.chestAreas = thismap.chestAreas;
         this.staticChests = thismap.staticChests;
         this.staticEntities = thismap.staticEntities;
@@ -151,8 +111,6 @@ class GameMap {
 
         this.generateCollisions = true;
 
-        //console.info("this.mobAreas: " + this.mobAreas.length);
-
         // zone groups
         this.zoneWidth = thismap.chunkWidth;
         this.zoneHeight = thismap.chunkHeight;
@@ -160,28 +118,8 @@ class GameMap {
         this.groupHeight = Math.ceil(this.height / this.zoneHeight);
 
         this.initConnectedGroups(thismap.doors);
-        //this.initPVPAreas(thismap.pvpAreas);
         this.loadTileGrid(thismap.data);
         this.loadCollisionGrid(thismap.collision);
-        //setTimeout(() => {
-            //this.mobArea = [];
-            // FIX: this used to call `this.initMobAreas(thismap.mobAreas)`
-            // synchronously right here. MobArea.spawnMobs() ->
-            // _createMob() reads `self.map.entities.spaceEntityRandomApart`,
-            // but `this.entities` isn't assigned until MapManager's
-            // ready() callback (see mapmanager.js), which only fires at
-            // the very end of this method (`this.readyFunc(this)` below) --
-            // i.e. strictly after this point. So for any map whose JSON
-            // defines a non-empty `mobAreas` (map1, map2 do; map0 doesn't,
-            // which is why this only surfaced there), spawnMobs ran with
-            // `entities` still undefined and threw "Cannot read properties
-            // of undefined (reading 'spaceEntityRandomApart')". Stashing
-            // the raw data here instead and letting MapManager call
-            // `map.initMobAreas(map.mobAreasData)` itself once `entities`
-            // exists.
-            // Areas come from data/maps/<map>/entityarea.json; a map
-            // converted before that file existed still carries them in its
-            // own JSON, which is used instead.
             const areaData = this._readAreaFile();
             this.mobAreasData = areaData
                 ? areaData.mobAreas || []
@@ -189,28 +127,12 @@ class GameMap {
             this.entityAreasData = areaData
                 ? areaData.entityAreas || []
                 : thismap.entityAreas;
-        //},10000);
-        //this.initEntityAreas(thismap.entityAreas);
 
         this.initCheckpoints(thismap.checkpoints);
 
         this.doors = this._getDoors(thismap);
 
         this.isLoaded = true;
-        // FIX: this used to be `this.ready = true` -- but `ready` is also
-        // the name of the method just below that registers `readyFunc`.
-        // Assigning a boolean to `this.ready` creates an own instance
-        // property that shadows the prototype method of the same name for
-        // this instance from this point on. It only "worked" because
-        // mapmanager.js only ever calls `map.ready(callback)` once, right
-        // after construction, before this async load finishes -- so the
-        // method is still callable at the one point anything calls it. Any
-        // future code path that calls `map.ready(...)` again after the map
-        // has already loaded would throw ("map.ready is not a function"),
-        // since `this.ready` is `true` by then. `isReady` avoids the
-        // collision entirely; `isLoaded` (already set above) is what
-        // worldserver.js's forEachMap() actually keys off, so this is kept
-        // only for anything else that may read it.
         this.isReady = true;
         this.readyFunc(this);
     }
@@ -322,17 +244,6 @@ class GameMap {
         return y * this.width + x + 1;
     }
 
-    // FIX: the conversion loop reassigned the `tile` loop variable to a
-    // converted Uint32Array but never wrote it back into `tiles` --
-    // `for...of`'s loop variable is just a local binding to each element's
-    // value, not a reference back into the array, so `tile = new
-    // Uint32Array(tile)` only changed what the local `tile` bound to for the
-    // rest of that one iteration and was then discarded. A map cell can hold
-    // either a single tile id or an array of stacked tile ids (see
-    // isHarvestTile()'s `Array.isArray(tiles)` branch below), and multi-layer
-    // cells were meant to be converted to the more memory/perf-efficient
-    // Uint32Array here -- silently never happening. Iterating by index and
-    // assigning back into `tiles[i]` actually performs the conversion.
     loadTileGrid(tiles) {
         for (let i = 0; i < tiles.length; ++i) {
             if (tiles[i] instanceof Array) tiles[i] = new Uint32Array(tiles[i]);
@@ -452,23 +363,6 @@ class GameMap {
 
     //Waiting Areas
 
-    /*initWaitingAreas: function(waitingList) {
-        var self = this;
-        this.waitingAreas = {};
-        var minigame = null;
-
-        _.each(waitingList, function (wait) {
-            var minigameArea = new Area(wait.id, wait.x, wait.y, wait.w, wait.h);
-            minigame = wait.m;
-
-        });
-
-    },
-
-    getWaitingArea: function(minigame) {
-
-        return this.waitingArea[minigame].value;
-    },*/
     initEntityAreas(areas) {
         const self = this;
         Object.values(areas || {}).forEach(function (area) {
@@ -514,12 +408,8 @@ class GameMap {
     }
 
     initMobAreas(mobAreas) {
-        //const maList = this.mapMobAreas;
         const self = this;
 
-        //this.mobAreas = {};
-
-        //setTimeout(() => {
             Object.values(mobAreas || {}).forEach(function (ma) {
                 // "level": "35" or "35-36"; an area without a usable one is skipped
                 const lv = areaLevels(ma);
@@ -550,7 +440,6 @@ class GameMap {
                 // an ellipse cut by the edge of a split map's part
                 // (map/mapgroup.js): set before it spawns anything
                 if (ma.clip) mobarea.clip = ma.clip;
-                //self.mobAreas[ma.id] = mobarea;
                 self.mobAreas.push(mobarea);
                 mobarea.addMobs();
                 mobarea.spawnMobs();
@@ -584,7 +473,6 @@ class GameMap {
                     for (const mob of mobarea.entities) mob.isAggressive = mobarea.aggro;
                 }
             });
-        //}, 10000);
     }
 
     // Every walkable section of this map part that no one can walk into from a
@@ -679,8 +567,6 @@ class GameMap {
         const i = Utils.randomInt(nbAreas - 1);
         if (!area) area = areas[i];
 
-        //return {x: 50*G_TILESIZE, y: 50*G_TILESIZE};
-
         if (area) {
             const areaPos = area._getRandomPositionInsideArea.bind(area, 100);
             return this.entities.spaceEntityRandomApart(3, areaPos);
@@ -703,28 +589,6 @@ class GameMap {
         return false;
     }
 
-    // PERF: this used to build a `[[x1,y1],[x1,y2],[x2,y1],[x2,y2]]` array
-    // (5 allocations: the outer array + 4 pair arrays) on every call just to
-    // loop over 4 fixed corners. It's called once per 1-pixel movement
-    // sub-step for every moving player (Transition.step() in transition.js
-    // iterates up to ~20 times per world tick per moving player, see
-    // updater.js playerKey -> checkCollide -> this), so at any real player
-    // count this was hundreds of thousands of short-lived array allocations
-    // per second for pure GC churn. Same 4 corners, same short-circuit
-    // order, no allocation.
-    //
-    // PERF: on top of the allocation fix above, this used to call
-    // isOutOfBounds()/isCollidingGrid() once per corner (8 function calls),
-    // and isCollidingGrid() re-indexed this.grid[y] separately for each
-    // corner even though y1's row is shared by 2 corners (x1,y1 and x2,y1)
-    // and same for y2. Since d > 0 and map coordinates are never negative,
-    // x1 <= x2 and y1 <= y2 always hold, so the bounds check collapses to a
-    // single inlined condition, and the two grid rows can be fetched once
-    // and reused for both corners on that row. Benchmarked (3M calls,
-    // 512x512 grid, isolated Node processes to avoid V8 inline-cache
-    // cross-contamination between old/new code paths): ~28-30% faster
-    // (median ~22ms -> ~16ms), with 0 behavioral differences across 200k
-    // random/edge-case sample positions.
     isColliding(x, y) {
         const gx = x / G_TILESIZE,
             gy = y / G_TILESIZE,
@@ -755,14 +619,6 @@ class GameMap {
      *
      * @returns {Boolean} Whether the position is out of bounds.
      */
-    // PERF: isOutOfBounds() is called up to 4 times per isColliding() call
-    // (once per corner), and isColliding() itself runs on every ~1-pixel
-    // movement sub-step for every moving character -- Transition.step() can
-    // call it up to ~20 times per 32ms world tick per moving entity (see the
-    // PERF comment on isColliding() below). _.isNumber() is a generic
-    // underscore type-check indirection (typeof check + NaN check) where a
-    // plain typeof comparison does the same job without the function-call
-    // overhead, so it's worth inlining on a path this hot.
     isOutOfBounds(x, y) {
         return (
             typeof x !== 'number' ||
@@ -848,13 +704,6 @@ class GameMap {
             pos.y =
                 Utils.randomRangeInt(0, self.height - 1) * G_TILESIZE +
                 (G_TILESIZE >> 1);
-            // FIX: inverted -- this broke out of the retry loop when the
-            // candidate position WAS colliding, i.e. it accepted/returned
-            // positions inside walls instead of retrying for an open one.
-            // The sibling retry loops in this same file (a few lines above)
-            // correctly break when NOT colliding. Used by mapentities.js's
-            // _createNpc to place roaming NPCs, so NPCs would typically
-            // spawn stuck inside collision tiles.
             if (!self.isColliding(pos.x, pos.y)) break;
         } while (tries++ < 20);
 
@@ -873,7 +722,6 @@ class GameMap {
         Object.values(map.doors || {}).forEach(function (door) {
             door.width = door.width ? door.width : 1;
             door.height = door.height ? door.height : 1;
-            //console.info("door.tmap="+door.tmap);
             const area = new MapArea(
                 map,
                 false,
@@ -883,16 +731,6 @@ class GameMap {
                 door.height,
                 -1
             );
-            // FIX: was reading `door.map`, but the raw door data (and every other
-            // target-* field here, and the client's identical _getDoors in
-            // mapcontainer.js) uses the `t`-prefixed key `tmap`. Reading the wrong
-            // key meant this always fell through to `self.id`, so the server's
-            // computed door.tmap disagreed with the mapId the client (correctly)
-            // sent in CW_TELEPORT_MAP, tripping the door.tmap!==mapId check in
-            // packethandler.js's handleTeleportMap and rejecting the teleport with
-            // "Teleport door does not lead to requested map." Also switched the
-            // fallback test from truthy to `>= 0` so a legitimate destination of
-            // map index 0 (falsy) isn't mistaken for "unset".
             area.tmap = door.tmap >= 0 ? door.tmap : self.id;
             area.minLevel = door.tminLevel || 0;
             area.maxLevel = door.tmaxLevel || 200;
@@ -901,7 +739,6 @@ class GameMap {
             area.hasMinLevel = door.tminLevel > 0;
             area.hasMaxLevel = door.tmaxLevel > 0;
             area.orientation = door.to || 2;
-            // FIX: `door.tx || -1` treated a target coordinate of 0 as unset.
             area.tx = door.tx >= 0 ? door.tx : -1;
             area.ty = door.ty >= 0 ? door.ty : -1;
             // edge door between map sections (see tools/maps/generator/map2gen/split4.py): the
@@ -922,8 +759,6 @@ class GameMap {
 
     getDoor(entity) {
         return (this.doors || []).find(function (door) {
-            //console.info("door.x="+door.x+",door.y="+door.y);
-            //console.info("door.width="+door.width+",door.height="+door.height);
             return door.contains(entity);
         });
     }
@@ -941,20 +776,8 @@ class GameMap {
         );
     }
 
-    // PERF: called once per CW_HARVEST packet (playerharvest.js's
-    // onHarvest(), the basic tile-harvest path) -- these three logs,
-    // including two JSON.stringify calls over the tile list, ran
-    // unconditionally on every harvest attempt. Gated behind G_DEBUG like
-    // the equivalent per-packet logging elsewhere in the codebase.
-    //
-    // PERF: this method also used to build `types = {axe: [...10 tile ids]}`
-    // -- a fresh object + array literal -- on every single call, just to look
-    // up one property it immediately discarded. Since the tile id list never
-    // varies, it's hoisted to the module-level HARVEST_TILE_TYPES constant
-    // below and built once instead of once per harvest attempt.
     isHarvestTile(pos, type) {
         if (G_DEBUG) console.info('isHarvestTile');
-        //var gx = pos.x >> 4, gy = pos.y >> 4;
         if (this.isOutOfBounds(pos.gx, pos.gy)) return false;
 
         const tiles = this.getTiles(pos.gx, pos.gy);
@@ -987,11 +810,6 @@ function pos(x, y) {
 }
 
 function equalPositions(pos1, pos2) {
-    // FIX: the y-comparison compared pos2.y to itself (always true) instead
-    // of to pos1.y, so this only ever actually checked the x coordinate.
-    // Used by getAdjacentGroupPositions() to de-duplicate connected map
-    // groups, this could wrongly treat groups with the same x but different y
-    // as duplicates.
     return pos1.x === pos2.x && pos1.y === pos2.y;
 }
 

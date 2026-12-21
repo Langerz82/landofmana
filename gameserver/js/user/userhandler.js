@@ -76,11 +76,6 @@ class UserHandler {
         this.userHandlerPackets = [];
 
         this.connection.listen(function (message) {
-            // PERF: unconditional JSON.stringify + log of every message on
-            // this connection, including full save-data payloads (items,
-            // quests, achievements) on every login/save round-trip. Gated
-            // behind G_DEBUG like the equivalent logging on the
-            // client-facing channel.
             if (G_DEBUG) console.info('recv=' + JSON.stringify(message));
             const action = parseInt(message[0]);
             message.shift();
@@ -101,17 +96,6 @@ class UserHandler {
                 return;
             }
 
-            // FIX: wrapped the dispatch in try/catch, mirroring
-            // packets/packethandler.js's identical fix. The shape check
-            // above is shallow for some actions (e.g.
-            // UW_LOAD_PLAYER_AUCTIONS/LOOKS/BANS are only checked as
-            // arrays, not their full expected shape) -- if a handler
-            // throws for a reason that shallow check misses, the exception
-            // would otherwise escape this socket listener uncaught. Lower
-            // severity than the client-facing channel since this is the
-            // operator-controlled userserver link, not an untrusted client,
-            // but the same containment that was applied there was never
-            // mirrored here.
             try {
                 switch (action) {
                     case Types.UserMessages.UW_LOAD_PLAYER_DATA:
@@ -176,7 +160,6 @@ class UserHandler {
 
     handleWorldSave(msg) {
         console.info('handleWorldSave.');
-        //this.world.save();
         this.main.saveServer();
         // Every save message above was sent synchronously, so this arrives
         // after all of them. The userserver waits for it (and for its own
@@ -205,10 +188,6 @@ class UserHandler {
     }
 
     handleLoadPlayerAuctions(msg) {
-        // PERF: this and the JSON.stringify logs in every other handler
-        // below run once per login/save round-trip and can serialize a
-        // player's entire save blob (items, quests, achievements). Gated
-        // behind G_DEBUG like the dispatch-level log above.
         if (G_DEBUG)
             console.info('handleLoadPlayerAuctions: ' + JSON.stringify(msg));
 
@@ -247,9 +226,6 @@ class UserHandler {
 
         const playerName = msg[0];
         const data = msg[1];
-        // FIX: data[0] is [username, hash, gems, looks, ...] (see
-        // handleLoadUserInfo) -- [1] is the login hash, so this ban check
-        // never matched anyone.
         const username = data[0][0];
 
         if (this.world.ban.isUserBanned(username)) {
@@ -269,18 +245,6 @@ class UserHandler {
 
         const player = this.player;
         console.info('player hash: ' + player.hash);
-        // FIX: was `hashes[player.hash] = player` -- a plain bracket
-        // property assignment on a Map instance instead of hashes.set().
-        // The property write "worked" (Map is still a regular object you
-        // can bolt properties onto) but nothing downstream could ever
-        // remove it that way -- worldhandler.js's consuming side read it
-        // back with hasOwnProperty()/bracket access too (see the matching
-        // fix there), and neither side ever called hashes.delete(), so
-        // every single login permanently leaked one entry into `hashes`
-        // for the life of the process. Using the real Map API here (paired
-        // with the .delete() added in worldhandler.js's handleLoginPlayer)
-        // lets the one-time login hash actually get cleaned up once it's
-        // been consumed.
         if (typeof player.hash !== 'string' || player.hash.length < 32) {
             // SECURITY: an empty or short key would let any client claim this
             // player (see worldhandler.js handleLoginPlayer). Needs a
@@ -293,22 +257,12 @@ class UserHandler {
             return;
         }
         hashes.set(player.hash, player);
-        // FIX (16): the token was only removed when the client connected
-        // here; a client that loaded but never connected leaked the whole
-        // Player for the life of the process. Expire unused tokens.
         const loginHash = player.hash;
         const loadedPlayer = player;
         setTimeout(function () {
             if (hashes.get(loginHash) === loadedPlayer) hashes.delete(loginHash);
         }, LOGIN_HASH_TTL_MS).unref();
         this.player = null;
-        // FIX: this used to omit playerName, so the userserver's
-        // WorldHandler.handlePlayerLoaded (userserver/js/worldhandler.js)
-        // had no way to know which pending login this response belonged
-        // to -- it fell back to a shared `this.user` field that a second,
-        // concurrent login could already have overwritten, routing the
-        // "world ready" reply to the wrong client. Including playerName
-        // lets that handler look up the correct pending login instead.
         this.send([
             Types.UserMessages.WU_PLAYER_LOADED,
             playerName,
@@ -318,9 +272,6 @@ class UserHandler {
         ]);
     }
 
-    // NOTE: `player` was a bare (undeclared) assignment in the original CommonJS
-    // source, which created an implicit global there; declared with `var` here
-    // since ES modules are always strict mode and forbid implicit globals.
     handleLoadUserInfo(playerName, msg) {
         if (G_DEBUG)
             console.info('handleLoadUserInfo: ' + JSON.stringify(msg));
@@ -364,14 +315,6 @@ class UserHandler {
         player.isAdminAccount = admin;
         if (admin) console.info('ADMIN logged in: ' + username + ' / ' + playerName);
         player.loaded = 0;
-        // NOTE: was `player.worldHandler = user.worldHandler;` -- `user`
-        // (built just above) never has a `.worldHandler` property set on
-        // it anywhere (only `.userHandler`), so this always assigned
-        // `undefined`. Nothing ever reads `player.worldHandler` either --
-        // the real save path is `player.connection.worldHandler`
-        // (entity/player.js's save(), populated by `conn.worldHandler = wh`
-        // in main.js), a completely separate field. Removed as dead code
-        // rather than "fixed", since there's nothing for it to actually do.
         this.player = player;
 
         this.loadedPlayer = true;
@@ -381,7 +324,6 @@ class UserHandler {
         if (G_DEBUG)
             console.info('handleLoadPlayerInfo: ' + JSON.stringify(msg));
         const player = this.player;
-        //console.info(msg.toString());
         // msg: the player object (userserver DatabaseLogic.loadPlayerInfo()).
         const info = msg || {};
         const data_player = {

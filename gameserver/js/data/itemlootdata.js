@@ -30,7 +30,5 @@ ItemLootJson.forEach(function (val, key) {
     };
 });
 
-//console.info("ITEMLOOT="+JSON.stringify(ItemLoot));
-
 export { ItemLoot };
 export default { ItemLoot };

@@ -69,7 +69,6 @@ class MobRespawn {
         if (entity.respawnCallback) {
             entity.respawnCallback();
         }
-        //this.respawn();
     }
 
     handleRespawn() {
@@ -85,14 +84,6 @@ class MobRespawn {
     respawn() {
         const entity = this.entity;
         if (entity.area && entity.area instanceof MobArea) {
-            // PERF: see the PERF comment on Area#getNearbyEntities()
-            // (area.js) -- narrows spaceEntityRandomApart()'s overlap-check
-            // scope down to entities actually near this mob's own spawn
-            // area instead of the full map-entities default. Respawn fires
-            // for every dead mob across every mob area, continuously during
-            // active combat/farming (~875 mobs across 51 areas on this
-            // server -- see G_SPATIAL_SIZE in constants.js), so this is a
-            // hot enough path for the O(all map entities) default to matter.
             const pos = entity.map.entities.spaceEntityRandomApart(
                 3,
                 entity.area._getRandomPositionInsideArea.bind(
@@ -101,11 +92,6 @@ class MobRespawn {
                 ),
                 entity.area.getNearbyEntities(3)
             );
-            // PERF: fires on every mob respawn across every mob area on the
-            // map -- respawn volume during active farming/combat isn't
-            // negligible (this server targets ~875 mobs across 51 areas, see
-            // G_SPATIAL_SIZE in main.js). JSON.stringify + unconditional
-            // console.warn on that path is pure diagnostic cost; gate it.
             if (G_DEBUG)
                 console.warn(
                     'mob, handleRespawn - id:' +
@@ -132,18 +118,6 @@ class MobRespawn {
         entity.droppedItem = false;
         entity.invincible = false;
         entity.resetBehaviour();
-        // NOTE: this used to be the only cleanup for any SkillEffect still
-        // active on the mob at respawn time -- a raw array reset, with none
-        // of the per-effect stopIntervalTicking()/handler.removeSkillEffect()
-        // cleanup that effecthandler/skilleffect.js's endEffects() does. In
-        // practice this is already safe: respawn() only ever runs after
-        // Character.die() -> this.endEffects() (character.js) has already
-        // run and cleared this same array via the SkillEffect's own
-        // endEffects() (now fixed to properly clean up per-effect instead of
-        // wiping every effect on every target -- see skilleffect.js). Left
-        // as a plain reset here rather than removed, since it's a harmless
-        // no-op safety net if that invariant is ever violated (e.g. a future
-        // respawn path that doesn't go through die() first).
         entity.activeEffects = [];
         entity.map.entities.sendNeighbours(entity, new Messages.Spawn(entity));
     }
@@ -160,13 +134,10 @@ class MobRespawn {
     resetPosition() {
         const entity = this.entity;
         entity.setPosition(entity.spawnX, entity.spawnY);
-        //var msg = new Messages.Move(this, this.orientation, false, this.x, this.y);
-        //this.map.entities.sendNeighbours(this, msg);
     }
 
     returnToSpawn() {
         const entity = this.entity;
-        //var self = this;
 
         if (entity.aiState === mobState.RETURNING) return;
 
@@ -180,12 +151,6 @@ class MobRespawn {
         // TEMP-DEBUG: tracking the "mob permanently stuck/unattackable" bug
         // report -- grep server logs for "RETURNING-DEBUG" to see the full
         // lifecycle of every RETURNING transition. Remove once root-caused.
-        // PERF: returnToSpawn() fires routinely under real combat load
-        // (every kill, retreat, or line-of-sight loss with an aggro'd mob),
-        // so these were left unconditional even though they're the same
-        // per-event debug logging the rest of the codebase gates behind
-        // G_DEBUG. The no-path fallback also paid for a throw/catch purely
-        // to capture a stack trace on a path that isn't an actual error.
         if (G_DEBUG)
             console.info(
                 'RETURNING-DEBUG enter id=' +
@@ -234,9 +199,6 @@ class MobRespawn {
             }
         }
         entity.go(entity.spawnX, entity.spawnY);
-        //this.returningToSpawn = true;
-        //console.info("returnToSpawn - Path: "+JSON.stringify(this.path))
-        //console.info("returnToSpawn - mob.id: "+this.id);
         if (G_DEBUG)
             console.info(
                 'RETURNING-DEBUG path-requested id=' +
@@ -246,9 +208,6 @@ class MobRespawn {
             );
         if (!entity.path || entity.path.length === 0) {
             if (G_DEBUG) {
-                // PERF/FIX: consolidated into Utils.captureStack()
-                // (utils.js) -- the throw/catch was unnecessary; `new
-                // Error().stack` alone gives the same trace.
                 console.error(Utils.captureStack());
                 console.info(
                     'RETURNING-DEBUG no-path-fallback id=' + entity.id
@@ -256,7 +215,6 @@ class MobRespawn {
             }
             entity.returnedToSpawn();
         }
-        //this.setAiState(mobState.RETURNING);
     }
 
     returnedToSpawn() {
@@ -265,12 +223,8 @@ class MobRespawn {
         // returnToSpawn() -- every "enter" should be followed by an "exit"
         // shortly after. A mob id that shows "enter" but never "exit" is the
         // stuck-mob bug caught in the act.
-        // PERF: fires on every mob that returns to spawn -- a routine, high
-        // frequency event under real combat load. Gated behind G_DEBUG like
-        // the rest of this per-event debug logging.
         if (G_DEBUG) {
             console.info('mob.returnedToSpawn');
-            //console.warn("mob.returnedToSpawn: mob id "+this.id+", actual delay:"+(Date.now()-this.startReturn));
             console.info(
                 'st - id=' +
                     entity.id +
@@ -290,13 +244,6 @@ class MobRespawn {
                     entity.y
             );
         }
-        // FIX (frozen, unattackable mobs): when the walk home is aborted or can't be pathed
-        // (returnToSpawn()'s no-path fallback, onAbortPathing), the mob is still somewhere
-        // short of its spawn here, and resetPosition() just snapped it there on the server
-        // without telling anyone. Clients kept drawing it where it stopped: it stood still,
-        // and every attack on it was dropped server-side as "not close enough" because the
-        // real mob was back at its spawn. Tell the neighbours where it actually is now
-        // (state 2 = stop at x,y; both clients snap the mob to that spot).
         const moved = !(entity.x === entity.spawnX && entity.y === entity.spawnY);
         entity.resetHp();
         entity.resetPosition();
@@ -316,36 +263,18 @@ class MobRespawn {
         entity.lootTotal = 0;
         for (const lootId in ItemLootData.ItemLoot) {
             const loot = ItemLootData.ItemLoot[lootId];
-            //console.info(JSON.stringify(loot));
-            // FIX: `1000 / loot.rarity * loot.rarity` algebraically cancels to a
-            // flat 1000 for any rarity value, so every loot entry got the exact
-            // same drop weight -- rarity had zero effect on odds. Dropping the
-            // stray `* loot.rarity` restores rarity as an actual divisor: higher
-            // rarity now yields a lower chance, as the field name implies.
             const chance = ~~(1000 / loot.rarity);
-            // FIX: `entity.lootTotal += entity.loot[lootId]` used to run
-            // unconditionally, even when chance <= 0 left entity.loot[lootId]
-            // unassigned (undefined). `lootTotal += undefined` turns
-            // lootTotal into NaN, which then poisons every subsequent += in
-            // this loop -- and since this loops over the *global*
-            // ItemLootData.ItemLoot table on every single mob's
-            // setItemLoot() call, a single loot entry anywhere with
-            // rarity > 1000 would silently zero out lootTotal (the final
-            // `~~NaN` below truncates to 0) for every mob in the game. Only
-            // accumulate when a chance was actually assigned.
             if (chance > 0) {
                 entity.loot[lootId] = chance;
                 entity.lootTotal += chance;
             }
         }
-        //this.lootTotal *= ((200 - this.level)/50);
         entity.lootTotal = ~~entity.lootTotal;
     }
 
     setDrops() {
         const entity = this.entity;
         const dropLevel = Math.ceil(entity.level / 10) * 10;
-        //console.info("dropLevel="+dropLevel);
         for (const kind in ItemData.Kinds) {
             const item = ItemData.Kinds[kind];
             if (!item || item.legacy === 1) continue;

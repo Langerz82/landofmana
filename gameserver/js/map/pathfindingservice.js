@@ -103,27 +103,7 @@ class MapPathfindingService {
                 return null;
             }
 
-            // PERF: unlike the isValidGridPath()/character-position sanity
-            // checks further down in this function (genuine invariant
-            // violations -- the pathfinding math produced something that
-            // shouldn't be possible -- which is why those are left as
-            // unconditional anomaly signals), a start===end path request is
-            // an ordinary, expected outcome, not a bug: it's simply "no path
-            // needed". findPath()'s own callers (entitymoving.js's
-            // requestPathfindingTo -> _moveTo) already treat a null return as
-            // a normal no-op. Combat routinely hits this -- e.g.
-            // mobai.js's checkChase() calls mob.follow(target) again on every
-            // tick a mob stays overlapping its target, and getClosestSpot()
-            // can resolve to the mob's own current position when it's
-            // already correctly placed -- so this was paying for a full
-            // stack-trace capture and log on a frequent, routine combat path.
-            // Gated behind G_DEBUG like the equivalent per-request diagnostic
-            // logging elsewhere in this codebase.
             if (pS[0] === pE[0] && pS[1] === pE[1]) {
-                // PERF/FIX: consolidated the try/throw/catch stack capture
-                // into Utils.captureStack() (utils.js) -- see that file for
-                // why the throw/catch was unnecessary in the first place.
-                // Still gated behind G_DEBUG as before.
                 if (G_DEBUG) console.info(Utils.captureStack());
                 return null;
             }
@@ -141,10 +121,6 @@ class MapPathfindingService {
             const gpE = [pE[0] / ts, pE[1] / ts];
             let subpath = null;
 
-            // PERF: findPath runs for every mob chase/roam/player click-path
-            // request -- these JSON.stringify calls used to run
-            // unconditionally on every single call, so they're gated behind
-            // G_DEBUG like the rest of the pathfinding trace logging.
             if (G_DEBUG) {
                 console.info('findDirectPath - spS:' + JSON.stringify(spS));
                 console.info('findDirectPath - spE:' + JSON.stringify(spE));
@@ -159,8 +135,6 @@ class MapPathfindingService {
                         'findDirectPath - subpath:' + JSON.stringify(subpath)
                     );
                 if (!pathfinder.isValidGridPath(sgrid, subpath)) {
-                    // PERF/FIX: consolidated into Utils.captureStack(), see
-                    // above.
                     console.error(Utils.captureStack());
                     return null;
                 }
@@ -169,22 +143,10 @@ class MapPathfindingService {
                     shortGrid.minX,
                     shortGrid.minY
                 );
-                // FIX (mobs stopped mid-step): the direct path is built from the start
-                // *tile* (fgpS, then makeNodesMidPoints), so it always begins at the
-                // tile's centre, not where the character actually is. A character that
-                // was stopped mid-step (e.g. a mob giving up a chase) is a few pixels off
-                // that centre, and waypoints only count as reached on an exact x and y
-                // match (entitymovingpath.js nextStepPath), so it walked alongside the
-                // path, never hit the next waypoint and kept walking past it - e.g. a
-                // mob walking home overshot its spawn. Start the path at the real
-                // position instead, stepping onto the tile centre first if needed
-                // (inside the start tile, so no new collision), one axis at a time.
                 res = this.startAtPosition(res, character.x, character.y);
                 if (G_DEBUG)
                     console.info('findDirectPath - res:' + JSON.stringify(res));
                 if (!pathfinder.isValidGridPath(map.grid, res, true)) {
-                    // PERF/FIX: consolidated into Utils.captureStack(), see
-                    // above.
                     console.error(Utils.captureStack());
                     return null;
                 }
@@ -213,22 +175,6 @@ class MapPathfindingService {
 
             if (!path) {
                 console.warn('findPath - DANGER - findPath LONGGG');
-                // PERF/FIX: this fallback's padding was 10 tiles. Benchmarked
-                // getShortGrid+findShortPath (the actual crop+A* pipeline)
-                // across synthetic sparse/medium/dense terrain at several
-                // start->end distances: in dense/maze-like obstacle areas
-                // (the exact case this fallback exists for -- it only runs
-                // after the primary e=3 short-grid attempt already failed),
-                // e=10 still left a meaningful chunk of searches failing
-                // outright (returning no path at all): 8.3% at 20 tiles,
-                // 5% at 40 tiles, 3.3% at 70 tiles. The failure-rate curve
-                // flattens out around e=15-16 (going bigger than that pays
-                // for a larger crop without meaningfully reducing failures
-                // further -- the remaining few percent are genuinely
-                // disconnected/blocked regions no amount of padding fixes).
-                // 16 trades a somewhat larger crop on this already-rare
-                // "DANGER" path for meaningfully fewer total pathfinding
-                // failures in dense terrain.
                 const longGrid = pathfinder.getShortGrid(grid, fgpS, fgpE, 16);
                 const lpS = [gpS[0] - longGrid.minX, gpS[1] - longGrid.minY];
                 const lpE = [gpE[0] - longGrid.minX, gpE[1] - longGrid.minY];
@@ -251,11 +197,6 @@ class MapPathfindingService {
                     console.info('findPath - longPath:' + JSON.stringify(path));
             }
 
-            // FIX (mobs giving up a chase they could finish): the e=16 search above
-            // still fails when the way round is a long detour (a river with the bridge
-            // further along, a cliff edge) - on map1 about 1 in 1500 chases needed more
-            // room. One wider try (e=32) before giving up; it only runs once both
-            // smaller searches have failed.
             if (!path) {
                 const wideGrid = pathfinder.getShortGrid(grid, fgpS, fgpE, 32);
                 path = pathfinder.findShortPath(
@@ -287,8 +228,6 @@ class MapPathfindingService {
                 return null;
             }
             if (!pathfinder.isValidGridPath(map.grid, path, true)) {
-                // PERF/FIX: consolidated into Utils.captureStack(), see
-                // above.
                 console.error(Utils.captureStack());
                 return null;
             }

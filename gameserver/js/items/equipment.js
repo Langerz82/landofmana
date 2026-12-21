@@ -51,8 +51,6 @@ class Equipment extends BaseItemRoomStore {
 
         const kind = item.itemKind;
         const data = ItemData.Kinds[kind];
-        //var equip = this.rooms;
-        //var isArmor = ItemTypes.isArmor(kind);
 
         if (!ItemTypes.isEquipment(kind)) return false;
 
@@ -61,7 +59,6 @@ class Equipment extends BaseItemRoomStore {
             !(data.type === 'helm' && this.canEquip(item, data.level))
         )
             return false;
-        //if (slot==1 && (!isArmor || !this.canEquip(item, ItemTypes.getArmorLevel(kind))))
         if (
             index === 1 &&
             !(data.type === 'chest' && this.canEquip(item, data.level))
@@ -77,7 +74,6 @@ class Equipment extends BaseItemRoomStore {
             !(data.type === 'boots' && this.canEquip(item, data.level))
         )
             return false;
-        //var isWeapon = ItemTypes.isWeapon(kind);
         if (
             index === this.weaponSlot &&
             !(
@@ -90,23 +86,6 @@ class Equipment extends BaseItemRoomStore {
         return true;
     }
 
-    // FIX: this was missing `return`, so setItem() always returned `undefined`
-    // (falsy) regardless of whether _setItem() actually succeeded. playeritems.js's
-    // swapItem() relies on that return value as its "did the item actually get
-    // placed" gate before clearing the source slot:
-    //   if (store2.setItem(slot2[1], rs1))
-    //       store1.setItem(slot[1], null);
-    // Every time an item was equipped into a previously-EMPTY equipment slot (the
-    // ordinary "equip from inventory/bank" action), that `if` was always false --
-    // _setItem() had already written the item into this.rooms[index] and stamped
-    // item.slot to the new equipment index, but the source store's slot was never
-    // cleared. The same item object ended up referenced from two slots at once
-    // (one stale dictionary key still pointing at an object whose .slot now says
-    // otherwise), which is exactly what could make an item look equipped in the
-    // current session but come back wrong -- or vanish -- on the next
-    // save/load (toStringJSON()/userhandler.js serialize by walking `rooms`,
-    // using each item's own .slot). This is the root cause of the
-    // "swapping equipment items to different boxes deletes item" bug.
     setItem(index, item) {
         return this._setItem(index, item);
     }
@@ -124,11 +103,6 @@ class Equipment extends BaseItemRoomStore {
         return -1;
     }
 
-    // NOTE: was flagged "swapping equipment items to different boxes deletes
-    // item" -- see the FIX comment on setItem() above, which was the actual
-    // cause (a missing `return` there made every caller-side success check
-    // on this method's result always false).
-    //
     // Extends BaseItemRoomStore.setItem(): reuses its bounds-check/
     // checkItem()-gate/rooms-mutation/_occupiedCount bookkeeping via
     // `super.setItem(...)`, then layers on the equipment-specific "don't
@@ -149,7 +123,6 @@ class Equipment extends BaseItemRoomStore {
     canEquip(item, level) {
         const player = this.owner;
         const kind = item.itemKind;
-        //var level = ItemTypes.getArmorLevel(kind);
 
         if (level > player.level) {
             player.sendPlayer(
@@ -161,23 +134,6 @@ class Equipment extends BaseItemRoomStore {
         return true;
     }
 
-    // NOTE: save() (originally `//databaseHandler.saveItems(this.owner, 2,
-    // this.rooms);`, already dead) is inherited from BaseItemRoomStore's
-    // no-op version instead of being redefined here.
-
-    /*takeOutItems: function(index, number){
-        var item = this.rooms[index];
-        if((ItemTypes.isLootItem(item.itemKind) || ItemTypes.isConsumableItem(item.itemKind)) && item.itemNumber > number)
-        {
-            item.itemNumber -= number;
-        }
-        this.setItem(index, item);
-    },*/
-
-    // FIX: was calling the nonexistent this.makeEmptyEquipment(slot); the only
-    // defined method on this class is makeEmptyItem(index) (inherited from
-    // BaseItemRoomStore). This threw whenever equipped-item durability hit 0,
-    // breaking equipment degradation.
     degradeItem(slot, adjustment) {
         const item = this.rooms[slot];
         if (!item) return;
@@ -204,18 +160,9 @@ class Equipment extends BaseItemRoomStore {
             this.owner.sendPlayer(new Messages.ItemLevelUp(slot, item));
         }
 
-        //log.warn("addExperience - item:"+JSON.stringify(item));
         item.slot = slot;
         this.owner.sendPlayer(new Messages.ItemSlot(2, [item]));
     }
-
-    // NOTE: toString()/toStringJSON() used to be redefined here, but were
-    // byte-for-byte the same walk-`rooms`-and-serialize logic as
-    // BaseItemRoomStore's versions (every item held in `rooms` is an
-    // ItemRoom -- items/itemroom.js -- whose own toArray() already includes
-    // its slot, and _setItem() above always keeps item.slot in sync with
-    // the room index it's stored under, same invariant the base class
-    // relies on), so they're inherited from there instead of duplicated.
 
     getWeapon() {
         return this.rooms[this.weaponSlot];
