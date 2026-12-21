@@ -23,7 +23,7 @@ const Types = GameTypes;
 
 import Utils from './utils.js';
 
-import AppearanceData from './data/appearancedata.js';
+import AppearanceData from '../shared/server/appearancedata.js';
 
 // Modules used throughout this server (each file imports what it needs).
 export { GameTypes, ItemTypes, Types, Utils, AppearanceData };

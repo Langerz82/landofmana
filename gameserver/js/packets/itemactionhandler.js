@@ -19,7 +19,7 @@
 import Item from '../entity/item.js';
 import Messages from '../net/message.js';
 import { Types, ItemTypes } from '../core/common.js';
-import AppearanceData from '../data/appearancedata.js';
+import AppearanceData from '../../shared/server/appearancedata.js';
 import { PlayerEvent } from '../world/taskhandler.js';
 import { G_DEBUG } from '../core/constants.js';
 import { isNearServiceNpc } from './servicenpc.js';

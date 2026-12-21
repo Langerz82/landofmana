@@ -16,27 +16,25 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import AppearancesJson from '../../shared/data/appearance.json' with { type: 'json' };
+// The appearance (look) table, read from shared/data/appearance.json. Used by
+// both servers: the gameserver to sell and apply looks, the userserver to
+// validate saved ones.
 
-const AppearanceData = {};
-AppearanceData.Data = [];
+import AppearancesJson from '../data/appearance.json' with { type: 'json' };
 
-const ItemGearTypes = {
+// One entry per look, in the file's order: { name, type, sprite, buy }.
+export const Data = [];
+
+// Looks by gear type: { weapon, weaponarcher, armor, armorarcher } -> [{ key, val }].
+export const ItemGearTypes = {
     weapon: [],
     weaponarcher: [],
     armor: [],
     armorarcher: []
 };
 
-/*AppearanceData.push({
-  name: "blank",
-  type: "",
-  sprite: "",
-  buy: 0
-});*/
-
 AppearancesJson.forEach(function (value, key) {
-    AppearanceData.Data.push({
+    Data.push({
         name: value.name,
         type: value.type,
         sprite: value.sprite,
@@ -47,12 +45,8 @@ AppearancesJson.forEach(function (value, key) {
     }
 });
 
-//console.log(JSON.stringify(ItemGearTypes));
+export function getSpriteByID(id) {
+    return Data[id].sprite;
+}
 
-AppearanceData.ItemGearTypes = ItemGearTypes;
-
-AppearanceData.getSpriteByID = function (id) {
-    return AppearanceData.Data[id].sprite;
-};
-
-export default AppearanceData;
+export default { ItemGearTypes, Data, getSpriteByID };

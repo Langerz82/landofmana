@@ -17,106 +17,54 @@
 // or <https://www.gnu.org/licenses/>.
 
 import { Types } from '../core/common.js';
-import { G_NPC_QUEST_ID_MAP_OFFSET } from '../core/constants.js';
 import { z } from 'zod';
 import Utils from '../core/utils.js';
+import protocol from './protocol.js';
 
-const itemKindMax = 2000;
-const itemNumberMax = 100;
-const itemDurabilityMax = 1000;
-const itemExperienceMax = 9999999;
-const itemPriceMax = 99999999;
-const itemStoreMax = 96;
+// Limits shared with the userserver (shared/server/protocol/worlduser.js).
+const { LIMITS } = protocol;
+const {
+    itemKindMax,
+    itemNumberMax,
+    itemPriceMax,
+    mapsCountMax,
+    mapCoordsMax,
+    orientationsMax,
+    questIdMax,
+    questTypeMax,
+    playerNameLenMin,
+    playerNameLenMax,
+    playerSpritesMax,
+    playerGoldMax,
+    playerLooksTotal
+} = LIMITS;
+
 const itemInventoryMax = 30;
 const itemBankMax = 96;
-const itemEquipmentMax = 5;
 const itemStoreTypeMax = 2;
 
 const craftIdMax = 99;
 const craftItemCount = 100;
 
-export const auctionEntriesMax = 9999;
+export const auctionEntriesMax = LIMITS.auctionEntriesMax;
 const auctionActionMax = 3;
 
-const achievementIndexMax = 99;
-const achievementRankMax = 10;
-const achievementCountMax = 999999;
-
-const skillsXPMax = 999999999;
-// maps come from maps/maplist.json (map2's sections alone add 13); kept in step with userserver/js/format.js
-// map index = map number x 100 + sub-index (map/mapmanager.js); quest ids hold it in 4 digits
-const mapsCountMax = 10000;
-const mapCoordsMax = 16384;
 // map indexes come from maps/maplist.json (map2's sections alone add 13 maps)
 const mapIndexMax = 9999;
-const orientationsMax = 4;
 const entityIdMax = 99999;
-const mapStatusMax = 3;
 const mapPortalMax = 999;
-
-const questCountMax = 99;
-const questIdMax = 999999999999999;
-const questTypeMax = 9;
-const questNpcIdMax = mapsCountMax * G_NPC_QUEST_ID_MAP_OFFSET - 1;
-const questStatusMax = 5;
-const questStrDataLen = 32;
-
-// Quest object "type" is an enum of reward/objective categories authored in
-// shared/data/quests.json (e.g. quest 1000100000701's (was 200600) object.type is 10). 9 was too
-// low and rejected legitimate quest records -- bumped to 10 to match the
-// actual max value present in that data. Kept in sync with
-// userserver/js/format.js's same-named constant (see NOTE above).
-const questObjectTypeMax = 10;
-const questObjectKindMax = 999;
-const questObjectCountMax = 999;
-const questObjectChanceMax = 2000;
-const questObjectLevelMax = 999;
 
 const entityTypeNPCMin = 5;
 const entityTypeNPCMax = 6;
 
-
-const usernameLenMin = 2;
-const usernameLenMax = 16;
-const userHashLenMin = 120;
-const userHashLenMax = 120;
 const playerHashLenMax = 128;
 
-const playerNameLenMin = 2;
-const playerNameLenMax = 16;
-const playerSpritesMax = 999;
-const playerPVPStatsMax = 999999;
-const playerXpMax = 999999999;
-const playerSkillXpMax = 999999999;
-const playerStatPointsMax = 1000;
-const playerStatFreePointsMax = 6000;
-const playerGoldMax = 999999999;
 const playerGemMax = 99999;
-const playerLooksTotal = 177;
-const playerLooksTotalCost = 10000;
 const playerStatMax = 5;
 const playerSkillMax = 50;
 const playerShortcutsMax = 5;
 const playerShortcutsTypeMin = 1;
 const playerShortcutsTypeMax = 2;
-
-const worldNameLenMin = 2;
-const worldNameLenMax = 16;
-const worldUsersCountMin = 2;
-const worldUsersCountMax = 1000;
-const userServerPasswordLenMin = 10;
-const userServerPasswordLenMax = 128;
-const maxWorldCount = 10;
-const maxPlayersPerUser = 20;
-const worldKeyLenMin = 2;
-const worldKeyLenMax = 16;
-
-const serverAddressLenMin = 7;
-const serverAddressLenMax = 15;
-const serverPortMin = 1024;
-const serverPortMax = 65535;
-
-const userBansTotal = 1000;
 
 const serverDateMin = 1730000000000;
 
@@ -148,11 +96,6 @@ const serverDateField = () =>
             })
         );
 
-// 'no': same as 'n', but the value may legitimately be null (e.g. CW_PARTY's
-// third field).
-const optionalNumberField = (min, max) =>
-    z.union([z.null(), numberField(min, max)]);
-
 const intField = (min, max) => numberField(min, max).int();
 const optionalIntField = (min, max) =>
     z.union([z.null(), intField(min, max)]);
@@ -169,8 +112,6 @@ const optionalStringField = (min, max) =>
 // value that might be 1920 (a screen width) or "dark" (a theme name).
 const numberOrStringField = (numMin, numMax, strMin, strMax) =>
     z.union([numberField(numMin, numMax), stringField(strMin, strMax)]);
-const optionalNumberOrStringField = (numMin, numMax, strMin, strMax) =>
-    z.union([z.null(), numberOrStringField(numMin, numMax, strMin, strMax)]);
 
 // 'array' (homogeneous): every element of the array must match `element`,
 // and the array itself must have between min and max items.
@@ -201,99 +142,6 @@ const describeIssues = (issues) =>
 // Convenience wrapper for a full ZodError (safeParse()'s res.error) rather
 // than a bare issues array.
 const describeZodError = (error) => describeIssues(error.issues);
-
-// The four helpers below aren't used by any message format in this file
-// today -- gameserver's messages are all plain positional arrays. They're
-// kept here anyway so this file matches userserver/js/format.js's toolkit
-// exactly, since that file's player-save messages DO need them (CSV-string
-// fields, and dynamic-key objects like completeQuests/shortcuts). Having
-// both files build schemas out of the same helper set means a message that
-// moves between the two, or a new gameserver message that turns out to need
-// one of these shapes, doesn't require inventing it from scratch.
-
-// Some wire formats carry a number as a string (e.g. a CSV field, see
-// parseCsvFields below) rather than a real JSON number. Unlike numberField,
-// this one legitimately needs to coerce a string like "1500" into 1500
-// before range-checking it. z.coerce.number() still rejects non-numeric
-// strings ("abc" fails), so this doesn't reintroduce the old
-// isNumber(Number(x)) bug (see migration note above).
-const csvNumberField = (min, max) => z.coerce.number().min(min).max(max);
-
-// 'object' with dynamic keys all mapping to the same shaped value (e.g.
-// userserver's shortcuts keyed by slot index, or completeQuests keyed by
-// quest slot). This is the shape the old DSL's 'object' handling never
-// correctly validated in either file -- z.record() + a key-count refinement
-// replaces it directly and correctly.
-const recordField = (valueSchema, maxKeys) =>
-    z.record(z.string(), valueSchema).refine(
-        (obj) => Object.keys(obj).length <= maxKeys,
-        (obj) => ({
-            message: `too many keys: ${Object.keys(obj).length} > ${maxKeys}`
-        })
-    );
-
-// Splits a CSV string into exactly `schemas.length` fields and validates
-// each one positionally. Returns { success, data|error }. Mirrors
-// userserver's checkFormatCSV, keeping its "wrong field count fails
-// immediately" check (the one part of the old code that already enforced
-// length correctly).
-const parseCsvFields = (csv, schemas) => {
-    if (typeof csv !== 'string') {
-        return { success: false, error: 'not a string' };
-    }
-    const parts = csv.split(',');
-    if (parts.length !== schemas.length) {
-        return {
-            success: false,
-            error: `expected ${schemas.length} fields, got ${parts.length}`
-        };
-    }
-    const data = [];
-    for (let i = 0; i < schemas.length; i += 1) {
-        const res = schemas[i].safeParse(parts[i]);
-        if (!res.success) {
-            return {
-                success: false,
-                error: `field ${i}: ${res.error.issues.map((iss) => iss.message).join('; ')}`
-            };
-        }
-        data.push(res.data);
-    }
-    return { success: true, data };
-};
-
-// Splits a comma-separated list into chunks of `size` and validates each
-// chunk against `tupleSchema` -- for a flat, repeating list of same-shaped
-// records (e.g. userserver's achievements CSV: a flat run of (index, rank,
-// count) triples). Validates every chunk, not just the first -- that was a
-// real bug in userserver's old DSL version of this (see that file's
-// migration note) worth guarding against here too if this shape ever shows
-// up in a gameserver message.
-const parseCsvChunks = (csv, size, tupleSchema) => {
-    if (typeof csv !== 'string') {
-        return { success: false, error: 'not a string' };
-    }
-    const parts = csv.split(',');
-    if (parts.length % size !== 0) {
-        return {
-            success: false,
-            error: `length ${parts.length} not a multiple of ${size}`
-        };
-    }
-    const chunks = [];
-    for (let i = 0; i < parts.length; i += size) {
-        const chunk = parts.slice(i, i + size).map(Number);
-        const res = tupleSchema.safeParse(chunk);
-        if (!res.success) {
-            return {
-                success: false,
-                error: `chunk ${i / size}: ${res.error.issues.map((iss) => iss.message).join('; ')}`
-            };
-        }
-        chunks.push(res.data);
-    }
-    return { success: true, data: chunks };
-};
 
 class FormatChecker {
     constructor() {

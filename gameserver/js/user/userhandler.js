@@ -20,7 +20,7 @@ import UserMessages from './usermessage.js';
 import { Types } from '../core/common.js';
 import Player from '../entity/player/player.js';
 import Utils from '../core/utils.js';
-import AppearanceData from '../data/appearancedata.js';
+import AppearanceData from '../../shared/server/appearancedata.js';
 import Quest, { getQuestObject } from '../quests/quest.js';
 import QuestData from '../data/questdata.js';
 import ItemRoom from '../items/itemroom.js';

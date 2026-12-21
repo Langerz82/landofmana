@@ -19,6 +19,7 @@
 import Messages from '../net/message.js';
 import Utils from '../core/utils.js';
 import { isProfaneName } from '../../shared/server/profanity.js';
+import protocol from '../net/protocol.js';
 
 // Guilds: named, persistent groups of players. Unlike parties (playergroup.js,
 // which only live while their members are online) a guild is kept across
@@ -38,8 +39,8 @@ export const GUILD_NAME_MIN = 3;
 export const GUILD_NAME_MAX = 16;
 export const GUILD_MEMBERS_MAX = 30;
 export const GUILDS_MAX = 500;
-// Keep in step with userserver/js/format.js's guildsJsonMax.
-export const GUILDS_JSON_MAX = 600000;
+// The userserver refuses a larger save (shared LIMITS.guildsJsonMax).
+export const GUILDS_JSON_MAX = protocol.LIMITS.guildsJsonMax;
 export const GUILD_INVITE_MS = 60000;
 // Gold (from the inventory, not the bank) taken to found a guild.
 export const GUILD_CREATE_COST = 1000;
