@@ -35,7 +35,6 @@ import { installEffectMods } from './effectstats.js';
 class Character extends EntityMoving {
     constructor(id, type, kind, x, y, map) {
         super(id, type, kind, x, y, map);
-        const self = this;
 
         // Speeds
         this.atkSpeed = 100;
@@ -103,7 +102,6 @@ class Character extends EntityMoving {
      */
 
     die(attacker) {
-        const self = this;
 
         if (G_DEBUG) console.info('character, die: called.');
         this.forceStop();

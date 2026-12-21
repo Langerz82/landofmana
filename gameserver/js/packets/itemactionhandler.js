@@ -63,7 +63,6 @@ class ItemActionHandler {
 
     handleItemSlot(msg) {
         // 28
-        const self = this;
         const action = parseInt(msg[0]);
 
         if (this.player.isDead) return;

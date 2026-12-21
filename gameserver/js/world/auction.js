@@ -69,7 +69,6 @@ class Auction {
     }
 
     load(data) {
-        const self = this;
         console.info('auction - load: ' + JSON.stringify(data));
 
         if (!Array.isArray(data)) {

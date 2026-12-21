@@ -133,7 +133,7 @@ class PlayerProgression {
         incExp = Math.ceil(incExp * this.getExpBonus() * 0.25);
 
         const type = entity.items.getWeaponType();
-        if (!entity.stats.exp.hasOwnProperty(type)) return null;
+        if (!Object.hasOwn(entity.stats.exp, type)) return null;
 
         let xp = parseInt(entity.stats.exp[type]);
         const plvl = Types.getWeaponLevel(xp);

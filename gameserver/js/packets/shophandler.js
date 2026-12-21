@@ -63,7 +63,6 @@ class ShopHandler {
         if (!isNearServiceNpc(this.player, 'Beginner shop')) return;
         const p = this.player;
 
-        const type = parseInt(message[0]);
         const itemIndex = parseInt(message[1]);
 
         const itemStore = p.items.itemStore[0];
@@ -115,7 +114,6 @@ class ShopHandler {
 
     handleAuctionOpen(message) {
         if (!isNearServiceNpc(this.player, 'Auction')) return;
-        const p = this.player;
 
         const type = parseInt(message[0]);
         if (type >= 0 && type <= 3) this.auction.list(this.player, type);
@@ -247,8 +245,7 @@ class ShopHandler {
     _repairItem(type, item, index) {
         const p = this.player;
 
-        let itemKind = null,
-            price = 0;
+        let price = 0;
 
         if (!(item && item.itemKind)) return;
 
@@ -297,8 +294,7 @@ class ShopHandler {
     _enchantItem(type, item, index) {
         const p = this.player;
 
-        let itemKind = null,
-            price = 0;
+        let price = 0;
 
         if (!(item && item.itemKind)) return;
 
@@ -332,7 +328,6 @@ class ShopHandler {
         if (!isNearServiceNpc(this.player, 'Beginner shop')) return;
         const p = this.player;
 
-        const itemType = parseInt(message[0]);
         const itemKind = parseInt(message[1]);
         let itemCount = parseInt(message[2]);
         let price = 0;
@@ -341,7 +336,7 @@ class ShopHandler {
             return;
         }
 
-        if (itemKind < 0 || !ItemTypes.KindData.hasOwnProperty(itemKind))
+        if (itemKind < 0 || !Object.hasOwn(ItemTypes.KindData, itemKind))
             return;
 
         const itemData = ItemTypes.KindData[itemKind];
@@ -389,7 +384,7 @@ class ShopHandler {
 
         const itemKind = Number(craftData.o);
 
-        if (!ItemTypes.KindData.hasOwnProperty(itemKind)) {
+        if (!Object.hasOwn(ItemTypes.KindData, itemKind)) {
             console.error(
                 'handleCraft - itemData not found for kind: ' + itemKind
             );

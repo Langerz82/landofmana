@@ -98,7 +98,7 @@ class BanManager {
 
     isUserBanned(username) {
         if (
-            this.userBans.hasOwnProperty(username) &&
+            Object.hasOwn(this.userBans, username) &&
             this.userBans[username] > Date.now()
         ) {
             return true;

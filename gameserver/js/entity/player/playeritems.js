@@ -166,7 +166,6 @@ class PlayerItems {
 
         if (rs2) {
             if (!store2.combineItem(rs1, rs2, store1)) {
-                const tmp = rs2;
                 if (
                     store2.checkItem(slot2[1], rs1) &&
                     store1.checkItem(slot[1], rs2)
@@ -194,7 +193,6 @@ class PlayerItems {
 
     /* ITEM STORE FUNCTIONS */
     getStoredItem(type, slot, count) {
-        const entity = this.entity;
 
         const store = this.itemStore[type];
         if (!store) return null;
@@ -204,7 +202,6 @@ class PlayerItems {
         let item = store.rooms[slot];
         if (!item) return;
 
-        const count2 = item.itemNumber;
         return item;
     }
 
@@ -227,12 +224,11 @@ class PlayerItems {
         this.gold[type] += gold;
 
         entity.sendPlayer(new Messages.Gold(entity));
-        if (gold === 0) {
-        } else if (gold > 0)
+        if (gold > 0)
             entity.sendPlayer(
                 new Messages.Notify('CHAT', 'GOLD_ADDED', [gold])
             );
-        else {
+        else if (gold < 0) {
             gold *= -1;
             entity.sendPlayer(
                 new Messages.Notify('CHAT', 'GOLD_REMOVED', [gold])

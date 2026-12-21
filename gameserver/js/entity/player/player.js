@@ -58,7 +58,6 @@ class Player extends Character {
     constructor(world, user, connection) {
         const map = world.maps[0];
         super(connection.id, Types.EntityTypes.PLAYER, 1, 0, 0, map, 0);
-        const self = this;
 
         this.user = user;
         this.world = world;
@@ -206,7 +205,7 @@ class Player extends Character {
         if (this.stats.hp <= 0) {
             const self = this;
             for (const attacker of this.attackers.values()) {
-                if (attacker.hasOwnProperty('knownIds'))
+                if (Object.hasOwn(attacker, 'knownIds'))
                     Utils.removeFromArray(attacker.knownIds, self.id);
             }
             this.die(attacker);

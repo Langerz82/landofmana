@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../net/message.js';
 import Utils from '../core/utils.js';
 
 class PlayerGroup {

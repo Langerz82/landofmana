@@ -30,13 +30,12 @@ import Item from '../entity/item.js';
 import Node from '../entity/node.js';
 import ItemRoom from '../items/itemroom.js';
 import { Types } from '../core/common.js';
-import { G_TILESIZE, G_SPATIAL_SIZE, G_DEBUG } from '../core/constants.js';
+import { G_TILESIZE } from '../core/constants.js';
 
 export default class MapEntityFactory {
     spawnNpcs(count) {
-        let npc;
         for (let i = 0; i < count; ++i) {
-            npc = this._createNpc('Npc' + i);
+            this._createNpc('Npc' + i);
         }
     }
     _createNpc(name) {
@@ -95,8 +94,6 @@ export default class MapEntityFactory {
             entity = this.addBlock(data.kind, data.x, data.y, null, null);
             if (data.name) entity.name = data.name;
             if (data.spriteName) entity.spriteOverride = data.spriteName;
-        }
-        else if (data.type === Types.EntityTypes.TRAP) {
         }
         else if (data.type === Types.EntityTypes.NODE) {
             entity = this.addNode(data.kind, data.x, data.y);

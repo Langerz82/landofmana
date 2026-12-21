@@ -17,7 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 import EntityArea from './entityarea.js';
-import Block from '../entity/block.js';
 import Utils from '../core/utils.js';
 import { G_TILESIZE } from '../core/constants.js';
 
@@ -29,15 +28,11 @@ class BlockArea extends EntityArea {
     }
 
     initArea(kind, width, height) {
-        const startID = this.map.entities.entityCount;
-
         this.numX = width;
 
-        let id = 0;
         let blockName;
         for (let j = 0; j < height; ++j) {
             for (let i = 0; i < width; ++i) {
-                id = startID + (width * j + i);
                 blockName = 'block' + kind + '-' + j + '_' + i;
 
                 const x = this.x + i * G_TILESIZE;
@@ -100,7 +95,7 @@ class BlockArea extends EntityArea {
             const block = this.blocks[i];
             if (!block.playerName) continue;
 
-            if (this.players.hasOwnProperty(block.playerName))
+            if (Object.hasOwn(this.players, block.playerName))
                 this.players[block.playerName]++;
             else {
                 this.players[block.playerName] = 1;

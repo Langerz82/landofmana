@@ -786,7 +786,7 @@ class GameMap {
         }
         if (!tiles || tiles.length === 0) return false;
 
-        if (!HARVEST_TILE_TYPES.hasOwnProperty(type)) return false;
+        if (!Object.hasOwn(HARVEST_TILE_TYPES, type)) return false;
 
         let res = false;
         if (Array.isArray(tiles)) {

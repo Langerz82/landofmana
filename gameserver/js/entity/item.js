@@ -70,7 +70,7 @@ class Item extends Entity {
             parseInt(this.id, 10),
             parseInt(this.type),
             parseInt(this.room.itemKind),
-            this.data && this.data.hasOwnProperty('name') ? this.data.name : '',
+            this.data && Object.hasOwn(this.data, 'name') ? this.data.name : '',
             parseInt(this.map.index),
             parseInt(this.x),
             parseInt(this.y),

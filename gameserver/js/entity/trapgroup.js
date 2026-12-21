@@ -129,7 +129,7 @@ class TrapGroup {
             return;
         }
 
-        if (this.entities.hasOwnProperty(id) && this.entities[id]) {
+        if (Object.hasOwn(this.entities, id) && this.entities[id]) {
             if (this.entities[id].isOver()) entity.onDamage(this, this.damage);
         } else {
             entity.onDamage(this, this.damage);

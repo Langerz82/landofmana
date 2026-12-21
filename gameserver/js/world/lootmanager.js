@@ -90,7 +90,6 @@ class LootManager {
     }
 
     getLootItem(source, target, stolen) {
-        const self = this;
 
         if (!(target instanceof Mob)) return;
 

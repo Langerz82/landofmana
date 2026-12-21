@@ -170,7 +170,6 @@ export default class QuestCommands {
         );
     }
     handleAddQuest(args) {
-        const p = this.player;
         const sel = this.selectedNpc();
         if (sel.error) {
             this.reply(sel.error);

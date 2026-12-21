@@ -42,7 +42,7 @@ class EntityQuests {
     }
 
     acceptQuest(player, questId) {
-        if (!this.quests.hasOwnProperty(questId)) return;
+        if (!Object.hasOwn(this.quests, questId)) return;
 
         const quest = this.quests[questId];
 
@@ -79,7 +79,7 @@ class EntityQuests {
     // WorldActionHandler.handleQuest()) and the pending offer is accepted
     // then instead.
     offerQuest(player, questId) {
-        if (!this.quests.hasOwnProperty(questId)) return;
+        if (!Object.hasOwn(this.quests, questId)) return;
 
         const path = QuestText.getQuestOfferPath(questId);
         const lineCount = path ? QuestText.getLineCount(path) : 0;
@@ -111,9 +111,9 @@ class EntityQuests {
     }
 
     ownsQuest(player, quest) {
-        if (this.quests.hasOwnProperty(quest.id)) return true;
+        if (Object.hasOwn(this.quests, quest.id)) return true;
 
-        if (!QuestData.Data.hasOwnProperty(quest.id)) {
+        if (!Object.hasOwn(QuestData.Data, quest.id)) {
             return (
                 this.entity.npcQuestId === quest.npcQuestId &&
                 this.entity.map.id === player.map.id
@@ -142,7 +142,7 @@ class EntityQuests {
         for (const id in this.quests) {
             const cq = player.quests.completeQuests[id];
             const quest = this.quests[id];
-            if (cq && quest && !cq.hasOwnProperty('reward')) {
+            if (cq && quest && !Object.hasOwn(cq, 'reward')) {
                 if (QuestData.hasReward(quest)) return true;
             }
         }
@@ -153,7 +153,7 @@ class EntityQuests {
     // gold or items to hand over.
     rewardPending(player, quest) {
         const cq = player.quests.completeQuests[quest.id];
-        if (!cq || cq.hasOwnProperty('reward')) return false;
+        if (!cq || Object.hasOwn(cq, 'reward')) return false;
         return QuestData.hasReward(quest);
     }
 
@@ -176,7 +176,7 @@ class EntityQuests {
         const pquest = player.quests.completeQuests[quest.id];
         if (!pquest) return false;
 
-        if (!pquest.hasOwnProperty('reward')) {
+        if (!Object.hasOwn(pquest, 'reward')) {
             const rewards = quest.reward || [];
             // Nothing to hand over (no gold, no items -- e.g. an XP-only
             // quest, whose XP was already given when it completed): mark it
@@ -274,7 +274,7 @@ class EntityQuests {
         for (const id in this.quests) {
             const quest = this.quests[id];
 
-            if (player.quests.completeQuests.hasOwnProperty(quest.id)) {
+            if (Object.hasOwn(player.quests.completeQuests, quest.id)) {
                 // A reward still to hand over: the NPC waits for it. If it
                 // can't be given (inventory full -- giveReward() says so),
                 // stop here rather than move on to offering the next quest.
@@ -406,7 +406,6 @@ class EntityQuests {
         const qTypes = [1, 2];
         const questType = qTypes[Utils.randomInt(qTypes.length - 1)];
 
-        const pLvl = player.level;
 
         if (questType === Types.QuestType.GETITEMKIND) {
             this.createQuestItemKind(player, number);

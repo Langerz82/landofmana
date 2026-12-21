@@ -20,7 +20,6 @@ import Messages from '../net/message.js';
 import MobAI from '../entity/mob/mobai.js';
 import Character from '../entity/character/character.js';
 import Player from '../entity/player/player.js';
-import Node from '../entity/node.js';
 import { G_TILESIZE, G_SPATIAL_SIZE, G_DEBUG } from '../core/constants.js';
 import SpatialIndex from './spatialindex.js';
 import MapPathfindingService from './pathfindingservice.js';

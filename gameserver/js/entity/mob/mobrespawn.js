@@ -274,7 +274,6 @@ class MobRespawn {
 
     setDrops() {
         const entity = this.entity;
-        const dropLevel = Math.ceil(entity.level / 10) * 10;
         for (const kind in ItemData.Kinds) {
             const item = ItemData.Kinds[kind];
             if (!item || item.legacy === 1) continue;

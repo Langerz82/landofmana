@@ -401,7 +401,7 @@ class UserHandler {
                     quest.object = getQuestObject(fieldsOf(rec.object, QUEST_OBJECT_FIELDS));
                 if (rec.object2)
                     quest.object2 = getQuestObject(fieldsOf(rec.object2, QUEST_OBJECT_FIELDS));
-                quest.data = QuestData.Data.hasOwnProperty(quest.id)
+                quest.data = Object.hasOwn(QuestData.Data, quest.id)
                     ? QuestData.Data[quest.id]
                     : null;
                 player.quests.quests.push(quest);

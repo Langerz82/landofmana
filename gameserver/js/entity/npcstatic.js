@@ -18,7 +18,6 @@
 
 import Entity from './entity.js';
 import EntityQuests from '../quests/entityquests.js';
-import Utils from '../core/utils.js';
 import { Types } from '../core/common.js';
 import QuestData from '../data/questdata.js';
 import { registerQuestNpc } from '../quests/questtext.js';

@@ -122,7 +122,6 @@ class Equipment extends BaseItemRoomStore {
 
     canEquip(item, level) {
         const player = this.owner;
-        const kind = item.itemKind;
 
         if (level > player.level) {
             player.sendPlayer(

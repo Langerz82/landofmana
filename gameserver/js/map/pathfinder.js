@@ -303,7 +303,6 @@ class Pathfinder {
     getFullFromShortPath(subpath, offsetX, offsetY) {
         const ts = G_TILESIZE;
         if (subpath && subpath.length > 0) {
-            const path = [];
             const len = subpath.length;
             for (let j = 0; j < len; ++j) {
                 subpath[j][0] = (subpath[j][0] + offsetX) * ts;

@@ -33,12 +33,10 @@ import { installEntityMovingPath } from './entitymovingpath.js';
 import { installEntityMovingSpatial } from './entitymovingspatial.js';
 import { installEntityMovingOrientation } from './entitymovingorientation.js';
 
-/* global game */
 
 class EntityMoving extends Entity {
     constructor(id, type, kind, x, y, map) {
         super(id, type, kind, x, y, map);
-        const self = this;
 
         // Speeds
         this.moveSpeed = 100;

@@ -209,7 +209,6 @@ class Mob extends Character {
         // EXPLOIT FIX: a dead mob waits for respawn at full HP; damaging it
         // used to kill it again and pay out XP/gold/quest credit again.
         if (this.isDead) return;
-        const hp = this.stats.hp;
 
         let hpDiff = this.stats.hp;
 
@@ -240,13 +239,13 @@ class Mob extends Character {
     }
 
     onHitEntity(target, dmg) {
-        if (!this.dealtCount.hasOwnProperty(target.id))
+        if (!Object.hasOwn(this.dealtCount, target.id))
             this.dealtCount[target.id] = 0;
         this.dealtCount[target.id] += dmg;
     }
 
     onHitByEntity(target, dmg) {
-        if (!this.damageCount.hasOwnProperty(target.id))
+        if (!Object.hasOwn(this.damageCount, target.id))
             this.damageCount[target.id] = 0;
         this.damageCount[target.id] += dmg;
     }

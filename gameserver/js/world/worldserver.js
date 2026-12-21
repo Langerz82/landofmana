@@ -19,19 +19,12 @@
 /**
  * @type GameWorld Handler
  */
-import Entity from '../entity/entity.js';
 
-import Character from '../entity/character/character.js';
-import NpcStatic from '../entity/npcstatic.js';
-import NpcMove from '../entity/npcmove.js';
 import Player from '../entity/player/player.js';
-import Mob from '../entity/mob/mob.js';
-import Node from '../entity/node.js';
 import MapManager from '../map/mapmanager.js';
 
 import Messages from '../net/message.js';
 
-import Pathfinder from '../map/pathfinder.js';
 
 import Updater from '../map/updater.js';
 

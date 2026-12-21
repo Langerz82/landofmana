@@ -189,7 +189,6 @@ class WorldActionHandler {
     handleTalkToNPC(message) {
         // 30
         if (G_DEBUG) console.info('handleTalkToNPC');
-        const type = parseInt(message[0]);
         const npcId = parseInt(message[1]);
 
         const p = this.player;

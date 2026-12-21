@@ -24,7 +24,7 @@ import Utils from '../core/utils.js';
 import Character from '../entity/character/character.js';
 import Mob from '../entity/mob/mob.js';
 import Player from '../entity/player/player.js';
-import { G_TILESIZE, G_SPATIAL_SIZE, G_DEBUG } from '../core/constants.js';
+import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
 
 export default class MapEntityQueries {
     isOffset(entity, entity2, extra, cameraHalfX, cameraHalfY) {

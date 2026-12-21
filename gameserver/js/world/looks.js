@@ -40,7 +40,6 @@ class Looks {
     }
 
     load(data) {
-        const self = this;
 
         if (!data) {
             this.reset();

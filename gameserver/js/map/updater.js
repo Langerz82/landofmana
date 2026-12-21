@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../net/message.js';
 import Utils from '../core/utils.js';
 import { Types } from '../core/common.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
@@ -98,8 +97,7 @@ class Updater {
     }
 
     update() {
-        let self = this,
-            m = null;
+        let m = null;
 
         this.time = Date.now();
 

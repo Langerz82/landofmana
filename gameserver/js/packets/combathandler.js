@@ -105,7 +105,6 @@ class CombatHandler {
     handleHitEntity(sEntity, message) {
         // 8
         const self = this;
-        const p = this.player;
 
         const targetId = parseInt(message[1]),
             orientation = parseInt(message[2]),

@@ -40,7 +40,7 @@ class PartyManager {
     }
 
     removePlayer(player) {
-        if (player.hasOwnProperty('party') && player.party) {
+        if (Object.hasOwn(player, 'party') && player.party) {
             const party = player.party;
             party.removeName(player.name);
             player.packetHandler.partyHandler.handleAbandoned(party);

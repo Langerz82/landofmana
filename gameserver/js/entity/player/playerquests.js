@@ -60,8 +60,7 @@ class PlayerQuests {
     }
 
     questAboutKill(mob, quest) {
-        const mobKind = mob.kind,
-            mobLevel = mob.level;
+        const mobKind = mob.kind;
 
         const a = quest.count < quest.object.count;
         const b =
@@ -201,7 +200,7 @@ class PlayerQuests {
         const ids = [];
         for (const id in this.completeQuests) {
             const cq = this.completeQuests[id];
-            if (!cq || cq.hasOwnProperty('reward')) continue;
+            if (!cq || Object.hasOwn(cq, 'reward')) continue;
             const def = QuestData[id];
             if (!hasReward(def)) continue;
             const npcQuestId = def.npcQuestId >= 0 ? def.npcQuestId : cq.npcid;
@@ -254,7 +253,7 @@ class PlayerQuests {
         const cq = this.completeQuests;
         for (const qid in cq) {
             const q = cq[qid];
-            if (q.hasOwnProperty('npcid') && q.npcid === npcQuestId)
+            if (Object.hasOwn(q, 'npcid') && q.npcid === npcQuestId)
                 return true;
         }
         return false;

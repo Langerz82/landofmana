@@ -56,7 +56,6 @@ class Area {
     _getRandomPosition(xandy, dist, threshold) {
         threshold = threshold || 100;
         const pos = {};
-        const valid = false;
 
         let count = 0;
 

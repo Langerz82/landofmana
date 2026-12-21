@@ -32,7 +32,6 @@ import Utils from '../../core/utils.js';
 import { effectTotal } from '../character/effectstats.js';
 import { log } from '../../core/context.js';
 
-/* global game */
 
 export function installEntityMovingPath(proto) {
     proto.moveTo_ = function (x, y, callback) {

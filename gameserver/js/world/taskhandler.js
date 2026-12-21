@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import EntityMoving from '../entity/entitymoving/entitymoving.js';
 import Messages from '../net/message.js';
 // Achievements are kept as one running total each; the rank is worked out
 // from it (shared/js/achievementtotals.js, which also holds the definitions,
@@ -99,7 +98,7 @@ const isKillMobAchievement = (achievement, event) =>
 
 const isLootItemAchievement = (achievement, event) =>
     achievement.data.type === Types.EventType.LOOTITEM &&
-    event.object.hasOwnProperty('enemyDrop');
+    Object.hasOwn(event.object, 'enemyDrop');
 
 const isDamageAchievement = (achievement, event) =>
     achievement.data.type === Types.EventType.DAMAGE;
@@ -132,7 +131,7 @@ class TaskHandler {
         if (player.daily) player.daily.onEvent(playerEvent);
         const quests = player.quests;
         switch (playerEvent.eventType) {
-            case Types.EventType.KILLMOB:
+            case Types.EventType.KILLMOB: {
                 const target = playerEvent.object;
                 target.questDrops = {};
                 quests.forQuestsType(
@@ -148,6 +147,7 @@ class TaskHandler {
                     }
                 );
                 break;
+            }
             case Types.EventType.LOOTITEM:
                 quests.forQuestsType(
                     Types.QuestType.GETITEMKIND,

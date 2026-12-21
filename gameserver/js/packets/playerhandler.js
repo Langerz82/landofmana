@@ -84,7 +84,6 @@ class PlayerHandler {
     }
 
     handleStatAdd(message) {
-        const self = this;
         const attribute = parseInt(message[0]),
             points = parseInt(message[1]);
         const p = this.player;

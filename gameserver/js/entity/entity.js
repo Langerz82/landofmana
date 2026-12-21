@@ -24,7 +24,6 @@ import { log } from '../core/context.js';
 
 class Entity {
     constructor(id, type, kind, x, y, map) {
-        const self = this;
 
         this.type = type;
         this.id = id;

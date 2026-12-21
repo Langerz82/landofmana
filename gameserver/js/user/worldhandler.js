@@ -307,7 +307,6 @@ class WorldHandler {
         console.info('worldHandler - savePlayer, name:' + player.name);
         const self = this;
 
-        const username = player.user.name;
         const playerName = player.name;
 
         if (self.savesInProgress.has(playerName)) {

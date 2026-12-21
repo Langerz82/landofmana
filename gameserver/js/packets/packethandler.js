@@ -572,7 +572,7 @@ class PacketHandler {
             const key = val[0];
             let value = val[1];
 
-            if (!p.config.hasOwnProperty(key)) continue;
+            if (!Object.hasOwn(p.config, key)) continue;
 
             if (key === 'screenWidth' || key === 'screenHeight') {
                 if (typeof value !== 'number' || !Number.isFinite(value))

@@ -27,7 +27,6 @@ const {
     itemKindMax,
     itemNumberMax,
     itemPriceMax,
-    mapsCountMax,
     mapCoordsMax,
     orientationsMax,
     questIdMax,
