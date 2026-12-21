@@ -21,8 +21,8 @@ import { installEffectMods } from '../character/effectstats.js';
 import Messages from '../../net/message.js';
 import SkillHandler from '../../combat/skillhandler.js';
 import SkillEffectHandler from '../../effecthandler/effecthandler.js';
+import { buildPlayerPacket } from '../../net/playerpacket.js';
 import PlayerQuests from './playerquests.js';
-import QuestText from '../../quests/questtext.js';
 import PlayerHarvest from './playerharvest.js';
 import PlayerItems from './playeritems.js';
 import PlayerCombat from './playercombat.js';
@@ -253,127 +253,14 @@ class Player extends Character {
         const self = this;
 
         // Every player enters the world on the start map (WorldServer.getStartMap(), set by
-        // onPlayerEnter below), and the clients load the map WC_PLAYER names and ask to enter it --
+        // World.handlePlayerEnter), and the clients load the map WC_PLAYER names and ask to enter it --
         // so name that map here, not the one loaded from the save.
         const startMap = self.world.getStartMap ? self.world.getStartMap() : null;
         if (startMap) self.mapIndex = startMap.index;
 
-        console.info('sendMessage');
-        let sendMessage = [
-            Types.Messages.WC_PLAYER,
-            0,
-            Date.now(),
-            self.id,
-            self.name,
-            self.mapIndex,
-            self.x,
-            self.y,
-            self.stats.hp,
-            self.stats.ep,
-            self.stats.exp.base,
-            self.stats.exp.attack,
-            self.stats.exp.defense,
-            self.stats.exp.move,
-            self.stats.exp.sword,
-            self.stats.exp.bow,
-            self.stats.exp.hammer,
-            self.stats.exp.axe,
-            self.stats.exp.logging,
-            self.stats.exp.mining,
-            self.colors[0],
-            self.colors[1],
-            self.items.gold[0],
-            self.items.gold[1],
-            self.user.gems,
-            self.stats.attack,
-            self.stats.defense,
-            self.stats.health,
-            self.stats.energy,
-            self.stats.luck,
-            self.stats.free
-        ];
-
-        console.info('sendMessage - Equipment');
-        // Send All Equipment
-        const equipItems = self.items.equipment.rooms.filter(Boolean);
-        sendMessage.push(equipItems.length);
-        for (const item of equipItems) {
-            sendMessage = sendMessage.concat(item.toArray());
-        }
-
         self.setRange();
-
-        sendMessage.push(self.getSprite(0));
-        sendMessage.push(self.getSprite(1));
-
-        console.info('sendMessage - Inventory');
-        // Send All Inventory
-        sendMessage.push(self.items.inventory._occupiedCount);
-        for (const item of self.items.inventory.rooms) {
-            if (!item) continue;
-            sendMessage = sendMessage.concat(item.toArray());
-        }
-
-        console.info('sendMessage - Bank');
-        // Send All Bank
-        sendMessage.push(self.items.bank._occupiedCount);
-        for (const item of self.items.bank.rooms) {
-            if (!item) continue;
-            sendMessage = sendMessage.concat(item.toArray());
-        }
-
-        // Send All Quests -- 14 fields each: the 13 quest.toClient() fields,
-        // then the quest text references (QuestText.getQuestText(): lang
-        // paths incl. the summary -- a fresh client has none yet) as
-        // URI-encoded JSON. This packet is comma-joined, so the
-        // text has to be encoded to keep its commas from splitting fields;
-        // encodeURIComponent escapes ',' (and everything else unsafe).
-        const quests = self.quests.quests.filter(function (q) {
-            return q.status !== Types.QuestStatus.COMPLETE;
-        });
-        sendMessage.push(quests.length);
-        for (let questIndex = 0; questIndex < quests.length; ++questIndex) {
-            const q = quests[questIndex];
-            if (G_DEBUG) console.info(JSON.stringify(q));
-            sendMessage = sendMessage.concat(q.toClient());
-            sendMessage.push(
-                encodeURIComponent(
-                    JSON.stringify(QuestText.getQuestText(q, true))
-                )
-            );
-        }
-
-        // SEND ACHIEVEMENTS
-        const achievements = self.achievements;
-        sendMessage.push(achievements.length);
-        for (
-            let achieveIndex = 0;
-            achieveIndex < achievements.length;
-            ++achieveIndex
-        ) {
-            const achievement = achievements[achieveIndex];
-            sendMessage = sendMessage.concat(achievement.toClient(achievement));
-        }
-
-        // Send install skills
         self.effectHandler = new SkillEffectHandler(self);
-        sendMessage.push(self.skills.length);
-        for (let i = 0; i < self.skills.length; ++i) {
-            sendMessage.push(parseInt(self.skills[i].skillXP));
-        }
-
-        // Send load Skill slots.
-        const len = Object.keys(self.shortcuts).length;
-        sendMessage.push(len);
-        let sc;
-        for (const id in self.shortcuts) {
-            sc = self.shortcuts[id];
-            if (sc) {
-                sendMessage.push(parseInt(sc[0]));
-                sendMessage.push(parseInt(sc[1]));
-                sendMessage.push(parseInt(sc[2]));
-            }
-        }
+        const sendMessage = buildPlayerPacket(self);
 
         self.world.handlePlayerEnter(self);
         self.connection.sendUTF8(sendMessage.join(','));
