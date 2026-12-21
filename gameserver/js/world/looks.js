@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Messages from '../net/message.js';
-import AppearanceData from '../../shared/server/appearancedata.js';
+import AppearanceData from '../data/appearancedata.js';
 import Utils from '../core/utils.js';
 
 class Looks {

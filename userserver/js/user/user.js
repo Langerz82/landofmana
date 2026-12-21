@@ -27,7 +27,7 @@
 // called as this.handleX() exactly as before.
 
 import { checkWithReason, logRejectedPacket } from '../rejectlog.js';
-import { Types, AppearanceData } from '../common.js';
+import { Types } from '../common.js';
 import { MainConfig, users } from '../context.js';
 import AccountHandler from './accounthandler.js';
 import LoginHandler from './loginhandler.js';
@@ -58,11 +58,10 @@ class User {
         this.player_loggedin = false;
 
         // Initialize Looks Array.
-        this.looks = new Uint8Array(AppearanceData.Data.length);
-        this.looks[0] = 1;
-        this.looks[50] = 1;
-        this.looks[77] = 1;
-        this.looks[151] = 1;
+        // The account's looks: a base64 bit string, one bit per appearance
+        // item, owned by the gameserver; passed through unread. '' = none
+        // yet (the gameserver adds the starter looks).
+        this.looks = '';
 
         this.gems = 0;
 

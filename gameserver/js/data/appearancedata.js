@@ -16,11 +16,12 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// The appearance (look) table, read from shared/data/appearance.json. Used by
-// both servers: the gameserver to sell and apply looks, the userserver to
-// validate saved ones.
+// The appearance (look) table, read from shared/data/appearance.json (the
+// game clients load the same file). Only the gameserver knows what the looks
+// are: the userserver stores each account's owned looks as an opaque base64
+// bit string (Utils.BinArrayToBase64), one bit per entry here.
 
-import AppearancesJson from '../data/appearance.json' with { type: 'json' };
+import AppearancesJson from '../../shared/data/appearance.json' with { type: 'json' };
 
 // One entry per look, in the file's order: { name, type, sprite, buy }.
 export const Data = [];
@@ -45,8 +46,11 @@ AppearancesJson.forEach(function (value, key) {
     }
 });
 
+// Looks every account owns from the start.
+export const STARTER_LOOKS = [0, 50, 77, 151];
+
 export function getSpriteByID(id) {
     return Data[id].sprite;
 }
 
-export default { ItemGearTypes, Data, getSpriteByID };
+export default { ItemGearTypes, Data, STARTER_LOOKS, getSpriteByID };

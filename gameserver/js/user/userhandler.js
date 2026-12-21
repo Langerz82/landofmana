@@ -20,7 +20,7 @@ import UserMessages from './usermessage.js';
 import { Types } from '../core/common.js';
 import Player from '../entity/player/player.js';
 import Utils from '../core/utils.js';
-import AppearanceData from '../../shared/server/appearancedata.js';
+import AppearanceData from '../data/appearancedata.js';
 import Quest, { getQuestObject } from '../quests/quest.js';
 import QuestData from '../data/questdata.js';
 import ItemRoom from '../items/itemroom.js';
@@ -322,8 +322,10 @@ class UserHandler {
 
         user.gems = gems;
         user.admin = admin;
-        const len = AppearanceData.Data.length;
-        user.looks = Utils.Base64ToBinArray(looks, len);
+        // The userserver passes the account's looks through as stored; the
+        // starter looks are always owned (a new account arrives with none).
+        user.looks = Utils.Base64ToBinArray(looks || '', AppearanceData.Data.length);
+        for (const index of AppearanceData.STARTER_LOOKS) user.looks[index] = 1;
         user.name = username;
 
         const player = new Player(this.world, user, conn);

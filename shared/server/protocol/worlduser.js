@@ -44,7 +44,6 @@
 // parses its JSON).
 
 import Types from '../../js/gametypes.js';
-import AppearancesJson from '../../data/appearance.json' with { type: 'json' };
 
 const UM = Types.UserMessages;
 
@@ -123,7 +122,9 @@ export const LIMITS = {
     serverProtocolLenMin: 2,
     serverProtocolLenMax: 5,
 
-    // Appearance prices: one per appearance item, each up to this cost.
+    // Appearance items (shared/data/appearance.json; the gameserver's test
+    // suite checks it stays within this). Bounds the price list and the looks
+    // bit string below.
     playerLooksTotal: 177,
     playerLooksTotalCost: 10000,
 
@@ -139,7 +140,7 @@ LIMITS.questNpcIdMax = LIMITS.mapsCountMax * 1000000 - 1;
 
 // A saved account's "looks": one 0/1 flag per appearance item, packed 8 per
 // byte and base64-encoded (Utils.BinArrayToBase64, shared/js/utils.js).
-const looksBytes = Math.ceil(Object.keys(AppearancesJson).length / 8);
+const looksBytes = Math.ceil(LIMITS.playerLooksTotal / 8);
 LIMITS.playerLooksMax = Math.ceil((looksBytes * 4) / 3);
 
 // Inventory (type 0), bank (1) and equipment (2) slot counts.

@@ -24,7 +24,7 @@ import {
     appearancesField,
     legacyLooksField
 } from '../../storageformat.js';
-import { Utils, AppearanceData } from '../../../common.js';
+import { Utils } from '../../../common.js';
 import { client, forEachLimit } from './deps.js';
 
 // One-time (idempotent, re-run-safe) migration: converts every user's
@@ -131,10 +131,7 @@ export function migrateLooksToBase64(callback) {
 
                     let looksB64;
                     try {
-                        const bits = Utils.LegacyBase64ToBinArray(
-                            looks2,
-                            AppearanceData.Data.length
-                        );
+                        const bits = Utils.LegacyBase64ToBinArray(looks2);
                         looksB64 = Utils.BinArrayToBase64(bits);
                     } catch (decodeErr) {
                         console.error(
@@ -290,18 +287,9 @@ export function resetLegacyLooksToDefault(callback) {
                     // account just gets its stray legacy field(s) cleaned up,
                     // not its real appearance overwritten.
                     const needsDefault = looksB64 == null && appearances == null;
+                    // No looks: the gameserver adds the starter looks at login.
                     if (needsDefault) {
-                        const len = AppearanceData.Data.length;
-                        const bits = new Uint8Array(len);
-                        bits[0] = 1;
-                        bits[50] = 1;
-                        bits[77] = 1;
-                        bits[151] = 1;
-                        multi.hset(
-                            uKey,
-                            appearancesField,
-                            appearancesCodec.encode(Utils.BinArrayToBase64(bits))
-                        );
+                        multi.hset(uKey, appearancesField, appearancesCodec.encode(''));
                     }
 
                     multi.exec((err2) => {

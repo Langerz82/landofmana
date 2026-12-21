@@ -39,7 +39,7 @@
 // Instantiated once in main.js, right after the database handler, taking it
 // via constructor injection -- it never touches a raw Redis client.
 
-import { Types, Utils, AppearanceData } from '../common.js';
+import { Types } from '../common.js';
 import { worldHandlers, users } from '../context.js';
 import { redeemInvite } from '../invites.js';
 import { recordAccountFrom } from '../user/limits.js';
@@ -227,16 +227,8 @@ class DatabaseLogic {
     }
 
     createUserValues(user) {
-        const lenLooks = AppearanceData.Data.length;
-        user.looks = new Uint8Array(lenLooks);
-        for (let i = 0; i < lenLooks; ++i) {
-            user.looks[i] = 0;
-        }
-
-        user.looks[0] = 1;
-        user.looks[50] = 1;
-        user.looks[77] = 1;
-        user.looks[151] = 1;
+        // No looks yet: the gameserver gives every account the starter looks.
+        user.looks = '';
 
         // Guest accounts (PLAY AS GUEST) start without the free gems: they get
         // them when the account is saved (upgradeGuest below), so clicking
@@ -253,7 +245,7 @@ class DatabaseLogic {
             0,
             [], // players
             user.gems,
-            Utils.BinArrayToBase64(user.looks),
+            user.looks,
             [user.connection._connection.remoteAddress], // ipAddresses
             0,
             [], // bank
@@ -561,17 +553,9 @@ class DatabaseLogic {
         // format, shared/js/utils.js) for every account by the time this can
         // run -- main.js awaits DBLogic.migrationReady before accepting
         // connections.
-        const len = AppearanceData.Data.length;
-        data.looks = new Uint8Array(len);
-        if (data.looks_b64) {
-            data.looks = Utils.Base64ToBinArray(data.looks_b64, len);
-        }
-
-        // [77,0,151,50] - Beginner Looks values.
-        data.looks[0] = 1;
-        data.looks[50] = 1;
-        data.looks[77] = 1;
-        data.looks[151] = 1;
+        // Passed to the gameserver as stored (a base64 bit string); the
+        // gameserver adds the starter looks.
+        data.looks = data.looks_b64 || '';
 
         // FIX: this logged the whole account record on every login --
         // e-mail, IP addresses, bank, appearance. Only the name now.
@@ -762,10 +746,7 @@ class DatabaseLogic {
                 if (callback) callback(username, null);
                 return;
             }
-            if (data[1] === null) {
-                const b64 = Utils.BinArrayToBase64(user.looks);
-                data[1] = b64;
-            }
+            if (data[1] === null) data[1] = user.looks || '';
             // ADMIN: normalize the raw Redis "admin" field (null / "0" /
             // "1") to a plain 0/1 so the gameserver never has to guess.
             data[2] = data[2] === '1' || data[2] === 1 ? 1 : 0;

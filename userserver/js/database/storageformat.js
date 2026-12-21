@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
-import { Utils, AppearanceData } from '../common.js';
+import { Utils } from '../common.js';
 import { toAchievementTotal, toAchievementRankCount } from '../../shared/js/achievementtotals.js';
 
 
@@ -414,11 +414,6 @@ export const auctionCodec = {
 // The wire (and the old "looks_b64" field) holds one bit per appearance,
 // packed and base64-encoded (shared/js/utils.js BinArrayToBase64). Stored as
 // the list of owned appearance indices instead.
-const appearanceCount = () =>
-    typeof AppearanceData !== 'undefined' && AppearanceData && Array.isArray(AppearanceData.Data)
-        ? AppearanceData.Data.length
-        : 0;
-
 export const appearancesCodec = {
     isStored: (raw) => startsWith(raw, '[') && Array.isArray(parseJson(raw)),
     // base64 -> stored list.
@@ -435,7 +430,9 @@ export const appearancesCodec = {
         const owned = parseJson(raw)
             .map((v) => Number(v))
             .filter((v) => Number.isInteger(v) && v >= 0);
-        const len = Math.max(appearanceCount(), owned.length ? Math.max(...owned) + 1 : 0);
+        // Only as many bits as the highest owned item needs: the gameserver
+        // pads to its own appearance count when it decodes.
+        const len = owned.length ? Math.max(...owned) + 1 : 0;
         const bits = new Uint8Array(len);
         for (const i of owned) bits[i] = 1;
         return Utils.BinArrayToBase64(bits);
