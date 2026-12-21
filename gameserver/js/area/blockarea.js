@@ -108,15 +108,9 @@ class BlockArea extends EntityArea {
         }
     }
 
-    onComplete(callback) {
-        this.complete_callback = callback;
-    }
-
     update() {
         if (this.isCompleted()) {
             this.Completed();
-            if (this.complete_callback && Object.keys(this.players).length > 0)
-                this.complete_callback(this);
             for (const i in this.blocks) {
                 const block = this.blocks[i];
                 this.map.entities.removeEntity(block);

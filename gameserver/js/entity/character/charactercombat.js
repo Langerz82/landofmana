@@ -162,26 +162,6 @@ export function installCharacterCombat(proto) {
         this.stop();
     };
 
-    proto.onAggro = function (callback) {
-        this.aggro_callback = callback;
-    };
-
-    proto.onCheckAggro = function (callback) {
-        this.checkaggro_callback = callback;
-    };
-
-    proto.checkAggro = function () {
-        if (this.checkaggro_callback) {
-            this.checkaggro_callback();
-        }
-    };
-
-    proto.aggro = function (character) {
-        if (this.aggro_callback) {
-            this.aggro_callback(character);
-        }
-    };
-
     proto.onDeath = function (callback) {
         this.death_callback = callback;
     };

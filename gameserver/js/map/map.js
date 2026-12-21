@@ -200,7 +200,6 @@ class GameMap {
 
         const entities = [];
         if (live) {
-            live.emptyCallback = null;
             for (const e of this.entities.entities.values())
                 if (e.area === live) entities.push(e);
             live.entities = [];

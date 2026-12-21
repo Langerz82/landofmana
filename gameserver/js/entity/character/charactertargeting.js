@@ -50,9 +50,6 @@ export function installCharacterTargeting(proto) {
                 this.removeTarget(); // Cleanly remove the previous one
             }
             this.target = character;
-            if (this.settarget_callback) {
-                this.settarget_callback(character, true);
-            }
         } else {
             console.debug(
                 character.id + ' is already the target of ' + this.id
@@ -60,16 +57,9 @@ export function installCharacterTargeting(proto) {
         }
     };
 
-    proto.onSetTarget = function (callback) {
-        this.settarget_callback = callback;
-    };
-
     proto.showTarget = function (character) {
         if (this.inspecting !== character && character !== this) {
             this.inspecting = character;
-            if (this.settarget_callback && this.target) {
-                this.settarget_callback(character, true);
-            }
         }
     };
 
@@ -81,13 +71,8 @@ export function installCharacterTargeting(proto) {
             if (this.target instanceof Character) {
                 this.target.removeAttacker(this);
             }
-            if (this.removetarget_callback)
-                this.removetarget_callback(this.target.id);
             this.target = null;
         }
-    };
-    proto.onRemoveTarget = function (callback) {
-        this.removetarget_callback = callback;
     };
 
     /**

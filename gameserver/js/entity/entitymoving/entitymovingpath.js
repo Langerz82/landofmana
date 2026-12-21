@@ -224,15 +224,8 @@ export function installEntityMovingPath(proto) {
         this.movestop_callback = callback;
     };
 
-    proto.onHasMoved = function (callback) {
-        this.hasmoved_callback = callback;
-    };
-
     proto.hasMoved = function () {
         this.setDirty();
-        if (this.hasmoved_callback) {
-            this.hasmoved_callback(this);
-        }
     };
 
     proto.setMoveRate = function (rate) {
@@ -334,14 +327,6 @@ export function installEntityMovingPath(proto) {
             res = true;
         }
         return res;
-    };
-
-    proto.onBeforeMove = function (callback) {
-        this.before_move_callback = callback;
-    };
-
-    proto.onBeforeStep = function (callback) {
-        this.before_step_callback = callback;
     };
 
     proto.onStep = function (callback) {

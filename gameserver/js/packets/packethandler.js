@@ -273,6 +273,10 @@ class PacketHandler {
         this.worldActionHandler = new WorldActionHandler(this);
         this.playerHandler = new PlayerHandler(this);
 
+        // Set by World.handlePlayerEnter(); until then nothing is broadcast
+        // and a disconnect has no world state to clean up.
+        this.inWorld = false;
+
         this._rateWindowStart = 0;
         this._rateCount = 0;
 
@@ -308,17 +312,7 @@ class PacketHandler {
             const run = function () {
                 try {
                     const handler = PACKET_HANDLERS.get(action);
-                    if (handler) {
-                        handler(self, message);
-                    } else if (self.message_callback) {
-                        // NOTE: kept exactly as in the original default case --
-                        // this checks `self.message_callback` but invokes
-                        // `self.player.message_callback`, two different properties.
-                        // Pre-existing quirk, not introduced by this refactor; left
-                        // as-is since fixing it would be a behavior change outside
-                        // the scope of converting the switch to a dispatch table.
-                        self.player.message_callback(message);
-                    }
+                    if (handler) handler(self, message);
                 } catch (err) {
                     console.error(
                         'PacketHandler: error handling action=' +
@@ -373,10 +367,8 @@ class PacketHandler {
 
             console.info('REMOVING PLAYER FROM WORLD.');
 
-            if (self.exit_callback) {
-                console.info('exit callback.');
-                self.exit_callback(self.player);
-            }
+            // Only a player who got as far as entering the world is in it.
+            if (self.inWorld) self.world.handlePlayerExit(self.player);
 
             console.info('onClose - called');
         });
@@ -421,30 +413,13 @@ class PacketHandler {
         this.connection.disconnect();
     }
 
+    // Sends to everyone on the player's map; skips the player themselves
+    // unless ignoreSelf is false.
     broadcast(message, ignoreSelf) {
-        if (this.broadcast_callback) {
-            this.broadcast_callback(
-                message,
-                ignoreSelf === undefined ? true : ignoreSelf
-            );
-        }
-    }
-
-    onExit(callback) {
-        console.info('packetHandler, onExit.');
-        this.exit_callback = callback;
-    }
-
-    onMove(callback) {
-        this.move_callback = callback;
-    }
-
-    onMessage(callback) {
-        this.message_callback = callback;
-    }
-
-    onBroadcast(callback) {
-        this.broadcast_callback = callback;
+        if (!this.inWorld) return;
+        const p = this.player;
+        const skipSelf = ignoreSelf === undefined ? true : ignoreSelf;
+        p.map.entities.sendBroadcast(message, skipSelf ? p.id : null);
     }
 
     send(message) {

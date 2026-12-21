@@ -32,6 +32,10 @@ export default class UserConnection extends Connection {
         // game client connection (see Connection's constructor in wsbase.js).
         this.maxInflateBytes = 64 * 1024 * 1024;
 
+        // Listeners for onConnectUser() / onClose().
+        this._connectListeners = [];
+        this._closeListeners = [];
+
         // NOTE: the userserver's socketioConnection.send() (userserver/js/ws.js)
         // used to prefix large/compressed messages with 'z|'; it now always
         // uses the same '2' prefix this class's own send() (shared
@@ -85,29 +89,29 @@ export default class UserConnection extends Connection {
             console.info('CONNECTED! YAYYYY');
 
             self._connection.off('message').on('message', self.fnOnMessage);
-            if (self.connectionUserCallback) self.connectionUserCallback(self);
+            for (const fn of self._connectListeners) fn.call(self, self);
         });
 
         const fnDisconnect = function (reason) {
             console.info('USER CONNECTION CLOSED. reason=' + reason);
             // The reason tells main.js whether this was our own disconnect()
             // ("io client disconnect") or the userserver going away.
-            if (self.closeCallback) {
-                self.closeCallback(reason);
-            }
+            for (const fn of self._closeListeners) fn.call(self, reason);
             self.disconnect();
-            //delete self._connection;
         };
         this._connection.on('disconnect', fnDisconnect);
     }
 
+    // callback(connection) runs, with `this` the connection, each time the
+    // link to the userserver is (re)established. Any number of listeners.
     onConnectUser(callback) {
-        this.connectionUserCallback = callback;
+        this._connectListeners.push(callback);
     }
 
-    // callback(reason) runs when the link to the userserver closes.
+    // callback(reason) runs when the link to the userserver closes. Any
+    // number of listeners.
     onClose(callback) {
-        this.closeCallback = callback;
+        this._closeListeners.push(callback);
     }
 
     // Every message to the userserver is checked against the shared

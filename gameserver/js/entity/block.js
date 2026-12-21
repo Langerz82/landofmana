@@ -30,7 +30,7 @@ class Block extends EntityMoving {
     }
 
     isCompleted(player) {
-        if (this.parent.isCompleted()) this.parent.onComplete();
+        return this.parent.isCompleted();
     }
 
     getState() {

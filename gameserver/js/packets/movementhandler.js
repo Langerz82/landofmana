@@ -27,7 +27,7 @@ import { tryMoveTo, tryStartPath, setMoveAnchor } from './movevalidator.js';
 // convention as the other split-out handlers (combathandler.js,
 // skillactionhandler.js, ...): cache `player`/`world` up front, reach back
 // through `this.ph` for the couple of things that still live on the core
-// PacketHandler (send(), and the move_callback registered via onMove()).
+// PacketHandler (send()).
 // How far (in pixels) outside a door's own rectangle the player may still be
 // when using it. The server's path simulation can trail the client's by a
 // network round trip when the client walks onto a door, so a strict
@@ -141,8 +141,6 @@ class MovementHandler {
 
         const msg = new Messages.Move(p, orientation, state, x, y);
         p.map.entities.sendNeighbours(p, msg, p);
-
-        if (this.ph.move_callback) this.ph.move_callback();
     }
 
     // CW_MOVEPATH: [time, entityId, orientation, interrupted, path]

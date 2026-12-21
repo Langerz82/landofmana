@@ -305,15 +305,8 @@ class Mob extends Character {
         return this.respawner.returnToSpawn();
     }
 
-    onMove(callback) {
-        this.moveCallback = callback;
-    }
-
     move(x, y) {
         this.setPosition(x, y);
-        if (this.moveCallback) {
-            this.moveCallback(this);
-        }
     }
 
     distanceToPos(x, y) {

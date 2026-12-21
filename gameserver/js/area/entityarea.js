@@ -24,7 +24,6 @@ class EntityArea extends Area {
     constructor(map, id, x, y, width, height, elipse, excludeId) {
         super(map, id, x, y, width, height, elipse, excludeId);
         this.entities = [];
-        this.hasCompletelyRespawned = true;
     }
 
     addEntities(data, distApart) {
@@ -57,29 +56,12 @@ class EntityArea extends Area {
         const i = this.entities.findIndex((e) => e.id === entity.id);
         if (i < 0) return;
         this.entities.splice(i, 1);
-
-        if (
-            this.isEmpty() &&
-            this.hasCompletelyRespawned &&
-            this.emptyCallback
-        ) {
-            this.hasCompletelyRespawned = false;
-            this.emptyCallback();
-        }
-    }
-
-    onEmpty(callback) {
-        this.emptyCallback = callback;
     }
 
     addToArea(entity) {
         if (entity && entity.kind !== null) {
             this.entities.push(entity);
             entity.area = this;
-        }
-
-        if (this.isFull()) {
-            this.hasCompletelyRespawned = true;
         }
     }
 

@@ -87,10 +87,6 @@ class Entity {
         this.ready_func = f;
     }
 
-    onRemove(callback) {
-        this.remove_callback = callback;
-    }
-
     /**
      *
      */

@@ -103,96 +103,6 @@ class World {
         self.lastUpdateTime = Date.now();
 
         self._idleStart = Date.now();
-        /**
-         * Handlers
-         */
-        self.onPlayerConnect(function (player) {
-            console.info('worldServer - onPlayerConnect.');
-            if (self.players.indexOf(player) < 0) {
-                self.players.push(player);
-                self.userHandler.sendWorldPlayerCount(
-                    self.players.length,
-                    self.maxPlayers
-                );
-            }
-            self.objPlayers[player.name.toLowerCase()] = player;
-        });
-
-        self.onPlayerRemoved(function (player) {
-            console.info('worldServer - onPlayerRemoved.');
-            delete self.objPlayers[player.name.toLowerCase()];
-            Utils.removeFromArray(self.players, player);
-            self.userHandler.sendPlayerLogout(player);
-            self.userHandler.sendWorldPlayerCount(
-                self.players.length,
-                self.maxPlayers
-            );
-        });
-
-        self.onPlayerEnter(function (player) {
-            player.map = self.getStartMap();
-            player.mapIndex = player.map.index;
-            player.map.entities.addPlayer(player);
-
-            console.info(
-                'Player: ' +
-                    player.name +
-                    ' has entered the ' +
-                    player.map.name +
-                    ' map.'
-            );
-
-            player.map.entities.sendBroadcast(
-                new Messages.Notify('MAP', 'MAP_ENTERED', [
-                    player.name,
-                    player.map.name
-                ]),
-                true
-            );
-
-            player.packetHandler.onBroadcast(function (message, ignoreSelf) {
-                player.map.entities.sendBroadcast(
-                    message,
-                    ignoreSelf ? player.id : null
-                );
-            });
-
-            player.packetHandler.onExit(function (player) {
-                console.info('worldServer, packetHandler.onExit.');
-
-                self.party.removePlayer(player);
-                self.guilds.onPlayerLogout(player);
-
-                if (self.removed_callback) self.removed_callback(player);
-
-                console.info('delete user: ' + player.user.name);
-                players.delete(player.user.name);
-                player.map.entities.removePlayer(player);
-                //delete player;
-                player = null;
-            });
-
-            if (self.added_callback) self.added_callback();
-        });
-
-        self.onRegenTick(function () {
-            const fnPlayer = function (player) {
-                if (player instanceof Player) {
-                    if (
-                        !player.isDead &&
-                        !player.hasFullHealth() &&
-                        !player.isAttacked()
-                    ) {
-                        player.modHp(Math.floor(player.stats.hpMax / 6));
-                    }
-                }
-            };
-
-            self.forEachMap(function (map) {
-                map.entities.forEachPlayer(fnPlayer);
-            });
-        });
-
         // Notifications.
         self.notify = NotifyData.Notifications;
         Utils.forEach(self.notify, function (notify) {
@@ -338,9 +248,7 @@ class World {
         }
 
         Scheduler.every(function () {
-            if (self.regen_callback) {
-                self.regen_callback();
-            }
+            self.regenTick();
         }, 10000);
 
         Scheduler.every(function () {
@@ -392,8 +300,63 @@ class World {
         entity.onDamage(attacker, hpMod, epMod, crit, effects, true);
     }
 
-    onPlayerConnect(callback) {
-        this.connect_callback = callback;
+    // Player.start(): the player's connection is set up.
+    handlePlayerConnect(player) {
+        console.info('worldServer - handlePlayerConnect.');
+        if (this.players.indexOf(player) < 0) {
+            this.players.push(player);
+            this.userHandler.sendWorldPlayerCount(this.players.length, this.maxPlayers);
+        }
+        this.objPlayers[player.name.toLowerCase()] = player;
+    }
+
+    // Player.sendPlayerToClient(): the player's data is loaded; place them
+    // on the start map.
+    handlePlayerEnter(player) {
+        player.map = this.getStartMap();
+        player.mapIndex = player.map.index;
+        player.map.entities.addPlayer(player);
+        console.info('Player: ' + player.name + ' has entered the ' + player.map.name + ' map.');
+        player.map.entities.sendBroadcast(
+            new Messages.Notify('MAP', 'MAP_ENTERED', [player.name, player.map.name]),
+            true
+        );
+        player.packetHandler.inWorld = true;
+    }
+
+    // PacketHandler: an entered player's connection closed (after saving).
+    handlePlayerExit(player) {
+        console.info('worldServer - handlePlayerExit.');
+        this.party.removePlayer(player);
+        this.guilds.onPlayerLogout(player);
+        this.handlePlayerRemoved(player);
+        console.info('delete user: ' + player.user.name);
+        players.delete(player.user.name);
+        player.map.entities.removePlayer(player);
+    }
+
+    handlePlayerRemoved(player) {
+        console.info('worldServer - handlePlayerRemoved.');
+        delete this.objPlayers[player.name.toLowerCase()];
+        Utils.removeFromArray(this.players, player);
+        this.userHandler.sendPlayerLogout(player);
+        this.userHandler.sendWorldPlayerCount(this.players.length, this.maxPlayers);
+    }
+
+    // Every 10s: players not in combat regain a sixth of their max HP.
+    regenTick() {
+        this.forEachMap(function (map) {
+            map.entities.forEachPlayer(function (player) {
+                if (
+                    player instanceof Player &&
+                    !player.isDead &&
+                    !player.hasFullHealth() &&
+                    !player.isAttacked()
+                ) {
+                    player.modHp(Math.floor(player.stats.hpMax / 6));
+                }
+            });
+        });
     }
 
     // The map every player enters the world on: config.json's "start_map" (a map index, a map name
@@ -419,18 +382,6 @@ class World {
     getStartMap() {
         const index = this.startMapIndex !== undefined ? this.startMapIndex : 0;
         return this.maps[index];
-    }
-
-    onPlayerEnter(callback) {
-        this.enter_callback = callback;
-    }
-
-    onPlayerRemoved(callback) {
-        this.removed_callback = callback;
-    }
-
-    onRegenTick(callback) {
-        this.regen_callback = callback;
     }
 
     sendWorld(message) {

@@ -154,7 +154,7 @@ class Player extends Character {
         this.packetHandler = new PacketHandler(this);
         this.packetHandler.loadedPlayer = true;
 
-        this.world.connect_callback(this);
+        this.world.handlePlayerConnect(this);
         this.sendPlayerToClient();
     }
 
@@ -375,16 +375,14 @@ class Player extends Character {
             }
         }
 
-        if (self.world.enter_callback) {
-            self.world.enter_callback(self);
-            self.connection.sendUTF8(sendMessage.join(','));
-            if (self.isAdmin) self.sendAdminMode();
-            self.quests.sendNpcQuestState(true);
-            self.quests.sendPendingRewards();
-            self.sendStatsResetNotice();
-            self.daily.send();
-            if (self.world.guilds) self.world.guilds.onPlayerLogin(self);
-        }
+        self.world.handlePlayerEnter(self);
+        self.connection.sendUTF8(sendMessage.join(','));
+        if (self.isAdmin) self.sendAdminMode();
+        self.quests.sendNpcQuestState(true);
+        self.quests.sendPendingRewards();
+        self.sendStatsResetNotice();
+        self.daily.send();
+        if (self.world.guilds) self.world.guilds.onPlayerLogin(self);
     }
 
     // Tells this player's client whether admin mode is on (WC_NOTIFY group
