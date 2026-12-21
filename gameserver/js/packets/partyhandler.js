@@ -23,6 +23,7 @@ class PartyHandler {
     constructor(packetHandler) {
         this.ph = packetHandler;
         this.world = this.ph.world;
+        this.party = this.world.party;
         this.player = this.ph.player;
     }
 
@@ -112,8 +113,8 @@ class PartyHandler {
             }
             if (inviterParty) {
                 inviterParty.addName(this.player.name);
-            } else if (this.world && this.world.party) {
-                this.world.party.addParty(player2, this.player);
+            } else if (this.world && this.party) {
+                this.party.addParty(player2, this.player);
             } else {
                 console.warn('no world or no world party.');
             }
@@ -276,7 +277,7 @@ class PartyHandler {
             }
         }
         party.removeName(remainingName);
-        if (this.world && this.world.party) this.world.party.removeParty(party);
+        if (this.world && this.party) this.party.removeParty(party);
         else {
             console.warn('no world or no world party.');
         }

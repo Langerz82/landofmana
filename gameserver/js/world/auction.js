@@ -119,11 +119,11 @@ class Auction {
             if (auction) data.push(auction.save());
         }
 
-        if (world.userHandler) {
+        if (world.userHandler.isConnected()) {
             world.userHandler.sendAuctionsData(data);
             return true;
         } else {
-            console.info('save: world.userHandler not set.');
+            console.info('auction save: userserver not connected.');
         }
         return false;
     }

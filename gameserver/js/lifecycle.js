@@ -55,7 +55,6 @@ export default class Lifecycle {
         this.state = State.RUNNING;
         this.server = null;
         this.world = null;
-        // Set once the link to the userserver is up (bootstrap.js).
         this.userHandler = null;
         this._shutdownHooks = [];
         this._saveStarted = false;
@@ -65,9 +64,14 @@ export default class Lifecycle {
         return this.state === State.RUNNING;
     }
 
-    attach(server, world) {
+    attach(server, world, userHandler) {
         this.server = server;
         this.world = world;
+        this.userHandler = userHandler;
+    }
+
+    _userServerUp() {
+        return !!this.userHandler && this.userHandler.isConnected();
     }
 
     // Runs when a local shutdown starts (e.g. closing the console).
@@ -87,9 +91,8 @@ export default class Lifecycle {
     // Sends everything to the userserver (console "save", UW_WORLD_SAVE).
     saveServer() {
         console.info('Lifecycle - saveServer!');
-        if (this.world && this.userHandler) {
+        if (this.world && this._userServerUp()) {
             this._saveStarted = true;
-            this.world.userHandler = this.userHandler;
             this.world.save();
             return true;
         }
@@ -114,7 +117,7 @@ export default class Lifecycle {
         }, SAVE_TIMEOUT_MS).unref();
         for (const hook of this._shutdownHooks) hook();
 
-        if (!this.userHandler) {
+        if (!this._userServerUp()) {
             console.warn('Lifecycle - closeServer: user server not connected, nothing saved.');
             process.exit(1);
             return;

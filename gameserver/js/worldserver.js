@@ -130,7 +130,7 @@ class World {
     }
 
     savePlayers(update) {
-        if (this.userHandler) {
+        if (this.userHandler.isConnected()) {
             const playerNameList = [];
             Utils.forEach(this.players, function (p) {
                 playerNameList.push(p.name);

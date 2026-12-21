@@ -66,14 +66,27 @@ const ITEM_FIELDS = ['slot', 'kind', 'count', 'durability', 'durabilityMax', 'ex
 const LOGIN_HASH_TTL_MS = 5 * 60 * 1000;
 
 class UserHandler {
-    constructor(lifecycle, server, world, connection) {
-        const self = this;
-
+    // Created at startup, before the link to the userserver is up; messages
+    // sent before attach() are queued and sent once it is.
+    constructor(lifecycle, server, world) {
         this.lifecycle = lifecycle;
         this.server = server;
         this.world = world;
-        this.connection = connection;
+        this.connection = null;
+        this.closed = false;
         this.userHandlerPackets = [];
+    }
+
+    isConnected() {
+        return !!this.connection && !this.closed;
+    }
+
+    // The link to the userserver is up: authenticate (WU_GAMESERVER_INFO),
+    // then send anything queued meanwhile.
+    attach(connection, config) {
+        const self = this;
+        this.connection = connection;
+        this.closed = false;
 
         this.connection.listen(function (message) {
             if (G_DEBUG) console.info('recv=' + JSON.stringify(message));
@@ -145,7 +158,13 @@ class UserHandler {
             }
         });
 
+        this.sendWorldInfo(config);
         this.sendOldPackets();
+    }
+
+    // The link closed; nothing more can be sent.
+    detach() {
+        this.closed = true;
     }
 
     sendOldPackets() {

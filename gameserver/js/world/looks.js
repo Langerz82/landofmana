@@ -57,7 +57,7 @@ class Looks {
 
         // The prices as a JSON array of numbers.
         const data = this.prices.slice();
-        if (world.userHandler) {
+        if (world.userHandler.isConnected()) {
             world.userHandler.sendLooksData(data);
             return true;
         }

@@ -19,7 +19,7 @@
 import Messages from '../message.js';
 import { Types } from '../common.js';
 import { G_TILESIZE, G_DEBUG, G_MOVE_DELAY } from '../constants.js';
-import { tryMoveTo, tryStartPath, setMoveAnchor } from './movevalidator.js';
+import { tryMoveTo, tryStartPath } from './movevalidator.js';
 
 // Split out of packethandler.js -- CW_MOVE/CW_MOVEPATH/CW_TELEPORT_MAP, the
 // three packets that move a player around (in-place stepping, click-to-move
@@ -391,7 +391,7 @@ class MovementHandler {
             p.setPosition(p.x, p.y);
             // The player was relocated by the server, so movement
             // validation restarts from here.
-            setMoveAnchor(p, p.x, p.y);
+            p.setMoveAnchor(p.x, p.y);
             p.map.entities.processWho(p);
             p.map.entities.sendNeighbours(p, new Messages.Spawn(p), p);
             // Which of this map's NPCs have no more quests for us (guide arrows).

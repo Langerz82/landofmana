@@ -128,12 +128,12 @@ class BanManager {
 
         // Bans are userserver-wide: send the ban now; the userserver stores it in
         // the shared ban list and pushes it to every gameserver.
-        if (this.world.userHandler) {
+        if (this.world.userHandler.isConnected()) {
             this.world.userHandler.sendBansData([{ username, banTime }]);
         } else {
             this.unsentBans[username] = banTime;
             console.warn(
-                'banuser: userHandler not set -- ban will sync on next save.'
+                'banuser: userserver not connected -- ban will sync on next save.'
             );
         }
     }
@@ -147,10 +147,10 @@ class BanManager {
         const wasBanned = this.isUserBanned(username);
         delete this.userBans[username];
         delete this.unsentBans[username];
-        if (this.world.userHandler) {
+        if (this.world.userHandler.isConnected()) {
             this.world.userHandler.sendBansData([{ username, banTime: Date.now() }]);
         } else {
-            console.warn('unbanuser: userHandler not set -- the userserver still has the ban.');
+            console.warn('unbanuser: userserver not connected -- it still has the ban.');
         }
         console.info(
             'unbanuser: ' + username + (wasBanned ? ' unbanned.' : ' was not banned here; ban lifted on the userserver too.')
@@ -158,13 +158,13 @@ class BanManager {
     }
 
     save() {
-        if (this.world.userHandler) {
+        if (this.world.userHandler.isConnected()) {
             const data = this.saveBans();
             this.world.userHandler.sendBansData(data);
             this.unsentBans = {};
             return true;
         } else {
-            console.info('worldserver, save: userHandler not set');
+            console.info('bans save: userserver not connected.');
         }
         return false;
     }

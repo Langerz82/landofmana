@@ -20,6 +20,7 @@ import { toSavedPosition } from '../map/mapgroup.js';
 import { check as formatCheck } from '../format.js';
 import UserMessages from './usermessage.js';
 import Messages from '../message.js';
+import PacketHandler from '../packets/packethandler.js';
 import { Types } from '../common.js';
 import Utils from '../utils.js';
 import { hashes, players } from '../context.js';
@@ -27,10 +28,11 @@ import { G_DEBUG } from '../constants.js';
 import { handleClientDataPacket } from '../clientdata.js';
 
 class WorldHandler {
-    constructor(main, connection) {
+    // userHandler: the link to the userserver (user/userhandler.js).
+    constructor(userHandler, connection) {
         const self = this;
 
-        this.main = main;
+        this.userHandler = userHandler;
         this.connection = connection;
 
         this.playerSaveData = {};
@@ -136,7 +138,10 @@ class WorldHandler {
         // Read before start(): guildmanager clears the flag.
         const isNewCharacter = !!player.isNewCharacter;
 
-        player.start(this.connection);
+        player.setConnection(this.connection);
+        player.packetHandler = new PacketHandler(player);
+        player.packetHandler.loadedPlayer = true;
+        player.start();
 
         this.sendToUserServer(
             new UserMessages.playerLoggedIn(1, player.user.name, playerName)
@@ -289,10 +294,8 @@ class WorldHandler {
     }
 
     sendToUserServer(msg) {
-        const userHandler = this.main && this.main.userHandler;
-        const userConnection =
-            this.userConnection || (userHandler && userHandler.connection);
-        if (userConnection) userConnection.send(msg.serialize());
+        if (this.userHandler.isConnected())
+            this.userHandler.connection.send(msg.serialize());
         else
             console.error(
                 'worldHandler: sendToUserServer called without userConnection being set (player save/message lost): ' +

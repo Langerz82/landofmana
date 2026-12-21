@@ -84,6 +84,7 @@ function connectToUserServer(server, world, config, lifecycle) {
     // 'io client disconnect' is our own disconnect() (shutdown, or a
     // rejected password in UserHandler.handleAuthFailed).
     server.userConn.onClose(function (reason) {
+        world.userHandler.detach();
         if (reason === 'io client disconnect' || lifecycle.state === State.EXITING) return;
         console.error(
             '*** Lost the connection to the userserver (' + reason + ') -- ' +
@@ -96,18 +97,12 @@ function connectToUserServer(server, world, config, lifecycle) {
     server.userConn.onConnectUser(function (conn) {
         console.info('onConnectUser - Connected');
         this.send([Types.UserMessages.WU_CONNECT_WORLD]);
-
-        const userHandler = new UserHandler(lifecycle, server, world, conn);
-        lifecycle.userHandler = userHandler;
-        server.userHandler = userHandler;
-        world.userHandler = userHandler;
-
-        userHandler.sendWorldInfo(config);
+        world.userHandler.attach(conn, config);
     });
 }
 
 // A game client connected: send it the protocol version and a session hash.
-function handlePlayerConnect(server, config, conn) {
+function handlePlayerConnect(userHandler, config, conn) {
     conn.hash = crypto
         .createHash('sha1')
         .update(Date.now().toString() + Math.random().toString())
@@ -118,7 +113,7 @@ function handlePlayerConnect(server, config, conn) {
     conn.sendUTF8(
         '1[' + Types.Messages.WC_VERSION + ',' + config.version + ',"' + conn.hash + '"]'
     );
-    conn.worldHandler = new WorldHandler(server, conn);
+    conn.worldHandler = new WorldHandler(userHandler, conn);
 }
 
 export function startGameServer(config, lifecycle) {
@@ -134,7 +129,11 @@ export function startGameServer(config, lifecycle) {
     const world = new WorldServer('world', config.nb_players_per_world, server);
     world.run();
     world.name = config.world_name;
-    lifecycle.attach(server, world);
+    // The link to the userserver: one handler for the life of the process,
+    // attached to the connection once it is up (connectToUserServer).
+    const userHandler = new UserHandler(lifecycle, server, world);
+    world.userHandler = userHandler;
+    lifecycle.attach(server, world, userHandler);
 
     server.onStart(function (server) {
         console.info('server - onInit called.');
@@ -142,7 +141,7 @@ export function startGameServer(config, lifecycle) {
     });
     server.start();
 
-    server.onConnect((conn) => handlePlayerConnect(server, config, conn));
+    server.onConnect((conn) => handlePlayerConnect(userHandler, config, conn));
     // Called by UserHandler when a player enters; nothing to do here.
     server.enterWorld = function () {};
     server.onError(function () {

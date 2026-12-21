@@ -26,6 +26,8 @@ class ShopHandler {
     constructor(packetHandler) {
         this.ph = packetHandler;
         this.world = this.ph.world;
+        this.auction = this.world.auction;
+        this.userHandler = this.world.userHandler;
         this.player = this.ph.player;
     }
 
@@ -54,7 +56,7 @@ class ShopHandler {
         p.sendPlayer(
             new Messages.Notify('SHOP', 'SHOP_MISMATCH', [data ? data.name : ''])
         );
-        this.world.auction.list(p, type);
+        this.auction.list(p, type);
     }
 
     handleStoreSell(message) {
@@ -105,8 +107,8 @@ class ShopHandler {
             return;
 
         if (kind) {
-            if (this.world.auction.add(this.player, item, price, itemIndex)) {
-                this.world.auction.list(this.player, 0);
+            if (this.auction.add(this.player, item, price, itemIndex)) {
+                this.auction.list(this.player, 0);
             }
         }
     }
@@ -116,7 +118,7 @@ class ShopHandler {
         const p = this.player;
 
         const type = parseInt(message[0]);
-        if (type >= 0 && type <= 3) this.world.auction.list(this.player, type);
+        if (type >= 0 && type <= 3) this.auction.list(this.player, type);
     }
 
     handleAuctionBuy(message) {
@@ -127,13 +129,13 @@ class ShopHandler {
             type = parseInt(message[1]);
         if (
             auctionIndex < 0 ||
-            auctionIndex >= this.world.auction.auctions.length
+            auctionIndex >= this.auction.auctions.length
         )
             return;
         if (type < 0 || type > 3) return;
 
-        const auctions = this.world.auction;
-        const auction = this.world.auction.auctions[auctionIndex];
+        const auctions = this.auction;
+        const auction = this.auction.auctions[auctionIndex];
         if (!auction) return;
         if (!this._isListingCurrent(auctionIndex, auction)) {
             this._sendListingChanged(auction, type);
@@ -163,8 +165,8 @@ class ShopHandler {
             if (auctionPlayer) {
                 auctionPlayer.items.modifyGold(price);
             } else {
-                if (this.world.userHandler)
-                    this.world.userHandler.sendPlayerGold(
+                if (this.userHandler.isConnected())
+                    this.userHandler.sendPlayerGold(
                         auction.playerName,
                         price
                     );
@@ -174,9 +176,9 @@ class ShopHandler {
                     );
                 }
             }
-            this.world.auction.remove(auctionIndex);
-            this.world.auction.persist(p, auctionPlayer);
-            this.world.auction.list(this.player, type);
+            this.auction.remove(auctionIndex);
+            this.auction.persist(p, auctionPlayer);
+            this.auction.list(this.player, type);
         }
     }
 
@@ -188,12 +190,12 @@ class ShopHandler {
             type = parseInt(message[1]);
         if (
             auctionIndex < 0 ||
-            auctionIndex >= this.world.auction.auctions.length
+            auctionIndex >= this.auction.auctions.length
         )
             return;
         if (type < 0 || type > 3) return;
 
-        const auctions = this.world.auction;
+        const auctions = this.auction;
         const auction = auctions.auctions[auctionIndex];
         if (!auction) return;
         if (!this._isListingCurrent(auctionIndex, auction)) {
@@ -216,9 +218,9 @@ class ShopHandler {
             p.sendPlayer(
                 new Messages.Notify('SHOP', 'SHOP_REMOVED', [itemName])
             );
-            this.world.auction.remove(auctionIndex);
-            this.world.auction.persist(p);
-            this.world.auction.list(this.player, type);
+            this.auction.remove(auctionIndex);
+            this.auction.persist(p);
+            this.auction.list(this.player, type);
         }
     }
 

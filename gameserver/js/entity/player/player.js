@@ -21,7 +21,6 @@ import { installEffectMods } from '../character/effectstats.js';
 import Messages from '../../message.js';
 import SkillHandler from '../../skillhandler.js';
 import SkillEffectHandler from '../../effecthandler/effecthandler.js';
-import PacketHandler from '../../packets/packethandler.js';
 import PlayerQuests from './playerquests.js';
 import QuestText from '../../questtext.js';
 import PlayerHarvest from './playerharvest.js';
@@ -32,7 +31,6 @@ import PlayerPersistence from './playerpersistence.js';
 import DailyTasks from '../../world/dailytasks.js';
 import Timer from '../../../shared/server/timer.js';
 import Utils from '../../utils.js';
-import { setMoveAnchor } from '../../packets/movevalidator.js';
 import { Types, ItemTypes } from '../../common.js';
 import {
     G_TILESIZE,
@@ -147,13 +145,15 @@ class Player extends Character {
         this.config.screenHeight = 50;
     }
 
-    start(connection) {
+    // The game client's connection. Called by the login code
+    // (user/worldhandler.js) before it builds this player's PacketHandler.
+    setConnection(connection) {
         this.connection = connection;
         this.id = connection.id;
+    }
 
-        this.packetHandler = new PacketHandler(this);
-        this.packetHandler.loadedPlayer = true;
-
+    // Called once the connection and packetHandler are set.
+    start() {
         this.world.handlePlayerConnect(this);
         this.sendPlayerToClient();
     }
@@ -576,8 +576,15 @@ class Player extends Character {
     resetMove(x, y) {
         if (G_DEBUG) console.error(Utils.captureStack());
         this.fixMove(x, y);
-        setMoveAnchor(this, x, y);
+        this.setMoveAnchor(x, y);
         this.sendCurrentMove();
+    }
+
+    // The last position the server accepted for this player's movement:
+    // packets/movevalidator.js checks each move against it.
+    setMoveAnchor(x, y, now = Date.now()) {
+        this.moveAnchor = { map: this.map, x: x, y: y, path: null, at: now };
+        this.moveClock = now;
     }
 
     fixMove(x, y) {

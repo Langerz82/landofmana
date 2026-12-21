@@ -52,14 +52,9 @@ import { G_FRAME_INTERVAL, G_MAX_LATENCY } from '../constants.js';
 
 // Resets the last-accepted position, e.g. after the server corrects
 // (resetMove) or relocates (teleport/respawn) the player.
-export function setMoveAnchor(p, x, y, now = Date.now()) {
-    p.moveAnchor = { map: p.map, x: x, y: y, path: null, at: now };
-    p.moveClock = now;
-}
-
 function getMoveAnchor(p, now) {
     if (!p.moveAnchor || p.moveAnchor.map !== p.map)
-        setMoveAnchor(p, p.x, p.y, now);
+        p.setMoveAnchor(p.x, p.y, now);
     return p.moveAnchor;
 }
 

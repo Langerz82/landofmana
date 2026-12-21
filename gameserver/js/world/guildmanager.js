@@ -177,8 +177,8 @@ class GuildManager {
             return false;
         }
         const uh = this.world.userHandler;
-        if (!uh) {
-            console.info('guilds - save: world.userHandler not set.');
+        if (!uh.isConnected()) {
+            console.info('guilds - save: userserver not connected.');
             return false;
         }
         uh.sendGuildsData(json);

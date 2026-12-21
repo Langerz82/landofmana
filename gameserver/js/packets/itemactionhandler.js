@@ -38,6 +38,8 @@ class ItemActionHandler {
         this.ph = packetHandler;
         this.player = this.ph.player;
         this.world = this.ph.world;
+        this.looks = this.world.looks;
+        this.taskHandler = this.world.taskHandler;
     }
 
     // param 1 - action type.
@@ -129,7 +131,7 @@ class ItemActionHandler {
 
         if (item instanceof Item) {
             if (p.items.inventory.putItem(item.room) >= 0) {
-                this.world.taskHandler.processEvent(
+                this.taskHandler.processEvent(
                     p,
                     PlayerEvent(Types.EventType.LOOTITEM, item, 1)
                 );
@@ -157,15 +159,15 @@ class ItemActionHandler {
             return;
 
         if (this.player.user.looks[appearanceIndex] === 1) {
-            this.world.looks.sendLooks(this.player);
+            this.looks.sendLooks(this.player);
             return;
         }
-        const price = this.world.looks.prices[appearanceIndex];
+        const price = this.looks.prices[appearanceIndex];
         if (price !== priceClient) {
             this.ph.sendPlayer(
                 new Messages.Notify('SHOP', 'SHOP_MISMATCH', [itemData.name])
             );
-            this.world.looks.sendLooks(this.player);
+            this.looks.sendLooks(this.player);
             return;
         }
 
@@ -179,12 +181,12 @@ class ItemActionHandler {
             if (gemCount >= price) {
                 this.player.user.looks[appearanceIndex] = 1;
                 this.player.items.modifyGems(-price);
-                this.world.looks.prices[appearanceIndex] += 100;
+                this.looks.prices[appearanceIndex] += 100;
 
                 this.ph.sendPlayer(
                     new Messages.Notify('SHOP', 'SHOP_SOLD', [itemData.name])
                 );
-                this.world.looks.sendLooks(this.player);
+                this.looks.sendLooks(this.player);
             } else {
                 this.ph.sendPlayer(new Messages.Notify('SHOP', 'SHOP_NOGEMS'));
             }

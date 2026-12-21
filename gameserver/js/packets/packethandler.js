@@ -262,7 +262,7 @@ class PacketHandler {
         this.player = player;
         this.user = player.user;
         this.connection = player.connection;
-        this.world = this.server = player.world;
+        this.world = player.world;
         this.partyHandler = new PartyHandler(this);
         this.guildHandler = new GuildHandler(this);
         this.shopHandler = new ShopHandler(this);
@@ -482,13 +482,13 @@ class PacketHandler {
         if (this.lastLeaderboardTime && now - this.lastLeaderboardTime < LEADERBOARD_REQUEST_MS)
             return;
         this.lastLeaderboardTime = now;
-        const lb = this.server.leaderboard;
+        const lb = this.world.leaderboard;
         if (!lb) return;
         this.sendPlayer(new Messages.Leaderboard(lb.getFor(this.player.name)));
     }
 
     handleAppearanceList(msg) {
-        this.server.looks.sendLooks(this.player);
+        this.world.looks.sendLooks(this.player);
     }
 
     handleRevive(msg) {
