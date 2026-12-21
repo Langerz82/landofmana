@@ -66,10 +66,10 @@ const ITEM_FIELDS = ['slot', 'kind', 'count', 'durability', 'durabilityMax', 'ex
 const LOGIN_HASH_TTL_MS = 5 * 60 * 1000;
 
 class UserHandler {
-    constructor(main, server, world, connection) {
+    constructor(lifecycle, server, world, connection) {
         const self = this;
 
-        this.main = main;
+        this.lifecycle = lifecycle;
         this.server = server;
         this.world = world;
         this.connection = connection;
@@ -160,7 +160,7 @@ class UserHandler {
 
     handleWorldSave(msg) {
         console.info('handleWorldSave.');
-        this.main.saveServer();
+        this.lifecycle.saveServer();
         // Every save message above was sent synchronously, so this arrives
         // after all of them. The userserver waits for it (and for its own
         // database writes) before telling this server to close.
@@ -184,7 +184,7 @@ class UserHandler {
 
     handleWorldClose(msg) {
         console.info('handleWorldClose.');
-        this.main.safe_exit();
+        this.lifecycle.safeExit();
     }
 
     handleLoadPlayerAuctions(msg) {
