@@ -130,17 +130,20 @@ export function startGameServer(config, lifecycle) {
     console.info('Initializing RRO2 GameServer - World ' + config.world_id);
     const world = new WorldServer('world', config.nb_players_per_world, server);
 
+    world.name = config.world_name;
+
+    // The link to the userserver: one handler for the life of the process,
+    // attached to the connection once it is up (connectToUserServer). Set up
+    // before the game loop starts, so every job can rely on it.
+    const userHandler = new UserHandler(lifecycle, server, world);
+    world.userHandler = userHandler;
+    lifecycle.attach(server, world, userHandler);
+
     // The one game loop: one-shot timers first, then the world's jobs.
     const loop = new GameLoop();
     loop.every(SCHEDULER_TICK_MS, 'timers', (now) => Scheduler.tick(now));
     world.run(loop);
     loop.start();
-    world.name = config.world_name;
-    // The link to the userserver: one handler for the life of the process,
-    // attached to the connection once it is up (connectToUserServer).
-    const userHandler = new UserHandler(lifecycle, server, world);
-    world.userHandler = userHandler;
-    lifecycle.attach(server, world, userHandler);
 
     server.onStart(function (server) {
         console.info('server - onInit called.');

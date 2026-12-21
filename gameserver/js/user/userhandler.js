@@ -475,7 +475,7 @@ class UserHandler {
     }
 
     sendToUserServer(msg) {
-        if (this.connection) this.connection.send(msg.serialize());
+        if (this.isConnected()) this.connection.send(msg.serialize());
         else {
             this.userHandlerPackets.push(msg);
             console.info(
