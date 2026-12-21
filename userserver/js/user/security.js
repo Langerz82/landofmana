@@ -79,7 +79,7 @@ export function makeTempPassword() {
 // SHA-1, a fast general-purpose hash with no configurable work factor and
 // trivially brute-forceable at billions of guesses/sec on commodity GPU
 // hardware if a DB dump ever leaked. New accounts (handleCreateUser below)
-// and password resets (main.js's changePassword) now hash with bcrypt
+// and password resets (console/commands.js's changePassword) now hash with bcrypt
 // instead, and checkUser() transparently upgrades existing legacy accounts
 // to bcrypt on their next successful login. 10 rounds is bcrypt's own
 // documented reasonable-default cost factor as of this writing.

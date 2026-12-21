@@ -15,7 +15,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// XP-CURVE MIGRATION -- the "xplevels" console command (main.js).
+// XP-CURVE MIGRATION -- the "xplevels" console command (console/commands.js).
 // Also runs once automatically at startup (xplevels.js, xpLevelsOnStartup),
 // controlled by the Redis key migrations:xplevels_on_startup: missing or
 // "true" -> run, then it's set to "false". Re-arm with
@@ -84,7 +84,7 @@ import {
     toNamed,
     STAT_FIELDS
 } from '../../storageformat.js';
-import { Types } from '../../../common.js';
+import { Types } from '../../../core/common.js';
 import { to } from '../redisclient.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -156,8 +156,6 @@ const parseItems = (json) => {
     if (rows === null) return null; // invalid -- caller leaves this store alone
     return rows.filter((it) => Array.isArray(it) && it.length > 0);
 };
-
-const requiredStatTotal = (lvl) => Types.statTotalForLevel(lvl);
 
 // Same function the gameserver uses, with a guard: getLevel(NaN) returns 50.
 const levelFromExp = (exp) =>

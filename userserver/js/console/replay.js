@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Lets a rejected packet be copy/pasted back into the admin console
-// (`replay <packet>` -- see main.js's getInput()) and run exactly as if a
+// (`replay <packet>` -- see commands.js) and run exactly as if a
 // connected gameserver had sent it, even though it's coming from the
 // command line. Two halves:
 //
@@ -47,7 +47,7 @@
 // correctly dropped before dispatch -- confirming the gate is real and
 // this is genuinely what bypasses it, not an accident.
 import zlib from 'zlib';
-import WorldHandler from './worldhandler.js';
+import WorldHandler from '../world/worldhandler.js';
 
 // Turns whatever text got pasted at the `replay <packet>` prompt into a
 // decoded message array (type/action still at index 0 -- what
@@ -148,7 +148,7 @@ export function replayPacket(rawPacketText) {
 
     console.info('replay: decoded ' + decoded.how + ' -> ' + JSON.stringify(decoded.message));
 
-    const worldHandler = new WorldHandler(global, makeDetachedConnection());
+    const worldHandler = new WorldHandler(makeDetachedConnection());
     // The only bypass: normally only a real WU_GAMESERVER_INFO handshake
     // from an actually-connected gameserver sets this. Forcing it here is
     // what makes the real listener treat this packet as if that gameserver

@@ -38,7 +38,7 @@
 // never reaches the game code that called it.
 
 import crypto from 'crypto';
-import { DBLogic, MainConfig } from './context.js';
+import { DBLogic, MainConfig } from '../core/context.js';
 
 export const FUNNEL_STEPS = [
     'visit', 'account', 'character', 'enter', 'kill', 'level2', 'saved', 'day1', 'returned'

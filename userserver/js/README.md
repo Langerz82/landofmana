@@ -1,102 +1,42 @@
-# Descriptions
+# Userserver layout
 
-### `area.js`
+Players connect here first (accounts, login, character select), and every
+gameserver connects here to load and save its data. This is the only process
+that talks to the database. The folders follow the gameserver's (`gameserver/js`).
 
-Functions to add or remove mobs from areas
+| Folder | What is in it |
+|---|---|
+| `main.js` | Entry point: `node ./js/main [config file]`. |
+| `app/` | `config.js` loads the settings, `bootstrap.js` starts the server, `connections.js` handles whatever connects, `lifecycle.js` saves and shuts down. |
+| `console/` | The admin console: `prompt.js` reads lines, `commands.js` runs them, `replay.js` re-runs a rejected packet. |
+| `core/` | Used everywhere: `context.js` (config, database, connected worlds, logged-in users), `common.js`, `utils.js`, `mixin.js`. |
+| `net/` | Messages: `format.js` (checks what arrives), `protocol.js`, `usermessage.js` (messages sent), `rejectlog.js` (reject.log). |
+| `ws/` | The socket.io transport, set up for this server. |
+| `user/` | One player connection (`user.js`) and its handlers: accounts, logins, characters, CrazyGames; plus passwords and rate limits. |
+| `world/` | One gameserver connection (`worldhandler.js`) and its handlers: loading and saving characters, world data, whole-world saves; plus the leaderboard. |
+| `services/` | Features used from several places: invites, e-mail, rename notices, drop-off counters, metrics. |
+| `database/` | See below. |
 
-### `character.js`
+## Database
 
-Function to get health info
+Everything goes through `DBLogic` (`core/context.js`), one `DatabaseLogic`
+object written across several files:
 
-### `checkpoint.js`
+- `logic/`: the game rules on stored data (caps, bans, locks, registration).
+- `storage/`: which collection and field holds what.
+- `storageformat.js`: how values are encoded.
+- `redis/`: the generic Redis handler, and `redis/migrations/` for the data
+  migrations run at startup.
 
-Create the checkpoint of your player
+`logic/` calls `storage/`, `storage/` calls the handler, never the other way.
 
-### `chest.js`
+## Large classes
 
-Functions to generate chest content
+`User`, `WorldHandler` and `DatabaseLogic` are each split into files whose
+methods `core/mixin.js` copies onto one class, so they share `this`. To add a
+method, put it in the file for its subject; two methods with the same name
+stop the server at startup with an error naming both.
 
-### `chestarea.js`
+## Checks
 
-Put chests on specific areas
-
-### `databasehandler.js`
-
-sets redis-server information as well as other facts to store in the
-database
-
-### `entity.js`
-
-creates mobs in the world
-
-### `format.js`
-
-sets if a function is either a string or a number (is chest open? 0 or
-1 (number). what weapon are you wielding sword2 (string))
-
-### `formulas.js`
-
-formulas for weapon damage and defense damage
-
-### `guild.js`
-
-Functions how the guild works - guild invite, how many members are
-online etc
-
-### `item.js`
-
-Handles how items on the ground starts blinking and then despawns if
-left untouched
-
-### `lib/`
-
-libraries used by the server
-
-### `main.js`
-
-Main file, for starting up. Starts database connection, world server etc
-
-### `map.js`
-
-Initializes the map (as in the world you play in, not a mini-map)
-
-### `message.js`
-
-Dictates which messages are sent to the client
-
-### `metrics.js`
-
-Shows some statistics about players in-game. Really poor at the moment.
-
-### `mob.js`
-
-Functions to have a mob generate hate for a player, drop items or return
-to his spawn position
-
-### `mobarea.js`
-
-Creates the area where the mob spawns, where it roams etc
-
-### `npc.js`
-
-Functions to have NPCs standing on location x y.
-
-### `player.js`
-
-Functions to get information about the players character (items etc)
-
-### `properties.js`
-
-Contains properties of creatures (how much hp and what they drop)
-
-### `utils.js`
-
-Functions for calculations (distance to something, randomization etc)
-
-### `worldserver.js`
-
-This loads up things such as mobs, chests, pushes info to client etc
-
-### `ws.js`
-
-This is the websocket
+`npm test` runs the tests in `test/`, `npm run lint` runs ESLint.

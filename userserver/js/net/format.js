@@ -27,7 +27,7 @@
 // (which field, and why) with console.error; checkWithReason() captures that
 // line for reject.log.
 
-import { Types } from './common.js';
+import { Types } from '../core/common.js';
 import protocol from './protocol.js';
 
 const { LIMITS } = protocol;

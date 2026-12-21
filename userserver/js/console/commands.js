@@ -17,14 +17,14 @@
 // or <https://www.gnu.org/licenses/>.
 
 // The userserver's console admin commands (typed at the "Command:" prompt
-// main.js shows): setpass, setadmin, fixlegacylooks, wipenewquests,
+// prompt.js shows): setpass, setadmin, fixlegacylooks, wipenewquests,
 // wipequests, xplevels, storageformat, achievementtotals, achievementxp, replay,
 // funnel, save, exit/quit, forcequit.
 
 import bcrypt from 'bcrypt';
-import { DBLogic, worldHandlers } from '../context.js';
-import { replayPacket } from '../replay.js';
-import { funnelReport } from '../funnel.js';
+import { DBLogic, worldHandlers } from '../core/context.js';
+import { replayPacket } from './replay.js';
+import { funnelReport } from '../services/funnel.js';
 
 function changePassword(args) {
     // const world = worlds[0]; // `worlds` appears unused / undefined in provided code
@@ -339,7 +339,7 @@ function storageFormat(args) {
 }
 
 // Runs one line typed at the "Command:" prompt. `server` provides the
-// actions that belong to main.js: closeServer() and saveServer().
+// actions that belong to app/lifecycle.js: closeServer() and saveServer().
 export function runCommand(cmd, server) {
     const args = cmd.split(' ');
     const cmdarg = args[0];

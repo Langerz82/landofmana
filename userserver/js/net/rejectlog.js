@@ -35,13 +35,13 @@ import util from 'util';
 import { dirname } from 'path';
 import { fileURLToPath } from 'url';
 import formatChecker from './format.js';
-import { redact } from '../shared/server/redact.js';
+import { redact } from '../../shared/server/redact.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// 'a' (append), not 'w' -- unlike console.log (main.js), rejects are worth
+// 'a' (append), not 'w' -- unlike console.log (shared/server/logging.js), rejects are worth
 // keeping across restarts rather than starting fresh every run.
-const rejectLogFile = fs.createWriteStream(__dirname + '/../reject.log', {
+const rejectLogFile = fs.createWriteStream(__dirname + '/../../reject.log', {
     flags: 'a'
 });
 
@@ -55,8 +55,8 @@ const rejectLogFile = fs.createWriteStream(__dirname + '/../reject.log', {
 // reason, gets the same result without a much larger, riskier change to a
 // heavily-used validator.
 //
-// The capture still calls through to the real (main.js-patched, tee'd to
-// console.log, inspector-visible) console methods -- see main.js's own
+// The capture still calls through to the real (patched, tee'd to
+// console.log, inspector-visible) console methods -- see teeConsoleToFile()'s
 // console.log/info/warn/error FIX comment for why calling through instead
 // of past them matters -- so format.js's per-field diagnostics keep
 // appearing in console.log exactly as before; this only additionally

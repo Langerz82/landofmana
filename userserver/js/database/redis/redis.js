@@ -33,7 +33,7 @@
 //                                                     renameEmailQueue,
 //                                                     worldAuctionsLegacy
 //   sorted sets   members with a numeric score        inviteLog
-//   (drop-off counters, ../../funnel.js: records funnelDay, funnelAccount;
+//   (drop-off counters, ../../services/funnel.js: records funnelDay, funnelAccount;
 //   set funnelVisitors)
 // Collections with a single entry (usernames, bans...) ignore the id.
 //
@@ -117,7 +117,7 @@ const KEYS = {
     renameEmailQueue: () => RENAME_EMAIL_QUEUE,
     inviteLog: (id) => 'invlog:' + id,
     crazyGamesUser: (id) => 'cg:' + id,
-    // Drop-off counters (../../funnel.js): one record of step counts per day,
+    // Drop-off counters (../../services/funnel.js): one record of step counts per day,
     // one record per new account (its day and the steps it has reached), and
     // one set per day of hashed visitor addresses.
     funnelDay: (id) => 'fun:d:' + id,

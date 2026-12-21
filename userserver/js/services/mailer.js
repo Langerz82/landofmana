@@ -32,7 +32,7 @@
 
 
 import { createRequire } from 'module';
-import { MainConfig } from './context.js';
+import { MainConfig } from '../core/context.js';
 
 const require = createRequire(import.meta.url);
 

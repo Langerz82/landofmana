@@ -17,8 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Process-wide userserver state, imported by name instead of read from
-// Node's `global` object (which hid every dependency). main.js fills it in
-// at startup.
+// Node's `global` object (which hid every dependency). app/bootstrap.js fills
+// it in at startup.
 //
 // The `let` exports are live bindings: importers always see the current
 // value (e.g. DBLogic is null until main() connects to the database, then

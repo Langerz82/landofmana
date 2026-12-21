@@ -134,7 +134,7 @@ export function purgeStaleNewQuests(callback) {
 // ONE-OFF, MANUAL, ADMIN-TRIGGERED, REPEATABLE -- unlike purgeStaleNewQuests()
 // above, this is NOT wired into migrationReady (redis.js's constructor),
 // doesn't run on its own at startup, and isn't gated behind a "run once
-// ever" flag. It's invoked explicitly (see main.js's "wipenewquests" admin
+// ever" flag. It's invoked explicitly (see console/commands.js's "wipenewquests" admin
 // console command) whenever an operator wants to unconditionally clear
 // every player's in-progress quest list right now -- e.g. after a
 // quest-content change that leaves currently-saved 'newquests'/'newquests2'
@@ -212,7 +212,7 @@ export function wipeAllNewQuests(callback) {
 }
 
 // ONE-OFF, MANUAL, ADMIN-TRIGGERED, REPEATABLE -- the "wipequests" console
-// command (main.js). Like wipeAllNewQuests() above, but clears every
+// command (console/commands.js). Like wipeAllNewQuests() above, but clears every
 // player's completed quests ('completeQuests') as well as their in-progress
 // ones ('newquests'/'newquests2'), so everyone starts every quest again --
 // e.g. after the quest ids changed (questid.js on the gameserver). A player
@@ -276,7 +276,7 @@ export function wipeAllQuests(callback) {
 // starts, then never again -- the 'migrations:quests_wiped_questid' flag key
 // records that it ran. It runs from migrationReady (redis.js), before any
 // gameserver can connect, so no one is online to save old quests back. After
-// that a wipe only happens when an operator types "wipequests" (main.js).
+// that a wipe only happens when an operator types "wipequests" (console/commands.js).
 export function wipeQuestsOnce(callback) {
     const flagKey = 'migrations:quests_wiped_questid';
 

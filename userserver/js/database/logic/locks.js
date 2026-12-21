@@ -16,14 +16,16 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Server-side Utils: the shared/js/utils.js object plus the server-only
-// helpers from shared/server/serverutils.js (sanitize, cleanText,
-// captureStack).
+// Per-key locks (../keylock.js) for DatabaseLogic's read-then-write steps.
+// Every write to a locked value goes through its lock: an account's gems and
+// notices ("user:"), a character's gold ("player:"), an account's invite
+// rate limit ("invites:") and its remember-me tokens ("tokens:"). Release
+// the lock before calling the caller back, so a callback can take the same
+// lock again.
 
-import sanitizer from 'sanitizer';
-import Utils from '../shared/js/utils.js';
-import { addServerUtils } from '../shared/server/serverutils.js';
+import { withLock } from '../keylock.js';
 
-addServerUtils(Utils, sanitizer);
-
-export default Utils;
+export const lockUser = (username, fn) => withLock('user:' + username, fn);
+export const lockPlayer = (playerName, fn) => withLock('player:' + playerName, fn);
+export const lockInvites = (username, fn) => withLock('invites:' + username, fn);
+export const lockTokens = (username, fn) => withLock('tokens:' + username, fn);

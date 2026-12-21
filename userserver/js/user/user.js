@@ -26,9 +26,10 @@
 // and are copied onto User.prototype at the bottom of this file, so they're
 // called as this.handleX() exactly as before.
 
-import { checkWithReason, logRejectedPacket } from '../rejectlog.js';
-import { Types } from '../common.js';
-import { MainConfig, users } from '../context.js';
+import { checkWithReason, logRejectedPacket } from '../net/rejectlog.js';
+import { Types } from '../core/common.js';
+import { MainConfig, users } from '../core/context.js';
+import { mixin } from '../core/mixin.js';
 import AccountHandler from './accounthandler.js';
 import LoginHandler from './loginhandler.js';
 import PlayerHandler from './playerhandler.js';
@@ -40,10 +41,9 @@ const USER_RATE_SOFT = 10;
 const USER_RATE_HARD = 50;
 
 class User {
-    constructor(main, connection) {
+    constructor(connection) {
         const self = this;
 
-        this.main = main;
         this.connection = connection;
         this.hashChallenge = connection.hash;
         connection.user = this;
@@ -263,15 +263,6 @@ class User {
     }
 }
 
-for (const Part of [AccountHandler, LoginHandler, PlayerHandler, CrazyGamesHandler]) {
-    for (const name of Object.getOwnPropertyNames(Part.prototype)) {
-        if (name === 'constructor') continue;
-        Object.defineProperty(
-            User.prototype,
-            name,
-            Object.getOwnPropertyDescriptor(Part.prototype, name)
-        );
-    }
-}
+mixin(User, AccountHandler, LoginHandler, PlayerHandler, CrazyGamesHandler);
 
 export default User;

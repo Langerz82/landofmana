@@ -4,6 +4,11 @@
   "version": "1.0.0",
   "description": "Retro RPG Online 2 - Server ",
   "main": "js/main.js",
+  "scripts": {
+    "start": "node ./js/main.js",
+    "test": "node --test",
+    "lint": "eslint ."
+  },
   "dependencies": {
     "bcrypt": "^6.0.0",
     "bison": "^1.1.1",
@@ -14,6 +19,11 @@
     "sanitizer": "^0.1.3",
     "socket.io": "^4.8.4",
     "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0"
   },
   "repository": {
     "type": "git",

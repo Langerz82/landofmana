@@ -16,20 +16,14 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import GameTypes from '../shared/js/gametypes.js';
-import ItemTypes from '../shared/js/itemtypes.js';
+// Server-side Utils: the shared/js/utils.js object plus the server-only
+// helpers from shared/server/serverutils.js (sanitize, cleanText,
+// captureStack).
 
-const Types = GameTypes;
+import sanitizer from 'sanitizer';
+import Utils from '../../shared/js/utils.js';
+import { addServerUtils } from '../../shared/server/serverutils.js';
 
-import Utils from './utils.js';
+addServerUtils(Utils, sanitizer);
 
-
-// Modules used throughout this server (each file imports what it needs).
-export { GameTypes, ItemTypes, Types, Utils };
-
-export default {
-    GameTypes,
-    ItemTypes,
-    Types,
-    Utils
-};
+export default Utils;

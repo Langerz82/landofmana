@@ -20,10 +20,10 @@
 // character, and logging one into a gameserver. Mixed into User.prototype
 // by user.js.
 
-import { Types, Utils } from '../common.js';
-import { DBLogic, worldHandlers, users } from '../context.js';
-import { inviteRewardGems } from '../invites.js';
-import { funnelCharacter } from '../funnel.js';
+import { Types, Utils } from '../core/common.js';
+import { DBLogic, worldHandlers, users } from '../core/context.js';
+import { inviteRewardGems } from '../services/invites.js';
+import { funnelCharacter } from '../services/funnel.js';
 import { MAX_PLAYERS_PER_USER } from './limits.js';
 import { isProfaneName } from '../../shared/server/profanity.js';
 

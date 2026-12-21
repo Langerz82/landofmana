@@ -40,10 +40,10 @@
 
 import fs from 'fs';
 import path from 'path';
-import UserMessages from './usermessage.js';
-import { rankLeaderboard } from '../shared/js/leaderboardrank.js';
-import LangJson from '../shared/data/lang.json' with { type: 'json' };
-import { DBLogic, worldHandlers, MainConfig } from './context.js';
+import UserMessages from '../net/usermessage.js';
+import { rankLeaderboard } from '../../shared/js/leaderboardrank.js';
+import LangJson from '../../shared/data/lang.json' with { type: 'json' };
+import { DBLogic, worldHandlers, MainConfig } from '../core/context.js';
 
 const REFRESH_MS = 5 * 60 * 1000;
 
@@ -115,7 +115,7 @@ function writePublicFile(result) {
 }
 
 const Leaderboard = {
-    // Called once the database is ready (main.js).
+    // Called once the database is ready (app/bootstrap.js).
     start() {
         if (timer) return;
         refresh();

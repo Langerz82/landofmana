@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
-import { Utils } from '../common.js';
+import { Utils } from '../core/common.js';
 import { toAchievementTotal, toAchievementRankCount } from '../../shared/js/achievementtotals.js';
 
 

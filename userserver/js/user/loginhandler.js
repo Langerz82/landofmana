@@ -22,8 +22,8 @@
 
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
-import { Types, Utils } from '../common.js';
-import { MainConfig, DBLogic, worldHandlers, users } from '../context.js';
+import { Types, Utils } from '../core/common.js';
+import { MainConfig, DBLogic, worldHandlers, users } from '../core/context.js';
 import {
     safeCompare,
     legacyNameCandidates,

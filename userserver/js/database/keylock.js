@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Per-key locks for read-then-write steps in databaselogic.js (add to a
+// Per-key locks for read-then-write steps in logic/*.js (add to a
 // balance, append to a list, check-then-record an invite): while one holds
 // the lock for a key, the next waits its turn, so two of them can't both
 // read the old value and the second write lose the first's change.
@@ -53,7 +53,7 @@ export function withLock(key, fn) {
         run(() => {
             // FIX: an exception thrown anywhere down the holder's callback
             // chain (a database callback, an encoder...) used to leave the
-            // lock held for good -- main.js logs uncaught exceptions and
+            // lock held for good -- app/lifecycle.js logs uncaught exceptions and
             // carries on -- so every later change to that account or
             // character waited forever. It now releases the lock, then
             // goes on exactly as before: to the caller's own handler if

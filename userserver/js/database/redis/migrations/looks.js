@@ -24,7 +24,7 @@ import {
     appearancesField,
     legacyLooksField
 } from '../../storageformat.js';
-import { Utils } from '../../../common.js';
+import { Utils } from '../../../core/common.js';
 import { client, forEachLimit } from './deps.js';
 
 // One-time (idempotent, re-run-safe) migration: converts every user's
@@ -184,7 +184,7 @@ export function migrateLooksToBase64(callback) {
 // ONE-TIME, MANUAL, ADMIN-TRIGGERED -- unlike every migration above, this is
 // NOT wired into migrationReady (redis.js's constructor) and does not run on
 // its own at startup. It's invoked explicitly, once, via the userserver
-// admin console's "fixlegacylooks" command (see main.js) whenever an
+// admin console's "fixlegacylooks" command (see console/commands.js) whenever an
 // operator confirms it's actually needed -- same "defined here, deliberately
 // not auto-run" shape as replaceSkills() above (which is also mixed into
 // migrationMethods but only ever called manually).
@@ -195,7 +195,7 @@ export function migrateLooksToBase64(callback) {
 // reads or writes it) and/or a "looks2" field (the known
 // comma-joined-32-bit-decimal-chunk format migrateLooksToBase64() above
 // normally converts). In practice, by the time an operator can reach this
-// through the admin console (main.js's "fixlegacylooks" command),
+// through the admin console (console/commands.js's "fixlegacylooks" command),
 // migrateLooksToBase64() has already run at startup and converted every
 // "looks2" it found -- so this exists for the accounts that fall through
 // that anyway: ones a prior, narrower version of this function skipped

@@ -20,7 +20,7 @@
 // password resets. In memory only -- a restart clears them, which is fine
 // for cooldowns.
 
-import { MainConfig } from '../context.js';
+import { MainConfig } from '../core/context.js';
 
 // Forgot-password window: last request time per username and recent request
 // times per IP address, so one account can't be reset over and over and one

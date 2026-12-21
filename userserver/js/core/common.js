@@ -16,12 +16,20 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// This server's instance of the shared gameserver <-> userserver protocol
-// (shared/server/protocol/worlduser.js), built with this server's Zod.
+import GameTypes from '../../shared/js/gametypes.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
 
-import { z } from 'zod';
-import { createWorldUserProtocol } from '../shared/server/protocol/worlduser.js';
+const Types = GameTypes;
 
-const protocol = createWorldUserProtocol(z);
+import Utils from './utils.js';
 
-export default protocol;
+
+// Modules used throughout this server (each file imports what it needs).
+export { GameTypes, ItemTypes, Types, Utils };
+
+export default {
+    GameTypes,
+    ItemTypes,
+    Types,
+    Utils
+};

@@ -27,8 +27,8 @@ import {
     WebsocketServer,
     SocketioConnection
 } from '../../shared/server/ws/index.js';
-import { MainConfig } from '../context.js';
-import { logRejectedPacket } from '../rejectlog.js';
+import { MainConfig } from '../core/context.js';
+import { logRejectedPacket } from '../net/rejectlog.js';
 
 configureWs({
     IoServer: Server,

@@ -40,8 +40,8 @@
 
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
-import { Types } from '../common.js';
-import { MainConfig, DBLogic } from '../context.js';
+import { Types } from '../core/common.js';
+import { MainConfig, DBLogic } from '../core/context.js';
 import { BCRYPT_SALT_ROUNDS } from './security.js';
 import { GUEST_NAME_RE, allowGuestFrom } from './limits.js';
 

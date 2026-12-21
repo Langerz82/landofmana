@@ -52,7 +52,7 @@
 
 import crypto from 'crypto';
 import { mailConfigured, sendMail } from './mailer.js';
-import { DBLogic, MainConfig } from './context.js';
+import { DBLogic, MainConfig } from '../core/context.js';
 
 const DEFAULT_INVITE_URL = 'https://www.landofmana.com/play/index.html';
 const INVITE_WINDOW_MS = 60 * 60 * 1000;

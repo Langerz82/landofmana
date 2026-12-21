@@ -33,7 +33,7 @@
 //
 // How they run: every startup, startMigrations() (below, called from the
 // DatabaseHandler constructor) runs the startup ones in dependency order,
-// and main.js waits for the returned promise before accepting connections.
+// and app/bootstrap.js waits for the returned promise before accepting connections.
 // Each one either checks its own records and only changes what's still in
 // the old shape (so re-running is harmless and an interrupted run carries
 // on next time), or is a run-once step guarded by its own Redis key under
@@ -113,7 +113,7 @@ export const migrationMethods = {
 };
 
 // Starts every startup migration; returns a promise that resolves once all
-// of them have finished (rejects if any fails -- main.js then stops rather
+// of them have finished (rejects if any fails -- app/bootstrap.js then stops rather
 // than serve possibly half-migrated data). `dbh` is the DatabaseHandler
 // (migrationMethods are its methods); call initMigrations() first.
 export function startMigrations(dbh, config) {

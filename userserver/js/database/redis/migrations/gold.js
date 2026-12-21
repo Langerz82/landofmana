@@ -23,9 +23,9 @@ import { nameListCodec } from '../../storageformat.js';
 import { client, playerGoldMax, forEachLimit, parallel } from './deps.js';
 
 // Runs once at every server startup -- kicked off unconditionally from
-// the constructor above (see migrationReady there), which main.js awaits
+// the constructor above (see migrationReady there), which app/bootstrap.js awaits
 // before it opens itself up to new connections (see migrationComplete in
-// main.js). Does the legacy "gold" -> gold_0/gold_1 split for every
+// app/bootstrap.js). Does the legacy "gold" -> gold_0/gold_1 split for every
 // player in one pass, rather than leaving it to whichever player happened
 // to log in next. Uses the same scanKeys('p:*', ...) helper as
 // removeOldValues()/insertMissingPlayerKeys() above (see its FIX comment
@@ -384,7 +384,7 @@ export function migrateGold1ToUser(callback) {
 // loadPlayerInfo()/savePlayerInfo() below, by contrast, are the
 // steady-state read/write paths a player's own save/load actually goes
 // through -- those are updated to use "bank_gold" directly, since by
-// the time any of them can run, main.js has already awaited the full
+// the time any of them can run, app/bootstrap.js has already awaited the full
 // migrationReady chain (this function included), so "bank_gold" is
 // guaranteed to be the current, populated field.
 //

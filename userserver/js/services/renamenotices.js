@@ -29,7 +29,7 @@
 
 
 import { mailConfigured, sendMail } from './mailer.js';
-import { DBLogic } from './context.js';
+import { DBLogic } from '../core/context.js';
 
 const SUBJECT = 'Land of Mana: your username has changed';
 

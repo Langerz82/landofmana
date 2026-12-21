@@ -16,8 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import path from 'path';
-
 const DatabaseSelector = async (config) => {
     // Hardcoded to Redis for now
     const module = await import('./redis/redis.js');

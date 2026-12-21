@@ -17,9 +17,9 @@
 // or <https://www.gnu.org/licenses/>.
 
 
-// import Quest from './quest.js'; // commented out in original
+// import Quest from '../quest.js'; // commented out in original
 
-import Types from '../shared/js/gametypes.js';
+import Types from '../../shared/js/gametypes.js';
 
 const UserMessages = {};
 
