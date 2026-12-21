@@ -16,10 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../message.js';
-import { ItemTypes } from '../common.js';
-import Utils from '../utils.js';
-import { G_DEBUG } from '../constants.js';
+import Messages from '../net/message.js';
+import { ItemTypes } from '../core/common.js';
+import Utils from '../core/utils.js';
+import { G_DEBUG } from '../core/constants.js';
 
 // BaseItemRoomStore holds everything about a fixed-slot item store that is
 // independent of who owns it: slot bookkeeping (`rooms`/`_occupiedCount`),

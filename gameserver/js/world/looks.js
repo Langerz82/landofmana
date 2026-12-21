@@ -16,9 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../message.js';
+import Messages from '../net/message.js';
 import AppearanceData from '../data/appearancedata.js';
-import Utils from '../utils.js';
+import Utils from '../core/utils.js';
 
 class Looks {
     constructor() {

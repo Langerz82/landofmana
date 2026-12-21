@@ -17,10 +17,10 @@
 // or <https://www.gnu.org/licenses/>.
 
 import BaseItemRoomStore from './baseitemroomstore.js';
-import Messages from '../message.js';
-import { ItemTypes } from '../common.js';
+import Messages from '../net/message.js';
+import { ItemTypes } from '../core/common.js';
 import Player from '../entity/player/player.js';
-import { G_DEBUG } from '../constants.js';
+import { G_DEBUG } from '../core/constants.js';
 
 // ItemRoomStore is BaseItemRoomStore plus everything that depends on who
 // owns the store: `this.owner` itself, notifying that owner when a slot

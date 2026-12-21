@@ -16,11 +16,11 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../message.js';
-import { mobState, G_DEBUG } from '../constants.js';
+import Messages from '../net/message.js';
+import { mobState, G_DEBUG } from '../core/constants.js';
 import Player from '../entity/player/player.js';
 import { PlayerEvent } from '../world/taskhandler.js';
-import { Types } from '../common.js';
+import { Types } from '../core/common.js';
 
 class MobCallback {
     constructor() {}

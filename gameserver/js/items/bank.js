@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import ItemRoomStore from './itemroomstore.js';
-import Messages from '../message.js';
+import Messages from '../net/message.js';
 
 class Bank extends ItemRoomStore {
     constructor(owner, number, items) {

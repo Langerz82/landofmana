@@ -16,10 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import { Types } from './common.js';
-import Utils from './utils.js';
-import QuestText from './questtext.js';
-import { G_DIALOGUE_DELAY } from './constants.js';
+import { Types } from '../core/common.js';
+import Utils from '../core/utils.js';
+import QuestText from '../quests/questtext.js';
+import { G_DIALOGUE_DELAY } from '../core/constants.js';
 
 const Messages = {};
 export default Messages;

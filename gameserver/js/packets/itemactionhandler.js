@@ -17,11 +17,11 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Item from '../entity/item.js';
-import Messages from '../message.js';
-import { Types, ItemTypes } from '../common.js';
+import Messages from '../net/message.js';
+import { Types, ItemTypes } from '../core/common.js';
 import AppearanceData from '../data/appearancedata.js';
 import { PlayerEvent } from '../world/taskhandler.js';
-import { G_DEBUG } from '../constants.js';
+import { G_DEBUG } from '../core/constants.js';
 import { isNearServiceNpc } from './servicenpc.js';
 
 // Split out of packethandler.js -- the item/inventory packets: slot

@@ -16,9 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../message.js';
+import Messages from '../net/message.js';
 import ItemData from '../data/itemdata.js';
-import { ItemTypes } from '../common.js';
+import { ItemTypes } from '../core/common.js';
 import ItemRoom from '../items/itemroom.js';
 import { isNearServiceNpc } from './servicenpc.js';
 

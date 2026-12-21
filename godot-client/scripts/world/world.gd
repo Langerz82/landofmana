@@ -2358,7 +2358,7 @@ func _on_notify(pkt: Array) -> void:
 
 ## WC_SPEECH (NPC speech / quest dialogue).
 ## [npcId, langPath, vars(, delay)] -- the gameserver picks the lang
-## entry (gameserver/js/questtext.js) and sends its path; the client retrieves
+## entry (gameserver/js/quests/questtext.js) and sends its path; the client retrieves
 ## the lang value and fills in the variables. `vars` are the server's
 ## positional {0},{1}... values (NPC names etc.). Quest variables (%name%,
 ## %count%...) come from the player's active quest belonging to this NPC, if

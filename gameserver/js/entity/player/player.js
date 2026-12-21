@@ -18,11 +18,11 @@
 
 import Character from '../character/character.js';
 import { installEffectMods } from '../character/effectstats.js';
-import Messages from '../../message.js';
-import SkillHandler from '../../skillhandler.js';
+import Messages from '../../net/message.js';
+import SkillHandler from '../../combat/skillhandler.js';
 import SkillEffectHandler from '../../effecthandler/effecthandler.js';
 import PlayerQuests from './playerquests.js';
-import QuestText from '../../questtext.js';
+import QuestText from '../../quests/questtext.js';
 import PlayerHarvest from './playerharvest.js';
 import PlayerItems from './playeritems.js';
 import PlayerCombat from './playercombat.js';
@@ -30,14 +30,14 @@ import PlayerProgression from './playerprogression.js';
 import PlayerPersistence from './playerpersistence.js';
 import DailyTasks from '../../world/dailytasks.js';
 import Timer from '../../../shared/server/timer.js';
-import Utils from '../../utils.js';
-import { Types, ItemTypes } from '../../common.js';
+import Utils from '../../core/utils.js';
+import { Types, ItemTypes } from '../../core/common.js';
 import {
     G_TILESIZE,
     G_SCREEN_WIDTH,
     G_SCREEN_HEIGHT,
     G_DEBUG
-} from '../../constants.js';
+} from '../../core/constants.js';
 
 // ms after entering the world before the stats-reset chat notice
 // (sendStatsResetNotice()).

@@ -32,8 +32,8 @@
 // line). Several tips for one step are spread out a few seconds apart so they
 // can be read one by one rather than arriving as a wall of text.
 
-import Messages from './message.js';
-import { Data as QuestData } from './data/questdata.js';
+import Messages from '../net/message.js';
+import { Data as QuestData } from '../data/questdata.js';
 
 // ms between two tips of the same step.
 const TIP_GAP = 4000;

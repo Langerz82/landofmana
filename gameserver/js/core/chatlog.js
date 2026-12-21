@@ -35,7 +35,7 @@ import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const chatLogFile = fs.createWriteStream(__dirname + '/../chat.log', {
+const chatLogFile = fs.createWriteStream(__dirname + '/../../chat.log', {
     flags: 'a'
 });
 chatLogFile.on('error', (err) => {

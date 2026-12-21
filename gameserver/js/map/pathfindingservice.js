@@ -16,9 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Pathfinder from '../pathfinder.js';
-import { G_TILESIZE, G_DEBUG } from '../constants.js';
-import Utils from '../utils.js';
+import Pathfinder from './pathfinder.js';
+import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
+import Utils from '../core/utils.js';
 
 // Split out of map/mapentities.js -- findPath() alone was ~150 lines, the
 // single biggest method in that file, and (unlike the entity-registry/

@@ -17,24 +17,24 @@
 // or <https://www.gnu.org/licenses/>.
 
 import UserMessages from './usermessage.js';
-import { Types } from '../common.js';
+import { Types } from '../core/common.js';
 import Player from '../entity/player/player.js';
-import Utils from '../utils.js';
+import Utils from '../core/utils.js';
 import AppearanceData from '../data/appearancedata.js';
-import Quest, { getQuestObject } from '../quest.js';
+import Quest, { getQuestObject } from '../quests/quest.js';
 import QuestData from '../data/questdata.js';
 import ItemRoom from '../items/itemroom.js';
 import Inventory from '../items/inventory.js';
 import Bank from '../items/bank.js';
 import Equipment from '../items/equipment.js';
-import { hashes, MainConfig } from '../context.js';
+import { hashes, MainConfig } from '../core/context.js';
 import {
     getInitAchievements,
     getSavedAchievement
 } from '../world/taskhandler.js';
 import { toAchievementTotal } from '../../shared/js/achievementtotals.js';
-import { G_DEBUG } from '../constants.js';
-import protocol from '../protocol.js';
+import { G_DEBUG } from '../core/constants.js';
+import protocol from '../net/protocol.js';
 
 // The userserver sends saved game data as JSON objects with named fields
 // (userserver database/redis/storageformat.js). The loaders below still

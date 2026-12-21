@@ -27,7 +27,7 @@
 // function body invoked well after both modules have finished evaluating,
 // not at module-eval time; ES module bindings are live, so by the time this
 // runs the import is fully resolved.
-import { G_TILESIZE } from '../../constants.js';
+import { G_TILESIZE } from '../../core/constants.js';
 import Character from './character.js';
 
 export function installCharacterTargeting(proto) {

@@ -21,15 +21,15 @@
 
 import fs from 'fs';
 import crypto from 'crypto';
-import WS from './ws/ws.js';
-import { isLoopback, warnIfNoTls } from '../shared/server/tlswarning.js';
-import { setMainConfig } from './context.js';
-import { setG_DEBUG, G_DEBUG, setG_MAX_LATENCY, G_MAX_LATENCY } from './constants.js';
-import { Types } from './common.js';
-import UserHandler from './user/userhandler.js';
-import WorldHandler from './user/worldhandler.js';
-import WorldServer from './worldserver.js';
-import { initClientData } from './clientdata.js';
+import WS from '../ws/ws.js';
+import { isLoopback, warnIfNoTls } from '../../shared/server/tlswarning.js';
+import { setMainConfig } from '../core/context.js';
+import { setG_DEBUG, G_DEBUG, setG_MAX_LATENCY, G_MAX_LATENCY } from '../core/constants.js';
+import { Types } from '../core/common.js';
+import UserHandler from '../user/userhandler.js';
+import WorldHandler from '../user/worldhandler.js';
+import WorldServer from '../world/worldserver.js';
+import { initClientData } from '../net/clientdata.js';
 import { State } from './lifecycle.js';
 
 function applyRuntimeSettings(config) {

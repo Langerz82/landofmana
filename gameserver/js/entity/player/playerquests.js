@@ -16,12 +16,12 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../../message.js';
-import { Types } from '../../common.js';
-import Utils from '../../utils.js';
-import { G_DEBUG } from '../../constants.js';
+import Messages from '../../net/message.js';
+import { Types } from '../../core/common.js';
+import Utils from '../../core/utils.js';
+import { G_DEBUG } from '../../core/constants.js';
 import { Data as QuestData, hasReward } from '../../data/questdata.js';
-import Tutorial from '../../tutorial.js';
+import Tutorial from '../../quests/tutorial.js';
 
 class PlayerQuests {
     constructor(player) {

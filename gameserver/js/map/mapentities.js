@@ -18,10 +18,10 @@
 
 import NpcStatic from '../entity/npcstatic.js';
 import NpcMove from '../entity/npcmove.js';
-import Messages from '../message.js';
-import MobAI from '../mobai.js';
-import Utils from '../utils.js';
-import { ItemTypes } from '../common.js';
+import Messages from '../net/message.js';
+import MobAI from '../entity/mob/mobai.js';
+import Utils from '../core/utils.js';
+import { ItemTypes } from '../core/common.js';
 import Character from '../entity/character/character.js';
 import Block from '../entity/block.js';
 import Mob from '../entity/mob/mob.js';
@@ -29,9 +29,9 @@ import Item from '../entity/item.js';
 import Player from '../entity/player/player.js';
 import Node from '../entity/node.js';
 import ItemRoom from '../items/itemroom.js';
-import { Types } from '../common.js';
+import { Types } from '../core/common.js';
 import NpcData from '../data/npcdata.js';
-import { G_TILESIZE, G_SPATIAL_SIZE, G_DEBUG } from '../constants.js';
+import { G_TILESIZE, G_SPATIAL_SIZE, G_DEBUG } from '../core/constants.js';
 import SpatialIndex from './spatialindex.js';
 import MapPathfindingService from './pathfindingservice.js';
 import MapBroadcaster from './mapbroadcaster.js';

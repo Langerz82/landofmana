@@ -20,15 +20,15 @@
 // config.js loads the settings, bootstrap.js starts the server,
 // lifecycle.js handles saving and shutdown, console/prompt.js the console.
 
-import './common.js';
+import './core/common.js';
 import './data/data.js';
 
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { teeConsoleToFile } from '../shared/server/logging.js';
-import { loadConfig } from './config.js';
-import { startGameServer } from './bootstrap.js';
-import Lifecycle from './lifecycle.js';
+import { loadConfig } from './app/config.js';
+import { startGameServer } from './app/bootstrap.js';
+import Lifecycle from './app/lifecycle.js';
 import { startConsole } from './console/prompt.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

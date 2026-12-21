@@ -17,10 +17,10 @@
 // or <https://www.gnu.org/licenses/>.
 
 import EntityArea from './entityarea.js';
-import Messages from '../message.js';
-import Utils from '../utils.js';
+import Messages from '../net/message.js';
+import Utils from '../core/utils.js';
 import MobData from '../data/mobdata.js';
-import { G_TILESIZE } from '../constants.js';
+import { G_TILESIZE } from '../core/constants.js';
 
 class MobArea extends EntityArea {
     constructor(

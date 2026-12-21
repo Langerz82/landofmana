@@ -24,8 +24,8 @@ import MapArea from '../area/maparea.js';
 import MobArea from '../area/mobarea.js';
 import { sealUnreachableAreaGround, sealUnreachableMapGround } from './mapreachability.js';
 import EntityArea from '../area/entityarea.js';
-import Utils from '../utils.js';
-import { G_TILESIZE, G_DEBUG } from '../constants.js';
+import Utils from '../core/utils.js';
+import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
 
 import {
     mapGroupName,
@@ -36,7 +36,7 @@ import {
     readGroupAreas,
     writeGroupAreas
 } from './mapgroup.js';
-import { log } from '../context.js';
+import { log } from '../core/context.js';
 
 const HARVEST_TILE_TYPES = {
     axe: [678, 679, 698, 699, 855, 875, 274, 275, 294, 295]

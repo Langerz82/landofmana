@@ -26,10 +26,10 @@
 // throughout mob.js/player.js/mobai.js/packets/* are unchanged. Only the
 // constructor, "State Functions", and "Misc Functions" sections remain here.
 import EntityMoving from '../entitymoving/entitymoving.js';
-import Utils from '../../utils.js';
+import Utils from '../../core/utils.js';
 import { installCharacterCombat } from './charactercombat.js';
 import { installCharacterTargeting } from './charactertargeting.js';
-import { G_DEBUG } from '../../constants.js';
+import { G_DEBUG } from '../../core/constants.js';
 import { installEffectMods } from './effectstats.js';
 
 class Character extends EntityMoving {

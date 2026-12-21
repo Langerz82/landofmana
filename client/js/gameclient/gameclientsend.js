@@ -33,7 +33,7 @@
 // inventoryhandler.js's own sendDropItem() (`sendItemSlot([2, type, slot,
 // count])`), map status through sendTeleportMap(), and single-item loot
 // through sendLootMove() below. sendColorTint (CW_COLOR_TINT is a real
-// type, unlike the four above) was also unused -- gameserver/js/format.js's
+// type, unlike the four above) was also unused -- gameserver/js/net/format.js's
 // schema for it was already removed for the same reason. Removed all six
 // rather than leave dead, unreachable methods for the next person to
 // mistake for working code.
@@ -261,7 +261,7 @@ export function installGameClientSend(proto) {
     };
 
     proto.sendPartyLeave = function () {
-        // FIX: was `''` for the unused name field -- gameserver/js/format.js's
+        // FIX: was `''` for the unused name field -- gameserver/js/net/format.js's
         // CW_PARTY schema accepts either `null` or a real 2-16 char player
         // name for this field (partyhandler.js's handleLeave doesn't read it
         // at all; leave doesn't target anyone), but an empty string satisfies

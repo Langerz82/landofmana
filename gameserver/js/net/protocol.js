@@ -20,7 +20,7 @@
 // (shared/server/protocol/worlduser.js), built with this server's Zod.
 
 import { z } from 'zod';
-import { createWorldUserProtocol } from '../shared/server/protocol/worlduser.js';
+import { createWorldUserProtocol } from '../../shared/server/protocol/worlduser.js';
 
 const protocol = createWorldUserProtocol(z);
 

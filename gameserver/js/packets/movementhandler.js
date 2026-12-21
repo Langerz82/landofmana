@@ -16,9 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../message.js';
-import { Types } from '../common.js';
-import { G_TILESIZE, G_DEBUG, G_MOVE_DELAY } from '../constants.js';
+import Messages from '../net/message.js';
+import { Types } from '../core/common.js';
+import { G_TILESIZE, G_DEBUG, G_MOVE_DELAY } from '../core/constants.js';
 import { tryMoveTo, tryStartPath } from './movevalidator.js';
 
 // Split out of packethandler.js -- CW_MOVE/CW_MOVEPATH/CW_TELEPORT_MAP, the

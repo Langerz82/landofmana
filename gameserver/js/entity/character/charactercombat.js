@@ -24,10 +24,10 @@
 // mob.js/player.js/mobai.js/packets/*) keeps working unchanged -- Player and
 // Mob both extend Character, so this is inherited exactly as if it were
 // still written directly in the class body.
-import Messages from '../../message.js';
+import Messages from '../../net/message.js';
 import Timer from '../../../shared/server/timer.js';
-import Utils from '../../utils.js';
-import Scheduler from '../../scheduler.js';
+import Utils from '../../core/utils.js';
+import Scheduler from '../../core/scheduler.js';
 
 export function installCharacterCombat(proto) {
     /*******************************************************************************

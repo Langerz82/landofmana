@@ -21,8 +21,8 @@
 // captureStack).
 
 import sanitizer from 'sanitizer';
-import Utils from '../shared/js/utils.js';
-import { addServerUtils } from '../shared/server/serverutils.js';
+import Utils from '../../shared/js/utils.js';
+import { addServerUtils } from '../../shared/server/serverutils.js';
 
 addServerUtils(Utils, sanitizer);
 

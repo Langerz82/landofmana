@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Timer from '../../../shared/server/timer.js';
-import { mobState } from '../../constants.js';
+import { mobState } from '../../core/constants.js';
 
 // Split out of entity/mob.js -- the mob's roam/attack "AI state" hooks
 // (move-tick cooldown gating and the idle-roam decision) that js/mobai.js

@@ -16,13 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../message.js';
-import { Types } from '../common.js';
+import Messages from '../net/message.js';
+import { Types } from '../core/common.js';
 import Block from '../entity/block.js';
 import Node from '../entity/node.js';
-import Utils from '../utils.js';
-import { G_TILESIZE, G_DEBUG } from '../constants.js';
-import { logChat } from '../chatlog.js';
+import Utils from '../core/utils.js';
+import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
+import { logChat } from '../core/chatlog.js';
 import AdminCommands from './admincommands.js';
 import { censor } from '../../shared/server/profanity.js';
 

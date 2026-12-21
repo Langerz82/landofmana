@@ -17,9 +17,9 @@
 // or <https://www.gnu.org/licenses/>.
 
 import BaseItemRoomStore from './baseitemroomstore.js';
-import Messages from '../message.js';
+import Messages from '../net/message.js';
 import ItemData from '../data/itemdata.js';
-import { ItemTypes } from '../common.js';
+import { ItemTypes } from '../core/common.js';
 
 // Equipment extends BaseItemRoomStore for the owner-agnostic slot
 // bookkeeping (rooms/_occupiedCount, hasItem*/hasRoom*, getEmptyIndex,

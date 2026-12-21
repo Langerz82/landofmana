@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../../utils.js';
+import Utils from '../../core/utils.js';
 
 // BALANCE: overall mob difficulty knobs, applied on top of the formulas
 // below. Raised when the skill roster grew from 8 to 15 (debuffs like

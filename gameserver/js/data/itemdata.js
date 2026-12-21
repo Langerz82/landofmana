@@ -19,9 +19,9 @@
 import ItemsJson from '../../shared/data/items2.json' with { type: 'json' };
 import CraftData from '../../shared/data/craft.json' with { type: 'json' };
 import ItemTypes from '../../shared/js/itemtypes.js';
-//import {*} from '../common.js';
+//import {*} from '../core/common.js';
 
-//import { ItemTypes } from '../common.js';
+//import { ItemTypes } from '../core/common.js';
 
 let id = 0;
 for (const craft of CraftData) {

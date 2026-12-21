@@ -17,8 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Area from './area.js';
-import Scheduler from '../scheduler.js';
-import { G_DEBUG } from '../constants.js';
+import Scheduler from '../core/scheduler.js';
+import { G_DEBUG } from '../core/constants.js';
 
 class EntityArea extends Area {
     constructor(map, id, x, y, width, height, elipse, excludeId) {

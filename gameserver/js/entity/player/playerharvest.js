@@ -16,13 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../../message.js';
-import Utils from '../../utils.js';
-import { GameTypes, ItemTypes } from '../../common.js';
+import Messages from '../../net/message.js';
+import Utils from '../../core/utils.js';
+import { GameTypes, ItemTypes } from '../../core/common.js';
 import Item from '../item.js';
 import ItemRoom from '../../items/itemroom.js';
 import { PlayerEvent } from '../../world/taskhandler.js';
-import Scheduler from '../../scheduler.js';
+import Scheduler from '../../core/scheduler.js';
 
 class PlayerHarvest {
     constructor(player) {

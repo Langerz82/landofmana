@@ -17,9 +17,9 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Entity from './entity.js';
-import { Types } from '../common.js';
+import { Types } from '../core/common.js';
 import ItemData from '../data/itemdata.js';
-import Scheduler from '../scheduler.js';
+import Scheduler from '../core/scheduler.js';
 
 class Item extends Entity {
     constructor(type, id, itemRoom, x, y, map) {

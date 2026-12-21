@@ -20,9 +20,9 @@
 // EffectType's owning skill (one created per cast, see
 // SkillEffectHandler.cast() in skilleffecthandler.js). Behavior unchanged.
 import SkillData from '../data/skilldata.js';
-import { G_DEBUG } from '../constants.js';
-import Scheduler from '../scheduler.js';
-import Messages from '../message.js';
+import { G_DEBUG } from '../core/constants.js';
+import Scheduler from '../core/scheduler.js';
+import Messages from '../net/message.js';
 
 // Tell everyone who can see `entity` which timed skill effects are on it now
 // (WC_SKILLEFFECTS), so clients can show icons / tints / auras for them.

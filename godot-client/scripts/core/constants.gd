@@ -17,7 +17,7 @@
 
 class_name Constants
 ## Shared client constants (mirrors client/js/constants.js and
-## gameserver/js/constants.js -- keep the values in sync).
+## gameserver/js/core/constants.js -- keep the values in sync).
 
 # Network / timing.
 const G_LATENCY := 75
@@ -28,7 +28,7 @@ const G_UPDATE_INTERVAL := 16
 # starting to move on screen. The move packet (CW_MOVE / CW_MOVEPATH) is sent
 # straight away; this wait gives it time to reach the server, so both sides
 # start walking at about the same moment. The server holds a packet that
-# arrives early until the same point (gameserver/js/constants.js's
+# arrives early until the same point (gameserver/js/core/constants.js's
 # G_MOVE_DELAY) -- keep the two equal.
 const G_MOVE_DELAY := 100
 

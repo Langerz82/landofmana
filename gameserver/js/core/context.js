@@ -26,7 +26,7 @@
 // exported from main.js, which made worldserver.js and user/*.js import the
 // entry point).
 
-import { createLog } from '../shared/server/logging.js';
+import { createLog } from '../../shared/server/logging.js';
 
 // log.info(...)/log.warn(...) etc. -- see shared/server/logging.js.
 export const log = createLog();

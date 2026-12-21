@@ -29,7 +29,7 @@
 // first quest. Still a plain integer (well below 2^53), so every place that
 // already parses quest ids as numbers -- the network packets, both clients,
 // saved player data -- keeps working.
-import { MAX_FIXED_ID } from './constants.js';
+import { MAX_FIXED_ID } from '../core/constants.js';
 
 export const QUEST_STATIC = 1;
 export const QUEST_DYNAMIC = 2;

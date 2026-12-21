@@ -20,7 +20,7 @@ import {
     MOVE_FRAME_MS,
     MAX_CATCHUP_MS,
     EPSILON
-} from './constants.js';
+} from '../../core/constants.js';
 
 // Fixed-timestep movement transition.
 //

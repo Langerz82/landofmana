@@ -16,11 +16,11 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../message.js';
+import Messages from '../net/message.js';
 import ItemRoom from '../items/itemroom.js';
-import { GameTypes, ItemTypes } from '../common.js';
-import { auctionEntriesMax } from '../format.js';
-import { MainConfig } from '../context.js';
+import { GameTypes, ItemTypes } from '../core/common.js';
+import { auctionEntriesMax } from '../net/format.js';
+import { MainConfig } from '../core/context.js';
 
 // Most listings one character may have up at once (config.json
 // "auction_max_listings_per_player", default 20). Without a limit one player

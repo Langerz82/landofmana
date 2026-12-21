@@ -19,12 +19,12 @@
 import Item from '../entity/item.js';
 import Mob from '../entity/mob/mob.js';
 import Player from '../entity/player/player.js';
-import Utils from '../utils.js';
+import Utils from '../core/utils.js';
 import ItemRoom from '../items/itemroom.js';
-import Messages from '../message.js';
+import Messages from '../net/message.js';
 import ItemData from '../data/itemdata.js';
-import { ItemTypes } from '../common.js';
-import { G_TILESIZE } from '../constants.js';
+import { ItemTypes } from '../core/common.js';
+import { G_TILESIZE } from '../core/constants.js';
 
 class LootManager {
     constructor(world) {

@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../utils.js';
-import { G_TILESIZE } from '../constants.js';
+import Utils from '../core/utils.js';
+import { G_TILESIZE } from '../core/constants.js';
 
 // Is (x, y) inside the ellipse centred on (cx, cy) with diameters w and h?
 export function insideEllipse(x, y, cx, cy, w, h) {

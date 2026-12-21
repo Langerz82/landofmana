@@ -16,10 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../../utils.js';
-import { Types, ItemTypes } from '../../common.js';
+import Utils from '../../core/utils.js';
+import { Types, ItemTypes } from '../../core/common.js';
 import Mob from '../mob/mob.js';
-import { log } from '../../context.js';
+import { log } from '../../core/context.js';
 
 class PlayerCombat {
     constructor(entity) {

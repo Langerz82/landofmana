@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import { ItemTypes } from '../common.js';
+import { ItemTypes } from '../core/common.js';
 
 class BaseItem {
     constructor(arr) {

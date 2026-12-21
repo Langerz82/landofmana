@@ -20,7 +20,7 @@ import Utils from '../shared/js/utils.js';
 
 // ---------------------------------------------------------------------------
 // Utils.* API, alphabetical by name. Kept in this exact order in
-// gameserver/js/utils.js, userserver/js/utils.js and client/js/utils.js so
+// gameserver/js/core/utils.js, userserver/js/utils.js and client/js/utils.js so
 // the three copies line up function-for-function and are easy to diff.
 // (This file also has some browser-only members -- DOM/animation-frame/URL/
 // rendering specific, no server-side equivalent -- interleaved in their

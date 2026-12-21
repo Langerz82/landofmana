@@ -16,10 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import { Types } from './common.js';
-import { G_NPC_QUEST_ID_MAP_OFFSET } from './constants.js';
+import { Types } from '../core/common.js';
+import { G_NPC_QUEST_ID_MAP_OFFSET } from '../core/constants.js';
 import { z } from 'zod';
-import Utils from './utils.js';
+import Utils from '../core/utils.js';
 
 const itemKindMax = 2000;
 const itemNumberMax = 100;

@@ -17,8 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 import { fromSavedPosition } from '../../map/mapgroup.js';
-import Utils from '../../utils.js';
-import { Types } from '../../common.js';
+import Utils from '../../core/utils.js';
+import { Types } from '../../core/common.js';
 import SkillData from '../../data/skilldata.js';
 
 // Split out of entity/player.js -- restoring a Player from the

@@ -37,10 +37,10 @@
 // vars ({0}, {1}, ...) from the server -- those are NPC names/directions the
 // client can't know, not quest variables.
 
-import { Types } from './common.js';
-import { Data as LangJson } from './data/langdata.js';
-import { G_DIALOGUE_DELAY } from './constants.js';
-import { Data as QuestData, hasReward } from './data/questdata.js';
+import { Types } from '../core/common.js';
+import { Data as LangJson } from '../data/langdata.js';
+import { G_DIALOGUE_DELAY } from '../core/constants.js';
+import { Data as QuestData, hasReward } from '../data/questdata.js';
 
 const LANG = 'EN';
 const QuestType = Types.QuestType;

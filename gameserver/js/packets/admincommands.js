@@ -16,11 +16,11 @@
 // or <https://www.gnu.org/licenses/>.
 
 import { levelString } from '../map/mapgroup.js';
-import Messages from '../message.js';
+import Messages from '../net/message.js';
 import MapEntityStore from '../map/mapentitystore.js';
-import Utils from '../utils.js';
-import { G_TILESIZE } from '../constants.js';
-import { Types } from '../common.js';
+import Utils from '../core/utils.js';
+import { G_TILESIZE } from '../core/constants.js';
+import { Types } from '../core/common.js';
 import MobData from '../data/mobdata.js';
 import NodeData from '../data/nodedata.js';
 import ItemLootData from '../data/itemlootdata.js';
@@ -30,8 +30,8 @@ import {
     MAX_QUESTS_PER_NPC,
     questIdPrefix,
     makeQuestId
-} from '../questid.js';
-import { logChat } from '../chatlog.js';
+} from '../quests/questid.js';
+import { logChat } from '../core/chatlog.js';
 
 // ADMIN: chat commands for players whose account has the Redis admin flag
 // (u:<username> admin=1 -- set with the userserver console command

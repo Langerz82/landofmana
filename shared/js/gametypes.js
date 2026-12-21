@@ -229,7 +229,7 @@ const Types = {
         CW_SHORTCUT: 232,
         CW_REQUEST: 233,
         CW_CONFIG: 234,
-        // client data updates (gameserver/js/clientdata.js): hello / one-file request
+        // client data updates (gameserver/js/net/clientdata.js): hello / one-file request
         CW_CLIENTDATA: 235,
         // guilds (gameserver/js/packets/guildhandler.js): [action, text|null, number]
         // 1 create [name], 2 invite [player], 3 reply [null, 1 yes | 0 no],
@@ -273,7 +273,7 @@ const Types = {
         WC_SET_ANIMATION: 335,
         WC_BLOCK_MODIFY: 336,
         WC_VERSION: 338,
-        // client data updates pushed by the game server (gameserver/js/clientdata.js)
+        // client data updates pushed by the game server (gameserver/js/net/clientdata.js)
         WC_CLIENTDATA: 339,
         WC_SKILL_CAST: 340,
         // rankings, the reply to CW_REQUEST 4 (gameserver/js/world/leaderboard.js)

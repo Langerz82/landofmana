@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import EntityMoving from './entitymoving/entitymoving.js';
-import { Types } from '../common.js';
+import { Types } from '../core/common.js';
 
 class Block extends EntityMoving {
     constructor(id, kind, x, y, map, area, name) {

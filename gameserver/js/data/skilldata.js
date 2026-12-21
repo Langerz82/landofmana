@@ -18,7 +18,7 @@
 
 import SkillsJSON from '../../shared/data/skills2.json' with { type: 'json' };
 import { EffectType } from '../effecthandler/effecthandler.js';
-import { G_DEBUG } from '../constants.js';
+import { G_DEBUG } from '../core/constants.js';
 
 const Skills = [];
 

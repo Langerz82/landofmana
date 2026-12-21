@@ -15,13 +15,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../message.js';
-import { Types } from '../common.js';
+import Messages from '../net/message.js';
+import { Types } from '../core/common.js';
 import MobData from '../data/mobdata.js';
 import NpcData from '../data/npcdata.js';
 import NodeData from '../data/nodedata.js';
 import Mob from '../entity/mob/mob.js';
-import { G_TILESIZE, MAX_FIXED_ID } from '../constants.js';
+import { G_TILESIZE, MAX_FIXED_ID } from '../core/constants.js';
 import { GroupEntityFile, partHasPoint } from './mapgroup.js';
 
 // ADMIN: entities placed in-game by an admin with the /spawn chat command

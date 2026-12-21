@@ -16,10 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../message.js';
-import Utils from '../utils.js';
-import { Types } from '../common.js';
-import { logChat } from '../chatlog.js';
+import Messages from '../net/message.js';
+import Utils from '../core/utils.js';
+import { Types } from '../core/common.js';
+import { logChat } from '../core/chatlog.js';
 import { censor } from '../../shared/server/profanity.js';
 
 // CW_GUILD: [action, text|null, number|null] -- see the comment on CW_GUILD

@@ -25,7 +25,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { z } from 'zod';
-import ProductionConfig from '../shared/server/productionconfig.js';
+import ProductionConfig from '../../shared/server/productionconfig.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -100,7 +100,7 @@ function validate(config, file) {
 function applyProductionOverrides(config) {
     const production = new ProductionConfig(
         config,
-        path.join(__dirname, '../production_hosts')
+        path.join(__dirname, '../../production_hosts')
     );
     if (production.inProduction()) {
         Object.assign(config, production.getProductionSettings());

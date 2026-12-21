@@ -16,13 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../../message.js';
+import Messages from '../../net/message.js';
 import MobArea from '../../area/mobarea.js';
 import ItemData from '../../data/itemdata.js';
 import ItemLootData from '../../data/itemlootdata.js';
-import { ItemTypes } from '../../common.js';
-import { mobState, G_DEBUG, G_TILESIZE } from '../../constants.js';
-import Utils from '../../utils.js';
+import { ItemTypes } from '../../core/common.js';
+import { mobState, G_DEBUG, G_TILESIZE } from '../../core/constants.js';
+import Utils from '../../core/utils.js';
 
 // Starter gear (equipment needing a level below STARTER_GEAR_MAX_LEVEL, e.g.
 // the Cloth Cap and Squire's Sword the Intro quests give out) drops from mobs

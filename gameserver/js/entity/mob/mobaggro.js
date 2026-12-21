@@ -18,7 +18,7 @@
 
 import Player from '../player/player.js';
 import Timer from '../../../shared/server/timer.js';
-import { mobState, G_DEBUG } from '../../constants.js';
+import { mobState, G_DEBUG } from '../../core/constants.js';
 import { effectTotal } from '../character/effectstats.js';
 
 // Split out of entity/mob.js -- hate-list tracking and the aggro decision

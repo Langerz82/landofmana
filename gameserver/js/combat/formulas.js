@@ -16,10 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from './utils.js';
-import { G_DEBUG } from './constants.js';
-import Mob from './entity/mob/mob.js';
-import Player from './entity/player/player.js';
+import Utils from '../core/utils.js';
+import { G_DEBUG } from '../core/constants.js';
+import Mob from '../entity/mob/mob.js';
+import Player from '../entity/player/player.js';
 
 const Formulas = {};
 

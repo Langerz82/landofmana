@@ -17,12 +17,12 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Entity from './entity.js';
-import EntityQuests from '../entityquests.js';
-import Utils from '../utils.js';
-import { Types } from '../common.js';
+import EntityQuests from '../quests/entityquests.js';
+import Utils from '../core/utils.js';
+import { Types } from '../core/common.js';
 import QuestData from '../data/questdata.js';
-import { registerQuestNpc } from '../questtext.js';
-import { G_NPC_QUEST_ID_MAP_OFFSET } from '../constants.js';
+import { registerQuestNpc } from '../quests/questtext.js';
+import { G_NPC_QUEST_ID_MAP_OFFSET } from '../core/constants.js';
 import NPCnames from '../../data/npc_names.json' with { type: 'json' };
 
 class NpcStatic extends Entity {

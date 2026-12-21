@@ -17,13 +17,13 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Entity from './entity.js';
-//import Utils from '../utils.js';
-import Messages from '../message.js';
-import { Types } from '../common.js';
+//import Utils from '../core/utils.js';
+import Messages from '../net/message.js';
+import { Types } from '../core/common.js';
 import Area from '../area/area.js';
 import ItemData from '../data/itemdata.js';
 import NodeData from '../data/nodedata.js';
-import Scheduler from '../scheduler.js';
+import Scheduler from '../core/scheduler.js';
 
 class Node extends Entity {
     constructor(id, kind, x, y, map) {

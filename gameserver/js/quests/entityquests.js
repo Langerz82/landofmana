@@ -17,22 +17,22 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Quest, { getQuestObject } from './quest.js';
-import Messages from './message.js';
-import { Types, ItemTypes } from './common.js';
-import Utils from './utils.js';
-import MobData from './data/mobdata.js';
-import ItemData from './data/itemdata.js';
-import ItemLootData from './data/itemlootdata.js';
-import ItemRoom from './items/itemroom.js';
-import QuestData from './data/questdata.js';
-import { G_DEBUG, G_DIALOGUE_DELAY } from './constants.js';
+import Messages from '../net/message.js';
+import { Types, ItemTypes } from '../core/common.js';
+import Utils from '../core/utils.js';
+import MobData from '../data/mobdata.js';
+import ItemData from '../data/itemdata.js';
+import ItemLootData from '../data/itemlootdata.js';
+import ItemRoom from '../items/itemroom.js';
+import QuestData from '../data/questdata.js';
+import { G_DEBUG, G_DIALOGUE_DELAY } from '../core/constants.js';
 import QuestText from './questtext.js';
 import Tutorial from './tutorial.js';
 import QuestId, {
     QUEST_DYNAMIC,
     MAX_DYNAMIC_QUESTS_PER_NPC
 } from './questid.js';
-import { log } from './context.js';
+import { log } from '../core/context.js';
 
 class EntityQuests {
     constructor(entity) {

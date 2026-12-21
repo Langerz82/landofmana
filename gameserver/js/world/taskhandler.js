@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import EntityMoving from '../entity/entitymoving/entitymoving.js';
-import Messages from '../message.js';
+import Messages from '../net/message.js';
 // Achievements are kept as one running total each; the rank is worked out
 // from it (shared/js/achievementtotals.js, which also holds the definitions,
 // shared/data/achievements.json).
@@ -28,8 +28,8 @@ import {
     achievementRankXp,
     achievementXpOwed
 } from '../../shared/js/achievementtotals.js';
-import { Types } from '../common.js';
-import Utils from '../utils.js';
+import { Types } from '../core/common.js';
+import Utils from '../core/utils.js';
 
 // An achievement: { index, total, xpPaid, data } -- total is the running total
 // (everything counted towards it, ever), xpPaid the XP given for it so far,

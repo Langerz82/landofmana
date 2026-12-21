@@ -17,10 +17,10 @@
 // or <https://www.gnu.org/licenses/>.
 
 import { mapBaseIndex } from '../map/mapgroup.js';
-import Messages from '../message.js';
-import Utils from '../utils.js';
-import { G_TILESIZE } from '../constants.js';
-import { log } from '../context.js';
+import Messages from '../net/message.js';
+import Utils from '../core/utils.js';
+import { G_TILESIZE } from '../core/constants.js';
+import { log } from '../core/context.js';
 
 class Entity {
     constructor(id, type, kind, x, y, map) {

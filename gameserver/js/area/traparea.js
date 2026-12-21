@@ -19,8 +19,8 @@
 import EntityArea from './entityarea.js';
 import Timer from '../../shared/server/timer.js';
 import TrapGroup from '../entity/trapgroup.js';
-import Utils from '../utils.js';
-import { G_TILESIZE } from '../constants.js';
+import Utils from '../core/utils.js';
+import { G_TILESIZE } from '../core/constants.js';
 
 // FIX/DEAD CODE: TrapArea is never instantiated anywhere in the codebase --
 // map/mapmanager.js explicitly leaves it (and TrapGroup) unwired; see the

@@ -46,7 +46,7 @@
 // Every change is logged with its tiles, so the map file can be fixed
 // (tools/maps/generator/common/ladders.py gives cliff pockets a ladder).
 // The map files themselves are never changed.
-import { G_TILESIZE } from '../constants.js';
+import { G_TILESIZE } from '../core/constants.js';
 
 const MAX_LISTED = 8;                 // pockets listed per area in the log (the rest are counted)
 

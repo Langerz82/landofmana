@@ -19,45 +19,44 @@
 /**
  * @type GameWorld Handler
  */
-import Entity from './entity/entity.js';
+import Entity from '../entity/entity.js';
 
-import Character from './entity/character/character.js';
-import NpcStatic from './entity/npcstatic.js';
-import NpcMove from './entity/npcmove.js';
-import Player from './entity/player/player.js';
-import Mob from './entity/mob/mob.js';
-import Node from './entity/node.js';
-import MapManager from './map/mapmanager.js';
-//import MapEntities from './mapentities.js';
+import Character from '../entity/character/character.js';
+import NpcStatic from '../entity/npcstatic.js';
+import NpcMove from '../entity/npcmove.js';
+import Player from '../entity/player/player.js';
+import Mob from '../entity/mob/mob.js';
+import Node from '../entity/node.js';
+import MapManager from '../map/mapmanager.js';
 
-import Messages from './message.js';
+import Messages from '../net/message.js';
 
-import Pathfinder from './pathfinder.js';
+import Pathfinder from '../map/pathfinder.js';
 
-import Updater from './updater.js';
+import Updater from '../map/updater.js';
 
-import MobCallback from './callbacks/mobcallback.js';
-import NpcMoveCallback from './callbacks/npcmovecallback.js';
-import PlayerCallback from './callbacks/playercallback.js';
+import MobCallback from '../callbacks/mobcallback.js';
+import NpcMoveCallback from '../callbacks/npcmovecallback.js';
+import PlayerCallback from '../callbacks/playercallback.js';
 
-import Auction from './world/auction.js';
-import Looks from './world/looks.js';
-import Leaderboard from './world/leaderboard.js';
+import Auction from './auction.js';
+import Looks from './looks.js';
+import Leaderboard from './leaderboard.js';
 
-import TaskHandler from './world/taskhandler.js';
-import BanManager from './world/banmanager.js';
-import PartyManager from './world/partymanager.js';
-import GuildManager from './world/guildmanager.js';
+import TaskHandler from './taskhandler.js';
+import BanManager from './banmanager.js';
+import PartyManager from './partymanager.js';
+import GuildManager from './guildmanager.js';
 
-import LootManager from './world/lootmanager.js';
+import LootManager from './lootmanager.js';
 
-import Utils from './utils.js';
+import Utils from '../core/utils.js';
 // `players` is live server state owned by main.js; G_UPDATE_INTERVAL/G_DEBUG
 // are static constants that moved to constants.js (see that file's header).
-import { players, MainConfig } from './context.js';
-import { G_UPDATE_INTERVAL, G_DEBUG } from './constants.js';
-import NotifyData from './data/notificationdata.js';
-import Scheduler from './scheduler.js';
+import { players, MainConfig } from '../core/context.js';
+import { G_UPDATE_INTERVAL, G_DEBUG } from '../core/constants.js';
+import NotifyData from '../data/notificationdata.js';
+import Scheduler from '../core/scheduler.js';
 
 class World {
     constructor(id, maxPlayers, socket) {
@@ -183,7 +182,7 @@ class World {
         const self = this;
 
         // NOTE: these two stay on plain setInterval() rather than the
-        // shared Scheduler (gameserver/js/scheduler.js) -- Scheduler's tick
+        // shared Scheduler (gameserver/js/core/scheduler.js) -- Scheduler's tick
         // resolution is 50ms, which is coarser than both of these periods
         // (G_UPDATE_INTERVAL is ~32ms, this one is 16ms). Routing them
         // through it would silently cap movement smoothness and packet-flush

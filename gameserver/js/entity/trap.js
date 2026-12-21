@@ -17,8 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 import EntityMoving from './entitymoving/entitymoving.js';
-import Messages from '../message.js';
-import { Types } from '../common.js';
+import Messages from '../net/message.js';
+import { Types } from '../core/common.js';
 
 // FIX/DEAD CODE: this file, entity/trapgroup.js, and area/traparea.js make up
 // the trap-damage subsystem, and none of the three is ever instantiated

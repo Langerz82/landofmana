@@ -18,7 +18,7 @@
 
 import Trap from './trap.js';
 import Timer from '../../shared/server/timer.js';
-import { G_TILESIZE } from '../constants.js';
+import { G_TILESIZE } from '../core/constants.js';
 
 // FIX/DEAD CODE: TrapGroup is never instantiated anywhere in the codebase --
 // only area/traparea.js's addRandomGroup() constructs one, and TrapArea

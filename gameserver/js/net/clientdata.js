@@ -47,7 +47,7 @@
 
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { Types } from './common.js';
+import { Types } from '../core/common.js';
 import {
     FOLDERS,
     ZIP_FILE,
@@ -55,9 +55,9 @@ import {
     listSharedPaths,
     readSharedFiles,
     writeSharedOutputs
-} from './lib/shareddata.js';
+} from '../lib/shareddata.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 // CW_CLIENTDATA packets one connection may send (a hello, then the files it
 // needs one by one); anything past this is ignored.
 const MAX_REQUESTS = 200;

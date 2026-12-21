@@ -29,7 +29,7 @@
 // saveServer()), waits for its database writes, then sends UW_WORLD_SAVED
 // (handleWorldSaved()).
 
-import Scheduler from './scheduler.js';
+import Scheduler from '../core/scheduler.js';
 
 export const State = Object.freeze({
     RUNNING: 'running',

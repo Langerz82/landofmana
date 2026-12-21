@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 
-import { G_FRAME_INTERVAL, G_MAX_LATENCY } from '../constants.js';
+import { G_FRAME_INTERVAL, G_MAX_LATENCY } from '../core/constants.js';
 
 // Server-authoritative validation for player movement packets
 // (CW_MOVE / CW_MOVEPATH).

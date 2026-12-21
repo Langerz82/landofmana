@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import { Types } from '../common.js';
+import { Types } from '../core/common.js';
 
 class Message {}
 

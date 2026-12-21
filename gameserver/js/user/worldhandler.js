@@ -17,15 +17,15 @@
 // or <https://www.gnu.org/licenses/>.
 
 import { toSavedPosition } from '../map/mapgroup.js';
-import { check as formatCheck } from '../format.js';
+import { check as formatCheck } from '../net/format.js';
 import UserMessages from './usermessage.js';
-import Messages from '../message.js';
+import Messages from '../net/message.js';
 import PacketHandler from '../packets/packethandler.js';
-import { Types } from '../common.js';
-import Utils from '../utils.js';
-import { hashes, players } from '../context.js';
-import { G_DEBUG } from '../constants.js';
-import { handleClientDataPacket } from '../clientdata.js';
+import { Types } from '../core/common.js';
+import Utils from '../core/utils.js';
+import { hashes, players } from '../core/context.js';
+import { G_DEBUG } from '../core/constants.js';
+import { handleClientDataPacket } from '../net/clientdata.js';
 
 class WorldHandler {
     // userHandler: the link to the userserver (user/userhandler.js).

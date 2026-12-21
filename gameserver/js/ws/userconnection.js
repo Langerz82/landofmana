@@ -20,8 +20,8 @@
 // link, built on socket.io-client and the shared Connection base class.
 import io_client from 'socket.io-client';
 import { Connection } from '../../shared/server/ws/index.js';
-import Utils from '../utils.js';
-import protocol from '../protocol.js';
+import Utils from '../core/utils.js';
+import protocol from '../net/protocol.js';
 
 export default class UserConnection extends Connection {
     constructor(id, connection, server) {

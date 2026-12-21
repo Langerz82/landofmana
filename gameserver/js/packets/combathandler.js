@@ -18,9 +18,9 @@
 
 import Mob from '../entity/mob/mob.js';
 import Player from '../entity/player/player.js';
-import Messages from '../message.js';
-import Formulas from '../formulas.js';
-import { ATTACK_INTERVAL, mobState, G_DEBUG } from '../constants.js';
+import Messages from '../net/message.js';
+import Formulas from '../combat/formulas.js';
+import { ATTACK_INTERVAL, mobState, G_DEBUG } from '../core/constants.js';
 
 // The only map where players can attack each other.
 const PVP_MAP = 'map3';

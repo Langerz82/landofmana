@@ -26,11 +26,11 @@
 // keeps working unchanged -- Character (and everything that extends it) inherits this
 // exactly as if it were still written directly in the class body.
 import Timer from '../../../shared/server/timer.js';
-import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../constants.js';
-import { Types } from '../../common.js';
-import Utils from '../../utils.js';
+import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../core/constants.js';
+import { Types } from '../../core/common.js';
+import Utils from '../../core/utils.js';
 import { effectTotal } from '../character/effectstats.js';
-import { log } from '../../context.js';
+import { log } from '../../core/context.js';
 
 /* global game */
 

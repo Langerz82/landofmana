@@ -17,10 +17,10 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Timer from '../../../shared/server/timer.js';
-import Messages from '../../message.js';
-import { Types, ItemTypes } from '../../common.js';
+import Messages from '../../net/message.js';
+import { Types, ItemTypes } from '../../core/common.js';
 import ItemRoom from '../../items/itemroom.js';
-import Utils from '../../utils.js';
+import Utils from '../../core/utils.js';
 
 // Highest balance the userserver accepts on save (userserver/js/format.js
 // playerGoldMax). Anything above it makes the whole player save fail.

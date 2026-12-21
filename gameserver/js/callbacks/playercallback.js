@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Mob from '../entity/mob/mob.js';
-import { G_DEBUG } from '../constants.js';
+import { G_DEBUG } from '../core/constants.js';
 
 class PlayerCallback {
     constructor() {}

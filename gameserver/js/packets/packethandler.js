@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from '../message.js';
-import { check as formatCheck } from '../format.js';
+import Messages from '../net/message.js';
+import { check as formatCheck } from '../net/format.js';
 import PartyHandler from './partyhandler.js';
 import GuildHandler from './guildhandler.js';
 import ShopHandler from './shophandler.js';
@@ -27,10 +27,10 @@ import SkillActionHandler from './skillactionhandler.js';
 import ItemActionHandler from './itemactionhandler.js';
 import WorldActionHandler from './worldactionhandler.js';
 import PlayerHandler from './playerhandler.js';
-import { Types } from '../common.js';
+import { Types } from '../core/common.js';
 import SkillData from '../data/skilldata.js';
-import { G_DEBUG } from '../constants.js';
-import { handleClientDataPacket } from '../clientdata.js';
+import { G_DEBUG } from '../core/constants.js';
+import { handleClientDataPacket } from '../net/clientdata.js';
 
 const LEADERBOARD_REQUEST_MS = 2000;
 // EXPLOIT FIX: a revive was honoured the instant it arrived, in place and at

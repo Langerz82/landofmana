@@ -16,10 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import astar from './lib/astar.js';
-import Utils from './utils.js';
-import { G_TILESIZE, G_DEBUG } from './constants.js';
-import { log } from './context.js';
+import astar from '../lib/astar.js';
+import Utils from '../core/utils.js';
+import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
+import { log } from '../core/context.js';
 
 function gridCollidesOnAxis(grid, n1, n2, n3, axisX) {
     n1 = Math.floor(n1);

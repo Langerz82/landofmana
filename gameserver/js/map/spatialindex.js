@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../utils.js';
-import { G_TILESIZE } from '../constants.js';
+import Utils from '../core/utils.js';
+import { G_TILESIZE } from '../core/constants.js';
 
 // Split out of map/mapentities.js -- the bucket-grid mechanics behind every
 // proximity query in the game (see the G_SPATIAL_SIZE comment in

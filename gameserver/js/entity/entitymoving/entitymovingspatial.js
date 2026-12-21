@@ -23,8 +23,8 @@
 // Installed directly onto EntityMoving.prototype via install*(...) call in
 // entitymoving.js; not a standalone class -- see entitymovingpath.js's header comment
 // for why a mixin rather than a composed sub-object.
-import Utils from '../../utils.js';
-import { G_TILESIZE } from '../../constants.js';
+import Utils from '../../core/utils.js';
+import { G_TILESIZE } from '../../core/constants.js';
 
 /* global game */
 

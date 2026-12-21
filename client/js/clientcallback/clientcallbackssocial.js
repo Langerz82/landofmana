@@ -26,7 +26,7 @@ export function installClientCallbacksSocial(proto) {
     };
 
     proto.onChatMessage = function (data) {
-        // FIX: gameserver/js/message.js's Messages.Chat sends [WC_CHAT,
+        // FIX: gameserver/js/net/message.js's Messages.Chat sends [WC_CHAT,
         // playerId, group, message] -- after gameclient.js's receiveAction()
         // strips the type byte, `data` here is [playerId, group, message], so
         // the real chat text is data[2], not data[1] (that's the group,
@@ -97,7 +97,7 @@ export function installClientCallbacksSocial(proto) {
         }
     };
 
-    // WC_GUILD (gameserver/js/message.js Messages.Guild/GuildInvite/GuildChat)
+    // WC_GUILD (gameserver/js/net/message.js Messages.Guild/GuildInvite/GuildChat)
     proto.onGuild = function (data) {
         const type = Number(data.shift());
         const sh = game.socialHandler;

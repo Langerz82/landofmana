@@ -16,9 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import PlayerGroup from '../playergroup.js';
-import Message from '../message.js';
-import Utils from '../utils.js';
+import PlayerGroup from './playergroup.js';
+import Message from '../net/message.js';
+import Utils from '../core/utils.js';
 
 class PartyManager {
     constructor(world) {

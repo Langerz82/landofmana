@@ -28,7 +28,7 @@ export const G_UPDATE_INTERVAL = 16;
 // straight away; this wait gives it time to reach the server, so both sides
 // start walking at about the same moment instead of the client running a full
 // one-way latency ahead. The server holds a packet that arrives early until
-// the same point (gameserver/js/constants.js's G_MOVE_DELAY) -- keep the two
+// the same point (gameserver/js/core/constants.js's G_MOVE_DELAY) -- keep the two
 // equal.
 export const G_MOVE_DELAY = 100;
 
@@ -40,7 +40,7 @@ export const ATTACK_INTERVAL = 1000;
 export const ATTACK_MAX = 1000;
 
 // Fixed simulation frame rate for entity movement (transition.js), and the
-// length of one frame in ms. Must match gameserver/js/constants.js.
+// length of one frame in ms. Must match gameserver/js/core/constants.js.
 export const MOVE_FPS = 60;
 export const MOVE_FRAME_MS = 1000 / MOVE_FPS;
 

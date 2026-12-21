@@ -34,8 +34,8 @@
 // once when one completes or the day rolls over.
 
 import Rules from '../../shared/data/dailytasks.json' with { type: 'json' };
-import Messages from '../message.js';
-import { Types } from '../common.js';
+import Messages from '../net/message.js';
+import { Types } from '../core/common.js';
 
 const SEND_DELAY_MS = 1000;
 const COUNT_MAX = 999999999;

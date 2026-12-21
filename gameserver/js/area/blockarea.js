@@ -18,8 +18,8 @@
 
 import EntityArea from './entityarea.js';
 import Block from '../entity/block.js';
-import Utils from '../utils.js';
-import { G_TILESIZE } from '../constants.js';
+import Utils from '../core/utils.js';
+import { G_TILESIZE } from '../core/constants.js';
 
 class BlockArea extends EntityArea {
     constructor(map, id, x, y, width, height, elipse) {

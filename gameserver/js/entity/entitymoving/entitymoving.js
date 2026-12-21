@@ -26,9 +26,9 @@
 // site throughout character.js/mob.js/player.js/mobai.js/updater.js is
 // unchanged. Only the constructor and "Misc Functions" section remain here.
 import Entity from '../entity.js';
-import Scheduler from '../../scheduler.js';
-import Transition from '../../transition.js';
-import Utils from '../../utils.js';
+import Scheduler from '../../core/scheduler.js';
+import Transition from './transition.js';
+import Utils from '../../core/utils.js';
 import { installEntityMovingPath } from './entitymovingpath.js';
 import { installEntityMovingSpatial } from './entitymovingspatial.js';
 import { installEntityMovingOrientation } from './entitymovingorientation.js';

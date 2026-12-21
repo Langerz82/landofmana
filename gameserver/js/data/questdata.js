@@ -16,13 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-//import Utils from "../utils.js";
+//import Utils from "../core/utils.js";
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import Quest, { getQuestObject } from '../quest.js';
+import Quest, { getQuestObject } from '../quests/quest.js';
 import QuestsJson from '../../shared/data/quests.json' with { type: 'json' };
-import { G_DEBUG, G_NPC_QUEST_ID_MAP_OFFSET } from '../constants.js';
-import { parseQuestId } from '../questid.js';
+import { G_DEBUG, G_NPC_QUEST_ID_MAP_OFFSET } from '../core/constants.js';
+import { parseQuestId } from '../quests/questid.js';
 
 // The same file as the import above, for addQuest() to write to.
 const QUESTS_FILE = fileURLToPath(

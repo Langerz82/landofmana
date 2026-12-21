@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Mobs from '../../shared/data/mobs.json' with { type: 'json' };
-import { ATTACK_INTERVAL } from '../constants.js';
+import { ATTACK_INTERVAL } from '../core/constants.js';
 
 const Properties = {};
 const Kinds = {};

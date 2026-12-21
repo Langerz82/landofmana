@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import GameTypes from '../shared/js/gametypes.js';
-import ItemTypes from '../shared/js/itemtypes.js';
+import GameTypes from '../../shared/js/gametypes.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
 import Utils from './utils.js';
 
 const Types = GameTypes;

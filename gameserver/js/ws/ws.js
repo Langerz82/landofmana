@@ -27,7 +27,7 @@ import {
     WebsocketServer,
     SocketioConnection
 } from '../../shared/server/ws/index.js';
-import { G_DEBUG } from '../constants.js';
+import { G_DEBUG } from '../core/constants.js';
 import UserConnection from './userconnection.js';
 
 configureWs({

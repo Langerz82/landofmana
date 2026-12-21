@@ -29,7 +29,7 @@ import AStar from './lib/astar.js';
 // allocating 3 functions per call on the hottest pathfinding code path.
 // Now these are plain module-level functions that take `grid` as an
 // explicit argument instead of closing over it, so nothing is allocated.
-// (Mirrors the same fix applied to gameserver/js/pathfinder.js.)
+// (Mirrors the same fix applied to gameserver/js/map/pathfinder.js.)
 function gridCollidesOnAxis(grid, n1, n2, n3, axisX) {
     n1 = Math.floor(n1);
     n2 = Math.floor(n2);

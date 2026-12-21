@@ -23,7 +23,7 @@ const Utils = {};
 
 // ---------------------------------------------------------------------------
 // Utils.* API, alphabetical by name. Kept in this exact order in
-// gameserver/js/utils.js, userserver/js/utils.js and client/js/utils.js so
+// gameserver/js/core/utils.js, userserver/js/utils.js and client/js/utils.js so
 // the three copies line up function-for-function and are easy to diff.
 // Native prototype extensions and other non-Utils module-local helpers are
 // grouped separately, below this block.

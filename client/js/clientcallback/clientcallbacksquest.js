@@ -48,7 +48,7 @@ export function installClientCallbacksQuest(proto) {
     };
 
     // data: 13 quest fields + the server's quest text object (see
-    // gameserver/js/message.js Messages.Quest). Text, variables and delay all
+    // gameserver/js/net/message.js Messages.Quest). Text, variables and delay all
     // come from the server; quests are activated server-side at the end of
     // the offer dialogue and arrive here already STARTED.
     proto.onQuest = function (data) {
@@ -119,7 +119,7 @@ export function installClientCallbacksQuest(proto) {
 
     // WC_SPEECH (NPC speech / quest dialogue).
     // data: [npcId, langPath, vars(, delay)] -- the gameserver picks
-    // the lang entry (gameserver/js/questtext.js) and sends its path; the
+    // the lang entry (gameserver/js/quests/questtext.js) and sends its path; the
     // client retrieves the lang value and fills in the variables. `vars` are
     // the server's positional {0},{1}... values (NPC names etc.). Quest
     // variables (%name%, %count%...) come from the player's active quest

@@ -44,7 +44,7 @@ import fs from 'fs';
 // is loaded from ./maps/<name>.json and set up the same way (addListedMap()). Without the list file,
 // map0 and map3 are loaded.
 const MAP_LIST_FILE = './maps/maplist.json';
-import { G_TILESIZE } from '../constants.js';
+import { G_TILESIZE } from '../core/constants.js';
 import { MAP_INDEX_STRIDE, setPartRects } from './mapgroup.js';   // most files one map can have (sub-indexes 0-99)
 export { MAP_INDEX_STRIDE };
 const DEFAULT_MAPS = { map0: ['map0'], map3: ['map3'] };

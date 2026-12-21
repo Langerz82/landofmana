@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Messages from './message.js';
-import Utils from './utils.js';
+import Messages from '../net/message.js';
+import Utils from '../core/utils.js';
 
 class PlayerGroup {
     constructor(leader, group, allowOnce) {
