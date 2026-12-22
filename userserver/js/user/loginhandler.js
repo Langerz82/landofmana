@@ -24,6 +24,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { Types, Utils } from '../core/common.js';
 import { MainConfig, DBLogic, worldHandlers, users } from '../core/context.js';
+import { findReservation } from '../world/reservations.js';
 import {
     safeCompare,
     legacyNameCandidates,
@@ -332,7 +333,15 @@ class LoginHandler {
             // and removeUser() reported that back to the client as
             // removed_user_fail, even though the password check itself passed.
             if (!skip_logged_in) {
-                if (users.has(this.name)) {
+                // FIX: the client can disconnect while its password is being
+                // checked. Its close handler has already run, so marking the
+                // account logged in now would lock it until a restart.
+                if (this.connection.isClosed) {
+                    done(false);
+                    return;
+                }
+                const held = findReservation(this.name);
+                if (users.has(this.name) || (held && held.inGame)) {
                     this.connection.send([
                         Types.UserMessages.UC_ERROR,
                         'loggedin'

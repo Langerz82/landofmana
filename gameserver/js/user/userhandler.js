@@ -27,7 +27,7 @@ import ItemRoom from '../items/itemroom.js';
 import Inventory from '../items/inventory.js';
 import Bank from '../items/bank.js';
 import Equipment from '../items/equipment.js';
-import { hashes, MainConfig } from '../core/context.js';
+import { hashes, players, recentEntries, MainConfig } from '../core/context.js';
 import {
     getInitAchievements,
     getSavedAchievement
@@ -35,6 +35,7 @@ import {
 import { toAchievementTotal } from '../../shared/js/achievementtotals.js';
 import { G_DEBUG } from '../core/constants.js';
 import protocol from '../net/protocol.js';
+import Messages from '../net/message.js';
 
 // The userserver sends saved game data as JSON objects with named fields
 // (userserver database/redis/storageformat.js). The loaders below still
@@ -63,7 +64,7 @@ const ITEM_FIELDS = ['slot', 'kind', 'count', 'durability', 'durabilityMax', 'ex
 
 // How long a login token stays valid if the client never connects to this
 // server to use it.
-const LOGIN_HASH_TTL_MS = 5 * 60 * 1000;
+const LOGIN_HASH_TTL_MS = protocol.LIMITS.loginKeyTtlMs;
 
 class UserHandler {
     // Created at startup, before the link to the userserver is up; messages
@@ -141,6 +142,9 @@ class UserHandler {
                     case Types.UserMessages.UW_LOAD_GUILDS:
                         if (self.world.guilds) self.world.guilds.load(message[0]);
                         return;
+                    case Types.UserMessages.UW_KICK_USER:
+                        self.handleKickUser(message[0]);
+                        return;
                     case Types.UserMessages.UW_PLAYERS_DELETED:
                         if (self.world.guilds)
                             self.world.guilds.removeDeletedPlayers(message[0]);
@@ -160,6 +164,31 @@ class UserHandler {
 
         this.sendWorldInfo(config);
         this.sendOldPackets();
+        this.announceOnlinePlayers();
+    }
+
+    // The link came back while players were in game (app/bootstrap.js): tell
+    // the userserver who is still here, so none of them can log in twice, and
+    // save them. Nobody is online yet on the first connection.
+    announceOnlinePlayers() {
+        if (players.size === 0) return;
+        for (const player of players.values()) {
+            this.sendToUserServer(
+                new UserMessages.playerLoggedIn(1, player.user.name, player.name)
+            );
+        }
+        this.sendWorldPlayerCount(this.world.players.length, this.world.maxPlayers);
+        this.world.savePlayers(true);
+    }
+
+    // The account is in game on another world (it logged in there while this
+    // gameserver was cut off from the userserver).
+    handleKickUser(username) {
+        const player = players.get(username);
+        if (!player) return;
+        console.warn('userHandler: disconnecting ' + username + ' -- in game on another world.');
+        player.connection.send(new Messages.Error('USER_ALREADY_LOGGEDIN').serialize());
+        player.connection.disconnect();
     }
 
     // The link closed; nothing more can be sent.
@@ -257,6 +286,19 @@ class UserHandler {
         if (this.world.ban.isUserBanned(username)) {
             console.info('USER IS BANNED.');
             return;
+        }
+        // SECURITY: this data is a snapshot, so it must not outlive a session of
+        // the same account -- used afterwards, it would bring back everything the
+        // player spent or gave away in between. So: nothing is loaded for an
+        // account that is in game here (or only just entered: this message may
+        // have crossed with that), and a new load cancels any earlier one whose
+        // key was never used. The userserver tells the client the load failed.
+        if (players.has(username) || recentEntries.has(username)) {
+            console.warn('handleLoadPlayerData: ' + username + ' is already in game, load refused.');
+            return;
+        }
+        for (const [key, waiting] of hashes) {
+            if (waiting.user.name === username) hashes.delete(key);
         }
 
         if (G_DEBUG)
@@ -481,8 +523,7 @@ class UserHandler {
         else {
             this.userHandlerPackets.push(msg);
             console.info(
-                'userHandler: sendToUserServer called without connection being set: ' +
-                    JSON.stringify(msg.serialize())
+                'userHandler: no link to the userserver, ' + msg.constructor.name + ' queued.'
             );
         }
     }

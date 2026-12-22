@@ -127,6 +127,10 @@ class LootManager {
         if (ItemTypes.isConsumableItem(item.itemKind)) {
             count = Math.floor((Math.random() * target.level + 2) / 2);
             if (count > item.itemNumber) count = item.itemNumber;
+        } else if (ItemTypes.isEquippable(item.itemKind)) {
+            // On equipment itemNumber is the enchant level, not a count: a +20
+            // sword used to drop as +1.
+            count = item.itemNumber;
         }
         let item2;
         if (stolen) {

@@ -16,6 +16,7 @@ from the server instead -- e.g. `configureWs({ IoServer })` in
 |---|---|
 | `redact.js` | Strips player password material out of log text. |
 | `logging.js` | Tees console output to `console.log` (redacted) and builds the `log` object. |
+| `ids.js` | The id ranges for connections (players) and other map entities. |
 | `timer.js` | Simple interval timer. |
 | `productionconfig.js` | Loads an optional `production_hosts/<name>.js` override. |
 | `serverutils.js` | Server-only additions to `shared/js/utils.js` (`sanitize`, `cleanText`, `captureStack`). |

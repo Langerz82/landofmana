@@ -75,6 +75,12 @@ class Auction {
             console.warn('auction - load: no data supplied, skipping.');
             return;
         }
+        // The link to the userserver came back: the listings here are newer than
+        // the saved ones, which would bring back items already sold.
+        if (this.loaded) {
+            if (this.world) this.save(this.world);
+            return;
+        }
         // Saved listings have arrived (possibly none), so saving can no
         // longer wipe them -- see save().
         this.loaded = true;

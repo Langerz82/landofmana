@@ -105,7 +105,7 @@ function handlePlayerConnect(conn, config, lifecycle) {
     user.hashChallenge = conn.hash;
 
     conn.onClose((conn) => {
-        if (user?.hasLoggedIn) {
+        if (user?.hasLoggedIn && users.get(user.name) === user) {
             users.delete(user.name);
         }
 
@@ -139,7 +139,7 @@ function handleDisconnect(conn) {
     console.log('disconnected - client');
     const wh = conn._connection?.worldHandler;
     if (wh) {
-        wh.release();
+        wh.release(conn.closeReason);
         removeWorldHandler(wh);
     }
 }

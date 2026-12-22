@@ -24,7 +24,6 @@ import { Types } from '../../core/common.js';
 import { worldHandlers, users } from '../../core/context.js';
 import { redeemInvite } from '../../services/invites.js';
 import { funnelNewAccount, funnelGuestSaved } from '../../services/funnel.js';
-import { recordAccountFrom } from '../../user/limits.js';
 import { DUMMY_BCRYPT_HASH } from '../../user/security.js';
 import { GEMS_MAX } from '../limits.js';
 import { lockUser } from './locks.js';
@@ -101,13 +100,17 @@ export default class AccountLogic {
                         this.deleteUserRecord(user.name);
                         this.unreserveUsername(user.name);
                         user.endAuthAttempt();
+                        user.releaseAccountPlace();
                         user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
                         return;
                     }
-                    if (!user.isGuest) recordAccountFrom(user.remoteIp());
                     funnelNewAccount(user.name, user.isGuest); // drop-off counters (funnel.js)
-                    user.hasLoggedIn = true;
-                    users.set(user.name, user);
+                    // The client may have gone meanwhile: the account is made, but
+                    // marking it logged in would lock it until a restart.
+                    if (!user.connection.isClosed) {
+                        user.hasLoggedIn = true;
+                        users.set(user.name, user);
+                    }
 
                     // Made by a CrazyGames login (user/crazygames.js): link it.
                     if (user.crazyGamesId) {
@@ -237,10 +240,6 @@ export default class AccountLogic {
                 callback(null);
                 return;
             }
-            // FIX: was loadUserInfo(), which also clears the staged
-            // "gemsoffline" credit (it's meant for logins, which fold it into
-            // "gems") -- so a forgot-password request silently threw away any
-            // gems waiting for the account (admin credits, invite rewards).
             this.loadUserEmailAndNotices(username, (email) => {
                 callback(email ? String(email) : '');
             });
@@ -404,6 +403,8 @@ export default class AccountLogic {
         } catch (e) {
             user.notices = [];
         }
+        // Not limited by a world's player cap (playerhandler.js canEnterWorld).
+        user.isAdmin = String(data.admin) === '1';
         // Guest account (PLAY AS GUEST) -- the clients show SAVE ACCOUNT for it.
         user.isGuest = String(data.guest) === '1';
         if (!data.gems) {
@@ -412,40 +413,8 @@ export default class AccountLogic {
             data.gems = parseInt(data.gems);
         }
 
-        // FIX: fold in any gems staged by an admin's addUserGemsOffline()
-        // call (redis.js) -- mirrors this class's own loadPlayerInfo()
-        // offlineGold handling below for gold_0, and closes the same gap:
-        // previously nothing ever read "gemsoffline" back out, so gems
-        // credited while a player wasn't online just sat in that field
-        // forever and never reached the account. redis.js's loadUserInfo()
-        // now atomically reads and clears "gemsoffline" as part of its own
-        // HGETALL/HDEL multi (see that function's FIX comment), so this
-        // can't double-count or drop a concurrent addUserGemsOffline()
-        // credit landing mid-read. The credit is persisted immediately via
-        // modifyGems()'s atomic HINCRBY, fired without waiting on its
-        // callback -- same fire-and-forget pattern loadPlayerInfo() uses for
-        // offlineGold -- so it's durable in Redis right away rather than
-        // only living in this in-memory `data.gems` until something else
-        // happens to write "gems" back out.
-        const offlineGems = parseInt(data.gemsoffline, 10) || 0;
-        if (offlineGems !== 0) {
-            data.gems += offlineGems;
-            this.modifyGems(user.name, offlineGems);
-        }
-
-        // FIX: clamp the in-memory gems value into [0, GEMS_MAX] here.
-        // modifyGems() (just called above) already keeps the persisted
-        // "gems" field in range (its increment and clamp are one atomic
-        // step in redis.js), but that write lands asynchronously, after
-        // this method returns -- without also
-        // clamping `data.gems`, this method could still hand back (and this
-        // session could act on immediately, or later re-persist via
-        // saveUserInfo()/savePlayerUserInfo() in redis.js, which write
-        // whatever "gems" value they're given with no clamp of their own)
-        // an out-of-range value for the window before that correction
-        // lands, or whenever `data.gems` starts out-of-range for a reason
-        // other than this `offlineGems` fold (e.g. a value written directly
-        // to Redis some other way).
+        // ("gemsoffline" credits are added when a character is loaded:
+        // loadPlayerUserInfo().)
         data.gems = Math.max(0, Math.min(data.gems, GEMS_MAX));
 
         // REFACTOR: reads "looks_b64" now, not "looks2" -- redis.js's
@@ -475,40 +444,37 @@ export default class AccountLogic {
         return data;
     }
 
-    // FIX: the "looks_b64 missing -> default-fill from user.looks" decision
-    // used to live inline in redis.js's loadPlayerUserInfo(), which took the
-    // whole `user` object just to read user.name/user.looks. That
-    // default-fill is a business-logic decision, not a data-retrieval
-    // concern -- redis.js's loadPlayerUserInfo() now just takes a plain
-    // username and hands back the raw [gems, looks_b64] pair; this applies
-    // the same fallback on top of it. The fallback encode below already uses
-    // the new Utils.BinArrayToBase64() codec, so a first-ever save for an
-    // account with no stored appearance yet goes straight to "looks_b64"
-    // (via savePlayerUserInfo(), redis.js) without ever touching "looks2".
+    // The account's part of a character load: callback(username, [gems, looks,
+    // admin 0/1]), or callback(username, null) on an error.
+    //
+    // Gems credited while the account was away ("gemsoffline": invite rewards,
+    // admin credits) are added first. FIX: that used to happen on every login
+    // attempt, even one with a wrong password. If the player was in game at the
+    // time, their next save wrote the old balance back and the gems were lost;
+    // a character is only loaded for an account that isn't in game.
     loadPlayerUserInfo(user, callback) {
-        this.readPlayerUserInfo(user.name, (username, data) => {
-            if (data === null) {
-                if (callback) callback(username, null);
-                return;
-            }
-            if (data[1] === null) data[1] = user.looks || '';
-            // ADMIN: normalize the raw Redis "admin" field (null / "0" /
-            // "1") to a plain 0/1 so the gameserver never has to guess.
-            data[2] = data[2] === '1' || data[2] === 1 ? 1 : 0;
+        this.addOfflineGems(user.name, () => {
+            this.readPlayerUserInfo(user.name, (username, data) => {
+                if (data === null) {
+                    if (callback) callback(username, null);
+                    return;
+                }
+                if (data[1] === null) data[1] = user.looks || '';
+                // ADMIN: normalize the raw "admin" field (null / "0" / "1") to a
+                // plain 0/1 so the gameserver never has to guess.
+                data[2] = data[2] === '1' || data[2] === 1 ? 1 : 0;
 
-            if (callback) {
-                callback(username, data);
-            }
+                if (callback) callback(username, data);
+            });
         });
     }
 
-    // Under the account's lock: it writes gems (see modifyGems()).
-    savePlayerUserInfo(username, playerName, data, callback) {
-        lockUser(username, (release) => {
-            this.writePlayerUserInfo(username, playerName, data, (...args) => {
-                release();
-                if (callback) callback(...args);
-            });
+    // Moves the account's "gemsoffline" credit into its gems. callback() once done.
+    addOfflineGems(username, callback) {
+        this.takeUserGemsOffline(username, (err, stored) => {
+            const gems = parseInt(stored, 10) || 0;
+            if (err || gems === 0) callback();
+            else this.modifyGems(username, gems, callback);
         });
     }
 
@@ -551,14 +517,15 @@ export default class AccountLogic {
     }
 
     // Adds diff to the account's gems, kept within [0, GEMS_MAX] -- read, add
-    // and write back under the account's lock.
-    modifyGems(username, diff) {
+    // and write back under the account's lock. callback() either way.
+    modifyGems(username, diff, callback) {
         diff = parseInt(diff, 10) || 0;
 
         lockUser(username, (release) => {
             const fail = (err) => {
                 release();
                 console.warn('modifyGems: save error ' + err);
+                if (callback) callback();
             };
             this.readUserGems(username, (err, stored) => {
                 if (err) return fail(err);
@@ -567,6 +534,7 @@ export default class AccountLogic {
                 this.writeUserGems(username, clamp(current + diff, GEMS_MAX), (err2) => {
                     if (err2) return fail(err2);
                     release();
+                    if (callback) callback();
                 });
             });
         });

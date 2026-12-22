@@ -118,6 +118,9 @@ export class Connection {
         this._connection = connection;
         this._server = server;
         this.id = id;
+        // Set once the peer has gone (SocketioConnection).
+        this.isClosed = false;
+        this.closeReason = null;
         // Cap on how large a '2'-flagged (gzip) message may decompress to --
         // without it a ~1 MB packet could inflate to around 1 GB and take the
         // server down. Client packets are tiny; the userserver raises this
@@ -169,6 +172,18 @@ export class Connection {
         // deliver(), which contains the error, and the chain always settles.
         const deliver = (parsed) => {
             if (!this.listenCallback) return;
+            // Every message is an array; anything else (null, a number...)
+            // used to throw in the listener and log a stack trace each time.
+            if (!Array.isArray(parsed)) {
+                malformed({
+                    compressed: flag === '2',
+                    addr,
+                    addrSuffix,
+                    error: new Error('not a message array'),
+                    raw: String(JSON.stringify(parsed)).slice(0, 200)
+                });
+                return;
+            }
             try {
                 this.listenCallback(parsed);
             } catch (err) {
@@ -201,7 +216,15 @@ export class Connection {
                             { maxOutputLength: this.maxInflateBytes },
                             (err, decompressed) => {
                                 if (err) {
-                                    console.log(err.toString());
+                                    // Counted like any other undecodable packet:
+                                    // these used to be logged without limit.
+                                    malformed({
+                                        compressed: true,
+                                        addr,
+                                        addrSuffix,
+                                        error: err,
+                                        raw: ''
+                                    });
                                     resolve();
                                     return;
                                 }

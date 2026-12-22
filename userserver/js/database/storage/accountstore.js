@@ -86,36 +86,14 @@ export default class AccountStore {
         );
     }
 
-    // The account part of a gameserver save: [gems, looks, bank gold].
-    // callback(username, playerName, data, err).
-    writePlayerUserInfo(username, playerName, data, callback) {
-        this.db.batch(
-            [
-                ['setAdd', 'usernames', null, username],
-                ['setFields', 'user', username, {
-                    gems: data[0],
-                    [appearancesField]: appearancesCodec.encode(data[1])
-                }],
-                ['deleteFields', 'user', username, [legacyLooksField]],
-                ['setFields', 'user', username, { bank_gold: data[2] }]
-            ],
-            (err) => {
-                if (err) console.error('writePlayerUserInfo u:' + username + ': ' + err);
-                if (callback) callback(username, playerName, data, err || null);
-            }
-        );
-    }
-
     // The whole account record, decoded (userRecordFromStored()), with the
-    // staged "gemsoffline" credit cleared (loadUser() folds it into gems) and
-    // the account's entry in the userserver-wide ban list as userBanTime.
+    // account's entry in the userserver-wide ban list as userBanTime.
     // callback(username, data), or callback(username, null) on an error or
     // a missing record.
     loadUserInfo(username, callback) {
         this.db.batch(
             [
                 ['getRecord', 'user', username],
-                ['deleteFields', 'user', username, ['gemsoffline']],
                 ['getField', 'bans', null, username]
             ],
             (err, raw) => {
@@ -129,7 +107,7 @@ export default class AccountStore {
                     if (callback) callback(username, null);
                     return;
                 }
-                data.userBanTime = raw[2];
+                data.userBanTime = raw[1];
                 if (callback) callback(username, data);
             }
         );
@@ -246,7 +224,12 @@ export default class AccountStore {
         this.db.setFields('user', username, { gems: value }, callback);
     }
 
-    // Staged gems credit/debit (folded into gems at the next login): one
+    // Reads and clears the staged credit, together: callback(err, value or null).
+    takeUserGemsOffline(username, callback) {
+        this.db.takeField('user', username, 'gemsoffline', callback);
+    }
+
+    // Staged gems credit/debit (added to gems at the next character load): one
     // atomic increment of "gemsoffline", left unclamped -- it's a signed
     // delta, not a balance.
     addUserGemsOffline(username, amount) {
@@ -264,10 +247,6 @@ export default class AccountStore {
             if (err) return callback(err);
             callback(null, data != null ? itemsCodec.read(data) : null);
         });
-    }
-
-    writeAccountBank(username, items, callback) {
-        this.db.setFields('user', username, { bank: itemsCodec.write(items) }, callback);
     }
 
     // Accounts renamed by the name cleanup, waiting for their e-mail

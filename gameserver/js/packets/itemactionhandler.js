@@ -23,6 +23,7 @@ import AppearanceData from '../data/appearancedata.js';
 import { PlayerEvent } from '../world/taskhandler.js';
 import { G_DEBUG } from '../core/constants.js';
 import { isNearServiceNpc } from './servicenpc.js';
+import protocol from '../net/protocol.js';
 
 // Split out of packethandler.js -- the item/inventory packets: slot
 // manipulation (eat/equip/move/drop), world loot pickup, and cosmetic
@@ -180,7 +181,12 @@ class ItemActionHandler {
             if (gemCount >= price) {
                 this.player.user.looks[appearanceIndex] = 1;
                 this.player.items.modifyGems(-price);
-                this.looks.prices[appearanceIndex] += 100;
+                // Up to the highest price a save accepts: one price above it
+                // stopped the whole price list from being saved.
+                this.looks.prices[appearanceIndex] = Math.min(
+                    price + 100,
+                    protocol.LIMITS.playerLooksTotalCost
+                );
 
                 this.ph.sendPlayer(
                     new Messages.Notify('SHOP', 'SHOP_SOLD', [itemData.name])

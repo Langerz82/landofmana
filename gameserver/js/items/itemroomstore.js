@@ -96,6 +96,8 @@ class ItemRoomStore extends BaseItemRoomStore {
         }
 
         if (!item || !item2) return false;
+        // Moving a stack within its own store: it can't be added to itself.
+        if (item === item2) return false;
 
         if (item.itemKind !== item2.itemKind) return false;
 

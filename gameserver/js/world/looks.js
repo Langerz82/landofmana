@@ -40,6 +40,8 @@ class Looks {
     }
 
     load(data) {
+        // The link to the userserver came back: the prices here are newer.
+        if (this.inUse) return;
 
         if (!data) {
             this.reset();
@@ -47,6 +49,7 @@ class Looks {
         }
 
         this.prices = Utils.ArrayParseInt(data);
+        this.inUse = true;
     }
 
     save(world) {
@@ -57,6 +60,7 @@ class Looks {
         // The prices as a JSON array of numbers.
         const data = this.prices.slice();
         if (world.userHandler.isConnected()) {
+            this.inUse = true;
             world.userHandler.sendLooksData(data);
             return true;
         }

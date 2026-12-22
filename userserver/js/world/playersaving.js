@@ -21,7 +21,8 @@
 // into WorldHandler.prototype by worldhandler.js.
 
 import { Types } from '../core/common.js';
-import { MainConfig, DBLogic, users } from '../core/context.js';
+import { MainConfig, DBLogic, users, worldHandlers } from '../core/context.js';
+import { clearReservation } from './reservations.js';
 import { rewardInviteIfDue } from '../services/invites.js';
 import { funnelEnterWorld, funnelSave } from '../services/funnel.js';
 
@@ -43,8 +44,6 @@ export default class PlayerSaving {
         if (MainConfig && MainConfig.debug)
             console.info('handleSavePlayerData: ' + JSON.stringify(msg));
         else console.info('handleSavePlayerData: ' + msg[0]);
-
-        const self = this;
 
         // NOTE: this whole handler runs synchronously inside this connection's
         // socket.io 'message' dispatch. Previously nothing here was guarded, so
@@ -90,6 +89,19 @@ export default class PlayerSaving {
                 );
             }
 
+            // The account is in game on another world: this one is left over from
+            // before its link dropped (handlePlayerLoggedIn has it disconnected),
+            // and its data is the older of the two.
+            const elsewhere = this.otherWorldWith(data[0][0]);
+            if (elsewhere) {
+                console.error(
+                    'handleSavePlayerData: ' + playerName + ' refused -- ' + data[0][0] +
+                        ' is in game on world ' + elsewhere.worldId + '.'
+                );
+                delete this.playerSaveData[playerName];
+                return;
+            }
+
             this.playerSaveData[playerName] = 0;
 
             // Take the username and session hash off the front of the data.
@@ -102,124 +114,20 @@ export default class PlayerSaving {
             // Drop-off counters (funnel.js): first kill, level 2.
             funnelSave(username, Types.getLevel(baseExp), data[3]);
 
-            // FIX: count this save's 7 writes in its own variable. The count
-            // used to live in this.playerSaveData[playerName], which is reset
-            // to 0 above by every save. When two saves of one player overlap
-            // (the 10-minute autosave still writing when the logout save
-            // arrives), the reset mixed both saves' callbacks: the count hit 7
-            // on the wrong save (often the autosave, which skips the cleanup)
-            // and then ran past 7 and never matched again. The logout cleanup
-            // never ran, so the account stayed in `users` ("already logged in"
-            // until a restart) and SAVED_PLAYERS never went true, making
-            // shutdown wait for its 60 s timeout.
-            let writesLeft = 7;
-            const checkPlayerSaved = function (playerName) {
-                try {
-                    if (--writesLeft === 0) {
-                        DBLogic.createPlayerNameInUser(username, playerName);
-                        // REFACTOR: this used to also fire DBLogic.transferOfflineGold()
-                        // here, per player, as soon as their own save had completed --
-                        // folding anything staged in "goldoffline" into gold_0 at
-                        // logout/autosave time. That's gone now: offline gold credits
-                        // (addPlayerGoldOffline(), redis.js) are instead folded into
-                        // gold_0 at *load* time, in DatabaseLogic.loadPlayerInfo()
-                        // (database/databaselogic.js), before the gameserver ever takes gold_0
-                        // as this session's in-memory starting value -- see that
-                        // function's FIX comment for why folding at load time (rather
-                        // than at save time) is what actually closes the "live
-                        // session's next autosave clobbers the credit" race, instead
-                        // of just working around it with a separate staged field
-                        // that still needed a second call site to reconcile.
-                        // transferOfflineGold()/addGoldOffline() are removed
-                        // entirely; there's nothing left here to call.
-                        if (!update) {
-                            delete self.playerSaveData[playerName];
-                            users.delete(username);
-                            if (self.pendingLogouts.has(username)) {
-                                self.clearPendingLogout(username);
-                                self.loggedInUsers.delete(username);
-                            }
-                        }
+            DBLogic.savePlayer(username, playerName, data, (err) => {
+                if (!err) DBLogic.createPlayerNameInUser(username, playerName);
+                if (!update) {
+                    delete this.playerSaveData[playerName];
+                    users.delete(username);
+                    if (this.pendingLogouts.has(username)) {
+                        this.clearPendingLogout(username);
+                        this.loggedInUsers.delete(username);
                     }
-                    if (Object.keys(self.playerSaveData).length === 0) {
-                        self.SAVED_PLAYERS = true;
-                    }
-                } catch (err) {
-                    console.error(
-                        'handleSavePlayerData - checkPlayerSaved failed for ' +
-                            playerName +
-                            ': ' +
-                            err.stack
-                    );
                 }
-            };
-
-            DBLogic.savePlayerUserInfo(
-                username,
-                playerName,
-                data[0],
-                function (username, playerName, data) {
-                    checkPlayerSaved(playerName);
+                if (Object.keys(this.playerSaveData).length === 0) {
+                    this.SAVED_PLAYERS = true;
                 }
-            );
-
-            // NOTE: `username` used to be required here too (in addition to
-            // playerName) -- DatabaseLogic.savePlayerInfo() needed it to route
-            // gold_1 (data[1][5]) to the shared account-level field. That
-            // field's gone from this record now (see redis.js's
-            // savePlayerInfo() REFACTOR comment) -- the account's shared gold
-            // travels via DBLogic.savePlayerUserInfo() above instead (data[0]'s
-            // own 3rd element) -- so this is back to just playerName, like
-            // every other per-character save below.
-            DBLogic.savePlayerInfo(playerName, data[1], function (playerName) {
-                checkPlayerSaved(playerName);
             });
-
-            DBLogic.saveQuests(
-                playerName,
-                data[2], // array of quest objects
-                function (playerName) {
-                    checkPlayerSaved(playerName);
-                }
-            );
-
-            DBLogic.saveAchievements(playerName, data[3], function (playerName) {
-                checkPlayerSaved(playerName);
-            });
-
-            DBLogic.saveItems(
-                playerName,
-                0,
-                'inventory',
-                data[4],
-                function (playerName) {
-                    checkPlayerSaved(playerName);
-                }
-            );
-
-            // REFACTOR: bank is account-level now (u:<username> "bank" field,
-            // shared across every character on the account) instead of
-            // per-character -- see redis.js's loadUserBank()/saveUserBank()/
-            // migrateBankToUser() for the full rationale. `playerName` is
-            // still passed through (in addition to `username`) since
-            // saveUserBank() needs it as the fallback key for an account
-            // migrateBankToUser() left on its old per-character bank storage
-            // (too many combined bank items to fit one shared bank). Note
-            // checkPlayerSaved() below needs the closure's `playerName`
-            // regardless, not whatever this callback gets handed back.
-            DBLogic.saveUserBank(username, playerName, data[5], function () {
-                checkPlayerSaved(playerName);
-            });
-
-            DBLogic.saveItems(
-                playerName,
-                2,
-                'equipment',
-                data[6],
-                function (playerName) {
-                    checkPlayerSaved(playerName);
-                }
-            );
         } catch (err) {
             console.error('handleSavePlayerData failed: ' + err.stack);
         }
@@ -232,6 +140,19 @@ export default class PlayerSaving {
         const playerName = msg[2];
 
         if (status === 1) {
+            if (this.otherWorldWith(username)) {
+                console.warn('handlePlayerLoggedIn: ' + username + ' is in game on another world.');
+                this.send([Types.UserMessages.UW_KICK_USER, username]);
+                return;
+            }
+            clearReservation(username);
+            // Another load for the account that hasn't been answered: it read
+            // the data this session is about to change.
+            for (const wh of worldHandlers) {
+                for (const [name, user] of wh.pendingLogins) {
+                    if (user.name === username) wh.failPendingLogin(user, name, 'already in game');
+                }
+            }
             this.clearPendingLogout(username);
             this.loggedInUsers.set(username, users.get(username));
             funnelEnterWorld(username); // drop-off counters (funnel.js)
@@ -257,6 +178,11 @@ export default class PlayerSaving {
         } else {
             this.loggedInUsers.delete(username);
         }
+    }
+
+    // Another connected world the account is in game on, if any.
+    otherWorldWith(username) {
+        return worldHandlers.find((wh) => wh !== this && wh.loggedInUsers.has(username));
     }
 
     clearPendingLogout(username) {

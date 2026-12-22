@@ -24,7 +24,13 @@ import { Types } from '../../core/common.js';
 import { PLAYER_GOLD_MAX } from '../limits.js';
 import { SPRITE_FIELDS } from '../storageformat.js';
 import { lockUser, lockPlayer } from './locks.js';
+import protocol from '../../net/protocol.js';
 import { storedInt, clamp, nameTaken } from './values.js';
+
+// How long a new character's name is held until its first save claims it for
+// good: that save comes when the client enters the world, which it can do for
+// as long as its login key is valid.
+const PLAYER_NAME_LOCK_SECONDS = protocol.LIMITS.loginKeyTtlMs / 1000 + 60;
 
 export default class CharacterLogic {
     // True if playerName is in this account's saved player list.
@@ -139,7 +145,7 @@ export default class CharacterLogic {
 
             this.reservePlayerNameLock(
                 playerName,
-                60,
+                PLAYER_NAME_LOCK_SECONDS,
                 (name, acquired, err) => {
                     if (err) {
                         console.error(
@@ -251,14 +257,30 @@ export default class CharacterLogic {
         });
     }
 
-    // `data` is the player object from WU_SAVE_PLAYER_DATA (format.js has
-    // checked its shape), passed straight through to redis.js -- under the
-    // player's lock, since it writes gold_0 (see modifyGold()).
-    savePlayerInfo(playerName, data, callback) {
-        lockPlayer(playerName, (release) => {
-            this.writePlayerInfo(playerName, data, (...args) => {
-                release();
-                if (callback) callback(...args);
+    // A whole character save from a gameserver: data is [account, player, quests,
+    // achievements, inventory, bank, equipment] from WU_SAVE_PLAYER_DATA (its
+    // shape already checked). callback(err) always runs.
+    //
+    // Everything is written in one batch, so a save is stored completely or not
+    // at all: it used to be seven separate writes, and a crash between them could
+    // keep, say, a withdrawal in the inventory but not in the bank. Under both the
+    // account's and the player's lock, since it writes gems and gold.
+    savePlayer(username, playerName, data, callback) {
+        lockUser(username, (releaseUser) => {
+            lockPlayer(playerName, (releasePlayer) => {
+                const done = (err) => {
+                    releasePlayer();
+                    releaseUser();
+                    if (err) console.error('savePlayer ' + playerName + ': ' + err);
+                    callback(err || null);
+                };
+                // The shared bank if the account has one, else this character's
+                // own (see loadUserBank()). Not known: write nothing, rather than
+                // the wrong one.
+                this.readAccountBank(username, (err, shared) => {
+                    if (err) return done(err);
+                    this.writePlayerSave(username, playerName, data, shared !== null, done);
+                });
             });
         });
     }
@@ -296,34 +318,6 @@ export default class CharacterLogic {
                     release();
                     console.info('modifyGold.gold: ' + total);
                     done();
-                });
-            });
-        });
-    }
-
-    // Saves to the shared bank if the account has one, else to this
-    // character's own bank (see loadUserBank()) -- under the account's lock,
-    // since it reads before it writes. callback(username, err) always runs.
-    saveUserBank(username, playerName, data, callback) {
-        console.info('saveUserBank: ' + data);
-        lockUser(username, (release) => {
-            const done = (err) => {
-                release();
-                if (callback) callback(username, err || null);
-            };
-            this.readAccountBank(username, (err, shared) => {
-                // A read error writes nothing: the wrong bank must never be
-                // written for an account on the shared bank.
-                if (err) {
-                    console.error('saveUserBank ' + username + ': ' + err);
-                    return done(err);
-                }
-                const write = shared !== null
-                    ? (cb) => this.writeAccountBank(username, data, cb)
-                    : (cb) => this.writeCharacterBank(playerName, data, cb);
-                write((err2) => {
-                    if (err2) console.error('saveUserBank ' + username + ': ' + err2);
-                    done(err2);
                 });
             });
         });

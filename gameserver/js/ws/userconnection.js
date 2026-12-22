@@ -97,7 +97,11 @@ export default class UserConnection extends Connection {
             // The reason tells main.js whether this was our own disconnect()
             // ("io client disconnect") or the userserver going away.
             for (const fn of self._closeListeners) fn.call(self, reason);
-            self.disconnect();
+            // After a dropped link socket.io keeps trying to reconnect by itself
+            // (app/bootstrap.js gives up after a while). It doesn't when either
+            // side disconnected on purpose.
+            if (reason === 'io client disconnect' || reason === 'io server disconnect')
+                self.disconnect();
         };
         this._connection.on('disconnect', fnDisconnect);
     }

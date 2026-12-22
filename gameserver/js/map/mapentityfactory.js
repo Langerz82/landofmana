@@ -20,6 +20,7 @@
 // data or code. Mixed into MapEntities (map/mapentities.js), so these work on
 // its registries directly.
 
+import { CONNECTION_ID_MIN } from '../../shared/server/ids.js';
 import NpcStatic from '../entity/npcstatic.js';
 import NpcMove from '../entity/npcmove.js';
 import Utils from '../core/utils.js';
@@ -105,6 +106,18 @@ export default class MapEntityFactory {
         }
         return entity;
     }
+    // The id for a new entity: the next one up. Ids stay below the players'
+    // (shared/server/ids.js); once they run out -- every item dropped takes
+    // one -- they start again above the ones the map was loaded with, skipping
+    // those in use.
+    nextEntityId() {
+        do {
+            ++this.entityCount;
+            if (this.entityCount >= CONNECTION_ID_MIN)
+                this.entityCount = (this.firstDropId || 0) + 1;
+        } while (this.entities.has(this.entityCount));
+        return this.entityCount;
+    }
     spawnEntities(map) {
         const self = this;
 
@@ -117,7 +130,7 @@ export default class MapEntityFactory {
         // entity's centre point), same as _addNpc() below.
         const pos = Utils.fixGridPosition(G_TILESIZE, x, y);
         const block = new Block(
-            ++this.entityCount,
+            this.nextEntityId(),
             kind,
             pos.x,
             pos.y,
@@ -134,7 +147,7 @@ export default class MapEntityFactory {
         // Snap to the tile centre (see addBlock()).
         const pos = Utils.fixGridPosition(G_TILESIZE, x, y);
         const mob = new Mob(
-            ++this.entityCount,
+            this.nextEntityId(),
             kind,
             pos.x,
             pos.y,
@@ -153,7 +166,7 @@ export default class MapEntityFactory {
     _addNpc(NpcClass, targetMap, kind, x, y) {
         const pos = Utils.fixGridPosition(G_TILESIZE, x, y);
         const npc = new NpcClass(
-            ++this.entityCount,
+            this.nextEntityId(),
             kind,
             pos.x,
             pos.y,
@@ -175,7 +188,7 @@ export default class MapEntityFactory {
         // Snap to the tile centre (see addBlock()).
         const pos = Utils.fixGridPosition(G_TILESIZE, x, y);
         const node = new Node(
-            ++this.entityCount,
+            this.nextEntityId(),
             kind,
             pos.x,
             pos.y,
@@ -188,7 +201,9 @@ export default class MapEntityFactory {
         return node;
     }
     createItem(itemRoom, x, y) {
-        const id = ++this.entityCount;
+        // The map is loaded by the time anything is dropped.
+        if (this.firstDropId === undefined) this.firstDropId = this.entityCount;
+        const id = this.nextEntityId();
         let item = null;
 
         let type = Types.EntityTypes.ITEM;

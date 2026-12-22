@@ -27,6 +27,7 @@ import http from 'http';
 import https from 'https';
 import { sServer } from './wsbase.js';
 import { wsConfig } from './wsconfig.js';
+import { CONNECTION_ID_MIN, ENTITY_ID_MAX } from '../ids.js';
 import SocketioConnection from './socketioconnection.js';
 
 export default class WebsocketServer extends sServer {
@@ -155,7 +156,17 @@ export default class WebsocketServer extends sServer {
     }
 
     _createId() {
-        return 50000 + this._counter++;
+        // FIX: this only ever counted up, and a player's entity id is their
+        // connection's id -- after 50,000 connections every new player was
+        // above the packet checks' limit and was kicked on their first move.
+        // Go round the range again, skipping ids still in use.
+        const size = ENTITY_ID_MAX - CONNECTION_ID_MIN + 1;
+        for (let i = 0; i < size; i++) {
+            const id = CONNECTION_ID_MIN + this._counter;
+            this._counter = (this._counter + 1) % size;
+            if (!this._connections[id]) return id;
+        }
+        throw new Error('WebsocketServer: no free connection id');
     }
 
     broadcast(message) {

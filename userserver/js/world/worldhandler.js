@@ -26,12 +26,13 @@
 // they share this object's state.
 
 import { Types } from '../core/common.js';
-import { MainConfig, worldHandlers } from '../core/context.js';
+import { MainConfig, worldHandlers, removeWorldHandler } from '../core/context.js';
 import { mixin } from '../core/mixin.js';
 import worldUserProtocol from '../net/protocol.js';
 import { checkWithReason, logRejectedPacket } from '../net/rejectlog.js';
 import { safeCompare } from '../user/security.js';
 import Leaderboard from './leaderboard.js';
+import { holdInGame, clearHeldPlayers } from './reservations.js';
 import PlayerLoading from './playerloading.js';
 import PlayerSaving from './playersaving.js';
 import WorldData from './worlddata.js';
@@ -203,8 +204,14 @@ class WorldHandler {
         this.connection.disconnect();
     }
 
-    release() {
+    // The gameserver's link closed; reason is socket.io's.
+    release(reason) {
         console.info('worldHandler released.');
+        // Unless the gameserver disconnected on purpose (it saved and is closing),
+        // its players may still be in game there while it tries to reconnect.
+        if (this.world && reason !== 'client namespace disconnect' && reason !== 'server namespace disconnect') {
+            for (const username of this.loggedInUsers.keys()) holdInGame(username, this.world.key);
+        }
         for (const timer of this.pendingLogouts.values()) clearTimeout(timer);
         this.pendingLogouts.clear();
         for (const tmp of this.loggedInUsers) {
@@ -215,6 +222,9 @@ class WorldHandler {
         // abandonPendingLogin(), and `.has` on the deleted map threw.
         // Clearing keeps every later call safe.
         this.loggedInUsers.clear();
+        // Tell anyone still waiting to get in.
+        for (const [name, user] of [...this.pendingLogins])
+            this.failPendingLogin(user, name, 'gameserver link closed');
         this.pendingLogins.clear();
         // FIX: `delete this;` is a no-op -- delete only removes properties
         // from an object via a property reference; `this` itself isn't a
@@ -264,6 +274,20 @@ class WorldHandler {
             }
             this.worldId = id;
         }
+
+        // The same gameserver on a new link, before its old one was noticed to be
+        // dead: this one replaces it.
+        for (const old of worldHandlers.slice()) {
+            const w = old.world;
+            if (old === this || !w) continue;
+            if (w.key !== world.key || w.ipAddress !== world.ipAddress || w.port !== world.port) continue;
+            console.warn('World "' + w.name + '" reconnected; dropping its old link.');
+            old.release();
+            old.world = null;
+            removeWorldHandler(old);
+            old.connection.disconnect();
+        }
+        clearHeldPlayers(world.key);
 
         this.world = world;
         // Only now, authenticated, does this handler become a selectable

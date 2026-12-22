@@ -91,12 +91,14 @@ class ShopHandler {
 
         const itemIndex = parseInt(message[0]),
             price = parseInt(message[1]);
-        if (
-            price < 0 ||
-            itemIndex < 0 ||
-            itemIndex >= p.items.inventory.maxNumber
-        )
+        if (itemIndex < 0 || itemIndex >= p.items.inventory.maxNumber) return;
+        // Nobody can buy a listing for 0 gold (_requireGold()).
+        if (!(price >= 1)) {
+            p.sendPlayer(
+                new Messages.Notify('CHAT', 'ADMIN_MESSAGE', ['The price must be at least 1 gold.'])
+            );
             return;
+        }
 
         const item = p.items.inventory.rooms[itemIndex];
         if (!item) return;
@@ -163,16 +165,8 @@ class ShopHandler {
             if (auctionPlayer) {
                 auctionPlayer.items.modifyGold(price);
             } else {
-                if (this.userHandler.isConnected())
-                    this.userHandler.sendPlayerGold(
-                        auction.playerName,
-                        price
-                    );
-                else {
-                    console.warn(
-                        'packetHander handleAuctionBuy: no world userHandler.'
-                    );
-                }
+                // (queued if the userserver link is down)
+                this.userHandler.sendPlayerGold(auction.playerName, price);
             }
             this.auction.remove(auctionIndex);
             this.auction.persist(p, auctionPlayer);

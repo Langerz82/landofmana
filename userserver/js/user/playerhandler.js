@@ -25,6 +25,7 @@ import { DBLogic, worldHandlers, users } from '../core/context.js';
 import { inviteRewardGems } from '../services/invites.js';
 import { funnelCharacter } from '../services/funnel.js';
 import { MAX_PLAYERS_PER_USER } from './limits.js';
+import { findReservation } from '../world/reservations.js';
 import { isProfaneName } from '../../shared/server/profanity.js';
 
 class PlayerSummary {
@@ -117,6 +118,8 @@ class PlayerHandler {
             this.connection.close('chosen world is offline');
             return;
         }
+
+        if (!this.canEnterWorld(worldHandler)) return;
 
         // FIX: players.length only grows when the database answers, so several
         // create packets sent at once all passed the MAX_PLAYERS_PER_USER
@@ -240,6 +243,32 @@ class PlayerHandler {
         return worldHandler;
     }
 
+    // Whether this account may enter that world now; if not, the player is told
+    // why and disconnected.
+    canEnterWorld(worldHandler) {
+        const world = worldHandler.world;
+        if (world.maxCount > 0 && world.count >= world.maxCount && !this.isAdmin) {
+            this.connection.send([Types.UserMessages.UC_ERROR, 'full']);
+            this.connection.close('world is full');
+            return false;
+        }
+        // SECURITY: a character loaded into one world and not entered yet can
+        // still be entered there, with the data it had then. Entering a second
+        // world meanwhile put the account's shared bank in two worlds at once.
+        const r = findReservation(this.name);
+        if (r && r.worldKey !== world.key) {
+            this.connection.send([
+                Types.UserMessages.UC_NOTICE,
+                'This account was just sent to another world.',
+                'Enter that world again, or wait a few minutes to choose a different one.'
+            ]);
+            this.connection.send([Types.UserMessages.UC_ERROR, 'loggedin']);
+            this.connection.close('account reserved by another world');
+            return false;
+        }
+        return true;
+    }
+
     loginPlayer(worldIndex, playerSummary) {
         console.info('user.loginPlayer - called');
         const worldHandler = this.getWorldHandler(worldIndex);
@@ -255,6 +284,8 @@ class PlayerHandler {
             this.connection.close('chosen world is offline');
             return true;
         }
+
+        if (!this.canEnterWorld(worldHandler)) return true;
 
         // FIX (defense in depth for the character-theft bug): nothing checked
         // that the character being loaded belongs to this account --

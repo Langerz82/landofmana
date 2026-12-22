@@ -42,3 +42,6 @@ export function setMainConfig(config) {
 // Mutated in place, never reassigned.
 export const players = new Map();
 export const hashes = new Map();
+// username -> when that account last entered this world (kept a few seconds;
+// user/userhandler.js handleLoadPlayerData).
+export const recentEntries = new Map();

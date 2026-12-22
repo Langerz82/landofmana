@@ -29,7 +29,11 @@ export default class SocketioConnection extends Connection {
             this._decodeAndDispatch(msg);
         });
 
-        this._connection.on('disconnect', () => {
+        this._connection.on('disconnect', (reason) => {
+            // For work still in progress for this connection (a password
+            // check, a queued packet): there is nobody left to do it for.
+            this.isClosed = true;
+            this.closeReason = reason;
             console.info(
                 'Client closed socket ' + this._connection.conn.remoteAddress
             );

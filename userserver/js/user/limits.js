@@ -160,7 +160,12 @@ setInterval(() => {
 // 2,000 free gems, so a script could farm gems or load the CPU just by
 // reconnecting. "max_accounts_per_ip_per_hour" in config.json, default 5.
 const accountsByIp = new Map(); // ip -> [creation times]
-export function allowAccountFrom(ip) {
+// Takes a place for one new account from this address: the place, or null if
+// the limit is reached. FIX: accounts used to be counted only once they
+// existed, so any number of sign-ups sent together all passed. A sign-up that
+// fails gives its place back (releaseAccountPlace), so retrying taken names
+// does not use up the allowance.
+export function takeAccountPlace(ip) {
     const v =
         typeof MainConfig !== 'undefined' && MainConfig
             ? MainConfig.max_accounts_per_ip_per_hour
@@ -171,14 +176,14 @@ export function allowAccountFrom(ip) {
         (t) => now - t < GUEST_WINDOW_MS
     );
     accountsByIp.set(ip, times);
-    return times.length < limit;
+    if (times.length >= limit) return null;
+    times.push(now);
+    return { ip, time: now };
 }
-// Counted only once an account really exists, so retrying taken names does
-// not use up the allowance.
-export function recordAccountFrom(ip) {
-    const times = accountsByIp.get(ip) || [];
-    times.push(Date.now());
-    accountsByIp.set(ip, times);
+export function releaseAccountPlace(place) {
+    const times = place && accountsByIp.get(place.ip);
+    const i = times ? times.indexOf(place.time) : -1;
+    if (i >= 0) times.splice(i, 1);
 }
 
 // FIX: nothing limited how many characters one account could create.

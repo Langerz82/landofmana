@@ -30,9 +30,11 @@ import PlayerHandler from './playerhandler.js';
 import { Types } from '../core/common.js';
 import SkillData from '../data/skilldata.js';
 import { G_DEBUG } from '../core/constants.js';
+import { players } from '../core/context.js';
 import { handleClientDataPacket } from '../net/clientdata.js';
 
 const LEADERBOARD_REQUEST_MS = 2000;
+const INVITE_INTERVAL_MS = 2000;
 // EXPLOIT FIX: a revive was honoured the instant it arrived, in place and at
 // full HP. The normal client only offers Respawn after the death animation,
 // but a modified one could revive immediately -- making PvP deaths free and
@@ -279,6 +281,7 @@ class PacketHandler {
 
         this._rateWindowStart = 0;
         this._rateCount = 0;
+        this._lastInviteTime = 0;
 
         const self = this;
 
@@ -355,6 +358,7 @@ class PacketHandler {
             );
 
             try {
+                self.player.applyDeathWear();
                 self.player.save();
             } catch (err) {
                 console.error(
@@ -367,8 +371,13 @@ class PacketHandler {
 
             console.info('REMOVING PLAYER FROM WORLD.');
 
-            // Only a player who got as far as entering the world is in it.
+            // Only a player who got as far as entering the world is in it. One
+            // who didn't must still be logged out.
             if (self.inWorld) self.world.handlePlayerExit(self.player);
+            else {
+                players.delete(self.user.name);
+                self.world.handlePlayerRemoved(self.player);
+            }
 
             console.info('onClose - called');
         });
@@ -398,6 +407,18 @@ class PacketHandler {
             return false;
         }
         return this._rateCount <= RATE_SOFT_LIMIT;
+    }
+
+    // Party and guild invites pop up a window on the other player's screen: one
+    // per INVITE_INTERVAL_MS. Returns false (and says so) if it's too soon.
+    canInvite() {
+        const now = Date.now();
+        if (now - this._lastInviteTime < INVITE_INTERVAL_MS) {
+            this.send([Types.Messages.WC_NOTIFY, 'CHAT', 'CHATFLOOD']);
+            return false;
+        }
+        this._lastInviteTime = now;
+        return true;
     }
 
     timeout() {

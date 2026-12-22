@@ -28,6 +28,10 @@
 // the codebase), so those stay fully private here; MapEntities keeps its
 // existing processPackets/sendToPlayer/sendBroadcast/sendNeighbours method
 // names as one-line delegates, so no external call site changes.
+// A queue only empties while its player is in the map (mapStatus 2), so a client
+// that never confirmed a map change let its queue grow for as long as it liked.
+const MAX_QUEUED_PACKETS = 10000;
+
 class MapBroadcaster {
     constructor(mapEntities) {
         this.me = mapEntities;
@@ -38,6 +42,19 @@ class MapBroadcaster {
 
     registerPlayer(id) {
         this.packets.set(id, []);
+    }
+
+    _push(id, queue, message) {
+        if (queue.length >= MAX_QUEUED_PACKETS) {
+            if (queue.overflowed) return;
+            queue.overflowed = true;
+            const conn = this.me.server.socket.getConnection(id);
+            console.warn('MapBroadcaster: player ' + id + ' is not taking packets -- disconnecting.');
+            // Not from inside whatever is sending this.
+            if (conn) setImmediate(() => conn.disconnect());
+            return;
+        }
+        queue.push(message);
     }
 
     unregisterPlayer(id) {
@@ -77,7 +94,7 @@ class MapBroadcaster {
 
         if (player) {
             const queue = this.packets.get(player.id);
-            if (queue) queue.push(message.serialize());
+            if (queue) this._push(player.id, queue, message.serialize());
         }
     }
 
@@ -86,7 +103,7 @@ class MapBroadcaster {
 
         const serialized = message.serialize();
         for (const [id, packet] of this.packets) {
-            if (id !== ignoredPlayer) packet.push(serialized);
+            if (id !== ignoredPlayer) this._push(id, packet, serialized);
         }
     }
 
@@ -101,7 +118,7 @@ class MapBroadcaster {
         for (const player of players) {
             const queue = self.packets.get(player.id);
             if (queue && (!ignoredPlayer || player !== ignoredPlayer)) {
-                queue.push(serialized);
+                this._push(player.id, queue, serialized);
             }
         }
     }

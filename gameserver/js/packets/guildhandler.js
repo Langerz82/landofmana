@@ -46,7 +46,7 @@ class GuildHandler {
                 g.create(this.player, text);
                 break;
             case 2:
-                g.invite(this.player, text);
+                if (this.ph.canInvite()) g.invite(this.player, text);
                 break;
             case 3:
                 g.reply(this.player, num === 1);

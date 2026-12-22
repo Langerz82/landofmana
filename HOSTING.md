@@ -291,7 +291,7 @@ To stop the servers, run:
 ```
 This saves and closes every gameserver connected to the userserver, then stops the userserver. To stop only a gameserver (for example to restart one world) while the userserver keeps running, run `./gameserver-stop-linux.sh`.
 
-Restarting or stopping the userserver always takes its gameservers down with it, so start them again with `./gameserver-linux.sh` afterwards. A gameserver that loses the userserver without being told to close (a crash, or `forcequit` in the userserver console) shuts itself down too, and its players' progress since their last save is lost.
+Restarting or stopping the userserver always takes its gameservers down with it, so start them again with `./gameserver-linux.sh` afterwards. A gameserver that loses the userserver without being told to close (a crash or a network problem) keeps its players in game and tries to reconnect for 2 minutes. If it can't, it shuts itself down, and its players' progress since their last save is lost.
 
 
 ## Windows Instructions for Servers:

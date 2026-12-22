@@ -189,7 +189,10 @@ const Types = {
         // userserver -> gameserver: answer to WU_WORLD_SAVE_REQUEST once every
         // database write for that save has finished ([1]), or after the
         // userserver gave up waiting ([0]).
-        UW_WORLD_SAVED: 611
+        UW_WORLD_SAVED: 611,
+        // userserver -> gameserver: this account is in game on another world, so
+        // disconnect it here; [username]
+        UW_KICK_USER: 612
     },
 
     Messages: {

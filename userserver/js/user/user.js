@@ -30,6 +30,7 @@ import { checkWithReason, logRejectedPacket } from '../net/rejectlog.js';
 import { Types } from '../core/common.js';
 import { MainConfig, users } from '../core/context.js';
 import { mixin } from '../core/mixin.js';
+import { findReservation } from '../world/reservations.js';
 import AccountHandler from './accounthandler.js';
 import LoginHandler from './loginhandler.js';
 import PlayerHandler from './playerhandler.js';
@@ -148,6 +149,10 @@ class User {
                     return;
             }
 
+            // The account is being renamed (SAVE ACCOUNT) or deleted: nothing else
+            // may start on it until that is done.
+            if (self.upgradingGuest || self.removingUser) return;
+
             if (!self.loadedUser) {
                 console.info('Cannot Login User: ' + message);
                 return;
@@ -221,6 +226,15 @@ class User {
             return false;
         }
         return this._rateCount <= USER_RATE_SOFT;
+    }
+
+    // True while a character of this account is on its way into a world, or may
+    // still enter one, with data loaded under the current account name -- the
+    // account can't be renamed or deleted then. SECURITY: saving a guest account
+    // while its character was loading left the bank both on the renamed account
+    // and with the character in game.
+    isEnteringWorld() {
+        return !!(this.enteringWorld || this.createPlayerPending || findReservation(this.name));
     }
 
     endAuthAttempt() {

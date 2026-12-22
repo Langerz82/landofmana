@@ -401,13 +401,18 @@ class Player extends Character {
         this.map.entities.sendNeighbours(this, msg);
     }
 
+    // Dying wears equipment. Applied on respawn, or on logout if the player
+    // leaves while dead (packethandler.js onClose), which used to avoid it.
+    applyDeathWear() {
+        if (!this.isDead) return;
+        const equipment = this.items.equipment;
+        equipment.forEachItem(function (id) {
+            equipment.degradeItem(id, 100);
+        });
+    }
+
     respawn() {
-        if (this.isDead) {
-            const equipment = this.items.equipment;
-            equipment.forEachItem(function (id) {
-                equipment.degradeItem(id, 100);
-            });
-        }
+        this.applyDeathWear();
         this.isDead = false;
         this.freeze = false;
         this.resetBars();

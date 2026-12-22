@@ -82,6 +82,7 @@ class PartyHandler {
                 (!party || party.leader === this.player.name) &&
                 player2 instanceof Player
             ) {
+                if (!this.ph.canInvite()) return;
                 this.player.sendToPlayer(
                     player2,
                     new Messages.PartyInvite(this.player.id)
@@ -133,9 +134,9 @@ class PartyHandler {
                 );
             }
         } else if (status === 2) {
-            if (this.player.pendingPartyInvite === player2.name) {
-                this.player.pendingPartyInvite = null;
-            }
+            // Only an answer to an invite: anyone could be sent rejections.
+            if (this.player.pendingPartyInvite !== player2.name) return;
+            this.player.pendingPartyInvite = null;
             this.player.sendPlayer(
                 new Messages.Notify('CHAT', 'PARTY_YOU_REJECTED_INVITE', [
                     player2.name

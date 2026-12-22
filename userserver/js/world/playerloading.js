@@ -25,6 +25,7 @@ import crypto from 'crypto';
 import { Types } from '../core/common.js';
 import { DBLogic } from '../core/context.js';
 import UserMessages from '../net/usermessage.js';
+import { reserveLoaded } from './reservations.js';
 
 // Every new character starts with STARTER_FLASK_COUNT small health flasks
 // ("Flask +500 HP", shared/data/items2.json id 34) on shortcut 1.
@@ -45,6 +46,10 @@ const PIECE = {
     EQUIPMENT: 6
 };
 const PIECE_COUNT = 7;
+
+// The gameserver refuses some loads (a banned account, one already in game)
+// without an answer; the client is told after this long.
+const LOAD_ANSWER_MS = 15 * 1000;
 
 export default class PlayerLoading {
     // An existing character: everything comes from the database.
@@ -90,6 +95,7 @@ export default class PlayerLoading {
     // never on the shared WorldHandler: two players logging in at once used
     // to overwrite each other (see `pendingLogins` in worldhandler.js).
     startPlayerLoad(user, username, playername, loads, loadPieces) {
+        if (user.connection.isClosed) return; // gone while its character was looked up
         user.playerName = playername;
         // SECURITY: one-time key the client hands to the gameserver
         // (CW_LOGIN_PLAYER) to claim this loaded player. It used to be
@@ -121,8 +127,13 @@ export default class PlayerLoading {
             load.data[index] = data;
             if (++load.count < PIECE_COUNT) return;
             this.playerSaveData[playername] = 0;
+            // From here the character can be entered on that world.
+            if (this.world) reserveLoaded(username, this.world.key);
             this.sendMessage(new UserMessages.SendLoadPlayerData(playername, load.data));
             delete loads[playername];
+            setTimeout(() => {
+                if (isCurrent()) this.failPendingLogin(user, playername, 'no answer from the gameserver');
+            }, LOAD_ANSWER_MS).unref();
         };
 
         DBLogic.loadPlayerUserInfo(user, (username, data) => {
@@ -236,10 +247,10 @@ export default class PlayerLoading {
     // drop the half-loaded state and tell the client, which can try again.
     // Before, the load just never finished, or carried on with empty data
     // that the next save wrote over the real character.
-    failPendingLogin(user, playername) {
+    failPendingLogin(user, playername, reason = 'database error') {
         if (!this.pendingLogins.has(playername)) return; // already handled
         console.error(
-            'WorldHandler: loading ' + playername + ' failed (database error) -- login abandoned.'
+            'WorldHandler: loading ' + playername + ' failed (' + reason + ') -- login abandoned.'
         );
         this.abandonPendingLogin(playername);
         if (user) {

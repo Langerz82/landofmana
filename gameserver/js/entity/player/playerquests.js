@@ -95,7 +95,7 @@ class PlayerQuests {
                 p.items.inventory.hasItemCount(lootKind) < quest.object2.count)
         ) {
             target.questDrops[lootKind] = parseInt(quest.object2.chance * 10);
-            quest.object2.chance += 1;
+            if (quest.object2.chance < 1000) quest.object2.chance += 1;
         }
     }
 

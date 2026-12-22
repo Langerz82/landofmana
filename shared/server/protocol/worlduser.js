@@ -78,7 +78,13 @@ export const LIMITS = {
     mapCoordsMax: 16384,
     orientationsMax: 4,
 
-    questCountMax: 99,
+    // Quests in progress at once, progress in one quest (e.g. items held), and
+    // quests completed ever. One field over its limit gets the whole save
+    // refused, so these are far above what the game can reach -- they used
+    // to share one limit of 99, and there are hundreds of quests.
+    questsOpenMax: 1000,
+    questProgressMax: 99999,
+    completeQuestsMax: 20000,
     questIdMax: 999999999999999,
     questTypeMax: 9,
     questStatusMax: 5,
@@ -91,7 +97,9 @@ export const LIMITS = {
 
     shortcutIndexMax: 8,
     shortcutTypeMax: 2,
-    shortcutTypeIdMax: 999,
+    // An item kind or a skill index: same limit as itemKindMax, which is what
+    // the gameserver accepts in CW_SHORTCUT.
+    shortcutTypeIdMax: 2000,
 
     playerColorsMaxLen: 6,
     playerSpritesMax: 999,
@@ -126,7 +134,20 @@ export const LIMITS = {
     // suite checks it stays within this). Bounds the price list and the looks
     // bit string below.
     playerLooksTotal: 177,
-    playerLooksTotalCost: 10000,
+    // Highest price of one look (each sale raises it; gameserver
+    // itemactionhandler.js stops there).
+    playerLooksTotalCost: 99999,
+
+    // How long the one-time key for a loaded character stays valid if the
+    // client never uses it. Until then the userserver keeps the account from
+    // entering another world.
+    loginKeyTtlMs: 2 * 60 * 1000,
+    // How long a gameserver that loses the userserver keeps trying to get back
+    // before it shuts down...
+    worldReconnectMs: 2 * 60 * 1000,
+    // ...and how long the userserver keeps its players marked as in game: longer,
+    // since the two ends can notice a dead link up to a minute apart.
+    worldHoldMs: 4 * 60 * 1000,
 
     userBansTotal: 1000,
     banDateMin: 1730000000000,
@@ -224,12 +245,36 @@ export function createWorldUserProtocol(z) {
         id: numberField(0, L.questIdMax),
         type: numberField(0, L.questTypeMax),
         npcQuestId: numberField(0, L.questNpcIdMax),
-        count: numberField(0, L.questCountMax),
+        count: numberField(0, L.questProgressMax),
         status: numberField(0, L.questStatusMax),
         data1: numberField(0, L.playerXpMax),
         data2: numberField(0, L.playerXpMax),
         object: questObjectSchema.optional(),
         object2: questObjectSchema.optional()
+    });
+
+    // One hotbar slot: [slot, type, item kind or skill index].
+    const shortcutSchema = tupleField([
+        numberField(0, L.shortcutIndexMax),
+        numberField(0, L.shortcutTypeMax),
+        numberField(0, L.shortcutTypeIdMax)
+    ]);
+    const completeQuestSchema = z.object({
+        npcid: numberField(0, L.questNpcIdMax).nullable().optional()
+    });
+    const dailySchema = z.strictObject({
+        day: stringField(0, 10),
+        tasks: arrayField(
+            z.strictObject({
+                kind: stringField(1, 12),
+                target: numberField(1, L.achievementCountMax),
+                progress: numberField(0, L.achievementCountMax),
+                xp: numberField(0, L.playerXpMax),
+                gold: numberField(0, L.playerGoldMax)
+            }),
+            0,
+            10
+        )
     });
 
     // The player record (WU_SAVE_PLAYER_DATA message[1][1]).
@@ -271,37 +316,16 @@ export function createWorldUserProtocol(z) {
             numberField(0, L.playerColorsMaxLen)
         ]),
         shortcuts: recordField(
-            tupleField([
-                numberField(0, L.shortcutIndexMax),
-                numberField(0, L.shortcutTypeMax),
-                numberField(0, L.shortcutTypeIdMax)
-            ]),
+            shortcutSchema,
             L.shortcutIndexMax
         ),
         completeQuests: recordField(
-            z.object({
-                npcid: numberField(0, L.questNpcIdMax).nullable().optional()
-            }),
-            L.questCountMax
+            completeQuestSchema,
+            L.completeQuestsMax
         ),
         // Today's daily tasks (gameserver world/dailytasks.js). Optional: a
         // gameserver from before daily tasks sends none.
-        daily: z
-            .strictObject({
-                day: stringField(0, 10),
-                tasks: arrayField(
-                    z.strictObject({
-                        kind: stringField(1, 12),
-                        target: numberField(1, L.achievementCountMax),
-                        progress: numberField(0, L.achievementCountMax),
-                        xp: numberField(0, L.playerXpMax),
-                        gold: numberField(0, L.playerGoldMax)
-                    }),
-                    0,
-                    10
-                )
-            })
-            .optional()
+        daily: dailySchema.optional()
     });
 
     // [{ index, total, xpPaid }]: one running total per achievement (the rank
@@ -309,22 +333,19 @@ export function createWorldUserProtocol(z) {
     // (shared/js/achievementtotals.js). The old { index, rank, count } form is
     // still accepted, from a gameserver not yet updated -- the userserver saves
     // it in the new form (storageformat.js).
-    const achievementsSchema = arrayField(
-        z.union([
-            z.strictObject({
-                index: numberField(0, L.achievementIndexMax),
-                total: numberField(0, L.achievementCountMax),
-                xpPaid: numberField(0, L.achievementCountMax).optional()
-            }),
-            z.strictObject({
-                index: numberField(0, L.achievementIndexMax),
-                rank: numberField(0, L.achievementRankMax),
-                count: numberField(0, L.achievementCountMax)
-            })
-        ]),
-        0,
-        L.achievementIndexMax
-    );
+    const achievementSchema = z.union([
+        z.strictObject({
+            index: numberField(0, L.achievementIndexMax),
+            total: numberField(0, L.achievementCountMax),
+            xpPaid: numberField(0, L.achievementCountMax).optional()
+        }),
+        z.strictObject({
+            index: numberField(0, L.achievementIndexMax),
+            rank: numberField(0, L.achievementRankMax),
+            count: numberField(0, L.achievementCountMax)
+        })
+    ]);
+    const achievementsSchema = arrayField(achievementSchema, 0, L.achievementIndexMax);
 
     // [username, sessionHash, gems, looks, bankGold] -- gameserver
     // user/worldhandler.js's loadPlayerDataUserInfo().
@@ -456,7 +477,7 @@ export function createWorldUserProtocol(z) {
             }
             r =
                 fail('player data', playerInfoSchema, data[1]) ||
-                fail('quests format', arrayField(questSchema, 0, L.questCountMax), data[2]) ||
+                fail('quests format', arrayField(questSchema, 0, L.questsOpenMax), data[2]) ||
                 fail('achievements format', achievementsSchema, data[3]) ||
                 fail('inventory data msg1-4 format', itemList(0), data[4]) ||
                 fail('bank data msg1-5 format', itemList(1), data[5]) ||
@@ -543,7 +564,9 @@ export function createWorldUserProtocol(z) {
         // [json] -- '' when nothing is saved yet.
         [UM.UW_LOAD_GUILDS]: tupleField([z.string()]),
         // [[playerName, ...]]
-        [UM.UW_PLAYERS_DELETED]: tupleField([anyArray])
+        [UM.UW_PLAYERS_DELETED]: tupleField([anyArray]),
+        // [username]
+        [UM.UW_KICK_USER]: tupleField([z.string()])
     };
 
     const shapes = { ...WU, ...UW };
@@ -563,6 +586,56 @@ export function createWorldUserProtocol(z) {
         const reason =
             typeof shape === 'function' ? shape(fields) : fail('fields', shape, fields);
         return { ok: !reason, known: true, name, reason: reason || '' };
+    }
+
+    // Makes `value` fit `schema` by moving out-of-range numbers to the nearest
+    // limit; false if something else is wrong with it.
+    function clampTo(schema, value) {
+        for (let pass = 0; pass < 5; pass++) {
+            const res = schema.safeParse(value);
+            if (res.success) return true;
+            let changed = false;
+            for (const issue of res.error.issues) {
+                if (issue.path.length === 0) continue;
+                const limit =
+                    issue.code === 'too_big' ? issue.maximum
+                        : issue.code === 'too_small' ? issue.minimum
+                            : undefined;
+                let parent = value;
+                for (const key of issue.path.slice(0, -1)) parent = parent && parent[key];
+                const last = issue.path[issue.path.length - 1];
+                if (limit === undefined || !parent || typeof parent[last] !== 'number') continue;
+                parent[last] = Number(limit);
+                changed = true;
+            }
+            if (!changed) return false;
+        }
+        return false;
+    }
+
+    // SECURITY: a save with one bad field used to be refused whole, so the
+    // player's stored data stayed as it was at login -- give items away, get a
+    // save refused, log back in and still have them. The gameserver runs this on
+    // a save that fails check(): numbers go to their limits, and a list entry
+    // that still doesn't fit is left out, so everything else is saved. `data` is
+    // message[2] of WU_SAVE_PLAYER_DATA as plain JSON, changed in place.
+    function repairPlayerSave(data) {
+        const keepValid = (list, schema, max) =>
+            (Array.isArray(list) ? list : []).filter((v) => clampTo(schema, v)).slice(0, max);
+        const keepEntries = (obj, schema, max) =>
+            Object.fromEntries(
+                Object.entries(obj || {}).filter(([, v]) => clampTo(schema, v)).slice(0, max)
+            );
+        clampTo(saveUserInfoSchema, data[0]);
+        const info = data[1];
+        info.shortcuts = keepEntries(info.shortcuts, shortcutSchema, L.shortcutIndexMax);
+        info.completeQuests = keepEntries(info.completeQuests, completeQuestSchema, L.completeQuestsMax);
+        if (info.daily && !clampTo(dailySchema, info.daily)) delete info.daily;
+        clampTo(playerInfoSchema, info);
+        data[2] = keepValid(data[2], questSchema, L.questsOpenMax);
+        data[3] = keepValid(data[3], achievementSchema, L.achievementIndexMax);
+        for (const type of [0, 1, 2])
+            data[4 + type] = keepValid(data[4 + type], itemObject(itemSlots(type)), itemSlots(type));
     }
 
     // Logs (console.error) an outgoing message that doesn't match the
@@ -600,6 +673,7 @@ export function createWorldUserProtocol(z) {
     return {
         check,
         checkOutgoing,
+        repairPlayerSave,
         isWorldToUser,
         isUserToWorld,
         LIMITS,

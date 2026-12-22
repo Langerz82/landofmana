@@ -23,9 +23,13 @@ import Messages from '../net/message.js';
 import PacketHandler from '../packets/packethandler.js';
 import { Types } from '../core/common.js';
 import Utils from '../core/utils.js';
-import { hashes, players } from '../core/context.js';
+import { hashes, players, recentEntries } from '../core/context.js';
+import protocol from '../net/protocol.js';
 import { G_DEBUG } from '../core/constants.js';
 import { handleClientDataPacket } from '../net/clientdata.js';
+
+// See userhandler.js handleLoadPlayerData.
+const RECENT_ENTRY_MS = 1000;
 
 class WorldHandler {
     // userHandler: the link to the userserver (user/userhandler.js).
@@ -91,6 +95,11 @@ class WorldHandler {
         const playerName = msg[0],
             playerHash = msg[1];
 
+        // FIX: the client can be gone before its login packet is unpacked. Its
+        // close handler has already run, so the player would have stayed in the
+        // world, and the account 'already logged in', until a restart.
+        if (this.connection.isClosed) return;
+
         let player = null;
         // SECURITY: never match an empty key (the userserver used to send ''
         // for "remember me" logins, so any client could claim those players),
@@ -133,7 +142,21 @@ class WorldHandler {
             return;
         }
 
+        // "nb_players_per_world" in config.json. Admins can always get in.
+        const world = player.world;
+        if (world.maxPlayers > 0 && players.size >= world.maxPlayers && !player.isAdminAccount) {
+            console.info('handleLoginPlayer: world is full, refusing ' + username);
+            this.sendPlayerMessage(new Messages.Error('CONNECT_ERROR'));
+            this.connection.disconnect();
+            return;
+        }
+
         players.set(username, player);
+        const enteredAt = Date.now();
+        recentEntries.set(username, enteredAt);
+        setTimeout(() => {
+            if (recentEntries.get(username) === enteredAt) recentEntries.delete(username);
+        }, RECENT_ENTRY_MS).unref();
 
         // Read before start(): guildmanager clears the flag.
         const isNewCharacter = !!player.isNewCharacter;
@@ -294,13 +317,8 @@ class WorldHandler {
     }
 
     sendToUserServer(msg) {
-        if (this.userHandler.isConnected())
-            this.userHandler.connection.send(msg.serialize());
-        else
-            console.error(
-                'worldHandler: sendToUserServer called without userConnection being set (player save/message lost): ' +
-                    JSON.stringify(msg.serialize())
-            );
+        // Queued while the link is down, and sent if it comes back.
+        this.userHandler.sendToUserServer(msg);
     }
 
     savePlayer(player, update) {
@@ -329,7 +347,7 @@ class WorldHandler {
                     objData.data,
                     update
                 );
-                self.sendToUserServer(msg);
+                self.sendToUserServer(self._checkedSave(msg));
                 delete self.playerSaveData[playerName];
                 self.savesInProgress.delete(playerName);
             } else {
@@ -349,6 +367,19 @@ class WorldHandler {
                     ((err && err.stack) || err)
             );
         }
+    }
+
+    // The save as the userserver will read it, with anything it would refuse put
+    // right first (protocol.repairPlayerSave): a refused save would leave the
+    // player's data as it was at login.
+    _checkedSave(msg) {
+        const wire = JSON.parse(JSON.stringify(msg.serialize()));
+        const res = protocol.check(wire);
+        if (!res.ok) {
+            console.error('savePlayer: ' + wire[1] + ' -- ' + res.reason + ' -- saving with that corrected.');
+            protocol.repairPlayerSave(wire[2]);
+        }
+        return new UserMessages.SavePlayerData(wire[1], wire[2], wire[3] === 1);
     }
 
     _collectSaveData(player, checkLoadDataFull) {

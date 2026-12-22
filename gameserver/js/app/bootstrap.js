@@ -33,6 +33,7 @@ import GameLoop from '../core/gameloop.js';
 import Scheduler, { TICK_MS as SCHEDULER_TICK_MS } from '../core/scheduler.js';
 import { initClientData } from '../net/clientdata.js';
 import { State } from './lifecycle.js';
+import protocol from '../net/protocol.js';
 
 function applyRuntimeSettings(config) {
     // `"debug": 1` turns on the verbose per-packet/per-tick logging this
@@ -82,22 +83,38 @@ function connectToUserServer(server, world, config, lifecycle) {
         });
     }
 
-    // Without the userserver nothing more can be saved, so shut down.
+    // Without the userserver nothing can be saved. A dropped link is given
+    // worldReconnectMs to come back -- players stay in game, and their saves
+    // wait in UserHandler's queue -- and then this server shuts down.
+    let giveUpTimer = null;
+    const giveUp = () => {
+        console.error(
+            '*** The userserver did not come back -- shutting down. Player progress ' +
+                'since the last save cannot be saved. Restart this gameserver once the ' +
+                'userserver is back. ***'
+        );
+        lifecycle.safeExit(1);
+    };
     // 'io client disconnect' is our own disconnect() (shutdown, or a
     // rejected password in UserHandler.handleAuthFailed).
     server.userConn.onClose(function (reason) {
         world.userHandler.detach();
         if (reason === 'io client disconnect' || lifecycle.state === State.EXITING) return;
+        console.error('*** Lost the connection to the userserver (' + reason + ') ***');
+        if (lifecycle.state !== State.RUNNING || reason === 'io server disconnect') {
+            giveUp();
+            return;
+        }
         console.error(
-            '*** Lost the connection to the userserver (' + reason + ') -- ' +
-                'shutting down. Player progress since the last save cannot be ' +
-                'saved. Restart this gameserver once the userserver is back. ***'
+            'Trying to reconnect for up to ' + protocol.LIMITS.worldReconnectMs / 1000 + ' seconds.'
         );
-        lifecycle.safeExit(1);
+        clearTimeout(giveUpTimer);
+        giveUpTimer = setTimeout(giveUp, protocol.LIMITS.worldReconnectMs);
     });
 
     server.userConn.onConnectUser(function (conn) {
         console.info('onConnectUser - Connected');
+        clearTimeout(giveUpTimer);
         this.send([Types.UserMessages.WU_CONNECT_WORLD]);
         world.userHandler.attach(conn, config);
     });

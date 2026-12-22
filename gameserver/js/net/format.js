@@ -20,6 +20,7 @@ import { Types } from '../core/common.js';
 import { z } from 'zod';
 import Utils from '../core/utils.js';
 import protocol from './protocol.js';
+import { ENTITY_ID_MAX } from '../../shared/server/ids.js';
 
 // Limits shared with the userserver (shared/server/protocol/worlduser.js).
 const { LIMITS } = protocol;
@@ -50,7 +51,7 @@ const auctionActionMax = 3;
 
 // map indexes come from maps/maplist.json (map2's sections alone add 13 maps)
 const mapIndexMax = 9999;
-const entityIdMax = 99999;
+const entityIdMax = ENTITY_ID_MAX;
 const mapPortalMax = 999;
 
 const entityTypeNPCMin = 5;

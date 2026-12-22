@@ -23,6 +23,7 @@ import NodeData from '../data/nodedata.js';
 import Mob from '../entity/mob/mob.js';
 import { G_TILESIZE, MAX_FIXED_ID } from '../core/constants.js';
 import { GroupEntityFile, partHasPoint } from './mapgroup.js';
+import { CONNECTION_ID_MIN } from '../../shared/server/ids.js';
 
 // ADMIN: entities placed in-game by an admin with the /spawn chat command
 // (see packets/admincommands.js), and the NPCs/bosses the map tools write.
@@ -260,6 +261,7 @@ class MapEntityStore {
             }
         }
         entities.entityCount = maxId;
+        this.loadedMaxId = maxId;
         if (assigned > 0) {
             console.info(
                 'MapEntityStore: gave ' +
@@ -307,10 +309,13 @@ class MapEntityStore {
         // its parts), and is the entity id it is spawned with, so it comes
         // back with the same id after a restart (see load()).
         const entities = this.map.entities;
-        const id = Math.max(entities.entityCount, this.file.maxId()) + 1;
-        if (id > MAX_FIXED_ID) return { error: 'no free entity id left' };
+        let id = Math.max(this.loadedMaxId || 0, this.file.maxId()) + 1;
+        while (entities.entities.has(id)) id++;
+        if (id > MAX_FIXED_ID || id >= CONNECTION_ID_MIN) return { error: 'no free entity id left' };
+        const counter = entities.entityCount;
         entities.entityCount = id - 1;
         const entity = this._spawn(rec);
+        entities.entityCount = Math.max(counter, id);
         if (!entity) return { error: 'could not create the entity' };
 
         const saved = Object.assign({ id: entity.id }, rec, {

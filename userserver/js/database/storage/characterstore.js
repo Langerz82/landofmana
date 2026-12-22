@@ -21,6 +21,9 @@
 
 import {
     PLAYER_FIELD_CODECS,
+    appearancesCodec,
+    appearancesField,
+    legacyLooksField,
     completeQuestsCodec,
     dailyCodec,
     expsCodec,
@@ -124,10 +127,23 @@ export default class CharacterStore {
         );
     }
 
-    // The character part of a gameserver save. callback(playerName, err).
-    writePlayerInfo(playerName, info, callback) {
+    // A whole character save, in one batch (logic/characterlogic.js savePlayer()).
+    // sharedBank: the bank goes to the account rather than the character.
+    // callback(err).
+    writePlayerSave(username, playerName, data, sharedBank, callback) {
+        const [account, info, quests, achievements, inventory, bank, equipment] = data;
+        const [gems, looks, bankGold] = account;
+        const bankText = itemsCodec.write(bank);
         this.db.batch(
             [
+                ['setAdd', 'usernames', null, username],
+                ['setFields', 'user', username, {
+                    gems,
+                    [appearancesField]: appearancesCodec.encode(looks),
+                    bank_gold: bankGold,
+                    ...(sharedBank ? { bank: bankText } : {})
+                }],
+                ['deleteFields', 'user', username, [legacyLooksField]],
                 ['setAdd', 'playerNames', null, info.name],
                 ['setFields', 'player', playerName, {
                     name: info.name,
@@ -143,13 +159,15 @@ export default class CharacterStore {
                     completeQuests: completeQuestsCodec.write(info.completeQuests),
                     // Daily tasks (gameserver world/dailytasks.js); an older
                     // gameserver sends none -- keep what is stored then.
-                    ...(info.daily ? { daily: dailyCodec.write(info.daily) } : {})
+                    ...(info.daily ? { daily: dailyCodec.write(info.daily) } : {}),
+                    newquests: writePlayerField('newquests', quests),
+                    achievements: writePlayerField('achievements', achievements),
+                    inventory: writePlayerField('inventory', inventory),
+                    equipment: writePlayerField('equipment', equipment),
+                    ...(sharedBank ? {} : { bank: bankText })
                 }]
             ],
-            (err) => {
-                if (err) console.error('writePlayerInfo p:' + playerName + ': ' + err);
-                if (callback) callback(playerName, err || null);
-            }
+            (err) => callback(err || null)
         );
     }
 
@@ -186,22 +204,6 @@ export default class CharacterStore {
         });
     }
 
-    // callback(playerName, err) always runs.
-    saveItems(playerName, type, storeType, data, callback) {
-        console.info('saveItems: p:' + playerName + ' ' + storeType);
-        this.db.setFields('player', playerName, { [storeType]: writePlayerField(storeType, data) }, (err) => {
-            if (err) console.error('saveItems p:' + playerName + ' ' + storeType + ': ' + err);
-            if (callback) callback(playerName, err || null);
-        });
-    }
-
-    saveQuests(playerName, data, callback) {
-        this.db.setFields('player', playerName, { newquests: writePlayerField('newquests', data) }, (err) => {
-            if (err) console.error('saveQuests p:' + playerName + ': ' + err);
-            if (callback) callback(playerName, err || null);
-        });
-    }
-
     // callback(playerName, quests), or null on an error.
     loadQuests(playerName, callback) {
         this.db.getField('player', playerName, 'newquests', (err, data) => {
@@ -212,13 +214,6 @@ export default class CharacterStore {
             }
             if (!data || data === '') data = '[]';
             if (callback) callback(playerName, readPlayerField('newquests', data));
-        });
-    }
-
-    saveAchievements(playerName, data, callback) {
-        this.db.setFields('player', playerName, { achievements: writePlayerField('achievements', data) }, (err) => {
-            if (err) console.error('saveAchievements p:' + playerName + ': ' + err);
-            if (callback) callback(playerName, err || null);
         });
     }
 
@@ -240,10 +235,6 @@ export default class CharacterStore {
             if (err) return callback(err);
             callback(null, itemsCodec.read(data));
         });
-    }
-
-    writeCharacterBank(playerName, items, callback) {
-        this.db.setFields('player', playerName, { bank: itemsCodec.write(items) }, callback);
     }
 
     // --- ranking stats: callback(err, [[name, exps list, pStats list,

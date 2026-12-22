@@ -21,35 +21,45 @@
 // wipequests, xplevels, storageformat, achievementtotals, achievementxp, replay,
 // funnel, save, exit/quit, forcequit.
 
+import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { DBLogic, worldHandlers } from '../core/context.js';
+import { BCRYPT_SALT_ROUNDS } from '../user/security.js';
 import { replayPacket } from './replay.js';
 import { funnelReport } from '../services/funnel.js';
 
+// `setpass <username> <new password>`
 function changePassword(args) {
-    // const world = worlds[0]; // `worlds` appears unused / undefined in provided code
-    const username = args[0];
+    const username = (args[0] || '').trim().toLowerCase();
     const password = args[1];
-
-    // FIX: this originally computed sha1(username + password) and saved only
-    // `hash` -- a completely different formula than what checkUser() (user/loginhandler.js)
-    // verifies logins against, permanently locking out any account this ran
-    // against. That was first fixed by matching checkUser()'s legacy
-    // sha1(password + salt) formula; now that accounts are hashed with bcrypt
-    // (see BCRYPT_SALT_ROUNDS in user/security.js), this admin reset does the same, so
-    // a reset account ends up in the same, stronger format as a freshly
-    // created or already-upgraded one instead of dropping back to the legacy
-    // scheme. bcrypt embeds its own salt, so the separate `salt` field is left
-    // blank here too, same as user/accounthandler.js's handleCreateUser.
-    bcrypt.hash(password, 10, (err, hash) => {
-        if (err) {
-            console.error(
-                'changePassword - bcrypt.hash failed: ' + err.message
-            );
+    if (!username || !password) {
+        console.info('usage: setpass <username> <new password>');
+        return;
+    }
+    if (!DBLogic) {
+        console.error('setpass: database not ready yet.');
+        return;
+    }
+    // FIX: this hashed the bare password, which no login can match: the clients
+    // send sha1(username + password), and that is what gets bcrypted (the same
+    // as user/accounthandler.js handleForgotPassword).
+    const loginValue = crypto.createHash('sha1').update(username + password).digest('hex');
+    DBLogic.userExists(username, (err, exists) => {
+        if (err || !exists) {
+            console.error('setpass: ' + (err ? err.message : 'no such account: ' + username));
             return;
         }
-        DBLogic.savePassword(username, hash, '');
-        DBLogic.revokeLoginTokens(username);
+        bcrypt.hash(loginValue, BCRYPT_SALT_ROUNDS, (err2, hash) => {
+            if (err2) {
+                console.error('setpass - bcrypt.hash failed: ' + err2.message);
+                return;
+            }
+            DBLogic.savePassword(username, hash, '');
+            // A pending forgot-password reset or old name no longer applies.
+            DBLogic.clearUserFields(username, ['resetHash', 'resetExpires', 'legacy_name']);
+            DBLogic.revokeLoginTokens(username);
+            console.info('setpass: password changed for ' + username);
+        });
     });
 }
 
@@ -345,7 +355,8 @@ export function runCommand(cmd, server) {
     const cmdarg = args[0];
     args.shift();
 
-    console.info('cmd: ' + cmd);
+    // (a new password isn't logged)
+    console.info('cmd: ' + (cmdarg === 'setpass' ? 'setpass ' + (args[0] || '') + ' ***' : cmd));
 
     switch (cmdarg) {
         case 'setpass':

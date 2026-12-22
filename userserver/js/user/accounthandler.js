@@ -40,7 +40,8 @@ import {
     GUEST_NAME_RE,
     allowGuestFrom,
     loginKey,
-    allowAccountFrom
+    takeAccountPlace,
+    releaseAccountPlace
 } from './limits.js';
 
 class AccountHandler {
@@ -94,7 +95,8 @@ class AccountHandler {
                 return;
             }
 
-            if (!allowAccountFrom(self.remoteIp())) {
+            self.accountPlace = takeAccountPlace(self.remoteIp());
+            if (!self.accountPlace) {
                 console.info('handleCreateUser: account limit reached for ' + self.remoteIp());
                 self.connection.send([Types.UserMessages.UC_ERROR, 'accountlimit']);
                 return;
@@ -115,6 +117,7 @@ class AccountHandler {
                         'handleCreateUser - bcrypt.hash failed: ' + err.message
                     );
                     self.endAuthAttempt();
+                    self.releaseAccountPlace();
                     self.connection.send([
                         Types.UserMessages.UC_ERROR,
                         'servererror'
@@ -132,6 +135,12 @@ class AccountHandler {
             console.info('message=' + e.message);
             console.info('stack=' + e.stack);
         }
+    }
+
+    // The account wasn't made: don't count it (limits.js).
+    releaseAccountPlace() {
+        releaseAccountPlace(this.accountPlace);
+        this.accountPlace = null;
     }
 
     // PLAY AS GUEST: [guestUsername, hash]. Creates an account like
@@ -203,7 +212,7 @@ class AccountHandler {
         const inGame = worldHandlers.some(
             (wh) => wh.loggedInUsers && wh.loggedInUsers.has(this.name)
         );
-        if (inGame) {
+        if (inGame || this.isEnteringWorld()) {
             send('upgradefail');
             return;
         }
@@ -248,7 +257,8 @@ class AccountHandler {
                     return;
                 }
                 if (users.get(oldName) === this) users.delete(oldName);
-                users.set(newName, this);
+                // (unless the client has gone: see checkUser())
+                if (!this.connection.isClosed) users.set(newName, this);
                 this.name = newName;
                 this.email = email;
                 this.isGuest = false;
@@ -310,6 +320,7 @@ class AccountHandler {
     // the connection once attempts are exhausted.
     handleUsernameTaken() {
         this.endAuthAttempt();
+        this.releaseAccountPlace();
         // FIX: DBLogic.upgradeGuest() answers a taken name through here and
         // never calls handleUpgradeGuest()'s callback, so this stayed set and
         // every later SAVE ACCOUNT on the connection was silently ignored.
@@ -563,7 +574,7 @@ class AccountHandler {
             const inGame = worldHandlers.some(
                 (wh) => wh.loggedInUsers && wh.loggedInUsers.has(self.name)
             );
-            if (inGame) {
+            if (inGame || self.isEnteringWorld()) {
                 self.connection.send([
                     Types.UserMessages.UC_ERROR,
                     'removed_user_fail'
@@ -578,6 +589,7 @@ class AccountHandler {
             // player knows, and the CrazyGames sign-in is fresh proof.
             self.forcePasswordCheck = self.authMethod !== 'crazygames';
 
+            self.removingUser = true; // the connection closes afterwards
             DBLogic.removeUser(self);
         } catch (e) {
             console.info('message=' + e.message);
