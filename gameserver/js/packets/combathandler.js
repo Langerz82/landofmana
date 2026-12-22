@@ -316,24 +316,9 @@ class CombatHandler {
 
         if (tEntity instanceof Mob) tEntity.aggroPlayer(sEntity);
 
-        const wasDead = !!tEntity.isDead;
         this.world.handleDamage(tEntity, sEntity, -dmg, crit);
+        // PvP kills are counted when the player dies (callbacks/playercallback.js).
         if (sEntity instanceof Player) sEntity.weaponDamage += dmg;
-
-        if (tEntity instanceof Player) {
-            if (tEntity.isDead && !wasDead) {
-                if (sEntity === this.player)
-                    this.player.map.entities.sendBroadcast(
-                        new Messages.Notify('CHAT', 'COMBAT_PLAYERKILLED', [
-                            sEntity.name,
-                            tEntity.name
-                        ])
-                    );
-
-                sEntity.pStats[0] = (sEntity.pStats[0] || 0) + 1;
-                tEntity.pStats[1] = (tEntity.pStats[1] || 0) + 1;
-            }
-        }
     }
 }
 

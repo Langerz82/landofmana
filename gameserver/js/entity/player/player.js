@@ -204,7 +204,10 @@ class Player extends Character {
         super.onDamage(attacker, hpMod, epMod, crit, effects, isAttack);
         hpDiff = hpDiff - this.stats.hp;
 
-        attacker.onHitEntity(this, hpDiff);
+        // Only mobs keep count of the damage they deal. Calling this on a
+        // player threw on every PvP hit, before the death check below, so
+        // players could never kill each other.
+        if (attacker && attacker.onHitEntity) attacker.onHitEntity(this, hpDiff);
 
         if (this.stats.hp <= 0) {
             const self = this;
