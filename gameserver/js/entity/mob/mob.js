@@ -346,7 +346,7 @@ class Mob extends Character {
 
         this.map.entities.sendNeighbours(this, this.despawn());
 
-        for (const attacker of this.attackers.values()) {
+        for (const attacker of this.getKillers()) {
             if (self.on_killed_callback) {
                 self.on_killed_callback(
                     attacker,
@@ -365,6 +365,24 @@ class Mob extends Character {
         super.die(attacker);
 
         this.destroy();
+    }
+
+    // Everyone credited for this mob's death (damage, XP): its current
+    // attackers, plus the players who damaged it but are no longer on that
+    // list -- a player who changes target is taken off it, and used to lose
+    // all their credit. Not the dead, or those who left the map or the game.
+    getKillers() {
+        const killers = new Set(this.attackers.values());
+        for (const id of Object.keys(this.damageCount)) {
+            const entity = this.map.entities.getEntityById(Number(id));
+            if (
+                entity &&
+                entity.type === Types.EntityTypes.PLAYER &&
+                !entity.isDead
+            )
+                killers.add(entity);
+        }
+        return killers;
     }
 
     onKillEntity(attacker) {}
