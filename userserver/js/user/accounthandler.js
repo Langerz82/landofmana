@@ -310,6 +310,10 @@ class AccountHandler {
     // the connection once attempts are exhausted.
     handleUsernameTaken() {
         this.endAuthAttempt();
+        // FIX: DBLogic.upgradeGuest() answers a taken name through here and
+        // never calls handleUpgradeGuest()'s callback, so this stayed set and
+        // every later SAVE ACCOUNT on the connection was silently ignored.
+        this.upgradingGuest = false;
         const configuredMaxUsernameAttempts =
             typeof MainConfig !== 'undefined' && MainConfig
                 ? MainConfig.max_username_attempts

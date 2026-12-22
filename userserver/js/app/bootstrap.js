@@ -87,7 +87,7 @@ async function connectDatabase(config) {
         setDatabase(new DatabaseLogic(new DatabaseHandler(config)));
         console.info('Running startup data migrations (ending with the readable storage format)...');
         await DBLogic.migrationReady;
-        console.info('Startup data migrations complete -- now accepting connections.');
+        console.info('Startup data migrations complete -- now accepting gameservers.');
     } catch (err) {
         console.error('Database handler initialization / startup migration failed:', err);
         process.exit(1);
@@ -100,7 +100,11 @@ export async function startUserServer(config, lifecycle) {
     warnAboutTls(config);
 
     const server = new ws.WebsocketServer(config);
-    const worldServer = createWorldListener(config);
+    // Players are answered from the start. Until the data is migrated no
+    // gameserver can be online, so they are told 'noserver' and disconnected.
+    // FIX: this used to be attached after the migrations, so anyone who
+    // connected during them never got an answer.
+    attachPlayerListener(server, config, lifecycle);
     // Connects to memcached when enabled; nothing reads from it yet.
     if (config.metrics_enabled) new Metrics(config);
 
@@ -113,8 +117,10 @@ export async function startUserServer(config, lifecycle) {
     // cleanup (database/redis/migrations/names.js sanitizeNames).
     sendRenameEmails();
 
-    // Only now, with the data migrated, is anything that connects answered.
-    attachPlayerListener(server, config, lifecycle);
+    // The gameserver port only opens now, with the data migrated: a gameserver
+    // keeps retrying a closed port, but would wait forever on an open one that
+    // doesn't answer, and shuts down if it is disconnected.
+    const worldServer = createWorldListener(config);
     attachWorldListener(worldServer, config);
 
     // Socket.io events
