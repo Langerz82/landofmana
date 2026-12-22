@@ -61,6 +61,8 @@ var _loading: Label
 var _blackout: ColorRect
 var _debug: Label
 var _debug_on := false  # FPS / coordinates: off until /debug on (or F3)
+const ANNOUNCE_PX := 20.0   # page / logical pixels (_size_announcement)
+const ANNOUNCE_MAX := 18
 var _announcements: Array = []
 var _announce_until := 0
 var _target = null
@@ -400,7 +402,7 @@ func _build_chat(root: Control) -> void:
 
 
 func _build_center_texts(root: Control) -> void:
-	_announce = _label("", 18, KOMIKA, Color(1, 1, 0))
+	_announce = _label("", ANNOUNCE_MAX, KOMIKA, Color(1, 1, 0))   # see _size_announcement
 	_announce.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_announce.position.y = 120
 	_announce.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1876,6 +1878,7 @@ func apply_ui_scale() -> void:
 	_root.scale = Vector2(s, s)
 	_root.size = safe.size / s
 	UiStyle.update_hud_fonts(get_tree())
+	_size_announcement()
 	_layout_player_panel.call_deferred()   # also places the target frame
 	if _chat_box:
 		_layout_chat.call_deferred()
@@ -1883,6 +1886,19 @@ func apply_ui_scale() -> void:
 		_layout_joystick.call_deferred()
 	if not windows.is_empty():
 		relayout_windows.call_deferred()
+
+
+## Announcement text: ANNOUNCE_PX on screen with the default UI scale and Font
+## size, whatever the screen size (the rest of the HUD grows with the screen);
+## both settings still change it. Never larger than ANNOUNCE_MAX HUD units,
+## which is less than that on phones.
+func _size_announcement() -> void:
+	if _announce == null:
+		return
+	var px := ANNOUNCE_PX * UiStyle.device_pixel_ratio()
+	var base := mini(ANNOUNCE_MAX, roundi(px / (UiStyle.default_font_scale() * UiStyle.default_ui_scale())))
+	_announce.set_meta("base_font_size", base)
+	_announce.add_theme_font_size_override("font_size", UiStyle.hud_fs(base))
 
 
 func _is_landscape() -> bool:

@@ -613,6 +613,10 @@ export function installRendererDrawHud(proto) {
         }
     };
 
+    // Announcement text: 20px on the page (the canvas has gameZoom pixels to
+    // each page pixel), but no larger than 18 canvas pixels.
+    const ANNOUNCEMENT_PX = 20;
+
     proto.drawAnnouncement = function () {
         const id = 'announcement_0';
 
@@ -625,7 +629,6 @@ export function installRendererDrawHud(proto) {
             const style = new PIXI.TextStyle({
                 fontFamily: 'KomikaHand',
                 fill: '#FFFF00',
-                fontSize: 6 * this.scale,
                 align: 'center',
                 strokeThickness: 4
             });
@@ -635,6 +638,7 @@ export function installRendererDrawHud(proto) {
             Container.HUD2.addChild(sprite);
             this.pxSprite[id] = sprite;
         }
+        sprite.style.fontSize = Math.min(18, Math.round(ANNOUNCEMENT_PX * this.gameZoom));
         sprite.text = announce[0];
         sprite.updateTransform();
         sprite.updateText();
