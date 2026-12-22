@@ -169,6 +169,8 @@ const Types = {
 
         UW_LOAD_PLAYER_AUCTIONS: 601,
         UW_LOAD_PLAYER_LOOKS: 602,
+        // userserver -> gameserver: save everything now; [] or, when the
+        // userserver is shutting down and this is the last save, [1]
         UW_WORLD_SAVE: 603,
         UW_WORLD_CLOSE: 604,
         UW_LOAD_PLAYER_DATA: 605,

@@ -227,13 +227,16 @@ class BaseItemRoomStore {
         return item;
     }
 
+    // The slot of a random item, or -1 with none. FIX: randomRange() gives a
+    // decimal, so with two or more items this returned undefined and a PvP
+    // death threw instead of dropping one.
     getRandomItemNumber() {
         const itemNums = [];
         for (let i = 0; i < this.rooms.length; i++) {
             const item = this.rooms[i];
             if (item && item.itemKind > 0) itemNums.push(i);
         }
-        const rand = Utils.randomRange(0, itemNums.length - 1);
+        const rand = Utils.randomRangeInt(0, itemNums.length - 1);
         return itemNums.length > 0 ? itemNums[rand] : -1;
     }
 

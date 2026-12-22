@@ -68,6 +68,11 @@ class World {
         self.players = [];
         self.objPlayers = {};
 
+        // Set by app/lifecycle.js: a shutdown has started, so play has stopped;
+        // and its last save has been sent.
+        self.closing = false;
+        self.closingSaved = false;
+
         self.ban = new BanManager(self);
         self.party = new PartyManager(self);
         self.guilds = new GuildManager(self);
@@ -242,7 +247,7 @@ class World {
         });
 
         loop.every(600000, 'autosave', function () {
-            self.save(true);
+            if (!self.closing) self.save(true);
         });
 
         loop.every(STEP_MS, 'packet flush', function () {

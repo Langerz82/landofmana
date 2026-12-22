@@ -29,7 +29,8 @@ const SAVE_CONFIRM_TIMEOUT_MS = 50 * 1000;
 const SAVE_CONFIRM_POLL_MS = 250;
 
 export default class WorldSaving {
-    sendWorldSave() {
+    // closing: this userserver is shutting down, so this is the last save.
+    sendWorldSave(closing = false) {
         console.info('worldHandler - UW_WORLD_SAVE.');
         // FIX: the SAVED_* flags used to keep whatever the last autosave left
         // them at -- usually all true -- so on shutdown savedWorldState()
@@ -44,7 +45,7 @@ export default class WorldSaving {
         this.SAVED_LOOKS = true;
         this.SAVED_BANS = true;
         this.SAVED_GUILDS = true;
-        this.send([Types.UserMessages.UW_WORLD_SAVE]);
+        this.send(closing ? [Types.UserMessages.UW_WORLD_SAVE, 1] : [Types.UserMessages.UW_WORLD_SAVE]);
     }
 
     sendWorldClose() {
@@ -90,7 +91,7 @@ export default class WorldSaving {
         return (
             this.saveDoneReceived &&
             this.SAVED_GUILDS &&
-            this.SAVED_PLAYERS &&
+            this.playerSavesInFlight === 0 &&
             this.SAVED_LOOKS &&
             this.SAVED_AUCTIONS &&
             this.SAVED_BANS
@@ -99,7 +100,7 @@ export default class WorldSaving {
 
     savedWorldState() {
         console.info('WorldHandler, savedWorldState');
-        console.info('SAVED_PLAYERS: ' + this.SAVED_PLAYERS);
+        console.info('player saves still being written: ' + this.playerSavesInFlight);
         console.info('SAVED_LOOKS: ' + this.SAVED_LOOKS);
         console.info('SAVED_AUCTIONS: ' + this.SAVED_AUCTIONS);
         console.info('SAVED_BANS: ' + this.SAVED_BANS);

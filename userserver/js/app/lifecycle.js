@@ -72,11 +72,12 @@ export default class Lifecycle {
         });
     }
 
-    // Asks every gameserver to save (console "save", and shutdown).
-    saveServer() {
+    // Asks every gameserver to save (console "save", and shutdown -- closing:
+    // the gameservers then stop play, so nothing changes after this save).
+    saveServer(closing = false) {
         console.log('saving server!');
         for (const wh of activeWorldHandlers()) {
-            wh.sendWorldSave();
+            wh.sendWorldSave(closing);
         }
     }
 
@@ -96,7 +97,7 @@ export default class Lifecycle {
                 ' gameserver(s), then closing them.'
         );
         for (const hook of this._shutdownHooks) hook();
-        this.saveServer();
+        this.saveServer(true);
         this._waitForSaves();
     }
 

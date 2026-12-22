@@ -40,7 +40,7 @@ function setup(t, { connected = true } = {}) {
     };
     const lifecycle = new Lifecycle();
     lifecycle.attach(server, world, userHandler);
-    return { lifecycle, calls, exits };
+    return { lifecycle, world, calls, exits };
 }
 
 // Runs the scheduler's pending timers (the exit after the disconnect flush).
@@ -115,8 +115,40 @@ test('with no userserver link, closeServer exits at once with 1', (t) => {
 });
 
 test('safeExit only runs once', (t) => {
-    const { lifecycle, calls } = setup(t);
+    const { lifecycle, calls, exits } = setup(t);
     lifecycle.safeExit(1);
     lifecycle.safeExit(0);
     assert.deepEqual(calls, ['disconnect', 'close']);
+    runTimers();
+    assert.deepEqual(exits, [1]);
+});
+
+test('a shutdown stops play at once, and marks when its last save has gone', (t) => {
+    const { lifecycle, world } = setup(t);
+    lifecycle.saveServer(); // an ordinary save
+    assert.ok(!world.closing && !world.closingSaved);
+    lifecycle.closeServer();
+    assert.ok(world.closing && !world.closingSaved);
+    lifecycle.saveServer(); // the userserver answered the request
+    assert.ok(world.closingSaved);
+});
+
+test('the userserver shutting down stops play too, then closes this server', (t) => {
+    const { lifecycle, world, calls, exits } = setup(t);
+    lifecycle.prepareToClose();
+    lifecycle.saveServer();
+    assert.ok(world.closing && world.closingSaved);
+    assert.deepEqual(calls, ['save']);
+    lifecycle.safeExit(); // UW_WORLD_CLOSE
+    runTimers();
+    assert.deepEqual(exits, [0]);
+});
+
+test('a userserver that never says to close: forced to exit after 90s', (t) => {
+    const { lifecycle, exits } = setup(t);
+    lifecycle.prepareToClose();
+    t.mock.timers.tick(89000);
+    assert.deepEqual(exits, []);
+    t.mock.timers.tick(1000);
+    assert.deepEqual(exits, [1]);
 });

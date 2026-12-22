@@ -215,6 +215,8 @@ class UserHandler {
 
     handleWorldSave(msg) {
         console.info('handleWorldSave.');
+        // [1]: the userserver is shutting down, so this is the last save.
+        if (msg[0] === 1) this.lifecycle.prepareToClose();
         this.lifecycle.saveServer();
         // Every save message above was sent synchronously, so this arrives
         // after all of them. The userserver waits for it (and for its own

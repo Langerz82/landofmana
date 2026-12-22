@@ -289,6 +289,8 @@ class PacketHandler {
             // A compressed packet can be unpacked after its client has gone, when
             // the player has already been saved and taken out of the world.
             if (self.connection.isClosed) return;
+            // Shutting down: nothing may change any more (app/lifecycle.js).
+            if (self.world.closing) return;
             if (G_DEBUG) console.info('recv=' + JSON.stringify(message));
             const action = parseInt(message[0]);
             if (isNaN(action)) {
@@ -316,7 +318,8 @@ class PacketHandler {
             }
 
             const run = function () {
-                // Again: the player may have died while this was held (below).
+                // Again: either may have happened while this was held (below).
+                if (self.world.closing) return;
                 if (self.player.isDead && isDeadBlocked(action, message)) return;
                 try {
                     const handler = PACKET_HANDLERS.get(action);
@@ -362,9 +365,12 @@ class PacketHandler {
                 'Player: ' + self.player.name + ' has exited the world.'
             );
 
+            // After a shutdown's save nothing more is saved (app/lifecycle.js).
             try {
-                self.player.applyDeathWear();
-                self.player.save();
+                if (!self.world.closingSaved) {
+                    self.player.applyDeathWear();
+                    self.player.save();
+                }
             } catch (err) {
                 console.error(
                     'PacketHandler onClose: save failed for ' +

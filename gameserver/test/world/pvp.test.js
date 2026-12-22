@@ -19,6 +19,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
+import ItemRoom from '../../js/items/itemroom.js';
 import Scheduler from '../../js/core/scheduler.js';
 import MobCallback from '../../js/callbacks/mobcallback.js';
 import Types from '../../shared/js/gametypes.js';
@@ -85,4 +86,17 @@ test('no player can be hurt outside the PvP map', (t) => {
     const hp = bob.stats.hp;
     for (let i = 0; i < 20; i++) hit();
     assert.equal(bob.stats.hp, hp);
+});
+
+test('a player killed in PvP drops one of their items, however many they carry', (t) => {
+    const { map, alice, bob, hit } = setup(t);
+    const items = [201, 202, 203];
+    items.forEach((kind, slot) => bob.items.inventory.setItem(slot, new ItemRoom([kind, 3, 900, 900, 0])));
+    for (let i = 0; i < 500 && !bob.isDead; i++) hit();
+    assert.equal(bob.isDead, true);
+    const kept = bob.items.inventory.rooms.filter(Boolean).map((i) => i.itemKind);
+    const dropped = [...map.entities.items.values()].map((i) => i.room.itemKind);
+    assert.equal(dropped.length, 1);
+    assert.deepEqual([...kept, ...dropped].sort(), items);
+    assert.equal(alice.isDead, false);
 });

@@ -142,8 +142,14 @@ class WorldHandler {
             return;
         }
 
-        // "nb_players_per_world" in config.json. Admins can always get in.
         const world = player.world;
+        if (world.closing) {
+            console.info('handleLoginPlayer: shutting down, refusing ' + username);
+            this.sendPlayerMessage(new Messages.Error('CONNECT_ERROR'));
+            this.connection.disconnect();
+            return;
+        }
+        // "nb_players_per_world" in config.json. Admins can always get in.
         if (world.maxPlayers > 0 && players.size >= world.maxPlayers && !player.isAdminAccount) {
             console.info('handleLoginPlayer: world is full, refusing ' + username);
             this.sendPlayerMessage(new Messages.Error('CONNECT_ERROR'));

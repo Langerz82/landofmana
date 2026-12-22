@@ -31,11 +31,6 @@ const LOGOUT_SAVE_WAIT_MS = 30 * 1000;
 export default class PlayerSaving {
     handleSavePlayersList(msg) {
         console.info('handleSavePlayersList: ' + JSON.stringify(msg));
-        if (msg[0].length === 0) {
-            this.SAVED_PLAYERS = true;
-            return;
-        }
-        this.SAVED_PLAYERS = false;
     }
 
     // TODO FIX - Add playername in packet.
@@ -44,6 +39,19 @@ export default class PlayerSaving {
         if (MainConfig && MainConfig.debug)
             console.info('handleSavePlayerData: ' + JSON.stringify(msg));
         else console.info('handleSavePlayerData: ' + msg[0]);
+
+        // Counted until it is written: a shutdown waits for all of them
+        // (worldsaving.js isWorldSaved()). FIX: it used to wait for
+        // playerSaveData to be empty, which also listed characters that were
+        // loaded but never entered the world -- one of those was enough to
+        // hold every shutdown until it timed out.
+        this.playerSavesInFlight++;
+        let finished = false;
+        const finish = () => {
+            if (finished) return;
+            finished = true;
+            this.playerSavesInFlight--;
+        };
 
         // NOTE: this whole handler runs synchronously inside this connection's
         // socket.io 'message' dispatch. Previously nothing here was guarded, so
@@ -60,35 +68,6 @@ export default class PlayerSaving {
 
             const update = parseInt(msg[2]) === 1;
 
-            // FIX: this used to `return` here -- silently discarding the whole
-            // save payload (all 7 DB writes below) -- whenever playerName
-            // wasn't already a key in playerSaveData. That guard was meant to
-            // catch stale saves for a player this WorldHandler never loaded,
-            // but it also fires for two legitimate cases where the gameserver
-            // is holding perfectly good save data:
-            //   1. This WorldHandler instance is per gameserver *connection*
-            //      (see `new WorldHandler(...)` in app/connections.js), not per player. If
-            //      the gameserver reconnects mid-session, a brand new instance
-            //      with an empty playerSaveData is created here, but players
-            //      already logged in on the gameserver side don't re-run the
-            //      load handshake -- so their next save arrives "unregistered"
-            //      even though they're a normal connected player.
-            //   2. A save can race ahead of the load handshake finishing (the
-            //      handshake sets playerSaveData[playerName] only after all 7
-            //      load pieces are collected -- see sendPlayerToWorld/
-            //      createPlayerToWorld above).
-            // In both cases the incoming data[] is valid and safe to persist,
-            // so instead of dropping it we self-register the player here and
-            // fall through to the normal save path. Downgraded to console.info
-            // since this is now a handled/recovered case, not a lost save.
-            if (!Object.hasOwn(this.playerSaveData, playerName)) {
-                console.info(
-                    'handleSavePlayerData: ' +
-                        playerName +
-                        ' was not registered in playerSaveData (likely a gameserver reconnect or a save that raced the load handshake) -- self-registering and continuing with save instead of dropping it.'
-                );
-            }
-
             // The account is in game on another world: this one is left over from
             // before its link dropped (handlePlayerLoggedIn has it disconnected),
             // and its data is the older of the two.
@@ -99,6 +78,7 @@ export default class PlayerSaving {
                         ' is in game on world ' + elsewhere.worldId + '.'
                 );
                 delete this.playerSaveData[playerName];
+                finish();
                 return;
             }
 
@@ -115,6 +95,7 @@ export default class PlayerSaving {
             funnelSave(username, Types.getLevel(baseExp), data[3]);
 
             DBLogic.savePlayer(username, playerName, data, (err) => {
+                finish();
                 if (!err) DBLogic.createPlayerNameInUser(username, playerName);
                 if (!update) {
                     delete this.playerSaveData[playerName];
@@ -124,11 +105,9 @@ export default class PlayerSaving {
                         this.loggedInUsers.delete(username);
                     }
                 }
-                if (Object.keys(this.playerSaveData).length === 0) {
-                    this.SAVED_PLAYERS = true;
-                }
             });
         } catch (err) {
+            finish();
             console.error('handleSavePlayerData failed: ' + err.stack);
         }
     }

@@ -67,11 +67,14 @@ class WorldHandler {
         this.SAVED_AUCTIONS = false;
         this.SAVED_LOOKS = false;
         this.SAVED_BANS = false;
-        this.SAVED_PLAYERS = true;
         this.SAVED_GUILDS = true;
         // Set when the gameserver sends WU_WORLD_SAVE_DONE after the saves
         // answering our last UW_WORLD_SAVE; cleared by sendWorldSave().
         this.saveDoneReceived = false;
+        // Character saves received but not yet written (playersaving.js).
+        this.playerSavesInFlight = 0;
+        // Characters with a save this session whose last one, sent at logout,
+        // has not been written yet.
         this.playerSaveData = {};
         this.playerLoadData = {};
         this.playerCreateData = {};

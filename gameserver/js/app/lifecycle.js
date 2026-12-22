@@ -40,6 +40,9 @@ export const State = Object.freeze({
 // A save that never completes (userserver gone, a lost reply) must not leave
 // the process running forever with no console.
 const SAVE_TIMEOUT_MS = 60 * 1000;
+// The same when the userserver is the one shutting down: past the longest it
+// can take itself (userserver app/lifecycle.js FORCE_EXIT_MS).
+const REMOTE_CLOSE_TIMEOUT_MS = 90 * 1000;
 // If the userserver hasn't started the requested save by then, it is too old
 // to know WU_WORLD_SAVE_REQUEST: save unconfirmed, as before.
 const SAVE_REQUEST_FALLBACK_MS = 5 * 1000;
@@ -94,10 +97,35 @@ export default class Lifecycle {
         if (this.world && this._userServerUp()) {
             this._saveStarted = true;
             this.world.save();
+            // The last save of a shutdown: see _stopPlay().
+            if (!this.isRunning) this.world.closingSaved = true;
             return true;
         }
         console.warn('Lifecycle - saveServer: user server not connected, nothing saved.');
         return false;
+    }
+
+    // SECURITY: players used to be able to carry on until the process exited,
+    // after the shutdown's save. Drop an item, let a friend pick it up and log
+    // out, and both saves had it. From here on the world takes no more packets
+    // or logins (packets/packethandler.js, user/worldhandler.js), and nothing
+    // is saved after the shutdown's own save.
+    _stopPlay() {
+        if (this.world) this.world.closing = true;
+    }
+
+    // The userserver is shutting down: it asks for a last save, then sends
+    // UW_WORLD_CLOSE (safeExit).
+    prepareToClose() {
+        if (!this.isRunning) return;
+        console.info('Lifecycle - the userserver is shutting down.');
+        this.state = State.SAVING;
+        this._stopPlay();
+        setTimeout(() => {
+            console.error('Lifecycle - the userserver never said to close -- forcing exit.');
+            process.exit(1);
+        }, REMOTE_CLOSE_TIMEOUT_MS).unref();
+        for (const hook of this._shutdownHooks) hook();
     }
 
     // Local shutdown (signal or the console's quit command): save, wait for
@@ -111,6 +139,7 @@ export default class Lifecycle {
         }
         console.info('Lifecycle - closeServer!');
         this.state = State.SAVING;
+        this._stopPlay();
         setTimeout(() => {
             console.error('Lifecycle - closeServer: the save was not confirmed in 60s -- forcing exit.');
             process.exit(1);

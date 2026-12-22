@@ -19,7 +19,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Types } from '../../js/core/common.js';
-import { setDatabase, setMainConfig, worldHandlers, removeWorldHandler } from '../../js/core/context.js';
+import { DBLogic, setDatabase, setMainConfig, worldHandlers, removeWorldHandler } from '../../js/core/context.js';
 import WorldHandler from '../../js/world/worldhandler.js';
 
 const UM = Types.UserMessages;
@@ -125,4 +125,29 @@ test('a player who disconnects mid-load leaves nothing behind', (t) => {
     release();
     assert.deepEqual(sent, []);
     assert.deepEqual([wh.playerLoadData, wh.playerSaveData], [{}, {}]);
+});
+
+test('a shutdown waits for every save being written, and only for those', (t) => {
+    const { wh, sent, user, release } = setup(t);
+    const writing = [];
+    DBLogic.savePlayer = (username, name, data, callback) => writing.push(callback);
+    DBLogic.createPlayerNameInUser = () => {};
+    const save = (name) => wh.handleSavePlayerData([name, [[name.toLowerCase(), null], {}, [], [], [], [], []], 0]);
+
+    // loaded, but its client never enters the world
+    wh.sendPlayerToWorld(user('alice'), 'alice', 'AliceP');
+    release();
+    wh.handlePlayerLoaded(['AliceP', 'http', 'host', 1]);
+
+    sent.length = 0;
+    wh.sendWorldSave(true);
+    assert.deepEqual(sent, [[UM.UW_WORLD_SAVE, 1]]);
+    wh.handleSavePlayersList([['Bob', 'Carol']]);
+    save('Bob');
+    writing.shift()(null); // written before the next one arrives
+    save('Carol');
+    wh.handleWorldSaveDone();
+    assert.equal(wh.isWorldSaved(), false);
+    writing.shift()(null);
+    assert.equal(wh.isWorldSaved(), true);
 });

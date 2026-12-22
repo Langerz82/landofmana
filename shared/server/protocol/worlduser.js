@@ -551,8 +551,9 @@ export function createWorldUserProtocol(z) {
         [UM.UW_LOAD_PLAYER_AUCTIONS]: anyArray,
         [UM.UW_LOAD_PLAYER_LOOKS]: anyArray,
         [UM.UW_LOAD_USER_BANS]: anyArray,
-        // No fields are read.
+        // [] or [1]: 1 = the userserver is shutting down.
         [UM.UW_WORLD_SAVE]: anyArray,
+        // No fields are read.
         [UM.UW_WORLD_CLOSE]: anyArray,
         // [ok] -- 1 once every write is done, 0 if the userserver timed out.
         [UM.UW_WORLD_SAVED]: tupleField([z.number().int().min(0).max(1)]),

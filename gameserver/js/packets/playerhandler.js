@@ -111,8 +111,13 @@ class PlayerHandler {
         p.stats.free -= points;
 
         if (alterBars) {
+            // EXPLOIT FIX: setHpMax() / setEpMax() also refill the bars, so
+            // every Health point was an instant full heal, even in a fight.
+            // Only a player already at full health stays full.
+            const { hp } = p.stats;
+            const wasFull = p.hasFullHealth();
             p.setHpMax();
-            p.setEpMax();
+            if (!wasFull) p.stats.hp = hp;
         }
 
         this.ph.sendPlayer(new Messages.StatInfo(p));

@@ -389,7 +389,7 @@ class ShopHandler {
 
         const itemName = itemData.name;
         price = ItemTypes.getCraftPrice(itemKind);
-        if (price < 0) return;
+        if (!Number.isFinite(price) || price < 0 || itemData.legacy) return;
 
         if (ItemTypes.Store.isBuyMultiple(itemKind)) {
             itemCount =
@@ -400,7 +400,9 @@ class ShopHandler {
 
         price = price * itemCount;
 
-        if (!this._requireGold(price)) return;
+        // FIX: crafting materials (iron ingots) cost no gold, only their
+        // ingredients, and _requireGold() refuses a price of 0.
+        if (price > 0 && !this._requireGold(price)) return;
 
         if (itemData.craft.length === 0) return;
 
@@ -428,7 +430,7 @@ class ShopHandler {
         ]);
         if (p.items.inventory.putItem(item) === -1) return;
 
-        p.items.modifyGold(-price);
+        if (price > 0) p.items.modifyGold(-price);
         for (const it of craftData.i) {
             p.items.inventory.removeItemKind(it[0], it[1] * itemCount);
         }

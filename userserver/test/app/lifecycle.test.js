@@ -90,3 +90,12 @@ test('shutdown hooks run', (t) => {
     lifecycle.closeServer();
     assert.deepEqual(calls, ['hook', 'save']);
 });
+
+test('the gameservers are told it is the last save only when shutting down', (t) => {
+    const { lifecycle, wh } = setup(t);
+    const closing = [];
+    wh.sendWorldSave = (c) => closing.push(!!c);
+    lifecycle.saveServer(); // the console's "save"
+    lifecycle.closeServer();
+    assert.deepEqual(closing, [false, true]);
+});
