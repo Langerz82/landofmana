@@ -193,6 +193,13 @@ Plugins; `-win.bat` on Windows, `-linux.sh` elsewhere) when the preset is
 exported to its default `build/web/index.html` / `build/crazygames/index.html`.
 The output appears in the editor's Output panel.
 
+The page itself is `web/shell.html` (Custom HTML Shell of both the Web and
+CrazyGames presets): the loading screen with the logo, a progress bar and the
+time left while `index.wasm` and `index.pck` download, and a "Try again" button
+when a download fails or stops, and (not on CrazyGames, which does not allow it)
+a link to the web client for players who find this one too slow. Change the page there, not in `build/`, which
+every export overwrites.
+
 ## CrazyGames export
 
 The **CrazyGames** preset (`export_presets.cfg`) is the Web preset plus:

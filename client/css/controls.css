@@ -330,6 +330,17 @@
     line-height: 32px;
 }
 
+/* Gamepad combo after the slot's key: only while a gamepad is connected
+   (js/gamepad/gamepad.js showGamepadLabels). */
+.scPad {
+    display: none;
+    font-size: inherit;
+}
+
+body.gamepad-connected .scPad {
+    display: inline;
+}
+
 #skillList div.skillbody {
     position: absolute;
     display: block;

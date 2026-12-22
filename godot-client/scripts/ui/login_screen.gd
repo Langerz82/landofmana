@@ -197,6 +197,7 @@ var _panel: PanelContainer
 
 
 func _ready() -> void:
+	_add_gamepad_accept()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
 	bg.color = Color(0.06, 0.05, 0.1)
@@ -474,8 +475,29 @@ func _set_login_mode(form: bool) -> void:
 		return
 	if form:
 		(_pass if _user.text.strip_edges() != "" else _user).grab_focus()
-	elif not _guest_btn.disabled:
-		_guest_btn.grab_focus()   # Enter / gamepad A plays straight away
+	else:
+		_focus_play()
+
+
+## Focuses the welcome window's main button -- Play now, or Continue for a
+## returning player -- so Enter / gamepad A plays straight away. The buttons are
+## disabled until the user server answers, so this runs again at that point.
+func _focus_play() -> void:
+	if _start_box.visible:
+		if not _continue_btn.disabled:
+			_continue_btn.grab_focus()
+	elif _login_box.visible and _choice_box.visible and not _guest_btn.disabled:
+		_guest_btn.grab_focus()
+
+
+## Godot's ui_accept (press the focused button) is only Enter and Space: add the
+## gamepad's A. In game, Gamepad takes it out again and handles A itself.
+func _add_gamepad_accept() -> void:
+	var a := InputEventJoypadButton.new()
+	a.device = -1   # any gamepad
+	a.button_index = JOY_BUTTON_A
+	if not InputMap.action_has_event("ui_accept", a):
+		InputMap.action_add_event("ui_accept", a)
 
 
 ## The continue box: shown first on a device that remembers a login ("login":
@@ -859,8 +881,9 @@ func connect_user_server() -> void:
 		CrazySDK.loading_stop()
 		if not Config.account_login_allowed():
 			_auto_start.call_deferred()
-		# Nothing is focused automatically (no on-screen keyboard popping up);
-		# the player clicks the username / password box.
+		# Only a button is focused, never a text box (no on-screen keyboard
+		# popping up).
+		_focus_play()
 		_status.text = "Connected to %s:%d" % [Config.get_host(), Config.get_port()])
 	uc.worlds_received.connect(_on_worlds)
 	uc.players_received.connect(_on_players)
@@ -1113,6 +1136,7 @@ func _show_start() -> void:
 	_login_box.visible = false
 	_start_box.visible = true
 	_status.text = ""
+	_focus_play()
 
 
 ## The login box: from the continue box's link, Back on the create-account and

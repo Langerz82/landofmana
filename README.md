@@ -8,7 +8,7 @@
 
 You can also get it **[on Android from Google Play](https://play.google.com/store/apps/details?id=com.landofmana.godot)**. It works on phones and tablets, and on TV boxes with a game controller. Players in the browser and on Android all share the same world.
 
-You don't need an account to start. Choose **Play as Guest**, and if you enjoy it you can turn your guest character into a full account later.
+You don't need an account to start. Choose **Play Now**, and if you enjoy it you can turn your guest character into a full account later.
 
 Come and say hi on **[Discord](https://discord.gg/NYV9aJtyK8)**.
 

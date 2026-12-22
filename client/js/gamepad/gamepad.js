@@ -278,6 +278,14 @@ export default class Gamepad {
 
         self.pxgamepad.start();
 
+        // The shortcut bar shows the gamepad combos (L+A ...) only while a gamepad
+        // is connected. Browsers report one once a button on it is pressed.
+        const showGamepadLabels = function () {
+            $('body').toggleClass('gamepad-connected', self.pxgamepad.getGamepad() !== null);
+        };
+        $(window).on('gamepadconnected gamepaddisconnected', showGamepadLabels);
+        showGamepadLabels();
+
         self.joystickSide = 0;
         self.joystickIndex = 0;
         self.joystickX = 0;
