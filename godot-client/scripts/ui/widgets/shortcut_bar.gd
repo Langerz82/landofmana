@@ -79,6 +79,17 @@ func _rebuild_box() -> void:
 		_box.add_child(c)
 
 
+## Shows the gamepad buttons on the slots (L+A ...) and the attack button (A),
+## next to the slots' keys. Gamepad turns it on while a controller is in use.
+func set_pad_labels(on: bool) -> void:
+	for i in range(slots.size()):
+		slots[i].pad_label = Gamepad.shortcut_label(i) if on else ""
+		slots[i].queue_redraw()
+	if _attack:
+		_attack.pad_label = "A" if on else ""
+		_attack.queue_redraw()
+
+
 ## Gamepad Select: the attack button and the slots, in bar order.
 func pad_controls() -> Array:
 	var out: Array = []

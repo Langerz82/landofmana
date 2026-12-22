@@ -48,6 +48,7 @@ var selected := false
 var dimmed := false
 var cooldown_text := ""
 var payload = null        # whatever the owner wants to keep here
+var pad_label := ""       # gamepad button(s) shown top-right (ShortcutBar.set_pad_labels)
 var icon_native := false  # draw the icon at its own size (centred) instead of 44x44
 
 var _drag_started := false
@@ -141,6 +142,17 @@ func _draw() -> void:
 		var kp := Vector2(4, 1 + s13)
 		draw_string_outline(font, kp, key_label, HORIZONTAL_ALIGNMENT_LEFT, -1, s13, 4, Color.BLACK)
 		draw_string(font, kp, key_label, HORIZONTAL_ALIGNMENT_LEFT, -1, s13, Color(1, 0.9, 0.4))
+	if pad_label != "":
+		# Smaller if needed to stay clear of the hotkey.
+		var room := size.x - 9.0
+		if key_label != "":
+			room -= font.get_string_size(key_label, HORIZONTAL_ALIGNMENT_LEFT, -1, s13).x
+		var sp := s13
+		while sp > 8 and font.get_string_size(pad_label, HORIZONTAL_ALIGNMENT_LEFT, -1, sp).x > room:
+			sp -= 1
+		var pp := Vector2(size.x - 3 - font.get_string_size(pad_label, HORIZONTAL_ALIGNMENT_LEFT, -1, sp).x, 1 + s13)
+		draw_string_outline(font, pp, pad_label, HORIZONTAL_ALIGNMENT_LEFT, -1, sp, 4, Color.BLACK)
+		draw_string(font, pp, pad_label, HORIZONTAL_ALIGNMENT_LEFT, -1, sp, Color.WHITE)
 	if highlight and not selected:
 		var a := 0.55 + 0.45 * sin(Time.get_ticks_msec() / 160.0)
 		draw_rect(r.grow(-1), Color(1, 0.85, 0.3, a), false, 3.0)

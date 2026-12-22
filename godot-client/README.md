@@ -94,7 +94,8 @@ player (or press the selected button), B target the closest enemy (or, with
 something open: close the top window, deselect the selected item, cancel a
 popup, close chat), X mouse click at the cursor, Y held: cursor mode (left
 stick moves the cursor), Back selects the menu bar and shortcut bar, Start
-settings, L1 + A/B/X/Y for shortcuts 1–4, R1 + A/B for 5–6, and L1 / R1 switch
+settings, L1 + A/B/X/Y for shortcuts 1–4, R1 + A/B for 5–6 (shown on the shortcut
+bar from the first gamepad input until it is unplugged), and L1 / R1 switch
 tabs in the store, craft, auction and looks windows. While a window, modal or
 the menu bar is open the stick / d-pad moves the selection (held: repeats every
 200 ms), shown with a blue frame. Dropdowns: A opens the list, A picks the

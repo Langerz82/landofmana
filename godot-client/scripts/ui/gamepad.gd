@@ -38,7 +38,8 @@ extends CanvasLayer
 ##   Select (Back)        select the menu bar / shortcut bar (gamepad.js
 ##                        mainButtonsActive); Select or B again to leave
 ##   Start                settings
-##   L1 + A / B / X / Y   shortcuts 1-4,  R1 + A / B  shortcuts 5-6
+##   L1 + A / B / X / Y   shortcuts 1-4,  R1 + A / B  shortcuts 5-6 (shown on
+##                        the shortcut bar once a gamepad is used)
 ##   L1 / R1              in the store / craft / auction / looks windows:
 ##                        previous / next tab
 ##
@@ -105,6 +106,7 @@ var _move_dir := 0     # direction the gamepad is walking the player (0 = none)
 var _nav_dir := 0      # held UI navigation direction
 var _nav_next := 0     # ms tick of the next repeat
 var _used := false     # gamepad is the last input used: show the focus frame
+var _labels := false   # shortcut bar shows the gamepad buttons (_show_labels)
 var _eaten := {}       # button_index -> its press was handled here, so eat the release too
 var _held := {}        # button_index -> ui_* action it pressed (released with the button)
 var _synth := false    # pushing our own mouse events
@@ -130,7 +132,7 @@ func _ready() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
-	Input.joy_connection_changed.connect(func(_d, _c): _stop_move())
+	Input.joy_connection_changed.connect(_on_joy_connection)
 	_strip_ui_joypad()
 
 
@@ -159,6 +161,27 @@ func _strip_ui_joypad() -> void:
 			_stripped[action] = removed
 
 
+## What to press for a shortcut slot (0-5), as in FACE: "L+A" = L1 + A.
+static func shortcut_label(slot: int) -> String:
+	return ("L+" if slot < 4 else "R+") + "ABXY"[slot % 4]
+
+
+func _on_joy_connection(_device: int, _connected: bool) -> void:
+	_stop_move()
+	if not is_active():
+		_show_labels(false)
+
+
+## The buttons on the shortcut bar: from the first press or stick push until no
+## gamepad is connected. Not as soon as one is connected, as some keyboards and
+## phones report a gamepad that isn't there.
+func _show_labels(on: bool) -> void:
+	if on == _labels or hud == null or hud.shortcut_bar == null:
+		return
+	_labels = on
+	hud.shortcut_bar.set_pad_labels(on)
+
+
 func is_active() -> bool:
 	return not Input.get_connected_joypads().is_empty()
 
@@ -178,6 +201,8 @@ func _input(e: InputEvent) -> void:
 			_cursor_shown = false
 			_overlay.queue_redraw()
 		return
+	if e is InputEventJoypadButton or absf(e.axis_value) > 0.5:
+		_show_labels(true)
 	if not _game_ready():
 		return   # login screen etc.: Godot's own ui_* joypad navigation
 	_used = true
