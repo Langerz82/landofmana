@@ -54,6 +54,7 @@ const CONFIG_SCHEMA = z.looseObject({
     max_latency: z.number().optional(),
     nb_players_per_world: z.number().int().positive().optional(),
     idle_timeout_minutes: z.number().optional(),
+    disconnect_linger_seconds: z.number().min(0).optional(),
     start_map: z.union([z.number(), z.string()]).optional(),
     world_id: z.number().int(),
     world_name: z.string().optional(),

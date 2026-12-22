@@ -121,10 +121,16 @@ export function makeWorld(t, mapCount = 1) {
         p.mapStatus = 2;
         p.setPosition(168, 168);
         p.setMoveAnchor(p.x, p.y);
-        // The client goes, as SocketioConnection does it.
-        conn.drop = () => {
+        // The connection is lost, as SocketioConnection does it.
+        conn.lose = (reason = 'transport close') => {
             conn.isClosed = true;
+            conn.closeReason = reason;
             conn.closed();
+        };
+        // ...and the wait in the world (net/linger.js) is over.
+        conn.drop = () => {
+            conn.lose();
+            p.packetHandler.exitWorld();
         };
         return p;
     };

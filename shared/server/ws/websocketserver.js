@@ -20,7 +20,8 @@
 // gameservers) connect to. Each connection becomes a SocketioConnection.
 //
 // Optional config fields: https_cert/https_key (file paths), allowed_ips
-// (array), max_http_buffer_size (bytes).
+// (array), max_http_buffer_size (bytes), pingInterval / pingTimeout (ms,
+// socket.io's: how soon a silent connection is given up).
 
 import fs from 'fs';
 import http from 'http';
@@ -142,7 +143,9 @@ export default class WebsocketServer extends sServer {
             // socket.io's own per-message size limit (default 1 MB). The
             // userserver's internal gameserver listener raises it (see its
             // main.js) since it carries full player saves.
-            maxHttpBufferSize: config.max_http_buffer_size || 1e6
+            maxHttpBufferSize: config.max_http_buffer_size || 1e6,
+            ...(config.pingInterval ? { pingInterval: config.pingInterval } : {}),
+            ...(config.pingTimeout ? { pingTimeout: config.pingTimeout } : {})
         });
 
         this._ioServer.on('connection', client_connect);

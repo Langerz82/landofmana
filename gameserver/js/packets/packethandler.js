@@ -32,6 +32,7 @@ import SkillData from '../data/skilldata.js';
 import { G_DEBUG } from '../core/constants.js';
 import { players } from '../core/context.js';
 import { handleClientDataPacket } from '../net/clientdata.js';
+import { lingerLeftMs } from '../net/linger.js';
 
 const LEADERBOARD_REQUEST_MS = 2000;
 const INVITE_INTERVAL_MS = 2000;
@@ -278,6 +279,10 @@ class PacketHandler {
         // Set by World.handlePlayerEnter(); until then nothing is broadcast
         // and a disconnect has no world state to clean up.
         this.inWorld = false;
+        this.leaveNow = false; // see leave()
+        this.exited = false;
+        this._leaveTimer = null;
+        this._lastPacketAt = Date.now();
 
         this._rateWindowStart = 0;
         this._rateCount = 0;
@@ -289,6 +294,7 @@ class PacketHandler {
             // A compressed packet can be unpacked after its client has gone, when
             // the player has already been saved and taken out of the world.
             if (self.connection.isClosed) return;
+            self._lastPacketAt = Date.now();
             // Shutting down: nothing may change any more (app/lifecycle.js).
             if (self.world.closing) return;
             if (G_DEBUG) console.info('recv=' + JSON.stringify(message));
@@ -361,37 +367,75 @@ class PacketHandler {
                 clearTimeout(self.player.reviveTimer);
                 self.player.reviveTimer = null;
             }
-            console.info(
-                'Player: ' + self.player.name + ' has exited the world.'
+            const wait = lingerLeftMs(
+                self.connection.closeReason,
+                Date.now() - self._lastPacketAt
             );
-
-            // After a shutdown's save nothing more is saved (app/lifecycle.js).
-            try {
-                if (!self.world.closingSaved) {
-                    self.player.applyDeathWear();
-                    self.player.save();
-                }
-            } catch (err) {
-                console.error(
-                    'PacketHandler onClose: save failed for ' +
-                        self.player.name +
-                        ': ' +
-                        ((err && err.stack) || err)
-                );
+            if (!self.inWorld || self.leaveNow || self.world.closing || !(wait > 0)) {
+                self.exitWorld();
+                return;
             }
-
-            console.info('REMOVING PLAYER FROM WORLD.');
-
-            // Only a player who got as far as entering the world is in it. One
-            // who didn't must still be logged out.
-            if (self.inWorld) self.world.handlePlayerExit(self.player);
-            else {
-                players.delete(self.user.name);
-                self.world.handlePlayerRemoved(self.player);
-            }
-
-            console.info('onClose - called');
+            console.info(
+                'Player: ' + self.player.name + ' lost connection, leaving the world in ' + wait + 'ms.'
+            );
+            self._stopActing();
+            self._leaveTimer = setTimeout(() => self.exitWorld(), wait);
         });
+    }
+
+    // The connection is gone but the player is still in the world: they stand
+    // there, and can be hit, until exitWorld().
+    _stopActing() {
+        const p = this.player;
+        clearTimeout(p.pendingAttack);
+        p.pendingAttack = null;
+        p.attackQueue = null;
+        p.harvest.cancel();
+        p.dropBlock();
+        if (!p.isDead) p.resetMove(p.x, p.y);
+    }
+
+    // Disconnects the player and takes them out of the world without the wait
+    // (idle, banned, in game on another world).
+    leave() {
+        this.leaveNow = true;
+        if (this.connection.isClosed) this.exitWorld();
+        else this.connection.disconnect();
+    }
+
+    // Saves the player and takes them out of the world, once.
+    exitWorld() {
+        if (this.exited) return;
+        this.exited = true;
+        clearTimeout(this._leaveTimer);
+        console.info(
+            'Player: ' + this.player.name + ' has exited the world.'
+        );
+
+        // After a shutdown's save nothing more is saved (app/lifecycle.js).
+        try {
+            if (!this.world.closingSaved) {
+                this.player.applyDeathWear();
+                this.player.save();
+            }
+        } catch (err) {
+            console.error(
+                'PacketHandler onClose: save failed for ' +
+                    this.player.name +
+                    ': ' +
+                    ((err && err.stack) || err)
+            );
+        }
+
+        console.info('REMOVING PLAYER FROM WORLD.');
+
+        // Only a player who got as far as entering the world is in it. One
+        // who didn't must still be logged out.
+        if (this.inWorld) this.world.handlePlayerExit(this.player);
+        else {
+            players.delete(this.user.name);
+            this.world.handlePlayerRemoved(this.player);
+        }
     }
 
     // Idle-timeout kick (see WorldServer.run()'s idle check). Sends the
@@ -442,7 +486,7 @@ class PacketHandler {
         } catch (err) {
             console.warn('PacketHandler: idle notice send failed: ' + err);
         }
-        this.connection.disconnect();
+        this.leave();
     }
 
     // Sends to everyone on the player's map; skips the player themselves

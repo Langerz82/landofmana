@@ -32,6 +32,7 @@ import WorldServer from '../world/worldserver.js';
 import GameLoop from '../core/gameloop.js';
 import Scheduler, { TICK_MS as SCHEDULER_TICK_MS } from '../core/scheduler.js';
 import { initClientData } from '../net/clientdata.js';
+import { pingTimes } from '../net/linger.js';
 import { State } from './lifecycle.js';
 import protocol from '../net/protocol.js';
 
@@ -140,7 +141,7 @@ export function startGameServer(config, lifecycle) {
     applyRuntimeSettings(config);
     warnAboutTls(config);
 
-    const server = new WS.WebsocketServer(config);
+    const server = new WS.WebsocketServer({ ...config, ...pingTimes(config) });
     // shared data + client maps pushed to the game clients (clientdata.js)
     initClientData(config);
 

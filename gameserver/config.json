@@ -13,6 +13,7 @@
   "debug": 0,
   "nb_players_per_world": 100,
   "idle_timeout_minutes": 30,
+  "disconnect_linger_seconds": 10,
   "max_latency": 100,
   "nb_worlds": 1,
   "start_map": "map1",

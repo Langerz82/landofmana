@@ -212,6 +212,7 @@ Run one gameserver per world. Each world needs its own `port`, `world_name` and 
 | `nb_players_per_world` | Most players this world accepts. | `100`. Lower it on a small VPS. |
 | `start_map` | Map new players start on: a map index, a name from `maps/maplist.json`, or a split map like `"map1"` for its start town. | `"map1"`. Falls back to map 0 if the name doesn't exist. |
 | `idle_timeout_minutes` | Disconnects players who do nothing for this long. | `30`. `0` turns it off. |
+| `disconnect_linger_seconds` | How long a player who loses connection stays in the world, where they can still be attacked, before being saved and removed. They can't log back in until then. | `10` (the default). `0` removes them straight away. |
 | `auction_max_listings_per_player` | Not in the file by default. Most auction listings one character can have at once. | `20` (the default). |
 | `max_latency` | Movement lag allowance in milliseconds for the anti-cheat movement check. | `100`. Raise it (e.g. `200`) if players far from the server get pulled back while walking. |
 | `version` | Must match the userserver's `version` and the client's. | Same number in all three. |

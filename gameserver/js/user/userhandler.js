@@ -188,7 +188,7 @@ class UserHandler {
         if (!player) return;
         console.warn('userHandler: disconnecting ' + username + ' -- in game on another world.');
         player.connection.send(new Messages.Error('USER_ALREADY_LOGGEDIN').serialize());
-        player.connection.disconnect();
+        player.packetHandler.leave();
     }
 
     // The link closed; nothing more can be sent.

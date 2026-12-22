@@ -249,3 +249,18 @@ test('a stunned monster stands still, then carries on along its path', (t) => {
     assert.ok(walk(50)[0] - x < 10); // no catching up
     assert.deepEqual(walk(4000), [248, 248]);
 });
+
+test('disconnecting is no way out of a fight', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { map, sent, alice, bob, hit } = setup(t);
+    bob.items.gold[0] = 1000;
+    bob.connection.lose();
+    for (let i = 0; i < 500 && !bob.isDead; i++) hit();
+    assert.equal(bob.isDead, true);
+    assert.ok(alice.items.gold[0] > 0);
+    sent.length = 0;
+    t.mock.timers.tick(10000);
+    assert.ok(!map.entities.players.has(bob.id));
+    const save = sent.find((m) => m[0] === Types.UserMessages.WU_SAVE_PLAYER_DATA && m[1] === 'Bob');
+    assert.equal(save[2][1].gold, 1000 - alice.items.gold[0]);
+});

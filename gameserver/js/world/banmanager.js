@@ -92,7 +92,7 @@ class BanManager {
             } catch (err) {
                 console.warn('BanManager: ban notice send failed: ' + err);
             }
-            player.connection.disconnect();
+            player.packetHandler.leave();
         }
     }
 
