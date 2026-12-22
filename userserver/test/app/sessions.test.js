@@ -265,3 +265,24 @@ test('the console setpass command sets a password that works', async (t) => {
     await until('the new hash', () => db.ops.getField('user', 'alice', 'hash') !== old);
     assert.ok((await login('alice', 'newpass')).loggedIn());
 });
+
+test('an old account with no gems stored still gets a number', async (t) => {
+    const { db, addAccount, addWorld, login } = setup(t);
+    const world = addWorld('w1');
+    await addAccount('alice');
+    db.ops.deleteFields('user', 'alice', 'gems');
+    const c = await login('alice');
+    c.deliver([UM.CU_LOGIN_PLAYER, 0, 0]);
+    await until('the load', () => world.loads().length === 1);
+    assert.equal(world.loads()[0][2][0][2], 2000);
+});
+
+test('two gameservers with one world_key are reported', (t) => {
+    const { addWorld } = setup(t);
+    addWorld('w1', 1342);
+    addWorld('w2', 1343);
+    const reports = () => console.error.mock.calls.filter((c) => /world_key/.test(c.arguments[0])).length;
+    assert.equal(reports(), 0);
+    addWorld('w1', 1344);
+    assert.equal(reports(), 1);
+});

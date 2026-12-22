@@ -346,7 +346,8 @@ class UserHandler {
 
         const username = msg[0],
             hash = msg[1],
-            gems = parseInt(msg[2]),
+            // (never NaN: the userserver refuses a save without a number here)
+            gems = parseInt(msg[2], 10) || 0,
             looks = msg[3],
             // ADMIN: 5th userInfo element, the account-level "admin" flag
             // from Redis (u:<username> admin=1), normalized to 0/1 by the

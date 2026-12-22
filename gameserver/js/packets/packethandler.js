@@ -286,6 +286,9 @@ class PacketHandler {
         const self = this;
 
         this.connection.listen(function (message) {
+            // A compressed packet can be unpacked after its client has gone, when
+            // the player has already been saved and taken out of the world.
+            if (self.connection.isClosed) return;
             if (G_DEBUG) console.info('recv=' + JSON.stringify(message));
             const action = parseInt(message[0]);
             if (isNaN(action)) {
@@ -313,6 +316,8 @@ class PacketHandler {
             }
 
             const run = function () {
+                // Again: the player may have died while this was held (below).
+                if (self.player.isDead && isDeadBlocked(action, message)) return;
                 try {
                     const handler = PACKET_HANDLERS.get(action);
                     if (handler) handler(self, message);

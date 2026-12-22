@@ -170,7 +170,12 @@ class WorldHandler {
             new UserMessages.playerLoggedIn(1, player.user.name, playerName)
         );
 
-        if (isNewCharacter) player.save(true);
+        if (isNewCharacter) {
+            // Listings left by a deleted character of the same name (this world
+            // was offline when it was deleted), as guildmanager.js does for guilds.
+            world.auction.removeBySellers([playerName]);
+            player.save(true);
+        }
     }
 
     loadPlayerDataUserInfo(player, callback) {

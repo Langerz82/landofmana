@@ -96,10 +96,10 @@ class CombatHandler {
     processAttack() {
         const p = this.player;
 
-        if (p.attackQueue) {
-            this.handleHitEntity(p, p.attackQueue);
-            p.attackQueue = null;
-        }
+        const queued = p.attackQueue;
+        p.attackQueue = null;
+        // Dying stops the player, which ends up here: no last hit from the dead.
+        if (queued && !p.isDead) this.handleHitEntity(p, queued);
     }
 
     handleHitEntity(sEntity, message) {

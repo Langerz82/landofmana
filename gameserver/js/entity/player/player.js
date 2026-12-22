@@ -63,6 +63,10 @@ class Player extends Character {
         this.world = world;
 
         this.map = map;
+        // Not on a map until the world places them there (handlePlayerEnter,
+        // setPosition). Entity's constructor lists every entity on its map, and
+        // a loaded player then stayed listed on map 0 for good.
+        map.entities.removeSpatial(this);
 
         this.mapStatus = 0;
         this.mapIndex = 0;

@@ -102,6 +102,14 @@ class PartyHandler {
 
             const inviterParty = player2.party;
             if (inviterParty && inviterParty === party) return; // already together
+            // Only a party's leader can invite. The inviter may have joined someone
+            // else's party since: this used to let the player into that one.
+            if (inviterParty && inviterParty.leader !== player2.name) {
+                this.player.sendPlayer(
+                    new Messages.Notify('CHAT', 'PARTY_IS_LEADER', [inviterParty.leader])
+                );
+                return;
+            }
             if (inviterParty && inviterParty.players.length >= 5) {
                 this.player.sendPlayer(
                     new Messages.Notify('CHAT', 'PARTY_MAX_PLAYERS')

@@ -110,6 +110,10 @@ export function tryMoveTo(p, x, y, now = Date.now()) {
 export function tryStartPath(p, path, now = Date.now()) {
     const pathfinder = p.map.entities.pathfinder;
     if (!pathfinder.isValidPath(path)) return false;
+    // SECURITY: whole pixels only. The server walks a path one pixel at a time
+    // until it is exactly on each waypoint, so it never arrived at one like
+    // 178.5 and kept walking, through walls and off the map.
+    if (!path.every((node) => node.every(Number.isInteger))) return false;
     if (!pathfinder.isValidGridPath(p.map.grid, path, true)) return false;
     if (!tryMoveTo(p, path[0][0], path[0][1], now)) return false;
 

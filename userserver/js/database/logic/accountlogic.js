@@ -410,7 +410,7 @@ export default class AccountLogic {
         if (!data.gems) {
             data.gems = 2000;
         } else {
-            data.gems = parseInt(data.gems);
+            data.gems = parseInt(data.gems, 10) || 0;
         }
 
         // ("gemsoffline" credits are added when a character is loaded:
@@ -459,6 +459,10 @@ export default class AccountLogic {
                     if (callback) callback(username, null);
                     return;
                 }
+                // An old account with no gems stored: what loadUserData() gave it.
+                // SECURITY: null went to the gameserver as "not a number", and
+                // every save of the character was then refused.
+                if (storedInt(data[0]) === null || data[0] === null) data[0] = user.gems || 0;
                 if (data[1] === null) data[1] = user.looks || '';
                 // ADMIN: normalize the raw "admin" field (null / "0" / "1") to a
                 // plain 0/1 so the gameserver never has to guess.

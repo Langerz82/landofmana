@@ -259,7 +259,11 @@ class World {
     }
 
     getPlayerByName(name) {
-        return this.objPlayers[name.toLowerCase()];
+        // SECURITY: `name` is whatever a client typed. "__proto__" used to find
+        // Object.prototype here, and a guild invite to that "player" then
+        // changed every object in the server.
+        const key = String(name).toLowerCase();
+        return Object.hasOwn(this.objPlayers, key) ? this.objPlayers[key] : undefined;
     }
 
     handleDamage(entity, attacker, damage, crit) {

@@ -30,7 +30,7 @@ class Block extends EntityMoving {
     }
 
     isCompleted(player) {
-        return this.parent.isCompleted();
+        return !!(this.area && this.area.isCompleted && this.area.isCompleted());
     }
 
     getState() {
@@ -39,7 +39,10 @@ class Block extends EntityMoving {
 
     update(player) {
         this.playerName = player.name;
-        this.parent.update();
+        // Only a puzzle's blocks (area/blockarea.js) have something to update.
+        // This called a `parent` that was never set, so placing a block failed
+        // halfway and it stayed stuck to the player.
+        if (this.area && this.area.update) this.area.update();
     }
 }
 

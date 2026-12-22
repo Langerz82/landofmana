@@ -32,7 +32,9 @@ export class SkillEffectHandler {
     interval(phase, object) {
         object = object || {};
         object.damage = object.damage || 0;
-        for (const skillEffect of this.entity.activeEffects)
+        // A copy: an effect that ends here leaves the list, and the one after it
+        // used to be skipped.
+        for (const skillEffect of this.entity.activeEffects.slice())
             skillEffect.onInterval(phase, object);
     }
 

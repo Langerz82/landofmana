@@ -152,7 +152,9 @@ class PlayerProgression {
         let bonus = 1;
         if (entity.party) {
             entity.party.forEachPlayer(function (player) {
-                if (self.isInScreen([player.x, player.y])) {
+                // On the same map: positions are per map, so members on other maps
+                // used to count as being nearby.
+                if (player.map === self.map && self.isInScreen([player.x, player.y])) {
                     bonus += 0.15;
                 }
             });

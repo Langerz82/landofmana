@@ -124,7 +124,7 @@ class AdminCommands {
     }
 
     static isCommand(text) {
-        return typeof text === 'string' && COMMANDS[commandName(text)] !== undefined;
+        return typeof text === 'string' && Object.hasOwn(COMMANDS, commandName(text));
     }
 
     // Returns true when `text` was an admin command (handled or refused),
@@ -132,7 +132,7 @@ class AdminCommands {
     handle(text) {
         text = String(text || '').trim();
         const cmd = commandName(text);
-        const method = COMMANDS[cmd];
+        const method = Object.hasOwn(COMMANDS, cmd) ? COMMANDS[cmd] : null;
         if (!method) return false;
 
         const p = this.player;

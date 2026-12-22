@@ -294,6 +294,7 @@ class WorldActionHandler {
 
         const { kind, msg } = p.harvestQueue;
         p.harvestQueue = null;
+        if (p.isDead) return;
 
         if (kind === 'tile') this.handleHarvest(msg);
         else this.handleUseNode(msg);

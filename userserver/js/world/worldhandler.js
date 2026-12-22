@@ -280,7 +280,15 @@ class WorldHandler {
         for (const old of worldHandlers.slice()) {
             const w = old.world;
             if (old === this || !w) continue;
-            if (w.key !== world.key || w.ipAddress !== world.ipAddress || w.port !== world.port) continue;
+            if (w.key !== world.key) continue;
+            if (w.ipAddress !== world.ipAddress || w.port !== world.port) {
+                console.error(
+                    '*** Worlds "' + w.name + '" and "' + world.name + '" both use world_key "' + world.key +
+                        '". They overwrite each other\'s auctions, guilds and looks, and items can be ' +
+                        'duplicated. Give each gameserver its own world_key in its config.json. ***'
+                );
+                continue;
+            }
             console.warn('World "' + w.name + '" reconnected; dropping its old link.');
             old.release();
             old.world = null;
