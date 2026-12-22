@@ -25,6 +25,7 @@ import Node from '../entity/node.js';
 export function installGameInteractionCombat(proto) {
     proto.makePlayerAttack = function (entity) {
         const p = this.player;
+        if (p.isStunned) return false;
         const time = this.currentTime;
         const res = p.makeAttack(entity);
 
@@ -99,6 +100,11 @@ export function installGameInteractionCombat(proto) {
         p.attackInterval = setTimeout(
             () => {
                 if (p.isDead || p.isDying) return;
+                // Stunned: carry on attacking once it wears off.
+                if (p.isStunned) {
+                    this.scheduleAttackRetry(100);
+                    return;
+                }
 
                 // Turned from the target to another entity next to the
                 // player: attack it when it's an enemy; an NPC / node ends
@@ -130,6 +136,7 @@ export function installGameInteractionCombat(proto) {
 
     proto.makePlayerHarvestEntity = function (entity) {
         const p = this.player;
+        if (p.isStunned) return;
 
         if (!p.isNextTooEntity(entity)) {
             p.follow(entity);
@@ -158,6 +165,7 @@ export function installGameInteractionCombat(proto) {
     // The right tool is equipped from the inventory first when needed.
     proto.makePlayerHarvest = function (px, py) {
         const p = this.player;
+        if (p.isStunned) return;
 
         const gpos = Utils.getGridPosition(px, py);
         const type = this.currentMap.getHarvestTileType(gpos);

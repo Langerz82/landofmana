@@ -228,7 +228,7 @@ export function installGameCallbacks(proto) {
 
         self.player.onAbortPathing(function (path, x, y) {
             const p = self.player;
-            self.client.sendMoveEntity(p, 2);
+            if (!p.isStunned) self.client.sendMoveEntity(p, 2);
         });
 
         // FIX (var cleanup): callbacks registered earlier in this method (onKeyMove,
@@ -261,7 +261,7 @@ export function installGameCallbacks(proto) {
             // transition truly finishes (clientcallbacks.js's fnReady, alongside
             // p.freeze = false). A genuine subsequent player movement, which only
             // happens after that point, is unaffected.
-            if (p.suppressTeleportCheck || self.isTeleporting()) {
+            if (p.suppressTeleportCheck || p.isStunned || self.isTeleporting()) {
                 return;
             }
             // a door the server just refused (status -1) isn't retried until the player steps off it

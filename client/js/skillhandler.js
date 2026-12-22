@@ -73,6 +73,8 @@ class SkillActive extends Skill {
         const self = this;
         const player = game.player;
 
+        if (player.isStunned) return false;
+
         if (
             Date.now() - this.cooldownTime < this.coolTime ||
             Date.now() < (this.pendingUntil || 0)

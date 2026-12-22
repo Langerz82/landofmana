@@ -113,7 +113,9 @@ class Updater {
             }
             m = entity.movement;
             if (m && m.inProgress) {
-                m.step();
+                // A stunned monster used to slide on, past the corners of its path.
+                if (entity.freeze) m.hold();
+                else m.step();
             }
         }
     }

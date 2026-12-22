@@ -42,6 +42,16 @@ class WorldHandler {
         this.playerSaveData = {};
         this.savesInProgress = new Set();
 
+        // SECURITY: a connection that never logged in was kept for as long as
+        // it liked, and there are only so many connection ids. A login key is
+        // no good after this long anyway.
+        this.loginTimer = setTimeout(() => {
+            if (this.connection.isClosed) return;
+            console.info('worldHandler: no login on connection ' + this.connection.id + ', closing it.');
+            this.connection.disconnect();
+        }, protocol.LIMITS.loginKeyTtlMs);
+        this.loginTimer.unref();
+
         this.connection.listen(function (message) {
             if (G_DEBUG) console.info('recv=' + JSON.stringify(message));
             const action = parseInt(message[0]);
@@ -157,6 +167,7 @@ class WorldHandler {
             return;
         }
 
+        clearTimeout(this.loginTimer);
         players.set(username, player);
         const enteredAt = Date.now();
         recentEntries.set(username, enteredAt);

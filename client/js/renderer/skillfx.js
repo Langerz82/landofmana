@@ -492,7 +492,10 @@ export default class SkillFx {
         rec.tint = hex(tint);
         // Stunned (Daze / Thunderclap): no walking or animating until it
         // wears off, matching the server, which ignores our moves meanwhile.
-        entity.isStunned = stun;
+        if (!!entity.isStunned !== stun) {
+            entity.isStunned = stun;
+            game.onStunChange(entity);
+        }
         for (const [k, em] of rec.auras) {
             if (!active.has(k)) {
                 em.stop(); // last particles fade out, then it's dropped

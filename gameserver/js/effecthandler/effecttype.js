@@ -168,7 +168,17 @@ export class EffectType {
     // can't cut another one short).
     applyFreezeStacking(skillEffect, target) {
         skillEffect.setApplied(target, 'freeze', this.phase === 'end' ? 0 : 1);
+        const wasFrozen = target.freeze;
         target.freeze = effectTotal(target, 'freeze') > 0;
+        // EXPLOIT FIX: a stunned player's client could simply carry on. Stop
+        // them where the server has them; packets/ refuses the rest until it
+        // ends, when their movement is timed from that moment on.
+        if (target.setMoveAnchor && target.freeze !== wasFrozen && !target.isDead) {
+            if (target.freeze) {
+                target.harvest.cancel();
+                target.resetMove(target.x, target.y);
+            } else target.setMoveAnchor(target.x, target.y);
+        }
     }
 
     getModDiff(skillEffect, stat, statmod, statmax) {

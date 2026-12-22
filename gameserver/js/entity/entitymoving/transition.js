@@ -101,6 +101,11 @@ class Transition {
         this.delay = delay > 0 ? delay : 0;
     }
 
+    // Paused (stunned): stay put, and don't catch up on this time later.
+    hold() {
+        this.frameTime = now();
+    }
+
     step() {
         if (!this.inProgress || !this.updateFunction) return;
         if (this.dir === 0 || this.delay <= 0) return;

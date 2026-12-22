@@ -22,11 +22,16 @@ import { makeWorld } from '../helpers/gameworld.js';
 import ItemRoom from '../../js/items/itemroom.js';
 import Scheduler from '../../js/core/scheduler.js';
 import MobCallback from '../../js/callbacks/mobcallback.js';
+import Updater from '../../js/map/updater.js';
 import Types from '../../shared/js/gametypes.js';
 import SkillData from '../../shared/data/skills2.json' with { type: 'json' };
 
 const EXPS = ['base', 'attack', 'defense', 'move', 'sword', 'bow', 'hammer', 'axe', 'logging', 'mining'];
-const VENOM = SkillData.findIndex((s) => s.name === 'Venom Strike');
+const skillId = (name) => SkillData.findIndex((s) => s.name === name);
+const VENOM = skillId('Venom Strike');
+const M = Types.Messages;
+const LEFT = 3;
+const send = (p, ...message) => p.connection.receive(message);
 const RIGHT = 4;
 
 // Alice and Bob, both level 25, next to each other on the PvP map.
@@ -99,4 +104,148 @@ test('a player killed in PvP drops one of their items, however many they carry',
     assert.equal(dropped.length, 1);
     assert.deepEqual([...kept, ...dropped].sort(), items);
     assert.equal(alice.isDead, false);
+});
+
+test('a stunned player can not move, attack or use skills until it ends', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { alice, bob } = setup(t);
+    bob.attackedTime = { isOver: () => true };
+    alice.setPosition(168, 168);
+    bob.setMoveAnchor(184, 168, Date.now() - 5000);
+    const act = () => {
+        const hp = alice.stats.hp;
+        send(bob, M.CW_ATTACK, Date.now(), alice.id, LEFT, -1);
+        send(bob, M.CW_SKILL, VENOM, alice.id);
+        send(bob, M.CW_MOVE, Date.now() - 1000, bob.id, 0, RIGHT, 200, 168);
+        t.mock.timers.tick(200);
+        return [alice.stats.hp < hp, alice.activeEffects.length, bob.x];
+    };
+    // an attack waiting for the end of a walk doesn't slip through either
+    bob.path = [[184, 168], [248, 168]];
+    bob.attackQueue = [Date.now(), alice.id, LEFT, -1];
+    const before = alice.stats.hp;
+    alice.effectHandler.cast(skillId('Daze'), bob, bob.x, bob.y);
+    assert.equal(bob.freeze, true);
+    assert.equal(alice.stats.hp, before);
+    assert.deepEqual(act(), [false, 0, 184]);
+    alice.effectHandler.skillEffects[0].endEffects();
+    assert.equal(bob.freeze, false);
+    // the time spent stunned doesn't count as walking time
+    send(bob, M.CW_MOVE, Date.now() - 1000, bob.id, 0, RIGHT, 248, 168);
+    t.mock.timers.tick(200);
+    assert.equal(bob.x, 184);
+    bob.setMoveAnchor(184, 168, Date.now() - 5000);
+    assert.deepEqual(act(), [true, 1, 200]);
+});
+
+test('a player killed while walking does not get a last hit in', (t) => {
+    const { world, alice, bob } = setup(t);
+    bob.attackedTime = { isOver: () => true };
+    bob.path = [[184, 168], [248, 168]];
+    bob.attackQueue = [Date.now(), alice.id, LEFT, -1];
+    const { hp } = alice.stats;
+    world.handleDamage(bob, alice, -100000, 0);
+    assert.equal(bob.isDead, true);
+    assert.equal(alice.stats.hp, hp);
+});
+
+test('Explosive Attack hits what is near the hit, not whatever it was aimed at', (t) => {
+    const { world, map, alice } = setup(t);
+    world.mobCallback = new MobCallback();
+    map.entities.mobAI = { mobsToRespawn: [], checkHitAggro() {} };
+    const mob = (x, y) => {
+        const m = map.entities.addMob(1, x, y, null);
+        m.stats.hp = m.stats.hpMax = 1e6;
+        return m;
+    };
+    const [near, beside, far] = [mob(184, 184), mob(200, 184), mob(520, 520)];
+    const swing = (x, y, target) => {
+        const hp = [near, beside, far].map((m) => m.stats.hp);
+        alice.setPosition(x, y);
+        alice.packetHandler.combatHandler.handleHitEntity(alice, [0, target.id, RIGHT, -1]);
+        return [near, beside, far].map((m, i) => m.stats.hp < hp[i]);
+    };
+    const cast = () => {
+        alice.setPosition(168, 184);
+        alice.setOrientation(RIGHT);
+        alice.skills[skillId('Explosive Attack')].skillCooldown.lastTime = 0;
+        send(alice, M.CW_SKILL, skillId('Explosive Attack'), near.id);
+        assert.equal(alice.activeEffects.length, 1);
+    };
+    cast();
+    assert.deepEqual(swing(168, 184, near), [true, true, false]);
+    cast();
+    assert.deepEqual(swing(504, 520, far), [false, false, true]);
+});
+
+test('an enemy skill can not be cast on yourself, others still can', (t) => {
+    const { alice } = setup(t);
+    send(alice, M.CW_SKILL, skillId('Thunderclap'), alice.id);
+    assert.equal(alice.activeEffects.length, 0);
+    send(alice, M.CW_SKILL, skillId('Shield'), alice.id);
+    assert.equal(alice.activeEffects.length, 1);
+});
+
+test('a player can not go back to where a walk started in an instant', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1760000000000 });
+    t.mock.method(performance, 'now', () => Date.now()); // the walk's own clock
+    const { world, map, alice } = setup(t);
+    const updater = new Updater(world, map);
+    const walk = (ms) => {
+        for (let i = 0; i < ms; i += 10) {
+            t.mock.timers.tick(10);
+            updater.update();
+        }
+    };
+    const start = (...message) => {
+        alice.setPosition(168, 200);
+        alice.setMoveAnchor(168, 200);
+        send(alice, ...message);
+    };
+    const stop = (state, x) => {
+        send(alice, M.CW_MOVE, Date.now() - 1000, alice.id, state, RIGHT, x, 200);
+        t.mock.timers.tick(200);
+        return alice.x;
+    };
+    const walks = [
+        [0, () => start(M.CW_MOVE, Date.now() - 1000, alice.id, 1, RIGHT, 168, 200)],
+        [2, () => start(M.CW_MOVEPATH, Date.now() - 1000, alice.id, RIGHT, 0, [[168, 200], [568, 200]])]
+    ];
+    for (const [state, begin] of walks) {
+        begin();
+        walk(2500);
+        const there = alice.x;
+        assert.ok(there > 340);
+        assert.equal(stop(state, 168), there);
+        // a stop that took half a second to arrive is still fine
+        begin();
+        walk(2500);
+        const honest = alice.x - 45;
+        assert.equal(stop(state, honest), honest);
+    }
+});
+
+test('a stunned monster stands still, then carries on along its path', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1760000000000 });
+    t.mock.method(performance, 'now', () => Date.now());
+    const { world, map, alice } = setup(t);
+    world.mobCallback = new MobCallback();
+    map.entities.mobAI = { mobsToRespawn: [] };
+    const mob = map.entities.addMob(1, 200, 200, null);
+    mob.setPath([[200, 200], [248, 200], [248, 248]]);
+    const updater = new Updater(world, map);
+    const walk = (ms) => {
+        for (let i = 0; i < ms; i += 10) {
+            t.mock.timers.tick(10);
+            updater.update();
+        }
+        return [mob.x, mob.y];
+    };
+    const [x] = walk(200);
+    assert.ok(x > 200 && x < 248);
+    alice.effectHandler.cast(skillId('Daze'), mob, mob.x, mob.y);
+    assert.deepEqual(walk(3000), [x, 200]);
+    alice.effectHandler.skillEffects[0].endEffects();
+    assert.ok(walk(50)[0] - x < 10); // no catching up
+    assert.deepEqual(walk(4000), [248, 248]);
 });

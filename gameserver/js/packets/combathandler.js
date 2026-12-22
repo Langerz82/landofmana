@@ -20,7 +20,7 @@ import Mob from '../entity/mob/mob.js';
 import Player from '../entity/player/player.js';
 import Messages from '../net/message.js';
 import Formulas from '../combat/formulas.js';
-import { ATTACK_INTERVAL, mobState, G_DEBUG } from '../core/constants.js';
+import { ATTACK_INTERVAL, mobState, G_DEBUG, G_TILESIZE } from '../core/constants.js';
 
 // The only map where players can attack each other.
 const PVP_MAP = 'map3';
@@ -47,7 +47,7 @@ class CombatHandler {
         const self = this;
         const p = this.player;
 
-        if (p.isDead || !p.map) return;
+        if (p.isDead || p.freeze || !p.map) return; // freeze: stunned
 
         // Attacking cancels a harvest right away.
         p.harvest.cancel();
@@ -98,8 +98,9 @@ class CombatHandler {
 
         const queued = p.attackQueue;
         p.attackQueue = null;
-        // Dying stops the player, which ends up here: no last hit from the dead.
-        if (queued && !p.isDead) this.handleHitEntity(p, queued);
+        // Dying, or being stunned, stops the player, which ends up here: no
+        // last hit from either.
+        if (queued && !p.isDead && !p.freeze) this.handleHitEntity(p, queued);
     }
 
     handleHitEntity(sEntity, message) {
@@ -208,10 +209,14 @@ class CombatHandler {
                     const damageObjAOE = this.calcDamageAOE(sEntity, null, 0);
                     for (const target of skillEffect.targets) {
                         if (target === tEntity) continue;
+                        // EXPLOIT FIX: the targets are picked when the skill is
+                        // cast, but it goes off with the next hit -- which could
+                        // be anywhere on the map. Only those near that hit count.
                         if (
                             !target ||
                             target.isDead ||
                             target.map !== sEntity.map ||
+                            tEntity.getDistanceToEntity(target) > (data.aoe + 1) * G_TILESIZE ||
                             !this.canAttackTarget(sEntity, target, true)
                         )
                             continue;

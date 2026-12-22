@@ -25,6 +25,8 @@ import { Types } from '../../js/core/common.js';
 import { hashes, players, recentEntries, setMainConfig } from '../../js/core/context.js';
 import UserHandler from '../../js/user/userhandler.js';
 import WorldHandler from '../../js/user/worldhandler.js';
+import protocol from '../../js/net/protocol.js';
+import { makeWorld } from '../helpers/gameworld.js';
 
 const UM = Types.UserMessages;
 const KEY = (c) => c.repeat(64);
@@ -111,4 +113,17 @@ test('messages sent while the link is down go out when it is back', (t) => {
     uh.closed = false;
     uh.sendOldPackets();
     assert.deepEqual(sent, [[UM.WU_ADD_PLAYER_GOLD, 'Hero', 50]]);
+});
+
+test('a connection that never logs in is closed, one that did is not', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { world, join } = makeWorld(t);
+    const p = join('Hero');
+    const idle = { id: 1, isClosed: false, listen() {}, disconnect() { this.gone = true; } };
+    new WorldHandler(world.userHandler, idle);
+    t.mock.timers.tick(protocol.LIMITS.loginKeyTtlMs - 1);
+    assert.ok(!idle.gone);
+    t.mock.timers.tick(1);
+    assert.ok(idle.gone);
+    assert.ok(!p.connection.gone);
 });

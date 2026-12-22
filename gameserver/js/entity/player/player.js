@@ -408,6 +408,19 @@ class Player extends Character {
         this.map.entities.sendNeighbours(this, msg);
     }
 
+    // Leaving the map (or dying) puts a carried block down where the player
+    // stands. EXPLOIT FIX: it stayed in their hands, so walking on another map
+    // dragged it around the old one -- into walls, or out of reach for good.
+    dropBlock() {
+        const block = this.holdingBlock;
+        if (!block) return;
+        this.holdingBlock = null;
+        block.holder = null;
+        const pos = Utils.fixGridPosition(G_TILESIZE, this.x, this.y);
+        block.setPosition(pos.x, pos.y);
+        block.map.entities.sendNeighbours(this, new Messages.BlockModify(block, this.id, 1));
+    }
+
     // Dying wears equipment. Applied on respawn, or on logout if the player
     // leaves while dead (packethandler.js onClose), which used to avoid it.
     applyDeathWear() {
@@ -507,6 +520,7 @@ class Player extends Character {
     }
 
     handleTeleport() {
+        this.dropBlock();
         if (this.on_teleport_callback) this.on_teleport_callback();
     }
 
@@ -583,6 +597,7 @@ class Player extends Character {
         // When this player died -- packethandler.js handleRevive() won't
         // revive them until REVIVE_DELAY_MS after this.
         this.deathTime = Date.now();
+        this.dropBlock();
         this.forEachAttacker(function (entity) {
             if (entity.type === Types.EntityTypes.MOB) {
                 entity.returnToSpawn();

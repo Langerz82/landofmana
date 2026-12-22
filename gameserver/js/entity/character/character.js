@@ -104,9 +104,11 @@ class Character extends EntityMoving {
     die(attacker) {
 
         if (G_DEBUG) console.info('character, die: called.');
+        // EXPLOIT FIX: before forceStop(), which runs an attack queued while
+        // walking -- so a player killed on the move still got a hit in.
+        this.isDead = true;
         this.forceStop();
         this.removeTarget();
-        this.isDead = true;
         this.freeze = true;
         clearTimeout(this.moveTimeout);
 

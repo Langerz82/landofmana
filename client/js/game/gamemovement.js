@@ -90,6 +90,29 @@ export function installGameMovement(proto) {
         return !!(this.player && this.player.freeze && this.mapStatus < 2);
     };
 
+    // A stun just began or ended on `entity` (renderer/skillfx.js).
+    proto.onStunChange = function (entity) {
+        const p = this.player;
+        if (entity !== p) {
+            // The server has stopped another player where its last move message
+            // says. Monsters keep their path, and carry on along it afterwards.
+            if (entity.isStunned && entity instanceof Player && (entity.isMoving() || entity.isMovingPath())) {
+                clearTimeout(entity.moving_callback);
+                entity.moving_callback = null;
+                entity.forceStop();
+                if (entity.ex >= 0 && entity.ey >= 0) entity.setPosition(entity.ex, entity.ey);
+            }
+            return;
+        }
+        if (p.isStunned) {
+            // A direction still held down is walked again when it wears off.
+            const held = p.moveOrientation;
+            clearTimeout(p.moveRetryTimeout);
+            p.forceStop();
+            p.moveOrientation = held;
+        } else if (p.moveOrientation) p.move(p.moveOrientation, true);
+    };
+
     proto.teleportFromTown = function (player) {};
 
     /**

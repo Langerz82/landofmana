@@ -185,6 +185,11 @@ export function installLocalPlayerOverrides(player) {
     };
 
     player.sendMove = function (state) {
+        // Stunned: the server has stopped us already, and refuses moves.
+        if (this.isStunned) {
+            this.sentMove = 0;
+            return;
+        }
         if (state || this.sentMove !== state) {
             game.client.sendMoveEntity(this, state);
             this.sentMove = state;
@@ -246,6 +251,7 @@ export function installLocalPlayerOverrides(player) {
     };
 
     player.moveTo_ = function (x, y, callback) {
+        if (this.isStunned) return;
         this.resetMovementState();
 
         if (this.rejectMove()) {
@@ -280,6 +286,16 @@ export function installLocalPlayerOverrides(player) {
                 this.moveOrientation = 0;
                 clearTimeout(this.moveRetryTimeout);
             }
+            return;
+        }
+
+        // Stunned: only remember which direction is held (game/gamemovement.js
+        // onStunChange()).
+        if (this.isStunned) {
+            this.keyMove = false;
+            this.stopKeyMove = false;
+            this.moveOrientation = state ? orientation : 0;
+            clearTimeout(this.moveRetryTimeout);
             return;
         }
 

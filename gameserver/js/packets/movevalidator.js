@@ -50,6 +50,24 @@ import { G_FRAME_INTERVAL, G_MAX_LATENCY } from '../core/constants.js';
 // The latency slack is G_MAX_LATENCY (constants.js): config.json's
 // "max_latency" in ms, default 100.
 
+// EXPLOIT FIX: how far (ms of walking) a reported position may be from where
+// the server has walked the player to since the anchor. There was no limit, so
+// a client could let the server walk it somewhere, loot or attack there, and
+// then report never having left -- back where it started in an instant. An
+// honest client is behind the server only by the time its stop took to arrive.
+const MAX_REWIND_MS = 1000;
+
+// Pixels between the server's position and (x,y), not counting being further
+// along the same route (the clock below limits that).
+function serverPositionGap(p, anchor, x, y, dist) {
+    const pathfinder = p.map.entities.pathfinder;
+    if (anchor.path && pathfinder.isInPath(anchor.path, [p.x, p.y]))
+        return Math.max(0, pathfinder.getPathSubDistance(anchor.path, p.x, p.y) - dist);
+    const walked = Math.abs(p.x - anchor.x) + Math.abs(p.y - anchor.y);
+    const gap = Math.abs(p.x - x) + Math.abs(p.y - y);
+    return gap - Math.max(0, dist - walked);
+}
+
 // Resets the last-accepted position, e.g. after the server corrects
 // (resetMove) or relocates (teleport/respawn) the player.
 function getMoveAnchor(p, now) {
@@ -84,6 +102,7 @@ function routeDistance(p, anchor, x, y) {
 // player (once).
 export function tryMoveTo(p, x, y, now = Date.now()) {
     if (p.mapStatus < 2) return false;
+    if (p.freeze) return false; // stunned
     if (p.map.isColliding(x, y)) return false;
 
     const anchor = getMoveAnchor(p, now);
@@ -98,6 +117,7 @@ export function tryMoveTo(p, x, y, now = Date.now()) {
         Math.max(p.moveClock, anchor.at - G_MAX_LATENCY) +
         dist * msPerPixel;
     if (clock > now + G_MAX_LATENCY) return false;
+    if (serverPositionGap(p, anchor, x, y, dist) * msPerPixel > MAX_REWIND_MS) return false;
 
     p.moveAnchor = { map: p.map, x: x, y: y, path: null, at: now };
     p.moveClock = clock;

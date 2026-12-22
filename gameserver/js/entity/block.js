@@ -27,6 +27,7 @@ class Block extends EntityMoving {
         this.area = area;
         this.name = name;
         this.playerName = null;
+        this.holder = null; // the player carrying it
     }
 
     isCompleted(player) {

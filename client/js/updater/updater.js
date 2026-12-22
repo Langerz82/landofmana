@@ -91,7 +91,8 @@ export default class Updater {
 
             m = entity.movement;
             if (m && m.inProgress) {
-                m.step();
+                if (entity.isStunned) m.hold();
+                else m.step();
             }
         });
     }

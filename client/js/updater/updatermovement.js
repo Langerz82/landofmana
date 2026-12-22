@@ -209,7 +209,7 @@ export function installUpdaterMovement(self) {
     };
 
     self.updateCharacterKeyMovement = function (c) {
-        if (c.freeze || c.isMovingPath() || c.isDying || c.isDead) {
+        if (c.freeze || c.isStunned || c.isMovingPath() || c.isDying || c.isDead) {
             return;
         }
 

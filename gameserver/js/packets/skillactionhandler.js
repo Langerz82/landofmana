@@ -38,7 +38,7 @@ class SkillActionHandler {
             y = parseInt(message[3]),
             p = this.player;
 
-        if (p.isDead) return;
+        if (p.isDead || p.freeze) return; // freeze: stunned
 
         if (skillId < 0 || skillId >= p.skills.length) return;
 
@@ -67,6 +67,14 @@ class SkillActionHandler {
             // EXPLOIT FIX: see combathandler.js canAttackTarget() -- dead
             // mobs/players must not be targetable.
             if (target.isDead) return;
+            // EXPLOIT FIX: casting an enemy skill on yourself skipped every
+            // check below, and an area one still hit the monsters around you,
+            // in reach or not.
+            if (
+                target === p &&
+                String(skill && skill.skillData && skill.skillData.targetType).startsWith('enemy')
+            )
+                return;
 
             if (!p.canReach(target)) return;
 

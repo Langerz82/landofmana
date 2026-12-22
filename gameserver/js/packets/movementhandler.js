@@ -226,6 +226,11 @@ class MovementHandler {
             return;
         }
 
+        if (status === 0 && p.freeze) {
+            reject('Player is stunned.');
+            return;
+        }
+
         if (status === 0) {
             let pos = { x: p.x, y: p.y };
             let isDoor = false;

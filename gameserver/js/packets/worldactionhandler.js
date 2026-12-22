@@ -215,6 +215,10 @@ class WorldActionHandler {
 
         if (type === 0) // pickup
         {
+            // One carrier, one block at a time.
+            if (block.holder && block.holder !== p) return;
+            if (p.holdingBlock && p.holdingBlock !== block) return;
+            block.holder = p;
             p.holdingBlock = block;
         } else if (type === 1) //place
         {
@@ -233,6 +237,7 @@ class WorldActionHandler {
             block.setPosition(x, y);
             block.update(this.player);
             p.holdingBlock = null;
+            block.holder = null;
         } else {
             return;
         }
@@ -251,6 +256,7 @@ class WorldActionHandler {
     // rejected correctly at that point - this only removes the race, not the check.
     handleHarvest(msg) {
         const p = this.player;
+        if (p.freeze) return; // stunned
 
         if (p.isMoving() || p.isMovingPath()) {
             p.harvestQueue = { kind: 'tile', msg };
@@ -273,6 +279,7 @@ class WorldActionHandler {
 
     handleUseNode(msg) {
         const p = this.player;
+        if (p.freeze) return; // stunned
 
         if (p.isMoving() || p.isMovingPath()) {
             p.harvestQueue = { kind: 'entity', msg };
