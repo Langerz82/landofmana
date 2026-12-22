@@ -265,7 +265,10 @@ class WorldActionHandler {
             return;
         }
 
-        p.harvest.onHarvest(x, y);
+        // The tile's centre: a click sends the exact point clicked, and one on
+        // the far side of the tile was refused as out of reach.
+        const tile = Utils.fixGridPosition(G_TILESIZE, x, y);
+        p.harvest.onHarvest(tile.x, tile.y);
     }
 
     handleUseNode(msg) {

@@ -1,0 +1,78 @@
+// This file is part of Land of Mana (https://github.com/Langerz82/landofmana).
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2023-2026 Joshua Langley and contributors
+// Portions derived from BrowserQuest (Little Workshop) and BrowserQuest-Asky, MPL-2.0.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program. See the LICENSE file in the project root,
+// or <https://www.gnu.org/licenses/>.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeWorld } from '../helpers/gameworld.js';
+import Scheduler from '../../js/core/scheduler.js';
+import { ItemTypes } from '../../js/core/common.js';
+import ItemRoom from '../../js/items/itemroom.js';
+
+const GRASS = 15, TRUNK = 294, WOOD = 320;
+const LOGGING = 4; // index in shared/data/achievements.json
+const kindOf = (type) => Number(Object.keys(ItemTypes.KindData).find((k) => ItemTypes.getType(Number(k)) === type));
+
+// A player on tile (10, 10) holding a weapon of type `held`, a tree on (11, 10).
+function setup(t, held) {
+    const { map, join } = makeWorld(t);
+    const tiles = new Array(map.width * map.height).fill(GRASS);
+    tiles[10 * map.width + 11] = [GRASS, TRUNK]; // layered, as in the map files
+    map.loadTileGrid(tiles);
+    const p = join('Alice');
+    p.items.getWeapon = p.items.equipment.getWeapon = () => new ItemRoom([kindOf(held), 1, 900, 900, 0]);
+    const chop = (x, y) => {
+        p.packetHandler.worldActionHandler.handleHarvest([x, y]);
+        const started = p.isHarvesting;
+        Scheduler.tick(Date.now() + 10000);
+        return !!started;
+    };
+    const wood = () =>
+        p.items.inventory.rooms.reduce((n, r) => n + (r && r.itemKind === WOOD ? r.itemNumber : 0), 0);
+    return { map, p, chop, wood };
+}
+
+test('a tree (a layered tile) can be chopped with an axe', (t) => {
+    const { p, chop, wood } = setup(t, 'axe');
+    assert.equal(chop(184, 168), true);
+    assert.equal(wood(), 1);
+    assert.equal(p.stats.exp.logging, 10);
+    assert.equal(p.achievements[LOGGING].total, 1);
+    // The tile then rests for a minute.
+    assert.equal(chop(184, 168), false);
+});
+
+test('a click anywhere on the tree tile next to the player counts', (t) => {
+    const { map, chop, wood } = setup(t, 'axe');
+    const clicks = [[176, 160], [191, 160], [191, 175], [184, 168]];
+    for (const [x, y] of clicks) {
+        assert.equal(chop(x, y), true, x + ',' + y);
+        map.entities.harvest = {}; // no minute's rest
+    }
+    assert.equal(wood(), clicks.length);
+});
+
+test('no harvest on other tiles or out of reach', (t) => {
+    const { p, chop } = setup(t, 'axe');
+    assert.equal(chop(168, 184), false);
+    p.setPosition(136, 168);
+    assert.equal(chop(184, 168), false);
+});
+
+test('no harvest without an axe', (t) => {
+    assert.equal(setup(t, 'sword').chop(184, 168), false);
+});

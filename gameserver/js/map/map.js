@@ -788,15 +788,12 @@ class GameMap {
 
         if (!Object.hasOwn(HARVEST_TILE_TYPES, type)) return false;
 
-        let res = false;
-        if (Array.isArray(tiles)) {
-            res = HARVEST_TILE_TYPES[type].some(function (tile) {
-                return tiles.includes(tile);
-            });
-        } else {
-            res = HARVEST_TILE_TYPES[type].includes(tiles);
-        }
-        return res;
+        // One tile id, or a Uint32Array of them where tiles are layered
+        // (loadTileGrid()) -- not an Array, so Array.isArray() missed every
+        // tree (always on top of a ground tile) and none could be harvested.
+        if (typeof tiles === 'number')
+            return HARVEST_TILE_TYPES[type].includes(tiles);
+        return HARVEST_TILE_TYPES[type].some((tile) => tiles.includes(tile));
     }
 
     getTiles(gx, gy) {
