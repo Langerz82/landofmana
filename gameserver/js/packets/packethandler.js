@@ -30,9 +30,9 @@ import PlayerHandler from './playerhandler.js';
 import { Types } from '../core/common.js';
 import SkillData from '../data/skilldata.js';
 import { G_DEBUG } from '../core/constants.js';
-import { players } from '../core/context.js';
+import { hashes, players } from '../core/context.js';
 import { handleClientDataPacket } from '../net/clientdata.js';
-import { lingerLeftMs } from '../net/linger.js';
+import { lingerLeftMs, REJOIN_MS } from '../net/linger.js';
 
 const LEADERBOARD_REQUEST_MS = 2000;
 const INVITE_INTERVAL_MS = 2000;
@@ -379,7 +379,12 @@ class PacketHandler {
                 'Player: ' + self.player.name + ' lost connection, leaving the world in ' + wait + 'ms.'
             );
             self._stopActing();
+            self._leaveAt = Date.now() + wait;
+            // Holding them for a login only once, or one could be repeated to keep
+            // a character standing there for good.
+            self._leaveAtLatest = self._leaveAt + REJOIN_MS;
             self._leaveTimer = setTimeout(() => self.exitWorld(), wait);
+            self.world.userHandler.sendPlayerLost(self.player);
         });
     }
 
@@ -395,6 +400,29 @@ class PacketHandler {
         if (!p.isDead) p.resetMove(p.x, p.y);
     }
 
+    // Waiting to leave the world: the player can still come back.
+    get isLost() {
+        return this._leaveTimer !== null && !this.exited;
+    }
+
+    // The player is logging back in: wait for them a little longer.
+    holdForRejoin() {
+        if (!this.isLost) return;
+        const until = Math.min(Date.now() + REJOIN_MS, this._leaveAtLatest);
+        if (until <= this._leaveAt) return;
+        this._leaveAt = until;
+        clearTimeout(this._leaveTimer);
+        this._leaveTimer = setTimeout(() => this.exitWorld(), until - Date.now());
+    }
+
+    // The player is back on a new connection, with a PacketHandler of its own
+    // (Player.rejoin()).
+    handOver() {
+        clearTimeout(this._leaveTimer);
+        this._leaveTimer = null;
+        this.exited = true;
+    }
+
     // Disconnects the player and takes them out of the world without the wait
     // (idle, banned, in game on another world).
     leave() {
@@ -408,6 +436,8 @@ class PacketHandler {
         if (this.exited) return;
         this.exited = true;
         clearTimeout(this._leaveTimer);
+        // A key to come back with is no good any more.
+        for (const [key, waiting] of hashes) if (waiting === this.player) hashes.delete(key);
         console.info(
             'Player: ' + this.player.name + ' has exited the world.'
         );

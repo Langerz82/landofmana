@@ -75,8 +75,15 @@ class ShopHandler {
         if (ItemTypes.isConsumableItem(kind) || ItemTypes.isLootItem(kind))
             return;
 
+        // FIX: materials and worn-out gear are worth 0, and selling them made
+        // them vanish for nothing.
         const price = ItemTypes.getEnchantSellPrice(item);
-        if (price < 0) return;
+        if (!(price > 0)) {
+            p.sendPlayer(
+                new Messages.Notify('CHAT', 'ADMIN_MESSAGE', ['The shop has no use for that.'])
+            );
+            return;
+        }
 
         const itemKind = item.itemKind;
         p.items.inventory.makeEmptyItem(itemIndex);
@@ -106,6 +113,15 @@ class ShopHandler {
         const kind = item.itemKind;
         if (ItemTypes.isConsumableItem(kind) || ItemTypes.isLootItem(kind))
             return;
+
+        // FIX: buyers only get to see armor and weapons (world/auction.js list()),
+        // so anything else sat there for good.
+        if (!ItemTypes.isEquipment(kind)) {
+            p.sendPlayer(
+                new Messages.Notify('CHAT', 'ADMIN_MESSAGE', ['Only armor and weapons can be auctioned.'])
+            );
+            return;
+        }
 
         if (kind) {
             if (this.auction.add(this.player, item, price, itemIndex)) {
@@ -301,13 +317,16 @@ class ShopHandler {
         // charge first, applying the enchant only if the charge succeeded.
         price = ItemTypes.getEnchantPrice(item);
         if (!Number.isFinite(price) || price <= 0) return;
-        if (ItemTypes.itemExpForLevel[item.itemNumber - 1] === undefined)
-            return;
+        // The least experience an item of the new level has (as LootManager.getDrop()).
+        const newExp = ItemTypes.itemExpForLevel[item.itemNumber];
+        if (newExp === undefined) return;
 
         if (!this._requireGold(price)) return;
         if (!p.items.modifyGold(-price)) return;
 
-        item.itemExperience = ItemTypes.itemExpForLevel[item.itemNumber - 1];
+        // FIX: this was the experience of the level before, so enchanting threw
+        // away what the item had earned and it needed a level's worth more.
+        item.itemExperience = Math.max(item.itemExperience, newExp);
         item.itemNumber++;
 
         item.slot = index;

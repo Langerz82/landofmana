@@ -148,6 +148,33 @@ class PlayerItems {
 
         if (rs1 === rs2) return;
 
+        // Part of a stack, onto a stack of the same or to any free slot. FIX: the
+        // count was only looked at for an empty slot; otherwise everything went.
+        const count = slot[2];
+        if (
+            count > 0 &&
+            count < rs1.itemNumber &&
+            ItemTypes.isStackedItem(rs1.itemKind) &&
+            slot2[0] !== 2 &&
+            (rs2 || slot2[1] < 0)
+        ) {
+            let moved = count;
+            if (rs2) {
+                if (rs2.itemKind !== rs1.itemKind) return;
+                moved = Math.min(count, store2.maxStack - rs2.itemNumber);
+                if (moved <= 0) return;
+                rs2.itemNumber += moved;
+                store2.setItem(slot2[1], rs2);
+            } else {
+                const part = Object.assign(new ItemRoom(), rs1);
+                part.itemNumber = count;
+                if (store2.putItem(part) === -1) return;
+            }
+            rs1.itemNumber -= moved;
+            store1.setItem(slot[1], rs1);
+            return;
+        }
+
         const splitItem = function (slot, slot2, rs1) {
             if (
                 slot[2] > 0 &&

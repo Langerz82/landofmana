@@ -99,11 +99,11 @@ class World {
 
         self.lastUpdateTime = Date.now();
 
-        self._idleStart = Date.now();
         // Notifications.
         self.notify = NotifyData.Notifications;
         Utils.forEach(self.notify, function (notify) {
-            notify.lastTime = Date.now() - self._idleStart;
+            // FIX: every notice went out a minute after start-up, whatever its interval.
+            notify.lastTime = Date.now();
         });
 
     }
@@ -310,11 +310,14 @@ class World {
     }
 
     // Player.sendPlayerToClient(): the player's data is loaded; place them
-    // on the start map.
+    // where they left the world, or at the start.
     handlePlayerEnter(player) {
-        player.map = this.getStartMap();
+        player.map = player.returnTo ? player.returnTo.map : this.getStartMap();
         player.mapIndex = player.map.index;
         player.map.entities.addPlayer(player);
+        // (the client's entry sets it again, but they may be gone before that)
+        const at = player.returnTo || player.map.getRandomStartingPosition();
+        if (at) player.setPosition(at.x, at.y);
         console.info('Player: ' + player.name + ' has entered the ' + player.map.name + ' map.');
         player.map.entities.sendBroadcast(
             new Messages.Notify('MAP', 'MAP_ENTERED', [player.name, player.map.name]),
@@ -350,7 +353,7 @@ class World {
                     player instanceof Player &&
                     !player.isDead &&
                     !player.hasFullHealth() &&
-                    !player.isAttacked()
+                    !player.isInCombat()
                 ) {
                     player.modHp(Math.floor(player.stats.hpMax / 6));
                 }
@@ -358,7 +361,7 @@ class World {
         });
     }
 
-    // The map every player enters the world on: config.json's "start_map" (a map index, a map name
+    // The map players without a (usable) saved position enter the world on: config.json's "start_map" (a map index, a map name
     // from maps/maplist.json, or a split map such as "map1" for its start town -- see
     // MapManager.resolveMapIndex()). Players land on its starting checkpoint. Falls back to map0 (index 0)
     // if the setting is missing or names no map that can be landed on.

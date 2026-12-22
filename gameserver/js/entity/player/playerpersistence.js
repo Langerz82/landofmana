@@ -38,21 +38,26 @@ class PlayerPersistence {
 
     _loadMapState(db_player) {
         const entity = this.entity;
-        // Every player enters the world on the start map (WorldServer.getStartMap(), see
-        // onPlayerEnter), so that's the map they're on from here -- not the saved map index, which
-        // can name a map that no longer exists (e.g. an index from before the maps were renumbered,
-        // gameserver map/mapmanager.js). Stats loaded below can already send HP/EP changes to the
-        // player's map (sendChangePoints), so it must be a real one.
-        // The saved position is the map's base index and a full-map position (worldhandler.js,
-        // map/mapgroup.js toSavedPosition()), so it still means the same spot after the map is split
-        // differently; fromSavedPosition() finds the part holding it (and still reads older saves:
-        // a part's own index and coordinates).
+        // Players come back where they were when they left -- or, if there is no
+        // such place (a new character, a map that has been changed since), on the
+        // start map. The saved position is the map's base index and a full-map
+        // position (worldhandler.js, map/mapgroup.js toSavedPosition()), so it
+        // still means the same spot after the map is split differently;
+        // fromSavedPosition() finds the part holding it (and still reads older
+        // saves: a part's own index and coordinates).
+        // Stats loaded below can already send HP/EP changes to the player's map
+        // (sendChangePoints), so it must be a real one.
         const world = entity.world;
         const saved = fromSavedPosition(world.maps, db_player.map[0], db_player.map[1], db_player.map[2]);
-        entity.map = (world.getStartMap && world.getStartMap()) || (saved && saved.map) || world.maps[0];
+        entity.returnTo =
+            saved && saved.map.isReady && saved.x > 0 && saved.y > 0 &&
+            !saved.map.isCollidingPoint(saved.x, saved.y)
+                ? saved
+                : null;
+        entity.map = entity.returnTo ? entity.returnTo.map : world.getStartMap();
         entity.mapIndex = entity.map.index;
-        entity.x = saved ? saved.x : parseInt(db_player.map[1]);
-        entity.y = saved ? saved.y : parseInt(db_player.map[2]);
+        entity.x = entity.returnTo ? entity.returnTo.x : 0;
+        entity.y = entity.returnTo ? entity.returnTo.y : 0;
         entity.orientation = parseInt(db_player.map[3]);
     }
 

@@ -28,6 +28,11 @@ import { MAX_PLAYERS_PER_USER } from './limits.js';
 import { findReservation } from '../world/reservations.js';
 import { isProfaneName } from '../../shared/server/profanity.js';
 
+// How long whenOutOfGame() waits, and how often it looks. (The userserver frees
+// an account whose last save never arrives after 30s, playersaving.js.)
+const OUT_OF_GAME_POLL_MS = 100;
+const OUT_OF_GAME_TRIES = 350;
+
 class PlayerSummary {
     constructor(index, db_player) {
         this.index = index;
@@ -120,6 +125,10 @@ class PlayerHandler {
         }
 
         if (!this.canEnterWorld(worldHandler)) return;
+        if (this.lostWorld()) {
+            this.refuseWhileLost();
+            return;
+        }
 
         // FIX: players.length only grows when the database answers, so several
         // create packets sent at once all passed the MAX_PLAYERS_PER_USER
@@ -149,7 +158,7 @@ class PlayerHandler {
         console.info('self.player.name=' + db_player.name);
 
         try {
-            DBLogic.createPlayer(db_player.name, (playername, res) => {
+            this.whenOutOfGame(() => DBLogic.createPlayer(db_player.name, (playername, res) => {
                 // FIX: getWorldHandler() can return null (worldIndex out of the
                 // *currently connected* worldHandlers range -- format.js only
                 // validates against the static maxWorldCount, not the live
@@ -183,7 +192,7 @@ class PlayerHandler {
                         'playerexists'
                     ]);
                 }
-            });
+            }));
         } catch (e) {
             console.info('message=' + e.message);
             console.info('stack=' + e.stack);
@@ -227,6 +236,42 @@ class PlayerHandler {
         }
 
         this.loginPlayer(worldIndex, this.players[playerIndex]);
+    }
+
+    // The world one of this account's characters is still in after its
+    // connection was lost (WU_PLAYER_LOST), if any.
+    lostWorld() {
+        return worldHandlers.find((wh) => wh.lostPlayers.has(this.name));
+    }
+
+    // The account's data is still in that world, so nothing else can be entered.
+    refuseWhileLost() {
+        this.connection.send([
+            Types.UserMessages.UC_NOTICE,
+            'Your last character is still in the world.',
+            'Enter with that one to carry on where you were, or try again in a minute.'
+        ]);
+        this.connection.send([Types.UserMessages.UC_ERROR, 'loggedin']);
+        this.connection.close('account still in game');
+    }
+
+    // Runs `enter` once no world has the account in game any more. SECURITY: a
+    // login is let through while a lost player is still in the world; if they
+    // leave it before a character is picked, their last save may still be on its
+    // way to the database, and loading before that would bring back old data.
+    whenOutOfGame(enter, tries = 0) {
+        if (this.connection.isClosed) return;
+        if (!worldHandlers.some((wh) => wh.loggedInUsers.has(this.name))) {
+            enter();
+            return;
+        }
+        if (tries >= OUT_OF_GAME_TRIES) {
+            this.enteringWorld = false;
+            this.createPlayerPending = false;
+            this.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
+            return;
+        }
+        setTimeout(() => this.whenOutOfGame(enter, tries + 1), OUT_OF_GAME_POLL_MS);
     }
 
     // worldIndex is the world id from UC_WORLDS (WorldHandler.worldId), not
@@ -285,6 +330,14 @@ class PlayerHandler {
             return true;
         }
 
+        const lostWorld = this.lostWorld();
+        if (lostWorld) {
+            if (lostWorld === worldHandler && lostWorld.lostPlayers.get(this.name) === playerName)
+                worldHandler.rejoinPlayer(this, this.name, playerName);
+            else this.refuseWhileLost();
+            return true;
+        }
+
         if (!this.canEnterWorld(worldHandler)) return true;
 
         // FIX (defense in depth for the character-theft bug): nothing checked
@@ -301,7 +354,7 @@ class PlayerHandler {
                 this.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
                 return;
             }
-            worldHandler.sendPlayerToWorld(this, this.name, playerName);
+            this.whenOutOfGame(() => worldHandler.sendPlayerToWorld(this, this.name, playerName));
         });
         return true;
     }

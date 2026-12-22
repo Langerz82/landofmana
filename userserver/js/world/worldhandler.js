@@ -50,6 +50,8 @@ const HANDLERS = new Map([
     [UM.WU_PLAYER_LOGGED_IN, 'handlePlayerLoggedIn'],
     [UM.WU_SAVE_PLAYERS_LIST, 'handleSavePlayersList'],
     [UM.WU_PLAYER_LOADED, 'handlePlayerLoaded'],
+    [UM.WU_PLAYER_LOST, 'handlePlayerLost'],
+    [UM.WU_REJOIN_FAILED, 'handleRejoinFailed'],
     [UM.WU_SAVE_PLAYER_AUCTIONS, 'handleSavePlayerAuctions'],
     [UM.WU_SAVE_PLAYER_LOOKS, 'handleSavePlayerLooks'],
     [UM.WU_SAVE_USER_BANS, 'handleSaveUserBans'],
@@ -79,6 +81,9 @@ class WorldHandler {
         this.playerLoadData = {};
         this.playerCreateData = {};
         this.loggedInUsers = new Map();
+        // username -> character still in that world after its connection was
+        // lost; its player may come back to it (playerloading.js rejoinPlayer()).
+        this.lostPlayers = new Map();
 
         // FIX: this WorldHandler instance is a singleton shared by every
         // player logging into this world (one instance per connected
@@ -225,6 +230,7 @@ class WorldHandler {
         // abandonPendingLogin(), and `.has` on the deleted map threw.
         // Clearing keeps every later call safe.
         this.loggedInUsers.clear();
+        this.lostPlayers.clear();
         // Tell anyone still waiting to get in.
         for (const [name, user] of [...this.pendingLogins])
             this.failPendingLogin(user, name, 'gameserver link closed');

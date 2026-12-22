@@ -1790,8 +1790,8 @@ func _on_player_load() -> void:
 	if hud:
 		hud.on_player_loaded(player)
 		hud.update_bars(player)
-	# Enter the world on the map WC_PLAYER named: the server's start map (gameserver config.json
-	# "start_map"), where the server places every player on login.
+	# Enter the world on the map WC_PLAYER named: the one they left the game on, or the server's
+	# start map (gameserver config.json "start_map").
 	teleport_maps(player.map_index)
 	player.idle(player.orientation)
 	# New players get a few chat tips pointing them at Guide Aria, whose quests teach the rest (the
@@ -2253,7 +2253,8 @@ func _on_chat(d: Array) -> void:
 		if hud:
 			hud.add_chat(e.ename, msg, Color(1, 1, 0))
 	elif hud:
-		hud.add_chat(str(d[1]), msg, Color(0.65, 1, 0.98))
+		# not in view (e.g. on another map): the server sends the name
+		hud.add_chat(str(d[3]) if d.size() > 3 else str(d[1]), msg, Color(0.65, 1, 0.98))
 	if audio and not CrazySDK.disable_chat:
 		audio.play_sound("chat")
 
@@ -2903,7 +2904,7 @@ func _party_names(d: Array) -> Array:
 	# WC_PARTY type 2 carries the inviter's entity id - turn it into a name.
 	if d.size() > 1 and Types.to_int(d[0]) == 2:
 		var e = entities.get(Types.to_int(d[1]))
-		return [2, e.ename if e != null else str(d[1])]
+		return [2, e.ename if e != null else str(d[2] if d.size() > 2 else d[1])]
 	return d
 
 

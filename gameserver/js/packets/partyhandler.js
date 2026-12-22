@@ -85,7 +85,7 @@ class PartyHandler {
                 if (!this.ph.canInvite()) return;
                 this.player.sendToPlayer(
                     player2,
-                    new Messages.PartyInvite(this.player.id)
+                    new Messages.PartyInvite(this.player)
                 );
                 this.player.sendPlayer(
                     new Messages.Notify('CHAT', 'PARTY_PLAYER_INVITE_SENT', [

@@ -30,6 +30,10 @@ export function lingerMs(config = MainConfig) {
     return (Number.isFinite(v) && v >= 0 ? v : DEFAULT_SECONDS) * 1000;
 }
 
+// A player who logs back in before that gets this long to pick their character
+// and enter, still standing in the world, and comes back right where they were.
+export const REJOIN_MS = 60 * 1000;
+
 // A connection that goes silent (no network, not closed) is only noticed when
 // it stops answering pings: socket.io's own settings take up to 45 seconds.
 // Notice within the linger time instead, but never pinging so tightly that a

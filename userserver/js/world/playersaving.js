@@ -99,7 +99,9 @@ export default class PlayerSaving {
                 if (!err) DBLogic.createPlayerNameInUser(username, playerName);
                 if (!update) {
                     delete this.playerSaveData[playerName];
-                    users.delete(username);
+                    // (not a new login that is waiting at the character list)
+                    const user = users.get(username);
+                    if (!user || !user.connection || user.connection.isClosed) users.delete(username);
                     if (this.pendingLogouts.has(username)) {
                         this.clearPendingLogout(username);
                         this.loggedInUsers.delete(username);
@@ -117,6 +119,7 @@ export default class PlayerSaving {
         const status = Number(msg[0]);
         const username = msg[1];
         const playerName = msg[2];
+        this.lostPlayers.delete(username); // back, or gone
 
         if (status === 1) {
             if (this.otherWorldWith(username)) {
@@ -157,6 +160,11 @@ export default class PlayerSaving {
         } else {
             this.loggedInUsers.delete(username);
         }
+    }
+
+    // [username, playerName]: the connection was lost, the player is still in game.
+    handlePlayerLost(msg) {
+        if (this.loggedInUsers.has(msg[0])) this.lostPlayers.set(msg[0], msg[1]);
     }
 
     // Another connected world the account is in game on, if any.

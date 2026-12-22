@@ -153,6 +153,29 @@ UserMessages.playerLoggedIn = class playerLoggedIn extends Message {
     }
 };
 
+// The connection was lost, the player is still in the world (net/linger.js).
+UserMessages.PlayerLost = class PlayerLost extends Message {
+    constructor(username, playerName) {
+        super();
+        this.username = username;
+        this.playerName = playerName;
+    }
+    serialize() {
+        return [Types.UserMessages.WU_PLAYER_LOST, this.username, this.playerName];
+    }
+};
+
+UserMessages.RejoinFailed = class RejoinFailed extends Message {
+    constructor(username, playerName) {
+        super();
+        this.username = username;
+        this.playerName = playerName;
+    }
+    serialize() {
+        return [Types.UserMessages.WU_REJOIN_FAILED, this.username, this.playerName];
+    }
+};
+
 UserMessages.SavePlayerData = class SavePlayerData extends Message {
     constructor(playerName, playerData, update) {
         super();

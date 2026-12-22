@@ -358,7 +358,8 @@ class LoginHandler {
                     // object -- hasOwnProperty() checks for an own JS property on the Map
                     // object itself, not an entry in the Map's storage, so this always
                     // returned false. The duplicate-login-across-worlds guard was dead.
-                    if (wh.loggedInUsers.has(this.name)) {
+                    // (unless they only lost the connection: they may go back in)
+                    if (wh.loggedInUsers.has(this.name) && !wh.lostPlayers.has(this.name)) {
                         this.connection.send([
                             Types.UserMessages.UC_ERROR,
                             'loggedin'
@@ -371,6 +372,10 @@ class LoginHandler {
 
                 users.set(this.name, this);
                 this.hasLoggedIn = true;
+                // Keep them in the world while they pick their character.
+                for (const wh of worldHandlers)
+                    if (wh.lostPlayers.has(this.name))
+                        wh.send([Types.UserMessages.UW_PLAYER_HOLD, this.name]);
             }
 
             done(true);

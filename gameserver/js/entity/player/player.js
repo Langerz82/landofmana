@@ -42,6 +42,8 @@ import {
 // ms after entering the world before the stats-reset chat notice
 // (sendStatsResetNotice()).
 const STATS_RESET_NOTICE_DELAY = 3000;
+// ms after another player's hit before health comes back.
+const PVP_REGEN_DELAY_MS = 10000;
 
 // Split out of this file -- leveling/XP moved to
 // components/playerprogression.js, database load/restore moved to
@@ -71,6 +73,9 @@ class Player extends Character {
         this.mapStatus = 0;
         this.mapIndex = 0;
         this.teleportPending = false;
+        // { map, x, y }: where their first step into the world puts them, when
+        // that isn't the start of a map (playerpersistence.js, rejoin()).
+        this.returnTo = null;
 
         this.stats = {
             attack: 0,
@@ -161,6 +166,59 @@ class Player extends Character {
         this.sendPlayerToClient();
     }
 
+    // Back on a new connection, while still in the world after losing the old
+    // one: the same player, where they were and as they were.
+    rejoin(connection, makePacketHandler) {
+        const map = this.map;
+        const { x, y } = this;
+        const oldId = this.id;
+        // A player's entity id is their connection's, so everyone around sees the
+        // old one go and a new one come.
+        map.entities.removePlayer(this, false);
+        this.setConnection(connection);
+        for (const c of map.entities.characters.values()) {
+            if (c.attackers.delete(oldId)) c.attackers.set(this.id, this);
+            for (const counts of [c.damageCount, c.dealtCount]) {
+                if (!counts || !Object.hasOwn(counts, oldId)) continue;
+                counts[this.id] = counts[oldId];
+                delete counts[oldId];
+            }
+        }
+        this.packetHandler = makePacketHandler(this);
+        this.packetHandler.loadedPlayer = true;
+        this.packetHandler.inWorld = true;
+        this.mapStatus = 0;
+        this.teleportPending = false;
+        this.knownIds = [];
+        this.lastActivityTime = Date.now();
+        this.idleKicked = false;
+        map.entities.addPlayer(this);
+        this.setPosition(x, y);
+        // Killed meanwhile: revived there, as if they had been watching.
+        if (this.isDead) this.respawn();
+
+        // The client loads the map it is told here and asks to enter it, which
+        // puts players at its start -- not this time (movementhandler.js
+        // handleTeleportMap()).
+        this.mapIndex = map.index;
+        this.returnTo = { map, x, y };
+        this.rejoined = true;
+        this.connection.sendUTF8(buildPlayerPacket(this).join(','));
+        this.sendLoginInfo();
+        if (this.world.guilds) this.world.guilds.sendMembersTo(this);
+    }
+
+    // Once they are on the map (movementhandler.js): what a player who has just
+    // logged in has none of. The login packet has no maximum health, for one:
+    // the clients take the current health for it.
+    sendRejoinState() {
+        this.rejoined = false;
+        this.sendPlayer(new Messages.StatInfo(this));
+        this.sendPlayer(new Messages.ChangePoints(this, 0, 0));
+        if (this.activeEffects.length > 0) this.sendPlayer(new Messages.SkillEffects(this));
+        if (this.party) this.sendPlayer(new Messages.Party(this.party.players));
+    }
+
     destroy() {
         // No more daily task updates for a player who has left.
         this.daily.stop();
@@ -203,6 +261,8 @@ class Player extends Character {
         let hpDiff = this.stats.hp;
         super.onDamage(attacker, hpMod, epMod, crit, effects, isAttack);
         hpDiff = hpDiff - this.stats.hp;
+
+        if (attacker instanceof Player && attacker !== this) this.lastPvpHit = Date.now();
 
         // Only mobs keep count of the damage they deal. Calling this on a
         // player threw on every PvP hit, before the death check below, so
@@ -258,24 +318,22 @@ class Player extends Character {
     sendPlayerToClient() {
         const self = this;
 
-        // Every player enters the world on the start map (WorldServer.getStartMap(), set by
-        // World.handlePlayerEnter), and the clients load the map WC_PLAYER names and ask to enter it --
-        // so name that map here, not the one loaded from the save.
-        const startMap = self.world.getStartMap ? self.world.getStartMap() : null;
-        if (startMap) self.mapIndex = startMap.index;
-
         self.setRange();
         self.effectHandler = new SkillEffectHandler(self);
-        const sendMessage = buildPlayerPacket(self);
-
+        // The clients load the map this names and ask to enter it
+        // (movementhandler.js handleTeleportMap()).
         self.world.handlePlayerEnter(self);
-        self.connection.sendUTF8(sendMessage.join(','));
-        if (self.isAdmin) self.sendAdminMode();
-        self.quests.sendNpcQuestState(true);
-        self.quests.sendPendingRewards();
+        self.connection.sendUTF8(buildPlayerPacket(self).join(','));
+        self.sendLoginInfo();
         self.sendStatsResetNotice();
-        self.daily.send();
         if (self.world.guilds) self.world.guilds.onPlayerLogin(self);
+    }
+
+    sendLoginInfo() {
+        if (this.isAdmin) this.sendAdminMode();
+        this.quests.sendNpcQuestState(true);
+        this.quests.sendPendingRewards();
+        this.daily.send();
     }
 
     // Tells this player's client whether admin mode is on (WC_NOTIFY group
@@ -438,6 +496,17 @@ class Player extends Character {
         this.resetBars();
     }
 
+    // Too busy fighting to regain health (world/worldserver.js regenTick()): a
+    // monster is after them, or a player hit them a moment ago. FIX: another
+    // player stayed listed as attacking them for as long as they were the last
+    // one that player had targeted, so health never came back after PvP.
+    isInCombat() {
+        if (Date.now() - (this.lastPvpHit || 0) < PVP_REGEN_DELAY_MS) return true;
+        for (const attacker of this.attackers.values())
+            if (attacker.type === Types.EntityTypes.MOB) return true;
+        return false;
+    }
+
     setPosition(x, y) {
         super.setPosition(x, y);
 
@@ -507,8 +576,11 @@ class Player extends Character {
         this.map.entities.sendToPlayer(this, msg);
     }
 
+    // FIX: through the other player's own map. It went through the sender's,
+    // which dropped whispers, party invites and the like for anyone on another
+    // map, while telling the sender they were sent.
     sendToPlayer(player, msg) {
-        this.map.entities.sendToPlayer(player, msg);
+        player.map.entities.sendToPlayer(player, msg);
     }
 
     onKilled(callback) {

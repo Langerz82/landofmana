@@ -26,7 +26,7 @@ import bcrypt from 'bcrypt';
 import CryptoJS from 'crypto-js';
 import { Types } from '../../js/core/common.js';
 import {
-    setDatabase, setMainConfig, worldHandlers, removeWorldHandler, users
+    DBLogic, setDatabase, setMainConfig, worldHandlers, removeWorldHandler, users
 } from '../../js/core/context.js';
 import DatabaseLogic from '../../js/database/databaselogic.js';
 import { attachPlayerListener } from '../../js/app/connections.js';
@@ -285,4 +285,82 @@ test('two gameservers with one world_key are reported', (t) => {
     assert.equal(reports(), 0);
     addWorld('w1', 1344);
     assert.equal(reports(), 1);
+});
+
+const rejoins = (world) => world.sent.filter((m) => m[0] === UM.UW_PLAYER_REJOIN);
+const lose = (world) => {
+    world.deliver([UM.WU_PLAYER_LOGGED_IN, 1, 'alice', 'Hero']);
+    world.deliver([UM.WU_PLAYER_LOST, 'alice', 'Hero']);
+};
+
+test('a player who lost the connection can go back into the same character', async (t) => {
+    const { addAccount, addWorld, login } = setup(t);
+    const world = addWorld('w1', 1342);
+    await addAccount('alice');
+    world.deliver([UM.WU_PLAYER_LOGGED_IN, 1, 'alice', 'Hero']);
+    assert.deepEqual((await login('alice')).errors(), ['loggedin']); // really in game
+    lose(world);
+    const c = await login('alice');
+    assert.ok(c.loggedIn());
+    assert.deepEqual(world.sent.at(-1), [UM.UW_PLAYER_HOLD, 'alice']);
+    c.deliver([UM.CU_LOGIN_PLAYER, 0, 0]);
+    assert.equal(rejoins(world).length, 1);
+    assert.equal(world.loads().length, 0); // nothing read from the database
+    const [, username, name, key] = rejoins(world)[0];
+    world.deliver([UM.WU_PLAYER_LOADED, 'Hero', 'http', '127.0.0.1', 1342]);
+    const ready = c.sent.find((m) => m[0] === UM.UC_WORLD_READY);
+    assert.deepEqual(ready.slice(1, 4), [username, name, key]);
+    // back in: an ordinary session again
+    world.deliver([UM.WU_PLAYER_LOGGED_IN, 1, 'alice', 'Hero']);
+    c.hangUp();
+    assert.deepEqual((await login('alice')).errors(), ['loggedin']);
+});
+
+test('...but not into another world or a new character meanwhile', async (t) => {
+    const { db, addAccount, addWorld, login } = setup(t);
+    const one = addWorld('w1', 1342);
+    const two = addWorld('w2', 1343);
+    await addAccount('alice');
+    lose(one);
+    let c = await login('alice');
+    c.deliver([UM.CU_LOGIN_PLAYER, two.wh.worldId, 0]);
+    assert.deepEqual(c.errors(), ['loggedin']);
+    c.hangUp();
+    c = await login('alice');
+    c.deliver([UM.CU_CREATE_PLAYER, one.wh.worldId, 'Second']);
+    assert.deepEqual(c.errors(), ['loggedin']);
+    await settle();
+    assert.equal(db.ops.exists('player', 'Second'), false);
+    assert.equal(two.loads().length + one.loads().length + rejoins(one).length, 0);
+});
+
+test('a character that left while its player was choosing loads after its last save', async (t) => {
+    const { addAccount, addWorld, login } = setup(t);
+    const world = addWorld('w1', 1342);
+    await addAccount('alice');
+    const save = () => {
+        world.wh.handleSavePlayerData(['Hero', [['alice', null, 0, '', 0], {}, [], [], [], [], []], 0]);
+    };
+    for (const late of [false, true]) {
+        lose(world);
+        const c = await login('alice');
+        // hold the write back
+        const real = DBLogic.savePlayer;
+        let write;
+        DBLogic.savePlayer = (u, n, d, done) => (write = done);
+        if (late) c.deliver([UM.CU_LOGIN_PLAYER, 0, 0]); // asked, then refused
+        save();
+        world.deliver([UM.WU_PLAYER_LOGGED_IN, 0, 'alice', 'Hero']);
+        if (late) world.deliver([UM.WU_REJOIN_FAILED, 'alice', 'Hero']);
+        else c.deliver([UM.CU_LOGIN_PLAYER, 0, 0]);
+        const before = world.loads().length;
+        await settle(250);
+        assert.equal(world.loads().length, before);
+        write(null);
+        DBLogic.savePlayer = real;
+        await until('the load', () => world.loads().length === before + 1);
+        assert.deepEqual(c.errors(), []);
+        c.hangUp();
+        clearReservation('alice');
+    }
 });

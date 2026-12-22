@@ -1,0 +1,190 @@
+// This file is part of Land of Mana (https://github.com/Langerz82/landofmana).
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2023-2026 Joshua Langley and contributors
+// Portions derived from BrowserQuest (Little Workshop) and BrowserQuest-Asky, MPL-2.0.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program. See the LICENSE file in the project root,
+// or <https://www.gnu.org/licenses/>.
+
+// Assorted gameserver bugs, each found in play or by reading the code.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeWorld } from '../helpers/gameworld.js';
+import { Types, ItemTypes } from '../../js/core/common.js';
+import NpcData from '../../js/data/npcdata.js';
+import Scheduler from '../../js/core/scheduler.js';
+import EntityArea from '../../js/area/entityarea.js';
+import MobCallback from '../../js/callbacks/mobcallback.js';
+
+const M = Types.Messages;
+const send = (p, ...message) => p.connection.receive(message);
+// What is waiting to be sent to a player.
+const queued = (p, type) =>
+    p.map.entities.broadcaster.packets.get(p.id).filter((m) => m[0] === type);
+const FLASK = 34, INGOT = 305, SWORD = 200;
+const item = (slot, kind, count = 1, fields = {}) => ({
+    slot, kind, count, durability: 900, durabilityMax: 900, experience: 0, ...fields
+});
+function addNpc(map, title) {
+    const kind = Number(Object.keys(NpcData.Kinds).find((k) => {
+        const npc = NpcData.Kinds[k];
+        return npc && (npc.name || npc.uid) === title;
+    }));
+    map.entities.npcs.set(title, { id: 1, kind, x: 168, y: 168 });
+}
+function moveTo(p, map) {
+    p.map.entities.removePlayer(p, false);
+    p.setMap(map);
+    map.entities.addPlayer(p);
+    p.setPosition(168, 168);
+}
+
+test('whispers and party invites reach a player on another map, with a name', (t) => {
+    const { world, join } = makeWorld(t, 2);
+    const [a, b] = [join('Aa'), join('Bb')];
+    a.chatCooldown = { isOver: () => true };
+    moveTo(b, world.maps[1]);
+    send(a, M.CW_CHAT, '/w Bb hello');
+    assert.deepEqual(queued(b, M.WC_CHAT), [[M.WC_CHAT, a.id, 'whisper', '(whisper) hello', 'Aa']]);
+    send(a, M.CW_PARTY, 1, 'Bb', 0);
+    assert.deepEqual(queued(b, M.WC_PARTY), [[M.WC_PARTY, 2, a.id, 'Aa']]);
+    send(b, M.CW_PARTY, 1, 'Aa', 1);
+    assert.deepEqual(a.party.players, ['Aa', 'Bb']);
+});
+
+test('everyone in a party gets its member list, and none once out of it', (t) => {
+    const { join } = makeWorld(t);
+    const [a, b, c] = [join('Aa'), join('Bb'), join('Cc')];
+    for (const p of [b, c]) {
+        a.packetHandler._lastInviteTime = 0;
+        send(a, M.CW_PARTY, 1, p.name, 0);
+        send(p, M.CW_PARTY, 1, 'Aa', 1);
+    }
+    const list = (p) => queued(p, M.WC_PARTY).filter((m) => m[1] === 1).at(-1).slice(2);
+    for (const p of [a, b, c]) assert.deepEqual(list(p), ['Aa', 'Bb', 'Cc']);
+    send(a, M.CW_PARTY, 2, 'Cc', null);
+    assert.deepEqual([a, b, c].map(list), [['Aa', 'Bb'], ['Aa', 'Bb'], []]);
+});
+
+test('things the shop pays nothing for are kept, not sold', (t) => {
+    const { map, join } = makeWorld(t);
+    addNpc(map, 'Beginner shop');
+    const p = join('Hero', { inventory: [item(0, INGOT, 50), item(1, SWORD)] });
+    send(p, M.CW_STORESELL, 1, 0);
+    assert.deepEqual([p.items.inventory.hasItemCount(INGOT), p.items.gold[0]], [50, 0]);
+    send(p, M.CW_STORESELL, 1, 1);
+    assert.deepEqual([p.items.inventory.hasItemCount(SWORD), p.items.gold[0]], [0, 50]);
+});
+
+test('only what buyers are shown can be auctioned', (t) => {
+    const { world, map, join } = makeWorld(t);
+    world.auction.load([]);
+    addNpc(map, 'Auction');
+    const p = join('Hero', { inventory: [item(0, INGOT, 5), item(1, SWORD)] });
+    send(p, M.CW_AUCTIONSELL, 0, 10);
+    assert.deepEqual([world.auction.auctions.length, p.items.inventory.hasItemCount(INGOT)], [0, 5]);
+    send(p, M.CW_AUCTIONSELL, 1, 10);
+    assert.equal(world.auction.auctions.length, 1);
+});
+
+test('enchanting keeps the experience an item has earned', (t) => {
+    const { map, join } = makeWorld(t);
+    addNpc(map, 'Enchant');
+    const EXP = ItemTypes.itemExpForLevel;
+    const p = join('Hero', { info: { gold: 9e8 }, inventory: [item(0, SWORD, 5, { experience: EXP[5] - 10 })] });
+    send(p, M.CW_STORE_MODITEM, 1, 0, 0);
+    const sword = p.items.inventory.rooms[0];
+    assert.deepEqual([sword.itemNumber, sword.itemExperience], [6, EXP[5]]);
+    assert.equal(ItemTypes.getItemLevel(sword.itemExperience + 1), 6);
+});
+
+test('moving part of a stack moves only that part', (t) => {
+    const { map, join } = makeWorld(t);
+    addNpc(map, 'Bank');
+    const p = join('Hero', { inventory: [item(0, FLASK, 10), item(1, INGOT, 3), item(2, FLASK, 98)] });
+    const { inventory, bank } = p.items;
+    const counts = () => [inventory.hasItemCount(FLASK), bank.hasItemCount(FLASK)];
+    send(p, M.CW_ITEMSLOT, 1, 0, 0, 4, 1, 0); // an empty slot
+    assert.deepEqual(counts(), [104, 4]);
+    send(p, M.CW_ITEMSLOT, 1, 0, 0, 3, 1, 0); // onto that stack
+    assert.deepEqual(counts(), [101, 7]);
+    send(p, M.CW_ITEMSLOT, 1, 1, 0, 2, 0, -1); // any slot
+    assert.deepEqual(counts(), [103, 5]);
+    send(p, M.CW_ITEMSLOT, 1, 0, 2, 50, 0, 1); // onto something else: nothing
+    assert.equal(inventory.rooms[1].itemKind, INGOT);
+    const [big, small] = [2, 0].map((i) => inventory.rooms[i].itemNumber);
+    send(p, M.CW_ITEMSLOT, 1, 0, 0, 1, 0, 2); // no further than a full stack
+    send(p, M.CW_ITEMSLOT, 1, 0, 0, 2, 0, 2);
+    assert.equal(inventory.rooms[2].itemNumber, Math.min(100, big + Math.min(small, 3)));
+    assert.deepEqual(counts(), [103, 5]);
+    send(p, M.CW_ITEMSLOT, 1, 1, 0, 5, 0, -1); // all of it
+    assert.deepEqual(counts(), [108, 0]);
+});
+
+test('health comes back some time after a player hit, not while a monster attacks', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1760000000000 });
+    const { world, map, join } = makeWorld(t);
+    const [a, b] = [join('Aa'), join('Bb')];
+    const regained = () => {
+        const { hp } = b.stats;
+        world.regenTick();
+        return b.stats.hp > hp;
+    };
+    a.engage(b);
+    b.onDamage(a, b.stats.hpMax - 10, 0, 0, 0, true);
+    assert.equal(regained(), false);
+    t.mock.timers.tick(10001);
+    assert.equal(regained(), true);
+    world.mobCallback = new MobCallback();
+    const mob = map.entities.addMob(1, 200, 168, null);
+    mob.createAttackLink(b);
+    assert.equal(regained(), false);
+});
+
+test('a player sees the damage of an attacker who has gone elsewhere', (t) => {
+    const { world, join } = makeWorld(t, 2);
+    const [a, b] = [join('Aa'), join('Bb')];
+    moveTo(a, world.maps[1]);
+    a.x = a.y = 50000;
+    const near = join('Cc');
+    b.onDamage(a, 5, 0, 0, 0, false);
+    assert.deepEqual([b, near].map((p) => queued(p, M.WC_DAMAGE).length), [1, 1]);
+});
+
+test('a kill that drops a quest item gives gold as well', (t) => {
+    const { world, map, join } = makeWorld(t);
+    world.mobCallback = new MobCallback();
+    const p = join('Hero');
+    const mob = map.entities.addMob(1, 200, 168, null);
+    mob.questDrops = { 1001: 1000 };
+    world.loot.handleDropItem(mob, p);
+    assert.deepEqual([...map.entities.items.values()].map((i) => i.room.itemKind), [1001]);
+    assert.ok(p.items.gold[0] > 0);
+});
+
+test('a node that has respawned still belongs to its area', (t) => {
+    const { map } = makeWorld(t);
+    const area = new EntityArea(map, 1, 160, 160, 64, 64);
+    const [node, removed] = [168, 200].map((x) => {
+        const n = map.entities.addNode(1, x, 168);
+        area.addToArea(n);
+        return n;
+    });
+    node.die();
+    removed.die();
+    map.entities.removeEntity(removed, false);
+    assert.equal(area.entities.length, 0);
+    Scheduler.tick(Date.now() + 10 * 60 * 1000);
+    assert.deepEqual(area.entities, [node]);
+});

@@ -22,7 +22,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
-import { players, setMainConfig } from '../../js/core/context.js';
+import { hashes, players, setMainConfig } from '../../js/core/context.js';
+import WorldHandler from '../../js/user/worldhandler.js';
 import { Types } from '../../js/core/common.js';
 import { lingerMs, pingTimes } from '../../js/net/linger.js';
 
@@ -104,4 +105,115 @@ test('a silent connection is noticed within the time, but not after a hiccup', (
     assert.deepEqual(at(10), { pingInterval: 3000, pingTimeout: 7000 });
     assert.deepEqual(at(0), at(10));
     assert.deepEqual(at(600), { pingInterval: 25000, pingTimeout: 20000 }); // socket.io's own
+});
+
+// Logging back in while still in the world.
+const KEY = 'k'.repeat(64);
+function rejoin(w, p, id = 60001, key = KEY) {
+    const conn = {
+        id, isClosed: false, got: [], packets: [],
+        listen(fn) { this.receive = fn; },
+        onClose(fn) { this.closed = fn; },
+        send(m) { this.got.push(m); },
+        sendUTF8(m) { this.packets.push(m.split(',')); },
+        disconnect() { this.gone = true; },
+        lose() { this.isClosed = true; this.closed(); }
+    };
+    conn.worldHandler = new WorldHandler(w.world.userHandler, conn);
+    w.world.userHandler.handlePlayerRejoin([p.user.name, p.name, key]);
+    conn.worldHandler.handleLoginPlayer([p.name, key]);
+    return conn;
+}
+const enter = (conn, map) => {
+    conn.receive([M.CW_TELEPORT_MAP, map.index, 0, -1, -1, -1]);
+    conn.receive([M.CW_TELEPORT_MAP, map.index, 1, -1, -1, -1]);
+};
+
+test('a player who logs back in in time carries on where they were', (t) => {
+    const w = setup(t);
+    const { world, map, p, sent, inWorld, saves, logouts, join } = w;
+    // (their map has a start like any other)
+    map.hasStartingPosition = () => true;
+    map.getRandomStartingPosition = () => ({ x: 40, y: 40 });
+    const friend = join('Friend');
+    friend.attackers.set(p.id, p);
+    p.setPosition(328, 344);
+    p.stats.hp = 77;
+    p.items.gold[0] = 1234;
+    sent.length = 0;
+    p.connection.lose();
+    assert.deepEqual(sent, [[UM.WU_PLAYER_LOST, 'hero', 'Hero']]);
+    t.mock.timers.tick(9000);
+    world.userHandler.connection.isUp = true;
+    const oldId = p.id;
+    const conn = rejoin(w, p);
+    assert.deepEqual(sent.map((m) => m[0]), [UM.WU_PLAYER_LOST, UM.WU_PLAYER_LOADED, UM.WU_PLAYER_LOGGED_IN]);
+    assert.deepEqual([sent.at(-1)[1], p.id], [1, 60001]);
+    assert.ok(!map.entities.players.has(oldId) && map.entities.players.get(p.id) === p);
+    assert.deepEqual([...friend.attackers.keys()], [p.id]);
+    const packet = conn.packets[0];
+    assert.deepEqual([packet[3], packet[4], packet[5], packet[6], packet[7]], ['60001', 'Hero', '0', '328', '344']);
+    enter(conn, map);
+    assert.deepEqual([p.x, p.y, p.stats.hp, p.items.gold[0]], [328, 344, 77, 1234]);
+    const stats = map.entities.broadcaster.packets.get(p.id).find((m) => m[0] === M.WC_STATINFO);
+    assert.deepEqual([stats[7], stats[8]], [77, p.stats.hpMax]);
+    // for good: the old wait is over, and the next town warp is an ordinary one
+    t.mock.timers.tick(10 * 60 * 1000);
+    assert.deepEqual([inWorld(), saves(), logouts()], [true, 0, 0]);
+    enter(conn, map);
+    assert.deepEqual([p.x, p.y], [40, 40]);
+    // and losing the connection again works the same
+    conn.lose();
+    t.mock.timers.tick(10000);
+    assert.deepEqual([inWorld(), saves(), logouts()], [false, 1, 1]);
+});
+
+test('logging in holds the player there for a minute at most', (t) => {
+    const { world, p, inWorld } = setup(t);
+    p.connection.lose();
+    t.mock.timers.tick(9000);
+    p.packetHandler.holdForRejoin();
+    t.mock.timers.tick(59000);
+    assert.equal(inWorld(), true);
+    p.packetHandler.holdForRejoin(); // again: no longer than 10 + 60 seconds in all
+    t.mock.timers.tick(2000);
+    assert.equal(inWorld(), false);
+    assert.ok(world);
+});
+
+test('too late, or not their character: no way back in', (t) => {
+    const w = setup(t);
+    const { world, p, sent, inWorld } = w;
+    const uh = world.userHandler;
+    const answer = () => sent.at(-1)[0];
+    uh.handlePlayerRejoin(['hero', 'Hero', KEY]); // still connected
+    assert.equal(answer(), UM.WU_REJOIN_FAILED);
+    p.connection.lose();
+    uh.handlePlayerRejoin(['hero', 'Another', KEY]);
+    assert.equal(answer(), UM.WU_REJOIN_FAILED);
+    uh.handlePlayerRejoin(['hero', 'Hero', KEY]);
+    assert.equal(answer(), UM.WU_PLAYER_LOADED);
+    t.mock.timers.tick(10 * 60 * 1000); // key never used
+    assert.equal(inWorld(), false);
+    assert.equal(hashes.size, 0);
+    uh.handlePlayerRejoin(['hero', 'Hero', KEY]);
+    assert.equal(answer(), UM.WU_REJOIN_FAILED);
+});
+
+test('killed or stunned meanwhile, they can still come back', (t) => {
+    const w = setup(t);
+    const { map, p } = w;
+    p.setPosition(328, 344);
+    p.connection.lose();
+    p.die(null);
+    let conn = rejoin(w, p);
+    assert.equal(p.isDead, false);
+    enter(conn, map);
+    assert.deepEqual([p.x, p.y, p.mapStatus], [328, 344, 2]);
+    conn.lose();
+    p.freeze = true;
+    conn = rejoin(w, p, 60002, 'q'.repeat(64));
+    p.freeze = true;
+    enter(conn, map);
+    assert.deepEqual([p.x, p.y, p.mapStatus], [328, 344, 2]);
 });

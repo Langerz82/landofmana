@@ -102,6 +102,8 @@ class PlayerGroup {
                 const player = this.getPlayer(playerName);
                 if (player) {
                     player[this.group] = null;
+                    // They are in no group now (they kept seeing the old list).
+                    if (this.memberMessage) player.sendPlayer(new this.memberMessage([]));
                 }
                 Utils.removeFromArray(this.players, playerName);
             }
@@ -116,7 +118,8 @@ class PlayerGroup {
 
     sendMembersName() {
         if (this.memberMessage)
-            this.sendPlayers(new this.memberMessage(this.players), true);
+            // FIX: the leader too -- they never got the list of their own party.
+            this.sendPlayers(new this.memberMessage(this.players));
     }
 }
 

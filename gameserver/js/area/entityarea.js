@@ -99,6 +99,11 @@ class EntityArea extends Area {
             }
 
             entity.respawn();
+            // FIX: back in the area's list. After its first respawn a node was no
+            // longer kept apart from the others, and could appear right on top of
+            // one. (Not if it was removed from the map meanwhile.)
+            if (self.map.entities.getEntityById(entity.id) === entity && entity.area === self)
+                self.addToArea(entity);
         }, delay);
     }
 }

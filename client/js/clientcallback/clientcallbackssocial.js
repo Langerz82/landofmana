@@ -43,6 +43,9 @@ export function installClientCallbacksSocial(proto) {
                     game.bubbleManager.create(entity, message);
 
                 game.chathandler.addNormalChat(entity, message);
+            } else if (data[3]) {
+                // Someone we can't see (another map): the server sends the name.
+                game.chathandler.addNormalChat({ name: String(data[3]) }, message);
             }
         }
         game.audioManager.playSound('chat');
@@ -93,7 +96,8 @@ export function installClientCallbacksSocial(proto) {
         if (partyType === 2) {
             const id = Number(data[0]);
             const player = game.getEntityById(id);
-            game.socialHandler.inviteParty(player);
+            // (not in view, e.g. on another map: just the name the server sent)
+            if (player || data[1]) game.socialHandler.inviteParty(player || { name: String(data[1]) });
         }
     };
 

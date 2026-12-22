@@ -226,7 +226,7 @@ class MovementHandler {
             return;
         }
 
-        if (status === 0 && p.freeze) {
+        if (status === 0 && p.freeze && !p.returnTo) {
             reject('Player is stunned.');
             return;
         }
@@ -244,6 +244,10 @@ class MovementHandler {
                 return;
             }
             let warpPos = null;
+            // Entering the world: back to where they were when they left it.
+            const back = p.returnTo;
+            p.returnTo = null;
+            if (back && portalId === -1 && map === back.map) warpPos = { x: back.x, y: back.y };
             if (warpTile) {
                 // an admin warp to a given tile: it must be on the map and not solid
                 const why = warpTile.gx >= map.width || warpTile.gy >= map.height
@@ -401,6 +405,7 @@ class MovementHandler {
             p.map.entities.sendNeighbours(p, new Messages.Spawn(p), p);
             // Which of this map's NPCs have no more quests for us (guide arrows).
             p.quests.sendNpcQuestState(true);
+            if (p.rejoined) p.sendRejoinState();
 
             this.ph.send([
                 Types.Messages.WC_TELEPORT_MAP,

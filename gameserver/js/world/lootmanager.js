@@ -35,6 +35,8 @@ class LootManager {
         const itemLoot = this.getLootItem(attacker, entity, 0);
         if (itemLoot && itemLoot instanceof Item) {
             console.info('LOOT ITEM SENT!');
+            // FIX: a kill that dropped a quest item gave no gold.
+            this.getGoldDrop(attacker, entity, 0);
             const pos = Utils.fixGridPosition(G_TILESIZE, entity.x, entity.y);
             itemLoot.x = pos.x;
             itemLoot.y = pos.y;

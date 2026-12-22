@@ -146,7 +146,9 @@ export function installCharacterCombat(proto) {
             effects,
             isAttack
         ]);
-        this.map.entities.sendNeighbours(attacker, msg);
+        // FIX: around the one who was hit. It was sent around the attacker, so
+        // the victim of a poison whose caster had left saw no damage at all.
+        this.map.entities.sendNeighbours(this, msg);
     };
 
     /*******************************************************************************

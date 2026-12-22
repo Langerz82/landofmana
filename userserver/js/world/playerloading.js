@@ -149,6 +149,29 @@ export default class PlayerLoading {
         });
     }
 
+    // Back into a character that never left the world (WU_PLAYER_LOST): only a
+    // new key for it, nothing is loaded.
+    rejoinPlayer(user, username, playername) {
+        user.playerName = playername;
+        user.sessionHash = crypto.randomBytes(32).toString('hex');
+        user.worldHandler = this;
+        this.pendingLogins.set(playername, user);
+        const isCurrent = this.startLoginAttempt(user, playername);
+        this.send([Types.UserMessages.UW_PLAYER_REJOIN, username, playername, user.sessionHash]);
+        setTimeout(() => {
+            if (isCurrent()) this.failPendingLogin(user, playername, 'no answer from the gameserver');
+        }, LOAD_ANSWER_MS).unref();
+    }
+
+    // They left the world just before that arrived: an ordinary login.
+    handleRejoinFailed(msg) {
+        const [username, playername] = msg;
+        const user = this.pendingLogins.get(playername);
+        if (!user || user.name !== username) return;
+        this.pendingLogins.delete(playername);
+        user.whenOutOfGame(() => this.sendPlayerToWorld(user, username, playername));
+    }
+
     handlePlayerLoaded(msg) {
         console.info('handlePlayerLoaded');
         // FIX: the gameserver now includes playerName as the first field

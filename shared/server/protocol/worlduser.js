@@ -401,6 +401,15 @@ export function createWorldUserProtocol(z) {
         [UM.WU_WORLD_SAVE_DONE]: tupleField([]),
         // [] -- asks for a save confirmed with UW_WORLD_SAVED.
         [UM.WU_WORLD_SAVE_REQUEST]: tupleField([]),
+        // [username, playerName]
+        [UM.WU_PLAYER_LOST]: tupleField([
+            stringField(L.usernameLenMin, L.usernameLenMax),
+            stringField(L.playerNameLenMin, L.playerNameLenMax)
+        ]),
+        [UM.WU_REJOIN_FAILED]: tupleField([
+            stringField(L.usernameLenMin, L.usernameLenMax),
+            stringField(L.playerNameLenMin, L.playerNameLenMax)
+        ]),
 
         // [worldName, playerCount, maxPlayers, address, port, password, worldKey]
         [UM.WU_GAMESERVER_INFO]: tupleField([
@@ -567,7 +576,11 @@ export function createWorldUserProtocol(z) {
         // [[playerName, ...]]
         [UM.UW_PLAYERS_DELETED]: tupleField([anyArray]),
         // [username]
-        [UM.UW_KICK_USER]: tupleField([z.string()])
+        [UM.UW_KICK_USER]: tupleField([z.string()]),
+        // [username]
+        [UM.UW_PLAYER_HOLD]: tupleField([z.string()]),
+        // [username, playerName, key]
+        [UM.UW_PLAYER_REJOIN]: tupleField([z.string(), z.string(), z.string().min(32)])
     };
 
     const shapes = { ...WU, ...UW };

@@ -117,8 +117,8 @@ export function installGameCallbacks(proto) {
             this.jqContainer.fadeIn(1000);
         }
 
-        // Enter the world on the map WC_PLAYER named (onPlayer set player.mapIndex): the server's
-        // start map (gameserver config.json "start_map"), where the server places every player on login.
+        // Enter the world on the map WC_PLAYER named (onPlayer set player.mapIndex): the one they
+        // left the game on, or the server's start map (gameserver config.json "start_map").
         game.teleportMaps(player.mapIndex);
 
         //Welcome message

@@ -320,15 +320,19 @@ Messages.Chat = class extends Message {
     constructor(player, group, message) {
         super();
         this.playerId = player.id;
+        this.name = player.name;
         this.group = group;
         this.message = message;
     }
+    // The name is for a receiver who can't see the sender (another map, or out
+    // of view) and so doesn't know the id.
     serialize() {
         return [
             Types.Messages.WC_CHAT,
             this.playerId,
             this.group,
-            this.message
+            this.message,
+            this.name
         ];
     }
 };
@@ -638,12 +642,14 @@ Messages.BlockModify = class extends Message {
 };
 
 Messages.PartyInvite = class extends Message {
-    constructor(id) {
+    constructor(inviter) {
         super();
-        this.id = id;
+        this.id = inviter.id;
+        this.name = inviter.name;
     }
+    // (name: as in Messages.Chat)
     serialize() {
-        return [Types.Messages.WC_PARTY, 2, this.id];
+        return [Types.Messages.WC_PARTY, 2, this.id, this.name];
     }
 };
 

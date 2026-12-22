@@ -39,7 +39,7 @@ export function makeMap(world, index = 0) {
     const map = Object.assign(Object.create(GameMap.prototype), {
         id: index, index, name: 'map' + index, groupName: 'map' + index, baseIndex: index,
         offsetX: 0, offsetY: 0, width: SIZE, height: SIZE, world, doors: [],
-        isReady: true, isLoaded: true,
+        isReady: true, isLoaded: true, tilesize: 16, startingAreas: [],
         grid: Array.from({ length: SIZE }, () => new Uint8Array(SIZE))
     });
     map.entities = new MapEntities(index, world, map);

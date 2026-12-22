@@ -131,7 +131,9 @@ class WorldHandler {
         }
 
         const username = player.user.name;
-        if (players.has(username)) {
+        // Back in a world they never left (userhandler.js handlePlayerRejoin()).
+        const rejoining = players.get(username) === player && player.packetHandler.isLost;
+        if (players.has(username) && !rejoining) {
             console.info('player user is already logged in.');
             this.sendPlayerMessage(new Messages.Error('USER_ALREADY_LOGGEDIN'));
             this.connection.disconnect();
@@ -160,7 +162,7 @@ class WorldHandler {
             return;
         }
         // "nb_players_per_world" in config.json. Admins can always get in.
-        if (world.maxPlayers > 0 && players.size >= world.maxPlayers && !player.isAdminAccount) {
+        if (!rejoining && world.maxPlayers > 0 && players.size >= world.maxPlayers && !player.isAdminAccount) {
             console.info('handleLoginPlayer: world is full, refusing ' + username);
             this.sendPlayerMessage(new Messages.Error('CONNECT_ERROR'));
             this.connection.disconnect();
@@ -168,6 +170,13 @@ class WorldHandler {
         }
 
         clearTimeout(this.loginTimer);
+        if (rejoining) {
+            console.info('handleLoginPlayer: ' + username + ' is back.');
+            player.packetHandler.handOver();
+            player.rejoin(this.connection, (p) => new PacketHandler(p));
+            this.sendToUserServer(new UserMessages.playerLoggedIn(1, username, playerName));
+            return;
+        }
         players.set(username, player);
         const enteredAt = Date.now();
         recentEntries.set(username, enteredAt);

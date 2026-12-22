@@ -142,6 +142,14 @@ class UserHandler {
                     case Types.UserMessages.UW_LOAD_GUILDS:
                         if (self.world.guilds) self.world.guilds.load(message[0]);
                         return;
+                    case Types.UserMessages.UW_PLAYER_HOLD: {
+                        const lost = players.get(message[0]);
+                        if (lost) lost.packetHandler.holdForRejoin();
+                        return;
+                    }
+                    case Types.UserMessages.UW_PLAYER_REJOIN:
+                        self.handlePlayerRejoin(message);
+                        return;
                     case Types.UserMessages.UW_KICK_USER:
                         self.handleKickUser(message[0]);
                         return;
@@ -176,6 +184,7 @@ class UserHandler {
             this.sendToUserServer(
                 new UserMessages.playerLoggedIn(1, player.user.name, player.name)
             );
+            if (player.packetHandler.isLost) this.sendPlayerLost(player);
         }
         this.sendWorldPlayerCount(this.world.players.length, this.world.maxPlayers);
         this.world.savePlayers(true);
@@ -189,6 +198,36 @@ class UserHandler {
         console.warn('userHandler: disconnecting ' + username + ' -- in game on another world.');
         player.connection.send(new Messages.Error('USER_ALREADY_LOGGEDIN').serialize());
         player.packetHandler.leave();
+    }
+
+    // A player whose connection was lost is back before they were taken out of
+    // the world: their key lets them into it as they are. Nothing is loaded, so
+    // nothing is lost or doubled.
+    handlePlayerRejoin([username, playerName, key]) {
+        const player = players.get(username);
+        const ph = player && player.packetHandler;
+        if (!ph || player.name !== playerName || !ph.isLost || this.world.closing) {
+            this.sendToUserServer(new UserMessages.RejoinFailed(username, playerName));
+            return;
+        }
+        for (const [k, waiting] of hashes) if (waiting === player) hashes.delete(k);
+        hashes.set(key, player);
+        ph.holdForRejoin();
+        this.sendPlayerReady(playerName);
+    }
+
+    sendPlayerReady(playerName) {
+        this.send([
+            Types.UserMessages.WU_PLAYER_LOADED,
+            playerName,
+            MainConfig.protocol,
+            MainConfig.address,
+            MainConfig.port
+        ]);
+    }
+
+    sendPlayerLost(player) {
+        this.sendToUserServer(new UserMessages.PlayerLost(player.user.name, player.name));
     }
 
     // The link closed; nothing more can be sent.
@@ -333,13 +372,7 @@ class UserHandler {
             if (hashes.get(loginHash) === loadedPlayer) hashes.delete(loginHash);
         }, LOGIN_HASH_TTL_MS).unref();
         this.player = null;
-        this.send([
-            Types.UserMessages.WU_PLAYER_LOADED,
-            playerName,
-            MainConfig.protocol,
-            MainConfig.address,
-            MainConfig.port
-        ]);
+        this.sendPlayerReady(playerName);
     }
 
     handleLoadUserInfo(playerName, msg) {

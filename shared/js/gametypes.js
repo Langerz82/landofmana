@@ -166,6 +166,13 @@ const Types = {
         // (Ctrl+C / a signal) and asks for a confirmed save: the userserver runs
         // its normal UW_WORLD_SAVE and answers UW_WORLD_SAVED when done; []
         WU_WORLD_SAVE_REQUEST: 514,
+        // gameserver -> userserver: this player's connection was lost; they stay
+        // in the world for a while and can come back to it (gameserver
+        // js/net/linger.js); [username, playerName]
+        WU_PLAYER_LOST: 515,
+        // gameserver -> userserver: answer to UW_PLAYER_REJOIN when the player
+        // has left the world after all; [username, playerName]
+        WU_REJOIN_FAILED: 516,
 
         UW_LOAD_PLAYER_AUCTIONS: 601,
         UW_LOAD_PLAYER_LOOKS: 602,
@@ -194,7 +201,14 @@ const Types = {
         UW_WORLD_SAVED: 611,
         // userserver -> gameserver: this account is in game on another world, so
         // disconnect it here; [username]
-        UW_KICK_USER: 612
+        UW_KICK_USER: 612,
+        // userserver -> gameserver: a lost player's account has logged in again:
+        // keep them in the world while they pick their character; [username]
+        UW_PLAYER_HOLD: 613,
+        // userserver -> gameserver: let a lost player back into the world with
+        // this one-time key; answered with WU_PLAYER_LOADED or WU_REJOIN_FAILED;
+        // [username, playerName, key]
+        UW_PLAYER_REJOIN: 614
     },
 
     Messages: {

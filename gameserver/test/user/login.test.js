@@ -127,3 +127,55 @@ test('a connection that never logs in is closed, one that did is not', (t) => {
     assert.ok(idle.gone);
     assert.ok(!p.connection.gone);
 });
+
+test('players come back where they left, on whatever map, even if they died there', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { world, sent, join, load } = makeWorld(t, 2);
+    for (const map of world.maps) {
+        map.hasStartingPosition = () => true;
+        map.getRandomStartingPosition = () => ({ x: 40, y: 40 });
+    }
+    const UW = Types.UserMessages;
+    const M = Types.Messages;
+    const other = world.maps[1];
+    // Logs in with a saved position, and enters as the clients do.
+    const enter = (name, map) => {
+        const key = load(name, { info: { map } });
+        const conn = {
+            id: 70000 + players.size, isClosed: false, listen(fn) { this.receive = fn; },
+            onClose(fn) { this.closed = fn; }, send() {}, sendUTF8(m) { this.packet = m.split(','); }, disconnect() {}
+        };
+        conn.worldHandler = new WorldHandler(world.userHandler, conn);
+        conn.worldHandler.handleLoginPlayer([name, key]);
+        const index = Number(conn.packet[5]);
+        conn.receive([M.CW_TELEPORT_MAP, index, 0, -1, -1, -1]);
+        conn.receive([M.CW_TELEPORT_MAP, index, 1, -1, -1, -1]);
+        const p = players.get(name.toLowerCase());
+        return { conn, p, at: [p.map.index, p.x, p.y] };
+    };
+    const saved = (name) => sent.filter((m) => m[0] === UW.WU_SAVE_PLAYER_DATA && m[1] === name).at(-1)[2][1].map;
+
+    const { conn, p, at } = enter('Hero', { mapIndex: 1, x: 328, y: 344, orientation: 2 });
+    assert.deepEqual(at, [1, 328, 344]);
+    p.setPosition(360, 360);
+    conn.isClosed = true;
+    conn.closed();
+    p.die(null); // while still in the world
+    t.mock.timers.tick(10000);
+    assert.ok(!players.has('hero'));
+    const map = saved('Hero');
+    assert.deepEqual([map.mapIndex, map.x, map.y], [other.baseIndex, 360, 360]);
+    const again = enter('Hero', { ...map, mapIndex: 1 });
+    assert.deepEqual(again.at, [1, 360, 360]);
+    assert.equal(again.p.isDead, false);
+    assert.equal(again.p.stats.hp, again.p.stats.hpMax);
+
+    // no such place (any more): the start
+    other.grid[10][10] = 1;
+    const nowhere = [
+        { mapIndex: 0, x: 0, y: 0, orientation: 0 }, { mapIndex: 77, x: 168, y: 168, orientation: 2 },
+        { mapIndex: 1, x: 168, y: 168, orientation: 2 }, { mapIndex: 1, x: 99999, y: 168, orientation: 2 }, {}
+    ];
+    nowhere.forEach((m, i) => assert.deepEqual(enter('New' + i, m).at, [0, 40, 40]));
+    assert.ok(join);
+});
