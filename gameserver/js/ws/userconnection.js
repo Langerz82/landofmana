@@ -35,6 +35,8 @@ export default class UserConnection extends Connection {
         // Listeners for onConnectUser() / onClose().
         this._connectListeners = [];
         this._closeListeners = [];
+        // Encoded messages that were on their way out when the link dropped.
+        this._unsent = [];
 
         // NOTE: the userserver's socketioConnection.send() (userserver/js/ws.js)
         // used to prefix large/compressed messages with 'z|'; it now always
@@ -94,6 +96,12 @@ export default class UserConnection extends Connection {
 
         const fnDisconnect = function (reason) {
             console.info('USER CONNECTION CLOSED. reason=' + reason);
+            // FIX: socket.io sends what it still holds before it reports the
+            // new connection, so ahead of WU_CONNECT_WORLD: the userserver
+            // dropped those messages (a player's last save, say) and closed
+            // the link again. Keep them for sendUnsent().
+            for (const packet of self._connection.sendBuffer) self._unsent.push(packet.data[1]);
+            self._connection.sendBuffer = [];
             // The reason tells main.js whether this was our own disconnect()
             // ("io client disconnect") or the userserver going away.
             for (const fn of self._closeListeners) fn.call(self, reason);
@@ -128,6 +136,15 @@ export default class UserConnection extends Connection {
         super.send(message);
     }
 
+    // After the login on a new link: what the last one didn't get to send.
+    sendUnsent() {
+        this._afterSends(() => {
+            const unsent = this._unsent;
+            this._unsent = [];
+            for (const data of unsent) this.sendUTF8(data);
+        });
+    }
+
     disconnect() {
         console.info('USER CONNECTION - DISCONNECT.');
         this._connection.disconnect();
@@ -135,7 +152,8 @@ export default class UserConnection extends Connection {
 
     sendUTF8(data) {
         if (this._connection) {
-            this._connection.emit('message', data);
+            if (this._connection.connected) this._connection.emit('message', data);
+            else this._unsent.push(data);
         } else {
             console.error('this connection not set.');
             console.warn(Utils.captureStack());

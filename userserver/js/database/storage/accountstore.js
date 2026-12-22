@@ -61,6 +61,8 @@ export default class AccountStore {
         this.db.batch(
             [
                 ['setAdd', 'usernames', null, username],
+                // (anything left by a deleted account of that name)
+                ['remove', 'user', username],
                 ['setFields', 'user', username, {
                     username: username,
                     hash: data[0],

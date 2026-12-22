@@ -35,6 +35,7 @@ import {
     loginFailures,
     resetByName,
     resetByIp,
+    resetInProgress,
     RESET_IP_LIMIT,
     RESET_IP_WINDOW_MS,
     GUEST_NAME_RE,
@@ -73,6 +74,9 @@ class AccountHandler {
             return;
         }
         self.email = email;
+        // (a PLAY AS GUEST or CrazyGames attempt on this connection that failed)
+        self.isGuest = false;
+        self.crazyGamesId = null;
         // Optional 4th field: an invite code (invites.js). Redeemed by
         // DBLogic.createUser once the account exists; a bad code is ignored.
         self.inviteCode = typeof message[3] === 'string' ? message[3] : '';
@@ -178,6 +182,7 @@ class AccountHandler {
         this.name = name;
         this.email = '';
         this.isGuest = true;
+        this.crazyGamesId = null;
         this.authPending = true;
         bcrypt.hash(decrypt, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
             if (err) {
@@ -467,9 +472,14 @@ class AccountHandler {
             console.info('Forgot password: ' + name + ' is in its cooldown');
             return;
         }
+        // FIX: the cooldown starts once the e-mail has gone, so requests sent
+        // together each got one, and only the last password worked.
+        if (resetInProgress.has(name)) return;
+        resetInProgress.add(name);
 
         DBLogic.getUserEmail(name, (stored) => {
             if (!stored || stored.toLowerCase() !== email.toLowerCase()) {
+                resetInProgress.delete(name);
                 console.info('Forgot password: no match for ' + name);
                 return;
             }
@@ -482,6 +492,7 @@ class AccountHandler {
                 .digest('hex');
             bcrypt.hash(loginValue, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
                 if (err) {
+                    resetInProgress.delete(name);
                     console.error(
                         'handleForgotPassword - bcrypt.hash failed: ' + err.message
                     );
@@ -518,6 +529,7 @@ class AccountHandler {
                     serverName + ' - your temporary password',
                     text,
                     (ok) => {
+                        resetInProgress.delete(name);
                         if (!ok) return; // nothing stored, nothing changes
                         resetByName.set(name, Date.now());
                         // SECURITY: the reset used to replace the password (and

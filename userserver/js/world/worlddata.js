@@ -39,7 +39,8 @@ export default class WorldData {
         // to save before it has loaded the listings (auction.js save()), so
         // an empty list here really means "no listings".
         this.SAVED_AUCTIONS = false;
-        DBLogic.saveAuctions(this.world.key, msg, function (key, data) {
+        DBLogic.saveAuctions(this.world.key, msg, function (key, data, err) {
+            if (err) self.saveFailed = true;
             self.SAVED_AUCTIONS = true;
         });
     }
@@ -53,7 +54,8 @@ export default class WorldData {
         }
         const self = this;
         this.SAVED_GUILDS = false;
-        DBLogic.saveGuilds(this.world.key, msg[0], function () {
+        DBLogic.saveGuilds(this.world.key, msg[0], function (key, stored, err) {
+            if (err) self.saveFailed = true;
             self.SAVED_GUILDS = true;
         });
     }
@@ -69,7 +71,8 @@ export default class WorldData {
         }
         // msg[0]: the prices, an array of numbers (format.js checks it).
         this.SAVED_LOOKS = false;
-        DBLogic.saveLooks(this.world.key, msg[0], function (key, data) {
+        DBLogic.saveLooks(this.world.key, msg[0], function (key, data, err) {
+            if (err) self.saveFailed = true;
             self.SAVED_LOOKS = true;
         });
     }
@@ -93,7 +96,8 @@ export default class WorldData {
         // updated list to EVERY attached gameserver, so a ban issued on one
         // gameserver takes effect on all of them straight away.
         self.SAVED_BANS = false;
-        DBLogic.saveBans(msg[0], function () {
+        DBLogic.saveBans(msg[0], function (count, err) {
+            if (err) self.saveFailed = true;
             self.SAVED_BANS = true;
             DBLogic.loadBans(function (data) {
                 for (const wh of worldHandlers) {

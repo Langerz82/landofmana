@@ -55,6 +55,14 @@ const maxWorldCount = 10;
 const crazyGamesTokenLenMax = 8192;
 const maxPlayersPerUser = 20;
 
+// FIX: a refused packet was logged whole, up to 1 MB each time, so a client could
+// fill the disk with console.log. (reject.log has more of it.)
+const MAX_LOGGED_CHARS = 500;
+const forLog = (message) => {
+    const text = JSON.stringify(message);
+    return text.length > MAX_LOGGED_CHARS ? text.slice(0, MAX_LOGGED_CHARS) + ' ...' : text;
+};
+
 class FormatChecker {
     constructor() {
         this.formats = {};
@@ -163,14 +171,14 @@ class FormatChecker {
                 console.error(
                     `Message type ${type} format failed: ${describeZodError(res.error)}`
                 );
-                console.warn('message=' + JSON.stringify(message));
+                console.warn('message=' + forLog(message));
             }
             return res.success;
         }
 
         console.info(new Error().stack);
-        console.error('Unknown message type: ' + type);
-        console.warn('message=' + message);
+        console.error('Unknown message type: ' + forLog([type]));
+        console.warn('message=' + forLog(message));
         return false;
     }
 }

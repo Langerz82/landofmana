@@ -27,6 +27,12 @@ import { rewardInviteIfDue } from '../services/invites.js';
 import { funnelEnterWorld, funnelSave } from '../services/funnel.js';
 
 const LOGOUT_SAVE_WAIT_MS = 30 * 1000;
+// A character save the database refused is tried again this often, all within
+// LOGOUT_SAVE_WAIT_MS: the account counts as in game until then.
+const SAVE_RETRY_MS = 5 * 1000;
+const SAVE_RETRIES = 4;
+// character -> its newest save being written, whichever link it came over.
+const latestSaves = new Map();
 
 export default class PlayerSaving {
     handleSavePlayersList(msg) {
@@ -94,7 +100,11 @@ export default class PlayerSaving {
             // Drop-off counters (funnel.js): first kill, level 2.
             funnelSave(username, Types.getLevel(baseExp), data[3]);
 
-            DBLogic.savePlayer(username, playerName, data, (err) => {
+            const save = {};
+            latestSaves.set(playerName, save);
+            const written = (err) => {
+                if (latestSaves.get(playerName) === save) latestSaves.delete(playerName);
+                if (err) this.saveFailed = true;
                 finish();
                 if (!err) DBLogic.createPlayerNameInUser(username, playerName);
                 if (!update) {
@@ -107,7 +117,24 @@ export default class PlayerSaving {
                         this.loggedInUsers.delete(username);
                     }
                 }
-            });
+            };
+            // FIX: a save the database refused was given up on. At logout that
+            // lost everything since the last one, and freed the account to load
+            // the old data. Not once a newer save has come: it has it all.
+            const write = (retries) => {
+                DBLogic.savePlayer(username, playerName, data, (err) => {
+                    if (!err || retries === 0 || latestSaves.get(playerName) !== save) {
+                        written(err);
+                        return;
+                    }
+                    console.error('handleSavePlayerData: ' + playerName + ' not saved, trying again.');
+                    setTimeout(() => {
+                        if (latestSaves.get(playerName) === save) write(retries - 1);
+                        else written(null);
+                    }, SAVE_RETRY_MS);
+                });
+            };
+            write(SAVE_RETRIES);
         } catch (err) {
             finish();
             console.error('handleSavePlayerData failed: ' + err.stack);

@@ -22,6 +22,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import bcrypt from 'bcrypt';
 import CryptoJS from 'crypto-js';
 import { Types } from '../../js/core/common.js';
@@ -84,7 +85,7 @@ function setup(t) {
         conn.deliver([UM.WU_GAMESERVER_INFO, 'World', 0, 100, '127.0.0.1', port, PASSWORD, key]);
         return { wh, sent, deliver: (m) => conn.deliver(m), loads: () => sent.filter((m) => m[0] === UM.UW_LOAD_PLAYER_DATA) };
     };
-    const connectClient = (ip = '10.0.0.' + nextIp++) => {
+    const connectClient = (ip = '10.0.0.' + nextIp++, greet = true) => {
         const conn = {
             sent: [], isClosed: false, _connection: { remoteAddress: ip },
             listen(f) { this.deliver = f; },
@@ -94,7 +95,7 @@ function setup(t) {
             close() { this.closing = true; }
         };
         connect(conn);
-        conn.deliver([UM.CU_CONNECT_USER]);
+        if (greet) conn.deliver([UM.CU_CONNECT_USER]);
         conn.hangUp = () => {
             conn.isClosed = true;
             conn.closeHandler(conn);
@@ -363,4 +364,216 @@ test('a character that left while its player was choosing loads after its last s
         c.hangUp();
         clearReservation('alice');
     }
+});
+
+test('a new login takes the place of one left at the character list', async (t) => {
+    const { addAccount, addWorld, login } = setup(t);
+    const world = addWorld('w1', 1342);
+    await addAccount('alice');
+    const old = await login('alice'); // its network drops: nothing is heard of it
+    old.deliver([UM.CU_LOGIN_PLAYER, 0, 0]);
+    const wrong = await login('alice', 'nope');
+    assert.deepEqual(wrong.errors(), ['invalidlogin']);
+    assert.equal(old.closing, undefined);
+    const c = await login('alice');
+    assert.deepEqual([c.loggedIn(), c.errors()], [true, []]);
+    assert.deepEqual([old.closing, old.errors()], [true, ['loggedin']]);
+    old.deliver([UM.CU_UPDATE_EMAIL, 'x@example.com']); // too late
+    // the old connection's end takes nothing from the new one
+    const before = world.loads().length;
+    c.deliver([UM.CU_LOGIN_PLAYER, 0, 0]);
+    old.hangUp();
+    await until('the load', () => world.loads().length === before + 1);
+    assert.equal(old.errors().length, 1);
+    world.deliver([UM.WU_PLAYER_LOADED, 'Hero', 'http', '127.0.0.1', 1342]);
+    assert.ok(c.sent.some((m) => m[0] === UM.UC_WORLD_READY));
+    // in game is another matter
+    world.deliver([UM.WU_PLAYER_LOGGED_IN, 1, 'alice', 'Hero']);
+    assert.deepEqual((await login('alice')).errors(), ['loggedin']);
+});
+
+test('an account made after a failed login has nothing of the other one', async (t) => {
+    const { db, addAccount, addWorld, connectClient } = setup(t);
+    addWorld('w1', 1342);
+    await addAccount('guestcccc3333', { guest: 1, notices: '["a private notice"]', admin: '1' });
+    const c = connectClient();
+    c.deliver([UM.CU_LOGIN_USER, 'guestcccc3333', c.password('guestcccc3333', 'nope')]);
+    await until('the refusal', () => c.errors().length === 1);
+    c.deliver([UM.CU_CREATE_USER, 'newplayer', c.password('newplayer')]);
+    await until('the account', () => c.loggedIn());
+    assert.equal(db.ops.getField('user', 'newplayer', 'guest'), '0');
+    assert.equal(db.ops.getField('user', 'newplayer', 'gems'), '2000');
+    assert.deepEqual(c.sent.filter((m) => m[0] === UM.UC_NOTICE), []);
+    // the owner still gets it
+    const d = connectClient();
+    d.deliver([UM.CU_LOGIN_USER, 'guestcccc3333', d.password('guestcccc3333')]);
+    await until('the login', () => d.loggedIn());
+    assert.deepEqual(d.sent.filter((m) => m[0] === UM.UC_NOTICE), [[UM.UC_NOTICE, 'a private notice']]);
+    assert.equal(d.sent.find((m) => m[0] === UM.UC_USER_INFO)[2], 1);
+});
+
+test('PLAY AS GUEST that failed does not make the next account a guest', async (t) => {
+    const { db, addAccount, addWorld, connectClient } = setup(t);
+    addWorld('w1', 1342);
+    await addAccount('guestdddd4444', { guest: 1 });
+    const c = connectClient();
+    c.deliver([UM.CU_CREATE_GUEST, 'guestdddd4444', c.password('guestdddd4444')]);
+    await until('the refusal', () => c.errors().length === 1);
+    c.deliver([UM.CU_CREATE_USER, 'registered', c.password('registered')]);
+    await until('the account', () => c.loggedIn());
+    assert.equal(db.ops.getField('user', 'registered', 'guest'), '0');
+});
+
+test('the name of a character that never got into the world is free again', async (t) => {
+    const { db, addAccount, addWorld, login } = setup(t);
+    const world = addWorld('w1', 1342);
+    await addAccount('alice');
+    const locked = () => db.ops.exists('playerNameLock', 'second');
+    let c = await login('alice');
+    c.deliver([UM.CU_CREATE_PLAYER, 0, 'Second']);
+    await until('the load', () => world.loads().length === 1);
+    assert.equal(locked(), true);
+    c.hangUp(); // before the gameserver has answered
+    await settle();
+    assert.equal(locked(), false);
+
+    c = await login('alice');
+    c.deliver([UM.CU_CREATE_PLAYER, 0, 'Second']);
+    await until('the load', () => world.loads().length === 2);
+    world.deliver([UM.WU_PLAYER_LOADED, 'Second', 'http', '127.0.0.1', 1342]);
+    c.hangUp(); // on its way in: the name is theirs
+    await settle();
+    assert.equal(locked(), true);
+});
+
+test('a world that has just gone is answered at once', async (t) => {
+    const { addAccount, addWorld, login } = setup(t);
+    const world = addWorld('w1', 1342);
+    await addAccount('alice');
+    const c = await login('alice');
+    world.wh.connection.isClosed = true;
+    c.deliver([UM.CU_LOGIN_PLAYER, 0, 0]);
+    await until('the answer', () => c.errors().length > 0);
+    assert.deepEqual([c.errors(), c.closing], [['noserver'], true]);
+});
+
+test('connections that do nothing are closed', async (t) => {
+    const { addAccount, addWorld, connectClient, login } = setup(t);
+    addWorld('w1', 1342);
+    await addAccount('alice');
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const silent = connectClient(undefined, false);
+    const idle = connectClient();
+    t.mock.timers.tick(31 * 1000);
+    assert.deepEqual([silent.closing, idle.closing], [true, undefined]);
+    t.mock.timers.tick(31 * 60 * 1000);
+    assert.equal(idle.closing, true);
+    t.mock.timers.reset();
+    assert.ok((await login('alice')).loggedIn());
+});
+
+const SAVE = () => ['Hero', [['alice', null, 0, '', 0], {}, [], [], [], [], []], 0];
+
+test('a save the database refuses is tried again, and the account waits for it', async (t) => {
+    const { addAccount, addWorld, login } = setup(t);
+    const world = addWorld('w1', 1342);
+    await addAccount('alice');
+    world.deliver([UM.WU_PLAYER_LOGGED_IN, 1, 'alice', 'Hero']);
+    const saves = [];
+    t.mock.method(DBLogic, 'savePlayer', (u, n, d, done) => saves.push(done));
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    world.wh.handleSavePlayerData(SAVE());
+    world.deliver([UM.WU_PLAYER_LOGGED_IN, 0, 'alice', 'Hero']);
+    saves[0](new Error('MISCONF'));
+    t.mock.timers.tick(5000);
+    assert.equal(saves.length, 2);
+    assert.equal(world.wh.loggedInUsers.has('alice'), true);
+    assert.equal(world.wh.playerSavesInFlight, 1);
+    saves[1](null);
+    assert.equal(world.wh.loggedInUsers.has('alice'), false);
+    assert.equal(world.wh.playerSavesInFlight, 0);
+    // a newer save makes the old one pointless
+    world.wh.handleSavePlayerData(SAVE());
+    saves[2](new Error('MISCONF'));
+    world.wh.handleSavePlayerData(SAVE());
+    saves[3](null);
+    t.mock.timers.tick(60 * 1000);
+    assert.equal(saves.length, 4);
+    assert.equal(world.wh.playerSavesInFlight, 0);
+    // and it isn't tried for ever
+    world.wh.handleSavePlayerData(SAVE());
+    for (let i = 4; i < saves.length; i++) {
+        saves[i](new Error('MISCONF'));
+        t.mock.timers.tick(5000);
+    }
+    assert.equal(saves.length, 9);
+    assert.equal(world.wh.playerSavesInFlight, 0);
+    t.mock.timers.reset();
+    assert.ok((await login('alice')).loggedIn());
+});
+
+test('a gameserver closing down hears when its data was not saved', (t) => {
+    const { addWorld } = setup(t);
+    const world = addWorld('w1', 1342);
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+    const answer = () => world.sent.filter((m) => m[0] === UM.UW_WORLD_SAVED).at(-1);
+    for (const err of [new Error('OOM'), null]) {
+        t.mock.method(DBLogic, 'saveGuilds', (key, json, done) => done(key, !err, err));
+        world.deliver([UM.WU_WORLD_SAVE_REQUEST]);
+        world.deliver([UM.WU_SAVE_GUILDS, '[]']);
+        world.deliver([UM.WU_WORLD_SAVE_DONE]);
+        t.mock.timers.tick(300);
+        assert.deepEqual(answer(), [UM.UW_WORLD_SAVED, err ? 0 : 1]);
+    }
+});
+
+test('credits for a deleted account or character are not left for the next of that name', async (t) => {
+    const { db, addAccount, addWorld } = setup(t);
+    const world = addWorld('w1', 1342);
+    await addAccount('alice', { invitedBy: 'gone' });
+    world.deliver([UM.WU_ADD_PLAYER_GOLD, 'Deleted', 500]);
+    world.deliver([UM.WU_ADD_PLAYER_GOLD, 'Hero', 500]);
+    const save = SAVE();
+    save[1][1] = { name: 'Hero', exps: { base: 9e7 } };
+    world.wh.handleSavePlayerData(save);
+    await settle();
+    assert.equal(db.ops.exists('player', 'Deleted'), false);
+    assert.equal(db.ops.getField('player', 'Hero', 'goldoffline'), '500');
+    assert.equal(db.ops.getField('user', 'alice', 'invitedBy'), null);
+    assert.equal(db.ops.exists('user', 'gone'), false);
+});
+
+test('a refused packet is not logged whole', async (t) => {
+    const { addWorld, connectClient } = setup(t);
+    addWorld('w1', 1342);
+    for (const action of [UM.CU_CREATE_USER, 999]) {
+        const c = connectClient();
+        let logged = 0;
+        for (const level of ['log', 'info', 'warn', 'error'])
+            console[level].mock.mockImplementation((...a) => (logged += a.join(' ').length));
+        c.deliver([action, 'x'.repeat(500000)]);
+        assert.equal(c.closing, true);
+        assert.ok(logged < 20000, 'logged ' + logged);
+    }
+});
+
+test('requests for a new password sent together get one e-mail', async (t) => {
+    const { addAccount, addWorld, connectClient } = setup(t);
+    addWorld('w1', 1342);
+    await addAccount('alice', { email: 'alice@example.com' });
+    setMainConfig({ version: 1, user_password: PASSWORD, smtp_host: 'mail', mail_from: 'a@b.c' });
+    let mails = 0;
+    // (the copy services/mailer.js uses)
+    t.mock.method(createRequire(import.meta.url)('nodemailer'), 'createTransport', () => ({
+        sendMail: (mail, done) => { mails++; setTimeout(() => done(null), 30); }
+    }));
+    const ask = () => connectClient().deliver([UM.CU_FORGOT_PASSWORD, 'alice', 'alice@example.com']);
+    ask();
+    ask();
+    ask();
+    await until('an e-mail', () => mails > 0);
+    await settle(300);
+    ask(); // and then the cooldown
+    await settle(300);
+    assert.equal(mails, 1);
 });

@@ -171,6 +171,7 @@ class UserHandler {
         });
 
         this.sendWorldInfo(config);
+        if (connection.sendUnsent) connection.sendUnsent();
         this.sendOldPackets();
         this.announceOnlinePlayers();
     }
@@ -264,7 +265,7 @@ class UserHandler {
     }
 
     // The userserver rejected this gameserver (wrong user_password in
-    // config.json, or it took too long to authenticate) and is disconnecting.
+    // config.json, or no place for another world) and is disconnecting.
     // Stop the link rather than retrying the same credentials; players can't
     // log in until the config is fixed and this server restarted.
     handleAuthFailed(msg) {
@@ -353,7 +354,6 @@ class UserHandler {
         this.handleLoadPlayerItems(2, data[6]);
 
         const player = this.player;
-        console.info('player hash: ' + player.hash);
         if (typeof player.hash !== 'string' || player.hash.length < 32) {
             // SECURITY: an empty or short key would let any client claim this
             // player (see worldhandler.js handleLoginPlayer). Needs a

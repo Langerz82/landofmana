@@ -341,7 +341,14 @@ class LoginHandler {
                     return;
                 }
                 const held = findReservation(this.name);
-                if (users.has(this.name) || (held && held.inGame)) {
+                const inGame =
+                    (held && held.inGame) ||
+                    // (unless they only lost the connection: they may go back in)
+                    worldHandlers.some(
+                        (wh) => wh.loggedInUsers.has(this.name) && !wh.lostPlayers.has(this.name)
+                    );
+                const other = users.get(this.name);
+                if (inGame || (other && !other.giveWay())) {
                     this.connection.send([
                         Types.UserMessages.UC_ERROR,
                         'loggedin'
@@ -351,23 +358,6 @@ class LoginHandler {
                     this.connection.close('user logged in.');
                     done(false);
                     return;
-                }
-
-                for (const wh of worldHandlers) {
-                    // FIX: loggedInUsers is a Map (see worldhandler.js), not a plain
-                    // object -- hasOwnProperty() checks for an own JS property on the Map
-                    // object itself, not an entry in the Map's storage, so this always
-                    // returned false. The duplicate-login-across-worlds guard was dead.
-                    // (unless they only lost the connection: they may go back in)
-                    if (wh.loggedInUsers.has(this.name) && !wh.lostPlayers.has(this.name)) {
-                        this.connection.send([
-                            Types.UserMessages.UC_ERROR,
-                            'loggedin'
-                        ]);
-                        this.connection.close('user logged in.');
-                        done(false);
-                        return;
-                    }
                 }
 
                 users.set(this.name, this);

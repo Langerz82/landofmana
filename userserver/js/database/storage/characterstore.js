@@ -60,6 +60,10 @@ export default class CharacterStore {
         );
     }
 
+    releasePlayerNameLock(name) {
+        this.db.remove('playerNameLock', name.toLowerCase());
+    }
+
     // --- character records ("player")
     deletePlayerRecord(playerName, callback) {
         this.db.batch(
@@ -184,8 +188,16 @@ export default class CharacterStore {
     // of "goldoffline", left unclamped -- it's a delta, not a balance.
     addPlayerGoldOffline(playerName, goldAmount) {
         console.info('addPlayerGoldOffline: ' + playerName + ' ' + goldAmount);
-        this.db.incrementField('player', playerName, 'goldoffline', goldAmount, (err) => {
-            if (err) console.warn('addPlayerGoldOffline: save error, ' + JSON.stringify(err));
+        // FIX: for a character deleted meanwhile this made a new record, and the
+        // next character of that name got the gold.
+        this.db.exists('player', playerName, (err, exists) => {
+            if (!err && !exists) {
+                console.warn('addPlayerGoldOffline: no character ' + playerName + ' (deleted?)');
+                return;
+            }
+            this.db.incrementField('player', playerName, 'goldoffline', goldAmount, (err2) => {
+                if (err2) console.warn('addPlayerGoldOffline: save error, ' + JSON.stringify(err2));
+            });
         });
     }
 

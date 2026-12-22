@@ -95,7 +95,11 @@ export default class PlayerLoading {
     // never on the shared WorldHandler: two players logging in at once used
     // to overwrite each other (see `pendingLogins` in worldhandler.js).
     startPlayerLoad(user, username, playername, loads, loadPieces) {
-        if (user.connection.isClosed) return; // gone while its character was looked up
+        if (user.connection.isClosed) {
+            // gone while its character was looked up
+            this.dropCreatedPlayer(user, playername);
+            return;
+        }
         user.playerName = playername;
         // SECURITY: one-time key the client hands to the gameserver
         // (CW_LOGIN_PLAYER) to claim this loaded player. It used to be
@@ -112,6 +116,12 @@ export default class PlayerLoading {
         // back to this WorldHandler if the client disconnects mid-load, to
         // clean up what this load left -- see abandonPendingLogin() below.
         user.worldHandler = this;
+        // FIX: the player waited LOAD_ANSWER_MS for a world that had just gone.
+        if (this.connection.isClosed) {
+            this.failPendingLogin(user, playername, 'the gameserver is gone', 'noserver');
+            user.connection.close('chosen world is offline');
+            return;
+        }
 
         console.info('SENDING USERNAME: ' + username);
         console.info('SENDING PLAYER: ' + playername);
@@ -192,6 +202,7 @@ export default class PlayerLoading {
             return;
         }
         this.pendingLogins.delete(playerName);
+        user.createdPlayer = null; // theirs, from the first save on
 
         this.sendClient(
             user,
@@ -214,10 +225,10 @@ export default class PlayerLoading {
     //
     // Called for every disconnect, so it does nothing for a player who already
     // finished loading; playerSaveData belongs to playersaving.js.
-    abandonPendingLogin(playername) {
-        if (!playername) return;
-
-        if (!this.pendingLogins.has(playername)) return;
+    // `user`: only that connection's (another may be loading the same character).
+    abandonPendingLogin(playername, user) {
+        const pending = this.pendingLogins.get(playername);
+        if (!pending || (user && pending !== user)) return;
 
         console.info(
             'abandonPendingLogin: clearing pending login for ' + playername
@@ -225,6 +236,16 @@ export default class PlayerLoading {
         this.pendingLogins.delete(playername);
         delete this.playerLoadData[playername];
         delete this.playerCreateData[playername];
+        this.dropCreatedPlayer(pending, playername);
+    }
+
+    // A new character that never got into the world. FIX: its name stayed taken
+    // for several minutes, also for the player who had just chosen it.
+    dropCreatedPlayer(user, playername) {
+        if (user.createdPlayer !== playername) return;
+        user.createdPlayer = null;
+        user.players = user.players.filter((p) => p.name !== playername);
+        DBLogic.releasePlayerNameLock(playername);
     }
 
     // Marks the start of one load of `playername` for `user`, and returns a
@@ -245,7 +266,7 @@ export default class PlayerLoading {
     // drop the half-loaded state and tell the client, which can try again.
     // Before, the load just never finished, or carried on with empty data
     // that the next save wrote over the real character.
-    failPendingLogin(user, playername, reason = 'database error') {
+    failPendingLogin(user, playername, reason = 'database error', code = 'servererror') {
         if (!this.pendingLogins.has(playername)) return; // already handled
         console.error(
             'WorldHandler: loading ' + playername + ' failed (' + reason + ') -- login abandoned.'
@@ -257,7 +278,7 @@ export default class PlayerLoading {
             user.createPlayerPending = false;
         }
         if (user && user.connection) {
-            user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
+            user.connection.send([Types.UserMessages.UC_ERROR, code]);
         }
     }
 

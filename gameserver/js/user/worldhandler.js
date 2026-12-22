@@ -101,7 +101,8 @@ class WorldHandler {
     }
 
     handleLoginPlayer(msg) {
-        console.info('worldHandler, handleLoginPlayer: ' + JSON.stringify(msg));
+        // (not the key: it lets whoever has it in)
+        console.info('worldHandler, handleLoginPlayer: ' + msg[0]);
         const playerName = msg[0],
             playerHash = msg[1];
 

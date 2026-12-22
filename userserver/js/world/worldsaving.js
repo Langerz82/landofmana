@@ -41,6 +41,7 @@ export default class WorldSaving {
         // until the gameserver's WU_WORLD_SAVE_DONE (sent after all its save
         // messages) has arrived.
         this.saveDoneReceived = false;
+        this.saveFailed = false;
         this.SAVED_AUCTIONS = true;
         this.SAVED_LOOKS = true;
         this.SAVED_BANS = true;
@@ -62,15 +63,20 @@ export default class WorldSaving {
         this.sendWorldSave();
         const deadline = Date.now() + SAVE_CONFIRM_TIMEOUT_MS;
         this.saveConfirmTimer = setInterval(() => {
-            const saved = this.isWorldSaved();
-            if (!saved && Date.now() < deadline) return;
+            // FIX: "saved" used to be answered whether or not the database had
+            // taken the writes.
+            const finished = this.isWorldSaved();
+            const saved = finished && !this.saveFailed;
+            if (!finished && Date.now() < deadline) return;
             clearInterval(this.saveConfirmTimer);
             this.saveConfirmTimer = null;
             if (!saved) {
                 this.savedWorldState(); // logs which part is still missing
                 console.error(
-                    'worldHandler: save requested by the gameserver did not finish in ' +
-                        SAVE_CONFIRM_TIMEOUT_MS / 1000 + 's.'
+                    'worldHandler: save requested by the gameserver ' +
+                        (finished
+                            ? 'failed: the database refused part of it (see above).'
+                            : 'did not finish in ' + SAVE_CONFIRM_TIMEOUT_MS / 1000 + 's.')
                 );
             }
             try {

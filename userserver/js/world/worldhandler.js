@@ -75,6 +75,8 @@ class WorldHandler {
         this.saveDoneReceived = false;
         // Character saves received but not yet written (playersaving.js).
         this.playerSavesInFlight = 0;
+        // Something the last UW_WORLD_SAVE asked for could not be written.
+        this.saveFailed = false;
         // Characters with a save this session whose last one, sent at logout,
         // has not been written yet.
         this.playerSaveData = {};

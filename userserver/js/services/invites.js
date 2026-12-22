@@ -224,15 +224,23 @@ export function rewardInviteIfDue(username, level) {
     inviteChecked.add(username);
     DBLogic.takeInviteReward(username, (inviter) => {
         if (!inviter) return;
-        const gems = inviteRewardGems();
-        if (gems > 0) DBLogic.addUserGemsOffline(inviter, gems);
-        DBLogic.addInviteJoined(inviter);
-        DBLogic.addUserNotice(
-            inviter,
-            'Your friend ' + username + ' reached level ' + inviteRewardLevel() + '! ' + gems +
-                ' gems have been added to your account.'
-        );
-        console.info('Invite reward: ' + username + ' reached the level, ' + inviter + ' credited ' + gems + ' gems');
+        // FIX: an inviter who had deleted their account got a new, empty record
+        // here, and the next account of that name got the gems.
+        DBLogic.userExists(inviter, (err, exists) => {
+            if (!err && !exists) {
+                console.info('Invite reward: ' + inviter + ' no longer exists');
+                return;
+            }
+            const gems = inviteRewardGems();
+            if (gems > 0) DBLogic.addUserGemsOffline(inviter, gems);
+            DBLogic.addInviteJoined(inviter);
+            DBLogic.addUserNotice(
+                inviter,
+                'Your friend ' + username + ' reached level ' + inviteRewardLevel() + '! ' + gems +
+                    ' gems have been added to your account.'
+            );
+            console.info('Invite reward: ' + username + ' reached the level, ' + inviter + ' credited ' + gems + ' gems');
+        });
     });
 }
 

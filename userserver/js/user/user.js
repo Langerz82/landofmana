@@ -98,6 +98,8 @@ class User {
         this._rateCount = 0;
 
         this.listener = function (message) {
+            // Gone, or its place taken by a newer login (giveWay()).
+            if (self.connection.isClosed) return;
             if (isDebug()) console.info('recv[0]=' + message);
             // SECURITY: the gameserver limits packets per connection
             // (packethandler.js _checkRate) but the userserver didn't, and
@@ -248,18 +250,23 @@ class User {
         }
     }
 
-    onClose() {
-        console.info('onClose - called');
-        clearTimeout(this.disconnectTimeout);
-
-        console.warn('User.onClose - called.');
-
-        if (this.hasLoggedIn) {
-            users.delete(this.name);
-        }
-        // FIX: `delete this;` is a no-op -- delete only removes properties from
-        // an object via a property reference; `this` itself isn't a deletable
-        // binding, so this line never did anything. Removed.
+    // The same account logs in again, with its password or token checked, while
+    // this connection sits at the character list: the new one takes its place.
+    // FIX: a player whose network dropped there was "already logged in" until
+    // the dead connection was noticed, up to 45 seconds later. Returns false
+    // while something that must not be cut short is running.
+    giveWay() {
+        if (this.upgradingGuest || this.removingUser || this.createPlayerPending) return false;
+        if (this.connection.isClosed) return true;
+        this.connection.send([Types.UserMessages.UC_ERROR, 'loggedin']);
+        this.connection.close('logged in again: ' + this.name);
+        // Everything still running for this connection stops here, as when its
+        // client leaves; the real close comes later and finds nothing to do.
+        this.connection.isClosed = true;
+        if (users.get(this.name) === this) users.delete(this.name);
+        if (this.worldHandler && this.playerName)
+            this.worldHandler.abandonPendingLogin(this.playerName, this);
+        return true;
     }
 
     send(message) {

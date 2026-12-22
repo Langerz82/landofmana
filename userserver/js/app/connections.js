@@ -30,6 +30,21 @@ import WorldHandler from '../world/worldhandler.js';
 // soon after connecting, or it is disconnected.
 const WORLD_AUTH_TIMEOUT_MS = 10 * 1000;
 
+// The same for a game client that doesn't even say hello (CU_CONNECT_USER), and
+// how long one may sit at the login screen.
+const HELLO_TIMEOUT_MS = 30 * 1000;
+const LOGIN_TIMEOUT_MS = 30 * 60 * 1000;
+
+// SECURITY: connections that never logged in were kept for as long as they
+// liked, and there are only so many connection ids. Closes conn after ms unless
+// done() by then.
+function closeUnless(conn, ms, done, why) {
+    setTimeout(() => {
+        if (conn.isClosed || done()) return;
+        conn.close(why);
+    }, ms).unref();
+}
+
 // The gameserver link carries full player saves and the auction list, so it
 // gets a much larger decompression cap than a client.
 const WORLD_MAX_INFLATE_BYTES = 64 * 1024 * 1024;
@@ -103,6 +118,7 @@ function handlePlayerConnect(conn, config, lifecycle) {
 
     const user = new User(conn);
     user.hashChallenge = conn.hash;
+    closeUnless(conn, LOGIN_TIMEOUT_MS, () => user.loadedUser || user.authPending, 'No login.');
 
     conn.onClose((conn) => {
         if (user?.hasLoggedIn && users.get(user.name) === user) {
@@ -119,7 +135,7 @@ function handlePlayerConnect(conn, config, lifecycle) {
         // set once a load has actually started, so this is a no-op for
         // connections that never got that far.
         if (user?.worldHandler && user.playerName) {
-            user.worldHandler.abandonPendingLogin(user.playerName);
+            user.worldHandler.abandonPendingLogin(user.playerName, user);
         }
     });
 }
@@ -130,9 +146,10 @@ function handlePlayerConnect(conn, config, lifecycle) {
 function handleWorldConnect(conn) {
     const wh = new WorldHandler(conn);
     conn._connection.worldHandler = wh;
-    setTimeout(() => {
-        if (!wh.game_server) wh.rejectAuth('timeout');
-    }, WORLD_AUTH_TIMEOUT_MS).unref();
+    // FIX: this used to answer UW_AUTH_FAILED, which a gameserver takes for a
+    // wrong password: it never tried again and ran on with nothing saved. One
+    // that was only slow connects again by itself after a plain close.
+    closeUnless(conn, WORLD_AUTH_TIMEOUT_MS, () => wh.game_server, 'No WU_GAMESERVER_INFO.');
 }
 
 function handleDisconnect(conn) {
@@ -146,11 +163,14 @@ function handleDisconnect(conn) {
 
 export function attachPlayerListener(server, config, lifecycle) {
     server.onConnect((conn) => {
+        let greeted = false;
+        closeUnless(conn, HELLO_TIMEOUT_MS, () => greeted, 'No CU_CONNECT_USER.');
         conn.listen((message) => {
             if (config.debug) console.info(`recv[0]=${message}`);
             if (!Array.isArray(message)) return;
             switch (parseInt(message[0], 10)) {
                 case GameTypes.UserMessages.CU_CONNECT_USER:
+                    greeted = true;
                     handlePlayerConnect(conn, config, lifecycle);
                     break;
                 case GameTypes.UserMessages.WU_CONNECT_WORLD:
@@ -184,6 +204,8 @@ export function attachPlayerListener(server, config, lifecycle) {
 export function attachWorldListener(worldServer, config) {
     worldServer.onConnect((conn) => {
         conn.maxInflateBytes = WORLD_MAX_INFLATE_BYTES;
+        let greeted = false;
+        closeUnless(conn, WORLD_AUTH_TIMEOUT_MS, () => greeted, 'No WU_CONNECT_WORLD.');
         // The only thing a connection on this listener may do first is
         // announce itself as a gameserver; WorldHandler then takes over
         // the connection and requires the password (handleGameServerInfo).
@@ -195,6 +217,7 @@ export function attachWorldListener(worldServer, config) {
                 conn.close('Expected WU_CONNECT_WORLD.');
                 return;
             }
+            greeted = true;
             handleWorldConnect(conn);
         });
     });

@@ -357,8 +357,6 @@ export default class AccountLogic {
           "looks2": data.looks2
         };*/
 
-                this.loadUserData(user, data);
-
                 // FIX: checkUser() can no longer synchronously return true/false now
                 // that it may need to bcrypt.compare() (inherently async) -- see the
                 // FIX comment on checkUser() in user/loginhandler.js. Pass a callback instead
@@ -368,6 +366,10 @@ export default class AccountLogic {
                     if (!matched) {
                         return;
                     }
+                    // FIX: this used to run before the check. After a wrong
+                    // password, an account made on the same connection was given
+                    // the other account's guest flag and shown its notices.
+                    this.loadUserData(user, data);
                     const ipAddress = user.connection._connection.remoteAddress;
                     // Was reading "ipAddesses" (typo) which never matched the stored
                     // "ipAddresses" field, so this always fell into the first branch and

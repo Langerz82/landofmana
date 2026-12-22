@@ -175,6 +175,7 @@ class PlayerHandler {
                     return;
                 }
                 if (res) {
+                    self.createdPlayer = playername; // until it is in the world
                     self.players.push(
                         new PlayerSummary(self.players.length, db_player)
                     );

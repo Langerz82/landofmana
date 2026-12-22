@@ -28,6 +28,8 @@ import { MainConfig } from '../core/context.js';
 // a restart clears it, which is fine for a cooldown.
 export const resetByName = new Map();
 export const resetByIp = new Map();
+// Usernames whose reset e-mail is being sent right now.
+export const resetInProgress = new Set();
 export const RESET_IP_LIMIT = 5;
 export const RESET_IP_WINDOW_MS = 60 * 60 * 1000;
 
