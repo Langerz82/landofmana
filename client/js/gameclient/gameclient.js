@@ -17,8 +17,10 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// NOTE: 'lib/pako' and 'lib/bison' remain classic (non-module) <script> globals (`pako`,
-// `BISON`), same as jQuery/underscore/PIXI elsewhere, so they are not imported here.
+// FIX: 'lib/pako.js' was neither loaded by a <script> tag nor imported, so `pako` was undefined
+// and every gzipped ('2') server message (2048+ characters) was dropped. It's a UMD bundle that
+// sets `window.pako`, so it's imported for its side effect, like lib/localforage.js in app.js.
+// `BISON` (lib/bison.js) isn't loaded at all: it's only used if useBison is turned on.
 /* global Types, Utils, log, pako, BISON, lang */
 import Detect from '../detect.js';
 import Player from '../entity/player/player.js';
@@ -30,6 +32,7 @@ import config from '../config.js';
 import ChatHandler from '../chathandler/chathandler.js';
 import Timer from '../timer.js';
 import { sendHello as sendClientDataHello, onMessage as onClientData } from '../clientdata.js';
+import '../lib/pako.js';
 
 // GameClient's own behavior is split across these mixin modules for readability
 // (gameclient.js had grown to ~662 lines). Each install* call below merges plain-

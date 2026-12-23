@@ -17,12 +17,13 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// NOTE: 'pako' and 'BISON' remain classic (non-module) <script> globals, same as in
-// gameclient.js, so they are not imported here.
+// NOTE: lib/pako.js is imported for its side effect (it sets `window.pako`), same as in
+// gameclient.js. `BISON` isn't loaded: it's only used if useBison is turned on.
 import GameClient from '../gameclient/gameclient.js';
 import SkillHandler from '../skillhandler.js';
 import Quest from '../quest.js';
 import Achievement from '../achievement.js';
+import '../lib/pako.js';
 // FIX (maintainability): UserClient's own behavior is split across these mixin modules for
 // readability, same pattern used for gameclient/gameclient.js. Each install* call below merges
 // plain-function methods onto UserClient.prototype; they're not subclasses/separate instances,
@@ -30,7 +31,7 @@ import Achievement from '../achievement.js';
 import { installUserClientCallbacks } from './userclientcallbacks.js';
 import { installUserClientSend } from './userclientsend.js';
 
-/* global Types, Utils, log, lang */
+/* global Types, Utils, log, lang, pako, BISON */
 // FIX: 'log' was used throughout this file (log.info/log.error/log.debug) but missing from
 // this eslint no-undef hint; added for consistency with gameclient.js's equivalent comment
 
