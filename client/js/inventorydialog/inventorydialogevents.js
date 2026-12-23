@@ -172,7 +172,7 @@ export function installInventoryDialogEvents(proto) {
         });
 
         jqGame.on('drop', function (event) {
-            game.app.setMouseCoordinates(event);
+            game.setMouse(event.offsetX, event.offsetY);
 
             const invCheck = uiState.dragItem && uiState.dragItem.slot >= 0;
 
@@ -199,7 +199,7 @@ export function installInventoryDialogEvents(proto) {
         const jqInventoryGoldFrame = $('.inventoryGoldFrame');
         jqInventoryGoldFrame.off().on('click', function (event) {
             if (game.inventoryMode === InventoryMode.MODE_BANK) {
-                game.app.showDropDialog('bankgold');
+                game.bankHandler.askDeposit();
             }
         });
     };

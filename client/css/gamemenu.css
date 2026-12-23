@@ -197,7 +197,7 @@ section {
 /* MENU window (#menucontainer), like the Godot client's (menu_window.gd): a
    window holding every option as a big button -- its icon (img/common/
    menuicons.png, positioned by mainui.js Button2) over a short label -- three
-   to a row. appui.js initMenuButton. */
+   to a row. js/app/hud/gamemenu.js. */
 #menucontainer {
     display: none;
     pointer-events: auto;

@@ -95,7 +95,7 @@
 }
 
 /* Continue window, shown first on a device that remembers a login or has a guest
-   account (appui.js showContinueWindow): a greeting, one big CONTINUE and a link to
+   account (js/app/screens/loginscreen.js): a greeting, one big CONTINUE and a link to
    the login window. Same frame as #user_window. */
 #start_window {
     display: none;
@@ -150,7 +150,7 @@
 
 /* Welcome window (#user_window), shown first on a new device. Two modes:
    - choices (default): PLAY NOW (guest play), LOGIN and REGISTER buttons;
-   - "login-mode" (LOGIN pressed, appui.js setLoginMode): the login form, LOG IN,
+   - "login-mode" (LOGIN pressed, js/app/screens/loginscreen.js): the login form, LOG IN,
      "Forgot password?" and BACK.
    Each mode hides the other's parts. Its size is set after the shared rule above. */
 #user_window {
@@ -347,7 +347,7 @@
     height: 400px;
     margin-top: -200px;
 }
-/* Only one world (appui.js / userclientcallbacks.js onWorlds): no World row,
+/* Only one world (js/app/screens/characterscreen.js fillWorlds): no World row,
    and the character row moves up into its place. */
 #player_window.one-world #lbl_player_server,
 #player_window.one-world #player_server {
@@ -429,7 +429,7 @@
     cursor: pointer;
 }
 
-/* BACK while creating another character (appui.js showPlayerCreate): shown only
+/* BACK while creating another character (js/app/screens/characterscreen.js): shown only
    when the account already has characters to go back to. BACK sits left and
    CREATE moves right, like the other windows. */
 #player_cancel {
@@ -450,8 +450,8 @@
     right: 3%;
 }
 
-/* SAVE ACCOUNT in the character-list window, guest accounts only (appui.js
-   updateGuestUi), under the guest notice; the window is taller to fit it. */
+/* SAVE ACCOUNT in the character-list window, guest accounts only
+   (js/app/screens/characterscreen.js updateGuest), under the guest notice; the window is taller to fit it. */
 #player_window.guest {
     height: 400px;
     margin-top: -200px;
@@ -469,7 +469,7 @@
 }
 
 /* CREATE is disabled while the character name is empty or taken
-   (appui.js updatePlayerCreateButton). */
+   (js/app/screens/characterscreen.js updateCreate). */
 #player_create.disabled {
     opacity: 0.5;
     cursor: default;
@@ -650,8 +650,8 @@
 #register_submit {
     right: 3%;
 }
-/* Greyed out until the Terms / Privacy checkbox is ticked (appui.js
-   updateRegisterSubmit). */
+/* Greyed out until the Terms / Privacy checkbox is ticked
+   (js/app/screens/registerscreen.js updateSubmit). */
 #register_submit.disabled {
     opacity: 0.5;
     cursor: default;
@@ -824,7 +824,7 @@
     top: 135px;
 }
 /* SAVE is disabled until the e-mail or password has a valid change
-   (appui.js updateSettingsSaveButton). */
+   (js/app/screens/settingsscreen.js updateSave). */
 #settings_save.disabled {
     opacity: 0.5;
     cursor: default;
@@ -838,7 +838,7 @@
 #settings_window .validation-summary {
     top: 245px;
 }
-/* One line per answer to SAVE (appui.js settingsSaveAnswered) - the page's
+/* One line per answer to SAVE (js/app/screens/settingsscreen.js answered) - the page's
    reset gives every div the menu font otherwise. */
 #settingsInfo div {
     font-family: "GraphicPixel";
@@ -897,7 +897,7 @@
     text-transform: uppercase;
 }
 /* "Have an invite code?" - shown in the invite code row's place until clicked
-   (appui.js updateRegisterInviteRow). */
+   (js/app/screens/registerscreen.js updateInviteRow). */
 #register_invite_link {
     position: absolute;
     top: 180px;

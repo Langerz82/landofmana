@@ -27,7 +27,6 @@ import Detect from '../detect.js';
 import Game from '../game.js';
 import { installMainUI } from './mainui.js';
 import { installMainInput } from './maininput.js';
-import { installMainDialogs } from './maindialogs.js';
 import lang from '../data/langdata.js';
 import log from '../log.js';
 /* global StatusBar */
@@ -72,12 +71,8 @@ const initApp = function (server) {
         // each one, on every click) since #about_window is a single static element shared by
         // both the open (aboutbutton) and close (aboutclose) handlers.
         const jqAboutWindow = $('#about_window');
-        const jqChatButton = $('#chatbutton');
-        const jqChatbox = $('#chatbox');
         const jqPopulation = $('#population');
-        const jqChangePassword = $('#change-password');
         const jqAttackShortcut = $('#attack-shortcut');
-        const jqClose = $('.close');
 
         jqBarButton.click(function () {
             $(this).toggleClass('active');
@@ -87,10 +82,6 @@ const initApp = function (server) {
         });
         jqAboutClose.click(function () {
             jqAboutWindow.hide();
-        });
-
-        jqChatButton.click(function () {
-            app.showChat(!jqChatbox.hasClass('active'));
         });
 
         jqPopulation.click(function () {
@@ -105,16 +96,8 @@ const initApp = function (server) {
         // `class` option). Game clicks are handled by the #game click/touch
         // handlers in maininput.js instead.
 
-        jqChangePassword.click(function () {
-            app.loadWindow('loginWindow', 'passwordWindow');
-        });
-
         jqAttackShortcut.click(function () {
             game.makePlayerInteractNextTo();
-        });
-
-        jqClose.click(function () {
-            app.hideWindows();
         });
 
         log.info('App initialized.');
@@ -200,14 +183,6 @@ const initGame = function () {
         jqDiedWindow.focus();
     });
 
-    game.onNotification(function (message) {
-        app.showMessage(message);
-    });
-
-    app.initHealthBar();
-    app.initExpBar();
-    app.initPlayerBar();
-
     const jqNameInput = $('#nameinput');
     const jqPwInput = $('#pwinput');
     const jqPwInput2 = $('#pwinput2');
@@ -237,8 +212,6 @@ const initGame = function () {
     installMainUI();
 
     installMainInput();
-
-    installMainDialogs();
 
     if (game.tablet) {
         const jqBody = $('body');

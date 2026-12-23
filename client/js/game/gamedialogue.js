@@ -101,7 +101,7 @@ export function installGameDialogue(proto) {
         // .text(): names and dialogue are never parsed as HTML
         this.jqNpcName.text(msgEntity.name || '');
         this.jqNpcText.text(msg);
-        game.app.npcDialoguePic(msgEntity);
+        game.app.portrait.show(msgEntity);
         this.jqDialogueWindow.css('display', 'flex');
     };
 

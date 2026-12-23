@@ -17,6 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
+import { app } from './context.js';
 
 export default class BankHandler {
     constructor(game) {
@@ -41,6 +42,20 @@ export default class BankHandler {
     setGold(gold) {
         this.gold = parseInt(gold);
         this.jqBankGold.text(this.gold);
+    }
+
+    // Gold from the inventory to the bank: asks how much.
+    askDeposit() {
+        app.moveDialog.ask((count) => {
+            this.game.client.sendGold(0, Math.min(count, this.game.player.gold[0]), 1);
+        }, { atBank: true });
+    }
+
+    // And back.
+    askWithdraw() {
+        app.moveDialog.ask((count) => {
+            this.game.client.sendGold(1, Math.min(count, this.game.player.gold[1]), 0);
+        }, { atBank: true });
     }
 
     isBankFull() {

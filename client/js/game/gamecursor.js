@@ -21,6 +21,7 @@
 import Player from '../entity/player/player.js';
 import { G_TILESIZE } from '../constants.js';
 import Container from '../renderer/container.js';
+import Utils from '../utils.js';
 import log from '../log.js';
 
 export function installGameCursor(proto) {
@@ -95,6 +96,15 @@ export function installGameCursor(proto) {
         }
     };
 
+    // Where the mouse (or a touch) is on the canvas, in its own pixels.
+    proto.setMouse = function (x, y) {
+        const r = this.renderer;
+        const width = ~~(r.innerWidth * r.resolution) - 1;
+        const height = ~~(r.innerHeight * r.resolution) - 1;
+        this.mouse.x = ~~(Utils.clamp(0, width, x) / r.resolution / r.scale);
+        this.mouse.y = ~~(Utils.clamp(0, height, y) / r.resolution / r.scale);
+    };
+
     /**
      * Converts the current mouse position on the screen to world grid coordinates.
      * @returns {Object} An object containing x and y properties.
@@ -163,7 +173,7 @@ export function installGameCursor(proto) {
                 // `!this.renderer.mobile && !this.renderer.tablet` above),
                 // hovering a valid entity, and no target set yet: preview it
                 // in the hover-info GUI window (name/level/HP, via
-                // settarget_callback -- see initTargetHud()/appui.js), but
+                // settarget_callback -- see app/hud/targetframe.js), but
                 // do NOT select it as the player's target. showTarget()
                 // (charactertargeting.js) only tracks this.inspecting and
                 // fires settarget_callback -- unlike setTarget(), it never
@@ -182,8 +192,8 @@ export function installGameCursor(proto) {
                 // The mouse hovered off the entity hovering itself was
                 // previewing (this.lastHovered) -- hide the hover-info GUI
                 // window again (hideTarget() fires removetarget_callback,
-                // which fades out app.jqTarget -- see
-                // initTargetHud()/appui.js) without touching this.target,
+                // which fades out the target frame -- see
+                // app/hud/targetframe.js) without touching this.target,
                 // which hovering never set in the first place. Gated on
                 // `!hasTarget()` so this never fades out the window while it
                 // is actually showing a real (click/attack-set) target.

@@ -692,7 +692,7 @@ func add_game_notification(kind: String, text: String) -> void:
 
 
 ## game.createMessage(): show one dialogue line with the speaker's portrait
-## (app.npcDialoguePic). `entity` may be null.
+## (speakerportrait.js). `entity` may be null.
 func show_dialogue(speaker: String, text: String, entity = null) -> void:
 	_dialogue_name.text = speaker
 	_dialogue_text.text = text
@@ -724,11 +724,11 @@ func _bottom_clearance() -> float:
 ## Where the character is in its frame is found from its pixels (frames have
 ## empty space around the character, different for players and NPCs): exactly
 ## the character's upper half (its whole width, top half of its height). Same
-## crop as the web client (appui.js npcDialoguePic).
+## crop as the web client (js/app/hud/speakerportrait.js).
 static var _bust_cache := {}
 ## How much of the character, from the top, the portrait shows: down to the
 ## waist (the sprites have big heads, so half the height ends at the chin).
-## Same in appui.js.
+## Same in speakerportrait.js.
 const PORTRAIT_UPPER_BODY := 0.8
 
 static func portrait(entity) -> Texture2D:

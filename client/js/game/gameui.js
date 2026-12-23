@@ -92,10 +92,6 @@ export function installGameUI(proto) {
         this.playerhurt_callback = callback;
     };
 
-    proto.onNotification = function (callback) {
-        this.notification_callback = callback;
-    };
-
     proto.resize = function (zoomMod) {
         this.renderer.resizeCanvases(zoomMod);
         this.updateBars();

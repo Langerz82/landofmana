@@ -205,7 +205,7 @@ export function installClientCallbacksCombat(proto) {
     // entity.modHp(hpMod) before this runs, player.stats.hp is already the
     // new value -- so `points <= player.stats.hp` was true for virtually
     // any normal heal or damage tick, not just damage, firing the "hurt"
-    // flash (game.playerhurt_callback -> blinkHealthBar, app/appui.js) on
+    // flash (game.playerhurt_callback -> blinkHealth(), app/hud/playerbars.js) on
     // regen/heals too. The dead `isRegen` local (computed but never read)
     // was already the right idea, just not wired to `isHurt` -- a heal/
     // regen is exactly the case that should NOT trigger the hurt flash.
@@ -286,8 +286,8 @@ export function installClientCallbacksCombat(proto) {
             // window right now (game.player.target when a real target is
             // set, game.player.inspecting while hovering-previewing one --
             // see charactertargeting.js/gamecursor.js's movecursor()).
-            // updatetarget_callback (onUpdateTarget()/appui.js) unconditionally
-            // overwrites app.jqTargetHealth's width/text with `entity`'s
+            // updatetarget_callback (app/hud/targetframe.js) unconditionally
+            // overwrites the target frame's health with `entity`'s
             // stats -- so any other mob taking damage/healing anywhere on
             // screen would clobber the health bar with ITS hp, out from
             // under whatever was actually being displayed. Concretely: kill

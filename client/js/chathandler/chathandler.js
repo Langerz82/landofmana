@@ -39,9 +39,6 @@ export default class ChatHandler {
         //they're always synced.
         this.bumpOffDelay = 30000;
     }
-    show() {
-        this.jqChatLog.css('display', 'flex');
-    }
     processSendMessage(message) {
         return this.processSenders(null, message);
     }

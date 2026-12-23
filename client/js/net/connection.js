@@ -39,7 +39,7 @@ export default class Connection {
         this.socket = null;
 
         // Why the server is about to close this connection, when it said so
-        // (GameClient's onServerError(), app.js's info_callback): shown
+        // (GameClient's onServerError(), app/answers.js): shown
         // instead of the vaguer reason the socket gives.
         this.disconnectReason = null;
         // Set when the server says the player was inactive for too long.
@@ -165,7 +165,7 @@ export default class Connection {
     showError(message) {
         this.jqContainer.addClass('error');
         this.jqErrorWindowDetails.html('<p>' + Utils.escapeHtml(message) + '</p>');
-        app.loadWindow('loginwindow', 'errorwindow');
+        app.showErrorWindow();
         this.jqErrorWindow.focus();
     }
 }

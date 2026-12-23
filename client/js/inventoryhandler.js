@@ -29,8 +29,6 @@ export default class InventoryHandler {
         this.scale = 3;
         this.dialog = dialog;
         dialog.handler = this;
-
-        this.jqDropCount = $('#dropCount');
     }
 
     setMaxNumber(maxNumber) {
@@ -161,10 +159,8 @@ export default class InventoryHandler {
                 item2 &&
                 this.isStackitem(item2, true))
         ) {
-            this.jqDropCount.val(count);
-
-            game.app.SplitItem = uiState.dragItem;
-            game.app.showDropDialog('splititems');
+            const splitItem = uiState.dragItem;
+            game.app.moveDialog.ask((n) => this.sendSplitItem(splitItem, n), { count });
         } else {
             this.moveItem(type, slot);
         }
@@ -179,9 +175,8 @@ export default class InventoryHandler {
         game.player.droppedX = pos.x;
         game.player.droppedY = pos.y;
         if (this.isStackitem(item)) {
-            this.jqDropCount.val(count);
-            game.app.DropItem = uiState.dragItem;
-            game.app.showDropDialog('dropItems');
+            const dropItem = uiState.dragItem;
+            game.app.moveDialog.ask((n) => this.sendDropItem(dropItem, n), { count });
         } else {
             game.client.sendItemSlot([2, 0, itemSlot, 1]);
         }

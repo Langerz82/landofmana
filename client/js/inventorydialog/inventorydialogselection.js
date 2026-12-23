@@ -114,8 +114,10 @@ export function installInventoryDialogSelection(proto) {
                     return;
 
                 const value = ~~(ItemTypes.getEnchantSellPrice(item) / 2);
-                this.jqAuctionSellCount.val(value);
-                game.app.showAuctionSellDialog(slot);
+                game.app.priceDialog.ask(
+                    (price) => game.client.sendAuctionSell(slot, price),
+                    { count: value }
+                );
             } else if (game.inventoryMode === InventoryMode.MODE_SELL) {
                 if (ItemTypes.isLootItem(kind)) return;
 

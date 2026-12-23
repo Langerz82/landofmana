@@ -49,7 +49,7 @@ export default class BankDialog extends Dialog {
 
         const jqBankGoldFrame = $('#bankGoldFrame');
         jqBankGoldFrame.click(function (event) {
-            game.app.showDropDialog('inventorygold');
+            game.bankHandler.askWithdraw();
         });
 
         const jqBankDialog0Button = $('#bankDialog0Button');

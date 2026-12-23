@@ -63,11 +63,6 @@ export default class BankFrame {
 
         this.selectedBank = null;
         this.selectedItem = null;
-
-        const jqBankGoldBody = $('#bankDialogBankGoldBody');
-        jqBankGoldBody.click(function (event) {
-            game.app.showDropDialog('inventorygold');
-        });
     }
 
     rescale(scale) {

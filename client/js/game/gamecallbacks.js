@@ -71,7 +71,7 @@ export function installGameCallbacks(proto) {
 
         game.renderer.initPIXI();
 
-        game.app.initPlayerBar();
+        game.app.bars.showLook();
 
         game.updateBars();
         game.updateExpBar();
@@ -89,9 +89,6 @@ export function installGameCallbacks(proto) {
         // Enter the world on the map WC_PLAYER named (onPlayer set player.mapIndex): the one they
         // left the game on, or the server's start map (gameserver config.json "start_map").
         game.teleportMaps(player.mapIndex);
-
-        //Welcome message
-        game.chathandler.show();
 
         game.gamestart_callback();
 

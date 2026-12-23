@@ -19,85 +19,20 @@
 // Mixin extracted from userclient.js: inbound message handlers (onPlayerSummary/onWorlds/
 // onVersion/onWorldReady/onError; usermessages.js says which message each is for). Applied onto UserClient.prototype via
 // installUserClientCallbacks(...) call in userclient.js; not a standalone class.
+import ANSWERS from '../app/answers.js';
 import checkVersion from '../net/version.js';
 import { app, game } from '../context.js';
-import Types from '../../shared/js/gametypes.js';
-import Utils from '../utils.js';
 import log from '../log.js';
-
-/* global localforage */
 
 export function installUserClientCallbacks(proto) {
     proto.onPlayerSummary = function (data) {
-        const user = this.user;
-
-        user.setPlayerSummary(data);
-
-        const count = user.playerSum.length;
-        for (let i = 0; i < count; ++i) {
-            const ps = user.playerSum[i];
-            const option = ps.name + ' Lv' + Types.getLevel(ps.exp);
-
-            const o = new Option(option, i);
-            this.jqPlayerSelect.append(o);
-        }
-
+        this.user.setPlayerSummary(data);
         app.loggedIn = true;
-        app.loadWindow('user_window', 'player_window');
-        this.jqPlayerSelect.focus();
-
-        if (count > 0) {
-            // NOTE: this targets the specific <option> just appended above, so it can't
-            // be hoisted to a constructor-cached selector - the value (and thus the
-            // element it matches) changes on every call.
-            const jqSelectedOption = this.jqPlayerSelect.find(
-                'option[value="' + (count - 1) + '"]'
-            );
-            jqSelectedOption.attr('selected', true);
-            app.showPlayerLoad();
-            // Select the character last played on this device, if it's still there
-            // (appvalidation.js tryPlayerAction saves it).
-            const jqSelect = this.jqPlayerSelect;
-            localforage.getItem('last_player_' + user.username).then(function (last) {
-                if (!last) return;
-                for (let i = 0; i < count; ++i) {
-                    if (user.playerSum[i].name === last) {
-                        jqSelect.val(String(i));
-                        break;
-                    }
-                }
-            }).catch(function () {});
-        }
-
-        if (count === 0) {
-            app.showPlayerCreate();
-        } else {
-            this.jqPlayerCreateForm.hide();
-            app.updatePlayerCreateButton();
-        }
+        app.characters.fill(this.user);
     };
 
     proto.onWorlds = function (data) {
-        // Hide the World row when there's only one world to choose (menu.css one-world).
-        app.jqPlayerWindow.toggleClass('one-world', data.length <= 4);
-        // FIX: world/server list entries were string-concatenated into <option> HTML
-        // with no escaping and an unquoted value attribute, unlike every other
-        // server-controlled string in this file (onError/onVersion already use
-        // Utils.escapeHtml). Escaped all four fields, quoted the value attribute, and
-        // closed the previously-unterminated </option tag.
-        for (let i = 0; i < data.length; i += 4) {
-            this.jqPlayerServer.append(
-                '<option value="' +
-                    Utils.escapeHtml(data[i]) +
-                    '">' +
-                    Utils.escapeHtml(data[i + 1]) +
-                    ' ' +
-                    Utils.escapeHtml(data[i + 2]) +
-                    '/' +
-                    Utils.escapeHtml(data[i + 3]) +
-                    '</option>'
-            );
-        }
+        app.characters.fillWorlds(data);
     };
 
     proto.onVersion = function (data) {
@@ -113,22 +48,21 @@ export function installUserClientCallbacks(proto) {
     };
 
     // UC_USER_INFO [email, isGuest]: the logged-in account's saved e-mail, sent with the
-    // player list - shown in the settings window (app/appui.js showSettingsWindow) - and
-    // whether it's a guest account (SAVE ACCOUNT instead of SETTINGS, appui.js
-    // updateGuestUi).
+    // player list - shown in the settings window (app/screens/settingsscreen.js) - and
+    // whether it's a guest account (SAVE ACCOUNT instead of SETTINGS, characterscreen.js).
     // data[2]: gems for each friend who joins from an invite (invite window text).
     proto.onUserInfo = function (data) {
-        app.userEmail = data[0] ? String(data[0]) : '';
+        app.settings.savedEmail = data[0] ? String(data[0]) : '';
         app.isGuest = Number(data[1]) === 1;
-        if (data.length > 2 && Number(data[2]) >= 0) app.inviteRewardGems = Number(data[2]);
+        if (data.length > 2 && Number(data[2]) >= 0) app.invite.rewardGems = Number(data[2]);
         // A real account is logged in on this device: an invite code from a link has
         // been sent with it (CREATE ACCOUNT) or isn't needed. Guests keep it for SAVE
         // ACCOUNT.
-        if (!app.isGuest && app.inviteCode) app.forgetInviteCode();
+        if (!app.isGuest && app.register.inviteCode) app.register.forgetInviteCode();
         // "Remember me" was ticked on the login / create-account window: ask for a
-        // remember-me token so CONTINUE works next time ('logintoken' in app.js).
-        if (!app.isGuest && app.wantLoginToken) {
-            app.wantLoginToken = false;
+        // remember-me token so CONTINUE works next time ('logintoken', app/answers.js).
+        if (!app.isGuest && app.login.wantToken) {
+            app.login.wantToken = false;
             this.sendMakeLoginToken();
         }
     };
@@ -168,7 +102,7 @@ export function installUserClientCallbacks(proto) {
                 this.sendLoginUser(user, hashes);
             } else {
                 // A saved login has no password to re-hash.
-                app.addValidationError(
+                app.showFormError(
                     null,
                     'Your username was changed. Please type your password to log in.'
                 );
@@ -176,56 +110,7 @@ export function installUserClientCallbacks(proto) {
             return;
         }
 
-        switch (error) {
-            case 'full':
-            case 'noserver':
-            case 'invalidlogin':
-            case 'userexists':
-            case 'playerexists':
-            case 'loggedin':
-            case 'invalidusername':
-            case 'ban':
-            case 'passwordChanged':
-            // FIX: these three weren't passed on, so the player got an error
-            // window saying "servererror" instead of app.js's message, and the
-            // button they'd clicked stayed greyed out.
-            case 'servererror':
-            case 'accountlimit':
-            case 'invalidname':
-            // Form errors from the create-account / change-password windows - the
-            // connection stays open, so they're shown on the form, not the error window.
-            case 'invalidemail':
-            case 'passwordfail':
-            // Forgot-password window.
-            case 'passwordreset':
-            case 'resetwait':
-            case 'mailunavailable':
-            // Settings window (e-mail, delete account).
-            case 'emailupdated':
-            case 'emailfail':
-            case 'removed_user_ok':
-            case 'removed_user_fail':
-            // PLAY AS GUEST / SAVE ACCOUNT.
-            case 'guestlimit':
-            case 'guestupgraded':
-            case 'upgradefail':
-            // Invite window.
-            case 'invitesent':
-            case 'invitelimit':
-            case 'inviteguest':
-            case 'inviteself':
-            case 'invitefail':
-            // CONTINUE (remember-me token).
-            case 'invalidtoken':
-            case 'logintoken':
-                app.info_callback(data);
-                return;
-            // FIX: removed duplicate unreachable 'timeout' case (referenced undefined `self`); merged its isTimeout logic here using `this`
-            case 'timeout':
-                app.info_callback(data);
-                this.isTimeout = true;
-                return;
-        }
-        this.showError(error);
+        if (ANSWERS.has(error)) app.answered(data);
+        else this.showError(error);
     };
 }

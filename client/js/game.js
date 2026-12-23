@@ -342,7 +342,7 @@ export default class Game {
     }
 
     initPlayer(died = false) {
-        this.app.initTargetHud();
+        this.app.targetFrame.listen(this);
 
         this.player.respawn(died);
 

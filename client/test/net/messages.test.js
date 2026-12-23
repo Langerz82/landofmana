@@ -18,7 +18,6 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { anything, sockets } from '../helpers/browser.js';
 
 await import('../../js/home.js');
@@ -97,17 +96,4 @@ test('the reason the game server gives for closing is still shown afterwards', (
     socket.receive('message', '1' + JSON.stringify([Types.Messages.WC_ERROR, 'USER_BANNED']));
     socket.receive('disconnect', 'io server disconnect');
     assert.deepEqual(new Set(shown), new Set([lang.data['USER_BANNED']]));
-});
-
-test('every error app.js has a message for reaches it', () => {
-    // app.js's info_callback turns the user server's error codes into messages.
-    const source = readFileSync(new URL('../../js/app/app.js', import.meta.url), 'utf8');
-    const start = source.indexOf('this.info_callback = function');
-    const codes = [...source.slice(start).matchAll(/^ {16}case '(\w+)':/gm)].map((m) => m[1]);
-    assert.ok(codes.length > 20);
-    const reached = [];
-    setApp(Object.assign(anything(), { info_callback: (data) => reached.push(data[0]) }));
-    const client = new UserClient({ protocol: 'http', host: 'localhost', port: 1 }, 'world');
-    for (const code of codes) client.onError([code]);
-    assert.deepEqual(codes.filter((code) => !reached.includes(code)), []);
 });

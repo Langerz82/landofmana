@@ -32,7 +32,7 @@ export function installClientCallbacksUpdates(proto) {
             entity.setSpriteByIndex(0, Number(data[1]));
             entity.setSpriteByIndex(1, Number(data[2]));
 
-            game.app.initPlayerBar();
+            game.app.bars.showLook();
         } else {
             const num = Number(data[1]);
             const sprite = game.sprites[AppearanceData[num].sprite];

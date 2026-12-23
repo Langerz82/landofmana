@@ -64,21 +64,14 @@ export default class SettingsHandler {
             }
         });
 
+        // Whether the chat log shows. On until it's turned off, like the Godot client's.
         const funcChat = function (bChat) {
-            if (self.game) {
-                // FIX: branches were swapped (bChat=true called hideChatLog); every other toggle here (funcSound,
-                // funcJoystick) treats b<Feature>=true as "show/enable", so this was backwards
-                if (bChat) {
-                    app.showChatLog();
-                } else {
-                    app.hideChatLog();
-                }
-            }
+            if (self.game) app.chatBox.showLog(bChat);
         };
 
         const jqButtonChat = $('#buttonchat');
         localforage.getItem('chat', function (e, val) {
-            if (!val) {
+            if (val === false) {
                 jqButtonChat.html('Off');
                 jqButtonChat.removeClass('active');
                 funcChat(false);

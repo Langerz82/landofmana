@@ -90,7 +90,6 @@ export default class InventoryDialog {
         this.jqInventoryGems = $('.inventoryGems');
         this.jqInventorySellGoldFrame = $('.inventorySellGoldFrame');
         this.jqInventorySellGold = $('.inventorySellGold');
-        this.jqAuctionSellCount = $('#auctionSellCount');
 
         // Equipment slot elements (#equipment{i} / #equipBackground{i}) belong to
         // EquipmentHandler, which isn't constructed yet at this point (see game.js -

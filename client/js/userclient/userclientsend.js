@@ -60,7 +60,7 @@ export function installUserClientSend(proto) {
         ]);
     };
 
-    // PLAY AS GUEST (appvalidation.js tryGuestPlay): the made-up guest username and
+    // PLAY NOW (app/screens/loginscreen.js playAsGuest): the made-up guest username and
     // the hash of its random password, made like a login's.
     proto.sendCreateGuest = function (user) {
         this.sendMessage([
@@ -91,7 +91,7 @@ export function installUserClientSend(proto) {
     };
 
     // Settings window SAVE, once logged in: the new password's hash, made like a
-    // login's (see appvalidation.js trySaveSettings).
+    // login's (see app/screens/settingsscreen.js save).
     proto.sendChangePassword = function (newHash) {
         this.sendMessage([Types.UserMessages.CU_CHANGE_PASSWORD, newHash]);
     };

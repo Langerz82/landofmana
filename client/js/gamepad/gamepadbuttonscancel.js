@@ -121,7 +121,7 @@ export function installGamepadButtonsCancel(self) {
             } else if (self.jqShopWindow.is(':visible')) {
                 self.jqShopCloseButton.trigger('click');
             } else if (self.jqMenuWindow.is(':visible')) {
-                app.showMenu(false);
+                app.menu.show(false);
                 self.mainButtonsActive = false;
             } else if (self.jqDropWindow.is(':visible')) {
                 self.jqDropCancel.trigger('click');

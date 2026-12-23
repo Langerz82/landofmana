@@ -58,7 +58,7 @@ export function installMainInput() {
         const x = (touch.clientX - rect.left) * scaleX;
         const y = (touch.clientY - rect.top) * scaleY;
 
-        app.setMouseCoordinates(x, y);
+        game.setMouse(x, y);
 
         if (game.started) {
             game.movecursor();
@@ -79,7 +79,7 @@ export function installMainInput() {
     jqGame.mousemove(function (e) {
         const x = e.offsetX;
         const y = e.offsetY;
-        app.setMouseCoordinates(x, y);
+        game.setMouse(x, y);
         if (game.started) {
             game.updateCursor();
         }
@@ -89,11 +89,6 @@ export function installMainInput() {
     const jqDropDialog = $('#dropDialog');
     const jqChatInput = $('#chatinput');
     const jqForeground = $('#foreground');
-    const jqUserWindow = $('#user_window');
-    const jqPlayerWindow = $('#player_window');
-    const jqInput = $('input');
-    const jqPlayerCreateForm = $('#player_create_form');
-    const jqPlayerLoad = $('#player_load');
     const jqDropAccept = $('#dropAccept');
     const jqDropCancel = $('#dropCancel');
     const jqAuctionSellDialog = $('#auctionSellDialog');
@@ -306,7 +301,7 @@ export function installMainInput() {
                 jqDialogModalConfirmButton1.trigger('click');
                 return false;
             } else if (game.started) {
-                app.showChat(!jqChatbox.hasClass('active'));
+                app.chatBox.toggle();
                 return false; // prevent form submit.
             }
         }
@@ -372,29 +367,6 @@ export function installMainInput() {
         return fnKeyAction(e);
     });
 
-    jqPlayerWindow.keydown(function (e) {
-        if (e.which === 13) {
-            jqInput.blur();
-            if (jqPlayerCreateForm.is(':visible')) app.tryPlayerAction(4);
-            else if (jqPlayerLoad.is(':visible')) app.tryPlayerAction(3);
-            return false;
-        }
-    });
-
-    jqUserWindow.keydown(function (e) {
-        if (e.which === 13 && app.userReady) {
-            jqInput.blur(); // exit keyboard on mobile
-            // The welcome window's buttons: Enter means PLAY NOW (guest play); its
-            // login form (after LOGIN): log in.
-            if (jqUserWindow.hasClass('login-mode')) {
-                app.tryUserAction(1);
-            } else if (!app.jqUserGuest.hasClass('loading')) {
-                app.tryGuestPlay();
-            }
-            return false;
-        }
-    });
-
     jqErrorWindow.keydown(function (e) {
         if (e.which === 13) {
             location.reload();
@@ -444,16 +416,16 @@ export function installMainInput() {
                     game.say(jqChatInput.val());
                 }
                 jqChatInput.val('');
-                app.showChat(false);
+                app.chatBox.show(false);
                 return false;
             } else {
-                app.showChat(false);
+                app.chatBox.show(false);
                 return false;
             }
         }
 
         if (key === 27) {
-            app.showChat(false);
+            app.chatBox.show(false);
             return false;
         }
     });

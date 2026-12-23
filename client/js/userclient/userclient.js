@@ -33,16 +33,7 @@ export default class UserClient extends Connection {
     constructor(config, useServer) {
         super(USER_MESSAGES);
         this.useServer = useServer;
-        // Set by app.js: told, with the text shown, when connecting fails or
-        // the connection is lost, so the login form shows it too.
-        this.fail_callback = null;
-
-        // Used by userclientcallbacks.js.
-        this.jqPlayerSelect = $('#player_select');
-        this.jqPlayerServer = $('#player_server');
-        this.jqPlayerCreateForm = $('#player_create_form');
-
-        app.jqLoginInfo.text('Connecting to RRO2 server...');
+        app.login.jqInfo.text('Connecting to RRO2 server...');
         this.open(config.protocol + '://' + config.host + ':' + config.port + '/');
     }
 
@@ -50,8 +41,9 @@ export default class UserClient extends Connection {
         this.sendUserConnected();
     }
 
+    // The login form shows it too.
     onFailed(message) {
-        if (this.fail_callback) this.fail_callback(message);
+        app.answered([message]);
     }
 }
 

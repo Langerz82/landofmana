@@ -109,7 +109,7 @@ export default class AppearanceDialog extends Dialog {
             this.playerAnim.sprites[0] =
                 game.sprites[AppearanceData[spriteId].sprite];
             this.updateLook();
-            game.app.initPlayerBar();
+            game.app.bars.showLook();
         }
     }
 

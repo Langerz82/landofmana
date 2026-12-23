@@ -67,7 +67,7 @@ export function installCharacterTargeting(proto) {
             this.inspecting = character;
             // FIX: was `if (this.settarget_callback && this.target)` -- requiring
             // this.target to already be set meant this callback (which
-            // initTargetHud()/appui.js registers to populate and fade in the
+            // app/hud/targetframe.js registers to populate and fade in the
             // hover-info GUI window) could only ever fire while a target already
             // existed. showTarget() is specifically the hover-preview path used
             // when the player hovers an entity (see gamecursor.js's movecursor())

@@ -402,14 +402,8 @@ export function installGameInteractionTarget(proto) {
         }
 
         // Bank gold amount / auction price prompts opened from those windows.
-        if (this.app) {
-            if (
-                this.app.dropAction === 'bankgold' ||
-                this.app.dropAction === 'inventorygold'
-            )
-                this.app.hideDropDialog();
-            if (this.app.hideAuctionSellDialog) this.app.hideAuctionSellDialog();
-        }
+        if (this.app.moveDialog.atBank) this.app.moveDialog.hide();
+        this.app.priceDialog.hide();
     };
 
     proto.makeNpcTalk = function (npc) {
