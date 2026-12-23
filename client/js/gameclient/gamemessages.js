@@ -21,7 +21,7 @@
 // are in clientcallback/, by subject). `data` is the message without its type.
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
-import { onMessage as onClientData } from '../clientdata.js';
+import { onMessage as onClientData } from '../net/clientdata.js';
 
 const M = Types.Messages;
 

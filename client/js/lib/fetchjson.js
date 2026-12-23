@@ -5,7 +5,7 @@
 // this build's manifest (h=), so a changed file gets a new URL and the browser can't hand back a
 // stale cached copy (e.g. an old map whose door leads somewhere else).
 import config from '../config.js';
-import { cachedSharedJson, builtinFileHash } from '../clientdata.js';
+import { cachedSharedJson, builtinFileHash } from '../net/clientdata.js';
 
 export default async function fetchJson(path) {
     // shared/data/... downloaded from the game server (clientdata.js) wins over

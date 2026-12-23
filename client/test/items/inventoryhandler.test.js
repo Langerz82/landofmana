@@ -23,7 +23,7 @@ import { anything } from '../helpers/browser.js';
 await import('../../js/home.js');
 const { setGame } = await import('../../js/context.js');
 const { default: ItemTypes } = await import('../../shared/js/itemtypes.js');
-const { default: InventoryHandler } = await import('../../js/inventoryhandler.js');
+const { default: InventoryHandler } = await import('../../js/inventory/inventoryhandler.js');
 
 const [KIND, OTHER] = Object.keys(ItemTypes.KindData)
     .map(Number)

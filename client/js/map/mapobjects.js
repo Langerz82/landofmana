@@ -28,7 +28,7 @@
 // loadMapData()/_initMapObjects()) rather than by MapContainer (this file's original,
 // pre-mapcamera.js-merge home), which used to own this file via a separate, now-removed
 // map<N>_GO.json load.
-import Area from '../area.js';
+import Area from './area.js';
 import { G_TILESIZE } from '../constants.js';
 
 export function installMapObjects(proto) {

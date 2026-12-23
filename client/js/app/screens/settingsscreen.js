@@ -20,7 +20,7 @@
 // and new password, saved together by SAVE, and deleting the account
 // (#remove_window).
 import lang from '../../data/langdata.js';
-import User from '../../user.js';
+import User from '../../userclient/user.js';
 import Utils from '../../utils.js';
 import { passwordProblem } from '../forms.js';
 import Screen from './screen.js';

@@ -20,7 +20,7 @@
 // Also SAVE ACCOUNT: opened from the character list of a guest account, to
 // give that account a name and password instead of making a new one.
 import lang from '../../data/langdata.js';
-import User from '../../user.js';
+import User from '../../userclient/user.js';
 import Utils from '../../utils.js';
 import { clearErrorsOnEdit } from '../forms.js';
 import Screen from './screen.js';

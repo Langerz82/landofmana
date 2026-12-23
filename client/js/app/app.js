@@ -23,7 +23,7 @@
 // main.js imports App before Game, so it's there for everything else.
 import '../lib/localforage.js';
 /* global localforage */
-import User from '../user.js';
+import User from '../userclient/user.js';
 import UserClient from '../userclient/userclient.js';
 import config from '../config.js';
 import { game, setApp } from '../context.js';

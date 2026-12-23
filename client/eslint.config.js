@@ -12,11 +12,10 @@ export default [
             'node_modules/',
             // a link to the repo's shared folder, also used by the servers
             'shared/',
-            // third-party and generated files, and the old RequireJS build config
+            // third-party and generated files
             'javascripts/',
             'js/lib/',
-            'js/compress.js',
-            'js/build.js'
+            'js/compress.js'
         ]
     },
     js.configs.recommended,

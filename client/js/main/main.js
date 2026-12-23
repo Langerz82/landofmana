@@ -24,7 +24,7 @@ import App from '../app/app.js';
 import { G_DEBUG } from '../config.js';
 import { game, app, setGame } from '../context.js';
 import Detect from '../detect.js';
-import Game from '../game.js';
+import Game from '../game/game.js';
 import { installMainUI } from './mainui.js';
 import { installMainInput } from './maininput.js';
 import lang from '../data/langdata.js';

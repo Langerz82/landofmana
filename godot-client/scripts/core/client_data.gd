@@ -17,7 +17,7 @@
 
 extends Node
 ## Shared data and map updates pushed by the game server (gameserver/js/
-## clientdata.js has the protocol). Port of client/js/clientdata.js.
+## clientdata.js has the protocol). Port of client/js/net/clientdata.js.
 ##
 ## The files are the shared folder's data/ and maps/ json files ("data/lang.json",
 ## "maps/maplist.json", "maps/map2/map2_0_0.json"), identified as a set by their

@@ -18,7 +18,7 @@
 
 // The player's own bars: portrait and health (top left), exp (along the bottom).
 import { game } from '../../context.js';
-import PlayerAnim from '../../playeranim.js';
+import PlayerAnim from '../../sprite/playeranim.js';
 import Types from '../../../shared/js/gametypes.js';
 import Utils from '../../utils.js';
 

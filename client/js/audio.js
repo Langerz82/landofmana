@@ -20,7 +20,7 @@
 
 
 import Detect from './detect.js';
-import Area from './area.js';
+import Area from './map/area.js';
 import log from './log.js';
 
 export default class AudioManager {

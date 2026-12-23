@@ -17,7 +17,7 @@
 
 class_name Pathfinder
 extends RefCounted
-## Replacement for client/js/pathfinder.js + game.findPath(). Port of the
+## Replacement for client/js/map/pathfinder.js + game.findPath(). Port of the
 ## gameserver's lib/astar.js: an A* over (tile, direction-of-travel) states that
 ## minimises direction changes first (see turn_cost), then distance, run on a
 ## cropped window around start/end (like the JS short-grid search) and falling

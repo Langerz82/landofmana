@@ -17,7 +17,7 @@
 
 class_name Quest
 extends RefCounted
-## Port of client/js/quest.js and achievement.js. Quest text comes from the server.
+## Port of client/js/quest/quest.js and achievement.js. Quest text comes from the server.
 
 enum QuestType { KILLMOBKIND = 1, GETITEMKIND = 2, KILLMOBS = 3, HIDEANDSEEK = 4, USENODE = 5, LEVELUP = 6 }
 enum Status { STARTED = 0, INPROGRESS = 1, COMPLETE = 2 }

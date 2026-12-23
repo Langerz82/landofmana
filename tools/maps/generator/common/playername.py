@@ -1,7 +1,7 @@
 """%player_name% in quest dialogue (shared/data/lang.json).
 
 Both clients replace %player_name% with the local player's name when they show a
-lang line (client/js/quest.js fillText, godot-client scripts/world/quest.gd
+lang line (client/js/quest/quest.js fillText, godot-client scripts/world/quest.gd
 fill_text). This puts it where an NPC speaks to the player:
 
 - the quest's completion line (its 4th and last stage): the NPC thanks the player by name,

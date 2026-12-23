@@ -20,7 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../helpers/browser.js';
 
-const { default: Pathfinder } = await import('../../js/pathfinder.js');
+const { default: Pathfinder } = await import('../../js/map/pathfinder.js');
 
 // A 10x8 tile grid with a wall at x=4 from the top down to y=5, so the only
 // way past it is along the bottom two rows (as in the gameserver's test).

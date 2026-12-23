@@ -97,7 +97,7 @@ export function installGamepadButtonsCancel(self) {
             } else if (self.jqInventoryWindow.is(':visible')) {
                 // FIX: was `game.inventoryHandler`, which has neither `selectedItem` nor
                 // `deselectItem()` - that selection state lives on `game.inventoryDialog`
-                // (see inventorydialog/inventorydialogselection.js). `inv.selectedItem` was
+                // (see inventory/inventorydialogselection.js). `inv.selectedItem` was
                 // always undefined, so this branch never fired and the cancel button always
                 // fell through to closing the whole inventory window instead of just
                 // deselecting the highlighted item.

@@ -27,12 +27,12 @@ import { moduleGlobals, optionalGlobals, pageGlobals } from '../../eslint.global
 const root = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(fileURLToPath(new URL(path, root)), 'utf8');
 
-// The client's own source files (not libraries, the bundle or build.js), as
+// The client's own source files (not libraries or the bundle), as
 // { path, code } with the comments blanked out, plus the names in their
 // "/* global ... */" comments.
 const sources = readdirSync(fileURLToPath(new URL('js/', root)), { recursive: true })
     .map((path) => 'js/' + path.replaceAll('\\', '/'))
-    .filter((path) => path.endsWith('.js') && !/^js\/(lib\/|compress\.js$|build\.js$)/.test(path))
+    .filter((path) => path.endsWith('.js') && !/^js\/(lib\/|compress\.js$)/.test(path))
     .map((path) => {
         const text = read(path);
         const declared = [...text.matchAll(/\/\*\s*globals?\s([^*]*)\*\//g)].flatMap((m) =>

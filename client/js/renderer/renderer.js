@@ -17,8 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-import Camera from '../camera.js';
-import LoadData from '../loaddata.js';
+import Camera from './camera.js';
+import LoadData from './loaddata.js';
 import SkillFx from './skillfx.js';
 
 // FIX (split cleanup): getX() moved to rendererdraw.js - it's only used by drawTile(),

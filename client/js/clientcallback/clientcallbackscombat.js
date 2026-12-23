@@ -18,7 +18,7 @@
 
 // Mixin extracted from clientcallbacks.js: Combat/stats: damage, level-up (player/attack/item), stat changes, health-change bookkeeping and floating damage numbers.
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
-import HoveringInfo from '../hoveringinfo.js';
+import HoveringInfo from '../renderer/hoveringinfo.js';
 import Player from '../entity/player/player.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';

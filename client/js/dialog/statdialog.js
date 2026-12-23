@@ -18,7 +18,7 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Dialog from './dialog.js';
-import TabPage from '../tabpage.js';
+import TabPage from '../ui/tabpage.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import Utils from '../utils.js';

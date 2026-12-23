@@ -18,8 +18,8 @@
 
 // The tabs of a shop window, and the navigator for a tab with more than one
 // page. The tabs share one set of rows, so only the open one may fill them.
-import PageNavigator from '../../pageNavigator.js';
-import TabBook from '../../tabbook.js';
+import PageNavigator from '../../ui/pageNavigator.js';
+import TabBook from '../../ui/tabbook.js';
 
 export default class ShopFrame extends TabBook {
     constructor(dialog, id, navigator) {

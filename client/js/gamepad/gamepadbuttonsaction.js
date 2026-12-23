@@ -102,7 +102,7 @@ export function installGamepadButtonsAction(self) {
             } else if (self.jqSkillWindow.is(':visible')) {
                 // FIX: was `game.selectedSkill`, which is never assigned anywhere - the real
                 // selection state is `game.skillDialog.page.selectedSkill` (set in
-                // dialog/skilldialog.js's fnSelectSkill). Also
+                // skill/skilldialog.js's fnSelectSkill). Also
                 // `self.playerShortcut.format(self.shortcutAssign)` called .format() (a
                 // String.prototype method, see utils.js) on `playerShortcut`, which is an
                 // array of shortcut-slot selectors indexed by position elsewhere in this file

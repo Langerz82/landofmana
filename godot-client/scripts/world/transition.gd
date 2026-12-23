@@ -17,7 +17,7 @@
 
 class_name Transition
 extends RefCounted
-## Port of client/js/transition.js -- fixed-timestep movement transition.
+## Port of client/js/entity/entitymoving/transition.js -- fixed-timestep movement transition.
 ##
 ## Movement is simulated on a fixed Constants.MOVE_FPS timeline that is
 ## independent of the real frame rate. Every fixed frame that has elapsed adds

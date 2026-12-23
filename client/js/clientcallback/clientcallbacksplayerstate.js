@@ -22,9 +22,9 @@
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
 import { ItemRoom } from '../entity/item.js';
 import AppearanceData from '../data/appearancedata.js';
-import Quest from '../quest.js';
-import Achievement from '../achievement.js';
-import SkillHandler from '../skillhandler.js';
+import Quest from '../quest/quest.js';
+import Achievement from '../quest/achievement.js';
+import SkillHandler from '../skill/skillhandler.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import Utils from '../utils.js';

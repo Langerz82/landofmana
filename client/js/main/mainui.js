@@ -20,7 +20,7 @@
 // warp/social/achievement/store Button2 instances and their onClick handlers).
 // Called once from main.js's initGame(); uses `game`/`app` from context.js, like the rest of
 // the client, rather than taking them as parameters.
-import Button2 from '../button2.js';
+import Button2 from '../ui/button2.js';
 import { app, game } from '../context.js';
 
 export function installMainUI() {

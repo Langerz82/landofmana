@@ -24,7 +24,7 @@ import ConfirmDialog from '../confirmdialog.js';
 import AppearancePage from './appearancepage.js';
 import AppearanceData from '../../data/appearancedata.js';
 import lang from '../../data/langdata.js';
-import PlayerAnim from '../../playeranim.js';
+import PlayerAnim from '../../sprite/playeranim.js';
 import { game } from '../../context.js';
 import Utils from '../../utils.js';
 

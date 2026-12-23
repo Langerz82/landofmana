@@ -27,7 +27,7 @@
 //   shared.zip      every file; its archive comment is "shared_hash=<hash>"
 //   manifest.json   { "hash": "<hash>", "files": { "<path>": "<sha1>", ... } } --
 //                   ships with each client build so the client knows the hash of
-//                   its own copies (client/js/clientdata.js, Godot ClientData)
+//                   its own copies (client/js/net/clientdata.js, Godot ClientData)
 //
 // Used by the game server (once, at start-up) and by
 // tools/sharedzip/make.mjs (by hand).

@@ -17,7 +17,7 @@
 
 class_name InventoryWindow
 extends GameWindow
-## Equipment + inventory (inventorydialog/*.js, equipmenthandler.js). The
+## Equipment + inventory (inventory/*.js). The
 ## same window is reused by the shops in their "modes" (sell, enchant,
 ## repair, bank, auction) exactly like the JS client.
 

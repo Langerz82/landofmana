@@ -18,7 +18,7 @@
 
 // Mixin extracted from clientcallbacks.js: map transitions (onPlayerTeleportMap).
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
-import Pathfinder from '../pathfinder.js';
+import Pathfinder from '../map/pathfinder.js';
 import { game } from '../context.js';
 import log from '../log.js';
 

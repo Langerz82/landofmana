@@ -18,7 +18,7 @@
 
 // One tab of a shop window: its items, five rows at a time. A subclass's load()
 // says what they are.
-import TabPage from '../../tabpage.js';
+import TabPage from '../../ui/tabpage.js';
 
 const ROWS = 5;
 

@@ -18,7 +18,7 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import fetchJson from '../lib/fetchjson.js';
-import { loadMapText } from '../clientdata.js';
+import { loadMapText } from '../net/clientdata.js';
 import { installMapObjects } from './mapobjects.js';
 import { installMapQueries } from './mapqueries.js';
 import { installMapCamera } from './mapcamera.js';

@@ -17,7 +17,7 @@
 
 class_name World
 extends Node2D
-## The in-game world. Port of client/js/game.js together with its mixins
+## The in-game world. Port of client/js/game/game.js together with its mixins
 ## (game/*.js), the ClientCallbacks (clientcallback/*.js) and the Updater
 ## (updater/*.js). Runs the original fixed 16ms logic tick.
 

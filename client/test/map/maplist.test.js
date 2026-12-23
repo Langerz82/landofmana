@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import '../helpers/browser.js';
 
 await import('../../js/home.js');
-const { flattenMapList } = await import('../../js/game.js');
+const { flattenMapList } = await import('../../js/game/game.js');
 
 test('a map file\'s index is its map number x 100 + its place in the list', () => {
     assert.deepEqual(flattenMapList({ map0: ['map0/a'], map1: ['map1/a', 'map1/b'], map3: ['map3'] }), {

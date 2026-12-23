@@ -17,7 +17,7 @@
 
 class_name AnimState
 extends RefCounted
-## Port of client/js/animation.js - frame stepping for one sprite animation.
+## Port of client/js/sprite/animation.js - frame stepping for one sprite animation.
 
 var anim_name := ""
 var length := 1

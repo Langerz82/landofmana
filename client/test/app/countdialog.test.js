@@ -23,7 +23,7 @@ import '../helpers/browser.js';
 await import('../../js/home.js');
 const { setApp } = await import('../../js/context.js');
 const { default: CountDialog } = await import('../../js/app/hud/countdialog.js');
-const { default: BankHandler } = await import('../../js/bankhandler.js');
+const { default: BankHandler } = await import('../../js/dialog/bank/bankhandler.js');
 
 test('a count dialog passes on a number once, and only from 1 up', () => {
     const got = [];

@@ -18,7 +18,7 @@
 class_name ItemActions
 extends RefCounted
 ## Player actions on items, shortcuts and skills. Port of the behaviour in
-## inventoryhandler.js, inventorydialog/*.js (activateItem), equipmenthandler.js,
+## inventoryhandler.js, inventorydialog*.js (activateItem), equipmenthandler.js,
 ## bankdialog/bankframe.js, shortcut/*.js and skillhandler.js.
 
 signal mode_changed(mode: int)

@@ -23,7 +23,7 @@ import NpcMove from '../entity/npcmove.js';
 import NpcStatic from '../entity/npcstatic.js';
 import Node from '../entity/node.js';
 import { G_TILESIZE, G_MOVE_DELAY } from '../constants.js';
-import { setPlayerName } from '../quest.js';
+import { setPlayerName } from '../quest/quest.js';
 import { game } from '../context.js';
 import lang from '../data/langdata.js';
 import log from '../log.js';

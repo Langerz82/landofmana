@@ -17,7 +17,7 @@
 
 class_name SkillsWindow
 extends GameWindow
-## Skills (dialog/skilldialog.js, skillhandler.js): learned skills with
+## Skills (skill/*.js): learned skills with
 ## level, details, cooldown; click twice to use, drag onto the shortcut bar.
 
 const SLOT_SIZE := 58

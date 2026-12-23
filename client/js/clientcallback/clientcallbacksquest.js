@@ -18,8 +18,8 @@
 
 // Mixin extracted from clientcallbacks.js: Quests/achievements/dialogue/NPC speech.
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
-import Achievement from '../achievement.js';
-import Quest, { langLines } from '../quest.js';
+import Achievement from '../quest/achievement.js';
+import Quest, { langLines } from '../quest/quest.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 

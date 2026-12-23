@@ -20,7 +20,7 @@
 // another. The SETTINGS, INVITE and (for a guest) SAVE ACCOUNT buttons are here.
 import lang from '../../data/langdata.js';
 import Types from '../../../shared/js/gametypes.js';
-import { PlayerSummary } from '../../user.js';
+import { PlayerSummary } from '../../userclient/user.js';
 import { clearErrorsOnEdit, playerNameProblem } from '../forms.js';
 import Screen from './screen.js';
 /* global localforage */
