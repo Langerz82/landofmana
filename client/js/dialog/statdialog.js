@@ -17,9 +17,11 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types, Utils */
 import Dialog from './dialog.js';
 import TabPage from '../tabpage.js';
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import Utils from '../utils.js';
 
 class StatPage extends TabPage {
     constructor(parent) {

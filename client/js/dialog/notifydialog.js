@@ -18,6 +18,7 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Dialog from './dialog.js';
+import { game } from '../context.js';
 
 export default class NotifyDialog extends Dialog {
     constructor() {

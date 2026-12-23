@@ -19,6 +19,8 @@
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import EntityMoving from './entitymoving/entitymoving.js';
 import { BlockData } from '../data/entitykinddata.js';
+import { game } from '../context.js';
+import { G_TILESIZE } from '../constants.js';
 
 export default class Block extends EntityMoving {
     // FIX: param order didn't match the call site in entityfactory.js

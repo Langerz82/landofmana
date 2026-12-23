@@ -19,8 +19,11 @@
 // Mixin extracted from inventorydialog.js: rendering/refreshing inventory slots:
 // refreshInventory, refreshInventoryAll, makeEmptyInventory, makeEmptyInventoryAll, showItems.
 // Applied onto InventoryDialog.prototype via install*(...) call in inventorydialog.js; not a standalone class.
-/* global Types, ItemTypes */
 import Items from '../data/items.js';
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
+
 const InventoryMode = Types.InventoryMode;
 
 export function installInventoryDialogDisplay(proto) {

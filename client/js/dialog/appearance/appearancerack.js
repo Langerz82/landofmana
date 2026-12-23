@@ -19,7 +19,7 @@
 // Extracted from appearancedialog.js: StoreRack (a single unlockable-appearance slot).
 import AppearanceData from '../../data/appearancedata.js';
 import Items from '../../data/items.js';
-/* global game */
+import { game } from '../../context.js';
 
 export default class StoreRack {
     constructor(parent, id, index) {

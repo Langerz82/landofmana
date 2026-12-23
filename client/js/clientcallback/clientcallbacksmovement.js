@@ -18,7 +18,10 @@
 
 // Mixin extracted from clientcallbacks.js: entity movement sync (onEntityMove, onEntityMovePath).
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
-/* global Utils, log, game, G_ROUNDTRIP, G_LATENCY, G_UPDATE_INTERVAL */
+import { game } from '../context.js';
+import { G_ROUNDTRIP, G_LATENCY, G_UPDATE_INTERVAL } from '../constants.js';
+import Utils from '../utils.js';
+import log from '../log.js';
 
 // FIX: game.unknownEntityDrops (below) is only ever cleaned up per-id when
 // that entity actually spawns (see clientcallbacksspawn.js) -- an id that

@@ -28,6 +28,7 @@ import EntityMoving from '../entity/entitymoving/entitymoving.js';
 // they're later invoked). Installed onto `this` at the end of the constructor below, same as the
 // class fields they replace were previously assigned during construction.
 import { installUpdaterMovement } from './updatermovement.js';
+import { game } from '../context.js';
 
 
 export default class Updater {

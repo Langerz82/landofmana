@@ -18,7 +18,8 @@
 
 // Mixin extracted from clientcallbacks.js: Skill load/XP/effects callbacks.
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
-/* global Types, game */
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
 
 export function installClientCallbacksSkills(proto) {
     proto.onSkillLoad = function (datas) {

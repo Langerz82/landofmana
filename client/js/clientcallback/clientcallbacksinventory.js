@@ -19,7 +19,7 @@
 // Mixin extracted from clientcallbacks.js: Gold, item slots, auctions, store products/appearance shop, harvest results.
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
 import { ItemRoom } from '../entity/item.js';
-/* global game */
+import { game } from '../context.js';
 
 export function installClientCallbacksInventory(proto) {
     proto.onGold = function (data) {

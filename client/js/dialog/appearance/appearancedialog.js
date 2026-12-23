@@ -23,9 +23,12 @@
 import Dialog from '../dialog.js';
 import AppearanceData from '../../data/appearancedata.js';
 import PlayerAnim from '../../playeranim.js';
-/* global Utils */
 import ConfirmDialog from '../confirmdialog.js';
 import StoreFrame from './appearanceframe.js';
+import { game } from '../../context.js';
+import Utils from '../../utils.js';
+import lang from '../../data/langdata.js';
+import log from '../../log.js';
 
 export default class AppearanceDialog extends Dialog {
     constructor(game) {

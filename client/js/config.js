@@ -16,6 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
+import log from './log.js';
+
 // Converted from AMD (define) to a native ES6 module.
 const config = {};
 
@@ -26,12 +28,10 @@ const config = {};
 export let G_DEBUG = false;
 
 // "debug": 1 -> every log.debug()/log.info() message shows in the console
-// (lib/log.js, a classic script, so it's reached via the global). Messages
-// logged before this point were held by the logger and are flushed now.
+// (log.js). Messages logged before this point were held by the logger and are
+// flushed now.
 const setLogLevel = function (debug) {
-    const logger = globalThis.log;
-    if (logger && typeof logger.setLevel === 'function')
-        logger.setLevel(debug ? 'debug' : 'error');
+    log.setLevel(debug ? 'debug' : 'error');
 };
 
 // debug.html (local debugging, unbundled js/home.js) loads config_build.json;

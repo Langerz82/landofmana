@@ -19,7 +19,9 @@
 // Extracted from gamepad.js/gamepadbuttons.js: the 'a' (accept/confirm) button binding.
 // Installed once from gamepad.js's constructor via install*(self).
 import { getGamePadShortcut, setGamePadShortcut } from './gamepad.js';
-/* global DragItem, ShortcutData, game, log */
+import { game } from '../context.js';
+import uiState from '../uistate.js';
+import log from '../log.js';
 
 export function installGamepadButtonsAction(self) {
     // Selector lookups used repeatedly inside the 'a' button handler below - cached once here
@@ -115,7 +117,7 @@ export function installGamepadButtonsAction(self) {
                     self.joystickY = 0;
                 } else if (self.selectedItem) {
                     self.selectedItem.trigger('click');
-                    if (ShortcutData == null) {
+                    if (uiState.shortcutData == null) {
                         self.mainButtonsActive = false;
                         if (getGamePadShortcut()) {
                             self.joystickX = getGamePadShortcut().x;
@@ -140,7 +142,7 @@ export function installGamepadButtonsAction(self) {
                 if (self.selectedItem) {
                     self.selectedItem.trigger('click');
                 }
-                if (DragItem == null) {
+                if (uiState.dragItem == null) {
                     self.mainButtonsActive = false;
                     if (getGamePadShortcut()) {
                         self.joystickX = getGamePadShortcut().x;

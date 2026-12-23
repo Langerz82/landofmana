@@ -26,8 +26,13 @@ import '../lib/pako.js';
 // just UserClient's own methods living in separate files.
 import { installUserClientCallbacks } from './userclientcallbacks.js';
 import { installUserClientSend } from './userclientsend.js';
+import { app } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import Utils from '../utils.js';
+import lang from '../data/langdata.js';
+import log from '../log.js';
 
-/* global Types, Utils, log, lang, pako, BISON */
+/* global pako, BISON */
 // FIX: 'log' was used throughout this file (log.info/log.error/log.debug) but missing from
 // this eslint no-undef hint; added for consistency with gameclient.js's equivalent comment
 
@@ -137,7 +142,7 @@ export default class UserClient {
         self.onMessage = function (data) {
             // FIX: was console.warn'ing every inbound packet unconditionally, including
             // login/session data - use log.debug, which is already gated behind the log
-            // level (see lib/log.js) so this is silent outside debug builds
+            // level (see log.js) so this is silent outside debug builds
             log.debug('recv: ' + data);
             const fnProcessMessage = function (message) {
                 if (self.isListening) {
@@ -273,7 +278,7 @@ export default class UserClient {
         let data;
         if (this.connection.connected === true) {
             // FIX: was console.warn'ing every outbound packet unconditionally, including
-            // sendLoginUser's username/hash - use log.debug (gated, see lib/log.js)
+            // sendLoginUser's username/hash - use log.debug (gated, see log.js)
             if (this.useBison) {
                 data = BISON.encode(json);
                 // PERF: useBison is hardcoded false (see constructor), so this

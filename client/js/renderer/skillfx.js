@@ -27,8 +27,10 @@
 // so new skills get one with no code change. Particles are a soft dot drawn
 // in code -- no image files.
 
-/* global PIXI, Container, game */
+/* global PIXI */
 import Skill from '../data/skilldata.js';
+import { game } from '../context.js';
+import Container from './container.js';
 
 const TS = 16; // G_TILESIZE
 const BODY_Y = -TS * 0.35; // particles start mid-body, not at the feet

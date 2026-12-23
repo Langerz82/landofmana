@@ -25,9 +25,10 @@
 // prototype.
 import EntityMoving from '../entitymoving/entitymoving.js';
 import Timer from '../../timer.js';
-import { G_MOVE_DELAY } from '../../constants.js';
-
-/* global Types, game, log, G_LATENCY, G_ROUNDTRIP, G_UPDATE_INTERVAL */
+import { G_UPDATE_INTERVAL, G_ROUNDTRIP, G_LATENCY, G_MOVE_DELAY } from '../../constants.js';
+import { game } from '../../context.js';
+import Types from '../../../shared/js/gametypes.js';
+import log from '../../log.js';
 
 export function installLocalPlayerOverrides(player) {
     // A stop (entitymoving's stop(), reached through forceStop() and the like) always clears freeze. During a

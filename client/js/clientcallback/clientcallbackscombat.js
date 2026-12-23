@@ -20,7 +20,11 @@
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
 import HoveringInfo from '../hoveringinfo.js';
 import Player from '../entity/player/player.js';
-/* global Types, ItemTypes, Utils, game */
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
+import Utils from '../utils.js';
+import lang from '../data/langdata.js';
 
 export function installClientCallbacksCombat(proto) {
     proto.onCharacterDamage = function (data) {

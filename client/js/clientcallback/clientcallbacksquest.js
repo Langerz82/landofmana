@@ -20,8 +20,9 @@
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
 import Achievement from '../achievement.js';
 import Quest, { langLines } from '../quest.js';
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
 
-/* global Types, game */
 const QuestType = Types.QuestType;
 const QuestStatus = Types.QuestStatus;
 

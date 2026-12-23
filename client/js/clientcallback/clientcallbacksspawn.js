@@ -29,7 +29,10 @@ import NpcData from '../data/npcdata.js';
 import Character from '../entity/character/character.js';
 import Block from '../entity/block.js';
 import MobData from '../data/mobdata.js';
-/* global Types, ItemTypes, log, game */
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
+import log from '../log.js';
 
 export function installClientCallbacksSpawn(proto) {
     proto.onSpawnItem = function (data, item) {

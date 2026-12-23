@@ -19,7 +19,8 @@
 // Mixin extracted from inventorydialog.js: item cooldown timer management:
 // funcCooldownExec, funcCooldown.
 // Applied onto InventoryDialog.prototype via install*(...) call in inventorydialog.js; not a standalone class.
-/* global ItemTypes */
+import { game } from '../context.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
 
 export function installInventoryDialogCooldown(proto) {
     proto.funcCooldownExec = function (item) {

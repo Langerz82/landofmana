@@ -17,7 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) to a native ES6 module.
-/* global Types, log */
 import Item from './entity/item.js';
 import Mob from './entity/mob.js';
 import NpcStatic from './entity/npcstatic.js';
@@ -26,6 +25,8 @@ import Player from './entity/player/player.js';
 import Block from './entity/block.js';
 import Node from './entity/node.js';
 import Trap from './entity/trap.js';
+import Types from '../shared/js/gametypes.js';
+import log from './log.js';
 
 const EntityFactory = {};
 

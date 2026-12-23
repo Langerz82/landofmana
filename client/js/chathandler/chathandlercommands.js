@@ -22,7 +22,9 @@
 // ChatHandler.prototype via installChatHandlerCommands(...) call in chathandler.js; not a
 // standalone class.
 
-/* global game, lang */
+import { game } from '../context.js';
+import lang from '../data/langdata.js';
+import log from '../log.js';
 
 export function installChatHandlerCommands(proto) {
     proto.handleAddSpawn = function (data) {

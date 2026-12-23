@@ -19,7 +19,9 @@
 // Mixin extracted from renderer.js/rendererdraw.js: health/harvest bars and the
 // low-level target/square/bar-outline PIXI.Graphics primitives they're built from.
 // Applied onto Renderer.prototype via install*(...) call in renderer.js; not a standalone class.
-/* global G_TILESIZE, PIXI, Container */
+/* global PIXI */
+import { G_TILESIZE } from '../constants.js';
+import Container from './container.js';
 
 export function installRendererDrawBars(proto) {
     proto.showHealthBar = function (entity) {

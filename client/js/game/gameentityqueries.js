@@ -23,7 +23,9 @@ import Player from '../entity/player/player.js';
 import NpcMove from '../entity/npcmove.js';
 import NpcStatic from '../entity/npcstatic.js';
 import Node from '../entity/node.js';
-/* global Types, ItemTypes */
+import { G_TILESIZE } from '../constants.js';
+import Types from '../../shared/js/gametypes.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
 
 export function installGameEntityQueries(proto) {
     // Ids are numbers everywhere: packet handlers convert them with Number()

@@ -21,7 +21,11 @@
 // plus the generic removeSprite() helper used by the other rendererdraw* mixins.
 // Applied onto Renderer.prototype via install*(...) call in renderer.js; not a standalone class.
 import ItemLoot from '../data/itemlootdata.js';
-/* global ItemTypes, log, G_TILESIZE, PIXI */
+import { game } from '../context.js';
+import { G_TILESIZE } from '../constants.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
+import log from '../log.js';
+/* global PIXI */
 
 // Helper used only by drawTile() below (moved out of module scope in renderer.js since
 // drawTile is the only caller).

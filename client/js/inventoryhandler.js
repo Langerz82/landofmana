@@ -17,8 +17,10 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global ItemTypes */
 import ItemLoot from './data/itemlootdata.js';
+import { game } from './context.js';
+import uiState from './uistate.js';
+import ItemTypes from '../shared/js/itemtypes.js';
 
 export default class InventoryHandler {
     constructor(dialog) {
@@ -142,15 +144,15 @@ export default class InventoryHandler {
     }
 
     splitItem(type, slot) {
-        if (!DragItem) return;
+        if (!uiState.dragItem) return;
 
         const item2 = this.dialog.getItem(type, slot);
-        const item = this.dialog.getItem(DragItem.type, DragItem.slot);
+        const item = this.dialog.getItem(uiState.dragItem.type, uiState.dragItem.slot);
         if (!item) {
             return;
         }
-        DragItem.type2 = type;
-        DragItem.slot2 = slot;
+        uiState.dragItem.type2 = type;
+        uiState.dragItem.slot2 = slot;
 
         const count = item.itemNumber;
         if (
@@ -161,7 +163,7 @@ export default class InventoryHandler {
         ) {
             this.jqDropCount.val(count);
 
-            game.app.SplitItem = DragItem;
+            game.app.SplitItem = uiState.dragItem;
             game.app.showDropDialog('splititems');
         } else {
             this.moveItem(type, slot);
@@ -178,7 +180,7 @@ export default class InventoryHandler {
         game.player.droppedY = pos.y;
         if (this.isStackitem(item)) {
             this.jqDropCount.val(count);
-            game.app.DropItem = DragItem;
+            game.app.DropItem = uiState.dragItem;
             game.app.showDropDialog('dropItems');
         } else {
             game.client.sendItemSlot([2, 0, itemSlot, 1]);
@@ -224,7 +226,7 @@ export default class InventoryHandler {
     }
 
     moveItem(type, slot, start) {
-        DragItem = this._moveItem(DragItem, type, slot, start);
+        uiState.dragItem = this._moveItem(uiState.dragItem, type, slot, start);
     }
 
     _moveItem(obj, type, slot, start) {

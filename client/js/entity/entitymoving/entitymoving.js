@@ -31,12 +31,12 @@
 // `entity.moveTo_(...)`/`entity.stop()`/`entity.isFacing(...)`-style call
 // site throughout character.js/mob.js/player.js/updater.js is unchanged.
 // Only the constructor and "Misc Functions" section remain here.
-/* global Utils */
 import Entity from '../entity.js';
 import Transition from '../../transition.js';
 import { installEntityMovingPath } from './entitymovingpath.js';
 import { installEntityMovingSpatial } from './entitymovingspatial.js';
 import { installEntityMovingOrientation } from './entitymovingorientation.js';
+import Utils from '../../utils.js';
 
 export default class EntityMoving extends Entity {
     constructor(id, type, mapIndex, kind, x, y) {

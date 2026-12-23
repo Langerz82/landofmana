@@ -19,13 +19,12 @@
 // Split out of dialog/bankdialog.js: a single bank-grid slot (one item cell), previously one of
 // three classes (BankSlot/BankFrame/BankDialog) declared in that one file. Same split pattern
 // used for dialog/appearancedialog.js (StoreRack/AppearancePage/StoreFrame/AppearanceDialog).
-// NOTE: `DragBank` is a cross-file shared "global" (also read/written by main.js). It relies
-// on js/globalstate.js having already run to seed `window.DragBank` under strict-mode ES
-// modules - see the comment in globalstate.js for the full explanation.
-/* global ItemTypes */
 import Item from '../../entity/item.js';
 import Items from '../../data/items.js';
 import ItemLoot from '../../data/itemlootdata.js';
+import { game } from '../../context.js';
+import uiState from '../../uistate.js';
+import ItemTypes from '../../../shared/js/itemtypes.js';
 
 export default class BankSlot {
     constructor(parent, index) {
@@ -68,25 +67,25 @@ export default class BankSlot {
         };
         const moveItem = function (type, slot, start) {
             start = start || false;
-            if (start && DragBank === null) {
-                DragBank = {};
-                DragBank.type = type;
-                DragBank.slot = slot;
-                DragBank.item = self.item;
+            if (start && uiState.dragBank === null) {
+                uiState.dragBank = {};
+                uiState.dragBank.type = type;
+                uiState.dragBank.slot = slot;
+                uiState.dragBank.item = self.item;
                 return;
             }
-            if (!start && DragBank !== null) {
+            if (!start && uiState.dragBank !== null) {
                 const slot2 = slot >= 0 ? getRealSlot(slot) : slot;
-                const count = DragBank.item ? DragBank.item.itemNumber : 1;
+                const count = uiState.dragBank.item ? uiState.dragBank.item.itemNumber : 1;
                 game.client.sendItemSlot([
                     1,
-                    DragBank.type,
-                    getRealSlot(DragBank.slot),
+                    uiState.dragBank.type,
+                    getRealSlot(uiState.dragBank.slot),
                     count,
                     type,
                     slot2
                 ]);
-                DragBank = null;
+                uiState.dragBank = null;
                 self.parent.deselectItem();
             }
         };
@@ -95,13 +94,13 @@ export default class BankSlot {
 
         this.jqBackground.off().on('click', function (event) {
             const slot = $(this).data('itemSlot');
-            if (DragBank === null) {
+            if (uiState.dragBank === null) {
                 if (self.item === null) return;
                 self.parent.selectBankItem(this);
                 moveItem(1, slot, true);
                 event.stopPropagation();
             } else {
-                if (DragBank.slot === slot) moveItem(0, -1);
+                if (uiState.dragBank.slot === slot) moveItem(0, -1);
                 else moveItem(1, slot);
             }
             event.stopPropagation();
@@ -109,7 +108,7 @@ export default class BankSlot {
 
         this.jqBody.on('dragstart', function (event) {
             const slot = $(this).data('itemSlot');
-            if (DragBank === null) {
+            if (uiState.dragBank === null) {
                 if (self.item === null) return;
                 self.parent.selectBankItem(this);
                 moveItem(1, slot, true);
@@ -125,8 +124,8 @@ export default class BankSlot {
         });
 
         this.jqBackground.on('drop', function (event) {
-            if (DragBank) {
-                if ($(this).data('itemSlot') === DragBank.slot) return;
+            if (uiState.dragBank) {
+                if ($(this).data('itemSlot') === uiState.dragBank.slot) return;
 
                 moveItem(1, $(this).data('itemSlot'));
             }

@@ -18,8 +18,10 @@
 
 // Extracted from main.js: click handlers for the drop-item / auction-sell modal dialogs'
 // accept/cancel buttons, and the name-input focus/tooltip wiring.
-// Called once from main.js's initGame(); reads/writes the same bare `game`/`app` globals
-// every other file in this codebase uses (see globalstate.js), not passed as parameters.
+// Called once from main.js's initGame(); uses `game`/`app` from context.js, like the rest of
+// the client, rather than taking them as parameters.
+
+import { app, game } from '../context.js';
 
 export function installMainDialogs() {
     // FIX: jqDropAccept/jqDropCancel were only ever declared as local consts inside

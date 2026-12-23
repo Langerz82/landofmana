@@ -19,8 +19,9 @@
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import SkillData from './data/skilldata.js';
 import Character from './entity/character/character.js';
-
-/* global Types */
+import { game } from './context.js';
+import uiState from './uistate.js';
+import Types from '../shared/js/gametypes.js';
 
 class Skill {
     constructor(skillId) {
@@ -180,7 +181,7 @@ export default class SkillHandler {
 
         const jqSkillsCloseButton = $('#skillsCloseButton');
         jqSkillsCloseButton.click(function () {
-            ShortcutData = null;
+            uiState.shortcutData = null;
         });
     }
 

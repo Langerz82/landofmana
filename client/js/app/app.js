@@ -24,9 +24,10 @@
 // its side effect still correctly falls through to the `window.localforage` branch, exactly as
 // it did as a classic <script> tag. This is the earliest point in the import graph
 // (main.js imports App before Game), so it's imported here once rather than in every consumer.
-/* global log, localforage, lang */
+/* global localforage */
 import UserClient from '../userclient/userclient.js';
 import config from '../config.js';
+import { app, game, setApp } from '../context.js';
 import '../lib/localforage.js';
 
 // App's own behavior is split across these mixin modules for readability (app.js had
@@ -35,10 +36,12 @@ import '../lib/localforage.js';
 // in separate files.
 import { installAppValidation } from './appvalidation.js';
 import { installAppUI } from './appui.js';
+import lang from '../data/langdata.js';
+import log from '../log.js';
 
 export default class App {
     constructor() {
-        window.app = this; // FIX (conversion): was a bare `app = this` assignment; this is the canonical declaration site for the cross-file `app` global, made explicit for ES module strict mode (see js/globalstate.js for the same pattern applied to other legacy shared globals)
+        setApp(this); // first: code called from here already uses `app`
 
         this.currentPage = 1;
         this.blinkInterval = null;

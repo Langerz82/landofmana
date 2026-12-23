@@ -22,6 +22,8 @@
 import TabBook from '../../tabbook.js';
 import PageNavigator from '../../pageNavigator.js';
 import { StoreMiscPage, StoreArmorPage, StoreWeaponPage } from './craftpage.js';
+import { game } from '../../context.js';
+import log from '../../log.js';
 
 export default class StoreFrame extends TabBook {
     constructor(parent) {

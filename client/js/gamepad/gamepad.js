@@ -18,7 +18,7 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 // TODO - Add Menu Option Navigation. (Assign Skill, Add stat points, Change Settings, View Leaderboard etc).
-/* global Utils, game, PxGamepad */
+/* global PxGamepad */
 
 export const Navigate = {
     NONE: 0,
@@ -95,6 +95,9 @@ import { installGamepadButtonsFace } from './gamepadbuttonsface.js';
 import { installGamepadButtonsAction } from './gamepadbuttonsaction.js';
 import { installGamepadButtonsCancel } from './gamepadbuttonscancel.js';
 import { installGamepadButtonsDpad } from './gamepadbuttonsdpad.js';
+import { game } from '../context.js';
+import { G_TILESIZE } from '../constants.js';
+import Utils from '../utils.js';
 
 export default class Gamepad {
     constructor(game) {

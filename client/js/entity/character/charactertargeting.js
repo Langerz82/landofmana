@@ -24,10 +24,9 @@
 // NOTE: circular import back to character.js is intentional and safe here - Character is
 // only referenced inside removeTarget()'s function body (for an `instanceof` check), never
 // at module-evaluation time, so by the time removeTarget() actually runs the Character
-// binding is fully initialized. `G_TILESIZE` is an established bare global (see main.js).
+// binding is fully initialized.
 import Character from './character.js';
-
-/* global G_TILESIZE */
+import { G_TILESIZE } from '../../constants.js';
 
 export function installCharacterTargeting(proto) {
     /*******************************************************************************

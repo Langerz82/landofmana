@@ -20,7 +20,8 @@
 // Applied onto App.prototype via install*(...) call in app.js; not a standalone class.
 import User, { PlayerSummary } from '../user.js';
 import Utils from '../utils.js';
-/* global lang, localforage */
+import lang from '../data/langdata.js';
+/* global localforage */
 
 // PLAY AS GUEST: guest accounts are "guest" + 8 lowercase letters/digits (the
 // userserver checks the same shape, userserver/js/user.js GUEST_NAME_RE) with a

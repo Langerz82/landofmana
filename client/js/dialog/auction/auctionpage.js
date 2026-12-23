@@ -21,7 +21,9 @@
 // AuctionWeaponPage). Same split pattern used for dialog/appearancedialog.js.
 import TabPage from '../../tabpage.js';
 import StoreRack from './auctionrack.js';
-/* global ItemTypes, game */
+import { game } from '../../context.js';
+import ItemTypes from '../../../shared/js/itemtypes.js';
+import log from '../../log.js';
 
 export class AuctionStorePage extends TabPage {
     constructor(parent, id, itemType, items, scale, buttonIndex) {

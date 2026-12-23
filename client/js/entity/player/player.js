@@ -17,13 +17,18 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types, ItemTypes, Utils */
 
 // TODO - Make Death Sprite seperate instead of changing Armor Sprite.
 import Character from '../character/character.js';
 import PlayerCombat from './playercombat.js';
 import PlayerItems from './playeritems.js';
 import AppearanceData from '../../data/appearancedata.js';
+import { game } from '../../context.js';
+import { G_TILESIZE, G_LATENCY, G_UPDATE_INTERVAL } from '../../constants.js';
+import Types from '../../../shared/js/gametypes.js';
+import ItemTypes from '../../../shared/js/itemtypes.js';
+import Utils from '../../utils.js';
+import log from '../../log.js';
 
 export default class Player extends Character {
     constructor(id, type, map, kind, name) {

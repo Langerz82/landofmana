@@ -20,8 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../helpers/browser.js';
 
-await import('../../js/globaltypes.js');
-await import('../../js/main/main.js');
+await import('../../js/home.js');
 const { flattenMapList } = await import('../../js/game.js');
 
 test('a map file\'s index is its map number x 100 + its place in the list', () => {

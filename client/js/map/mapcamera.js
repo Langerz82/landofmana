@@ -61,7 +61,9 @@
 //   built (reloadMaps()/_armAllReady() below, triggered externally from game.js's
 //   initGrid() once the server has confirmed the teleport) - see
 //   clientcallbacksmap.js.
-/* global Utils, G_TILESIZE, game */
+import { game } from '../context.js';
+import { G_TILESIZE } from '../constants.js';
+import Utils from '../utils.js';
 
 export function installMapCamera(proto) {
     proto._initCamera = function () {

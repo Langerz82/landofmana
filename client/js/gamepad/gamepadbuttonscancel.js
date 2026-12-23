@@ -18,7 +18,8 @@
 
 // Extracted from gamepad.js/gamepadbuttons.js: the 'b' (cancel/back) button binding.
 // Installed once from gamepad.js's constructor via install*(self).
-/* global game, log, app */
+import { game, app } from '../context.js';
+import log from '../log.js';
 
 export function installGamepadButtonsCancel(self) {
     // Selector lookups used repeatedly inside the 'b' button handler below - cached once here

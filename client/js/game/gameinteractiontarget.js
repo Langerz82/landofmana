@@ -30,7 +30,11 @@ import Block from '../entity/block.js';
 import Character from '../entity/character/character.js';
 import Mob from '../entity/mob.js';
 import NpcData from '../data/npcdata.js';
-/* global Types, Utils, log, game */
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import Utils from '../utils.js';
+import log from '../log.js';
+
 const InventoryMode = Types.InventoryMode;
 
 export function installGameInteractionTarget(proto) {

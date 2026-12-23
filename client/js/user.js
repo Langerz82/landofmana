@@ -34,6 +34,8 @@ import Player from './entity/player/player.js';
 // gamepad/gamepadbuttons.js's installGamepadButtonsX(self) functions); createPlayer() now just
 // builds the player and delegates the override wiring to installLocalPlayerOverrides(player).
 import { installLocalPlayerOverrides } from './entity/player/playerlocalmovement.js';
+import { app, game } from './context.js';
+import log from './log.js';
 
 /* global CryptoJS */
 

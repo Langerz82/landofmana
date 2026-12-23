@@ -21,13 +21,14 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { anything, loggedErrors, sockets } from '../helpers/browser.js';
 
-await import('../../js/globaltypes.js');
-await import('../../js/main/main.js');
+await import('../../js/home.js');
+const { setApp } = await import('../../js/context.js');
+const { default: Types } = await import('../../shared/js/gametypes.js');
 const { default: GameClient } = await import('../../js/gameclient/gameclient.js');
 const { default: UserClient } = await import('../../js/userclient/userclient.js');
 const { default: ClientCallbacks } = await import('../../js/clientcallback/clientcallbacks.js');
 
-globalThis.app = anything();
+setApp(anything());
 
 // The ways the servers send a message (shared/server/ws/wsbase.js send(), and
 // sendUTF8() for a plain comma-separated one).

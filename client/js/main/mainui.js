@@ -18,10 +18,10 @@
 
 // Extracted from main.js: toolbar button wiring (inventory/character/skill/quest/settings/
 // warp/social/achievement/store Button2 instances and their onClick handlers).
-// Called once from main.js's initGame(); reads/writes the same bare `game`/`app` globals
-// every other file in this codebase uses (see globalstate.js), not passed as parameters.
+// Called once from main.js's initGame(); uses `game`/`app` from context.js, like the rest of
+// the client, rather than taking them as parameters.
 import Button2 from '../button2.js';
-/* global game, app */
+import { app, game } from '../context.js';
 
 export function installMainUI() {
     const self = app;

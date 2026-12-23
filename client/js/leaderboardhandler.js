@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global lang */
+import lang from './data/langdata.js';
 
 // RANKINGS window. The data comes from the game server: CW_REQUEST 4 asks,
 // WC_LEADERBOARD answers with, per category, the top 100 [name, value] rows

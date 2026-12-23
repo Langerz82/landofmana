@@ -18,8 +18,10 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Entity from './entity/entity.js';
-
-/* global Utils, G_TILESIZE */
+import { game } from './context.js';
+import { G_TILESIZE } from './constants.js';
+import Utils from './utils.js';
+import log from './log.js';
 
 export default class Camera {
     constructor(game, renderer) {

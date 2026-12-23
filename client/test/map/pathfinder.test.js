@@ -20,8 +20,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../helpers/browser.js';
 
-await import('../../js/globaltypes.js');
-globalThis.G_TILESIZE = 16;
 const { default: Pathfinder } = await import('../../js/pathfinder.js');
 
 // A 10x8 tile grid with a wall at x=4 from the top down to y=5, so the only

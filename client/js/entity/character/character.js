@@ -17,7 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types, Utils */
 import EntityMoving from '../entitymoving/entitymoving.js';
 // FIX (maintainability): Character had grown large mixing constructor/stats with combat
 // (attack/aggro/attacker-tracking) and targeting (setTarget/removeTarget/canReach) behavior.
@@ -27,6 +26,9 @@ import EntityMoving from '../entitymoving/entitymoving.js';
 // used by setAttackRate, which lives there now.)
 import { installCharacterCombat } from './charactercombat.js';
 import { installCharacterTargeting } from './charactertargeting.js';
+import { game } from '../../context.js';
+import Types from '../../../shared/js/gametypes.js';
+import Utils from '../../utils.js';
 
 export default class Character extends EntityMoving {
     constructor(id, type, mapIndex, kind) {

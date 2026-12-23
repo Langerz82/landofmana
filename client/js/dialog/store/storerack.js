@@ -20,7 +20,9 @@
 // used for dialog/appearancedialog.js (StoreRack/AppearancePage/StoreFrame/AppearanceDialog).
 import Item, { ItemRoom } from '../../entity/item.js';
 import Items from '../../data/items.js';
-/* global ItemTypes, Utils */
+import { game } from '../../context.js';
+import ItemTypes from '../../../shared/js/itemtypes.js';
+import Utils from '../../utils.js';
 
 export default class StoreRack {
     constructor(parent, id, index) {

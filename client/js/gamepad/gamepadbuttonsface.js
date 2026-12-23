@@ -19,7 +19,8 @@
 // Extracted from gamepad.js/gamepadbuttons.js: select/x/y face-button bindings
 // plus the shared pressShortcut() helper they (and 'a'/'b') call.
 // Installed once from gamepad.js's constructor via install*(self).
-/* global game, log */
+import { game } from '../context.js';
+import log from '../log.js';
 
 export function installGamepadButtonsFace(self) {
     // Selector lookups used repeatedly inside the button handlers below - cached once here

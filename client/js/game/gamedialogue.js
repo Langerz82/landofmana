@@ -18,7 +18,8 @@
 
 // Mixin extracted from game.js: NPC dialogue/speech bubble message flow: showDialogue, createMessage, destroyMessage.
 // Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
-/* global game, Types */
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
 
 export function installGameDialogue(proto) {
     proto.showDialogue = function () {

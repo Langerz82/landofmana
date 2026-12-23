@@ -22,8 +22,9 @@
 // storerack.js/storepage.js/storeframe.js for readability - same pattern used for
 // dialog/appearancedialog.js.
 import Dialog from '../dialog.js';
-/* global Types */
 import StoreFrame from './storeframe.js';
+import { game } from '../../context.js';
+import Types from '../../../shared/js/gametypes.js';
 
 // FIX (conversion): 'InventoryMode' used to be a bare cross-script global; see game.js for the
 // full explanation. Aliased from Types.InventoryMode now that gametypes.js is a real ES module.

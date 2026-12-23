@@ -17,8 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global ItemTypes */
 import Entity from './entity.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
 
 // This helper was a bare top-level global before (not part of the AMD define() below),
 // referenced elsewhere in the codebase (clientcallbacks.js, dialog/storedialog.js,

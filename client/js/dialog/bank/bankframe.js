@@ -21,6 +21,8 @@
 // BankDialog) declared in that one file. Same split pattern used for dialog/appearancedialog.js
 // (StoreRack/AppearancePage/StoreFrame/AppearanceDialog).
 import BankSlot from './bankslot.js';
+import { game } from '../../context.js';
+import log from '../../log.js';
 
 export default class BankFrame {
     constructor(parent) {

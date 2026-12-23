@@ -18,7 +18,10 @@
 
 // Mixin extracted from renderer.js: Zoom/scale/layout math: calcScreenSize, getGameZoom/getGuiZoom, rescale/centerStage/guiResize/resizeCanvases, camera<->screen offset helpers, tile grid scroll offsets.
 // Applied onto Renderer.prototype via install*(...) call in renderer.js; not a standalone class.
-/* global G_TILESIZE, log */
+import { game } from '../context.js';
+import { G_TILESIZE } from '../constants.js';
+import Container from './container.js';
+import log from '../log.js';
 
 export function installRendererScaling(proto) {
     proto.calcScreenSize = function (zoomMod) {

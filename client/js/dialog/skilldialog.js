@@ -17,10 +17,13 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types */
 import Dialog from './dialog.js';
 import TabPage from '../tabpage.js';
 import SkillData from '../data/skilldata.js';
+import { game } from '../context.js';
+import uiState from '../uistate.js';
+import Types from '../../shared/js/gametypes.js';
+import log from '../log.js';
 
 class Skill {
     constructor(parent, i, level, position) {
@@ -55,7 +58,7 @@ class Skill {
             // here on the Skill itself would just re-query the DOM just as often;
             // the parent SkillPage lives for the dialog's lifetime instead).
             self.parent.jqSkillDetail.html(self.detail);
-            ShortcutData = self;
+            uiState.shortcutData = self;
         };
 
         const clickSkill = function (index) {
@@ -283,14 +286,14 @@ export default class SkillDialog extends Dialog {
         this.addClose();
         this.page = new SkillPage(this);
 
-        ShortcutData = null;
+        uiState.shortcutData = null;
 
         const jqSkillsCloseTargets = $('#skillsCloseButton')
             .add('#skillsDialog')
             .add('#game');
         jqSkillsCloseTargets.on('click', function (event) {
-            if (ShortcutData) ShortcutData.parent.clearHighlight();
-            ShortcutData = null;
+            if (uiState.shortcutData) uiState.shortcutData.parent.clearHighlight();
+            uiState.shortcutData = null;
         });
     }
 

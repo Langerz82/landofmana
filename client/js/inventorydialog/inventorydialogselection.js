@@ -19,7 +19,11 @@
 // Mixin extracted from inventorydialog.js: item/equipment selection and activation:
 // selectInventory, activateItem, selectEquipment, deselectItem, selectItem.
 // Applied onto InventoryDialog.prototype via install*(...) call in inventorydialog.js; not a standalone class.
-/* global Types, ItemTypes */
+import { game } from '../context.js';
+import uiState from '../uistate.js';
+import Types from '../../shared/js/gametypes.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
+
 const InventoryMode = Types.InventoryMode;
 
 export function installInventoryDialogSelection(proto) {
@@ -132,10 +136,10 @@ export function installInventoryDialogSelection(proto) {
                 if (this.selectedItem >= 0 && btnPressed)
                     this.handler.dropItem(slot);
                 else {
-                    if (DragItem) this.handler.useItem(DragItem.type, item);
+                    if (uiState.dragItem) this.handler.useItem(uiState.dragItem.type, item);
                 }
             } else {
-                if (DragItem) this.handler.useItem(DragItem.type, item);
+                if (uiState.dragItem) this.handler.useItem(uiState.dragItem.type, item);
             }
         } else {
             this.handler.splitItem(1, slot);
@@ -144,7 +148,7 @@ export function installInventoryDialogSelection(proto) {
 
     proto.selectEquipment = function (event, type, slot) {
         const item = this.getItem(type, slot);
-        if (item !== null && DragItem && DragItem.item !== item)
+        if (item !== null && uiState.dragItem && uiState.dragItem.item !== item)
             this.deselectItem();
 
         if (this.selectedItem < 0) {
@@ -155,7 +159,7 @@ export function installInventoryDialogSelection(proto) {
     };
 
     proto.deselectItem = function () {
-        DragItem = null;
+        uiState.dragItem = null;
         this.selectItem(this.selectedType, this.selectedItem, false);
         this.jqActionButton.hide();
     };

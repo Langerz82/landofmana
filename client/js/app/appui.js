@@ -21,7 +21,11 @@
 import Mob from '../entity/mob.js';
 import MobData from '../data/mobdata.js';
 import PlayerAnim from '../playeranim.js';
-/* global Utils, log, game, app, lang */
+import { game, app } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import Utils from '../utils.js';
+import lang from '../data/langdata.js';
+import log from '../log.js';
 
 // The upper half of the character in one sprite frame (appui.js npcDialoguePic):
 // done({ x, y, w, h }) in sheet pixels. Reads the frame's pixels once per frame

@@ -17,7 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Utils */
+import Utils from './utils.js';
+import lang from './data/langdata.js';
 
 export default class Achievement {
     constructor(arr) {

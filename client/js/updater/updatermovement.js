@@ -41,7 +41,9 @@
 // since they're only ever called via ordinary method-call syntax (`self.updateXxx(entity)`
 // from updateCharacters() in updater.js), which binds `this` correctly on its own.
 
-/* global Types */
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import log from '../log.js';
 
 export function installUpdaterMovement(self) {
     self.checkStopDanger = (c) => {

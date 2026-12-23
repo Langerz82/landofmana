@@ -21,7 +21,7 @@
 import TabBook from '../../tabbook.js';
 import PageNavigator from '../../pageNavigator.js';
 import { AppearanceArmorPage } from './appearancepage.js';
-/* global game */
+import { game } from '../../context.js';
 
 export default class StoreFrame extends TabBook {
     constructor(parent) {

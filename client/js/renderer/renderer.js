@@ -49,6 +49,9 @@ import { installRendererDrawEntities } from './rendererdrawentities.js';
 import { installRendererDrawBars } from './rendererdrawbars.js';
 import { installRendererDrawNames } from './rendererdrawnames.js';
 import { installRendererDrawHud } from './rendererdrawhud.js';
+import { game } from '../context.js';
+import { G_TILESIZE } from '../constants.js';
+import Container from './container.js';
 
 export default class Renderer {
     constructor(game) {

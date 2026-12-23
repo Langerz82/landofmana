@@ -17,9 +17,10 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types, Utils */
 import Entity from './entity.js';
 import { NodeData } from '../data/entitykinddata.js';
+import Types from '../../shared/js/gametypes.js';
+import Utils from '../utils.js';
 
 export default class Node extends Entity {
     constructor(id, map, kind) {

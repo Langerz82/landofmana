@@ -2,9 +2,9 @@
 // setup as gameserver/ and userserver/.
 import js from '@eslint/js';
 import globals from 'globals';
-import { appGlobals, optionalGlobals, pageGlobals } from './eslint.globals.js';
+import { moduleGlobals, optionalGlobals, pageGlobals } from './eslint.globals.js';
 
-const names = [...Object.keys(pageGlobals), ...Object.keys(appGlobals), ...Object.keys(optionalGlobals)];
+const names = [...Object.keys(pageGlobals), ...Object.keys(moduleGlobals), ...Object.keys(optionalGlobals)];
 
 export default [
     {
@@ -42,7 +42,7 @@ export default [
             sourceType: 'module',
             globals: {
                 ...globals.browser,
-                ...Object.fromEntries(names.map((name) => [name, 'writable']))
+                ...Object.fromEntries(names.map((name) => [name, 'readonly']))
             }
         }
     },
@@ -51,8 +51,7 @@ export default [
         languageOptions: {
             ecmaVersion: 'latest',
             sourceType: 'module',
-            // the tests load the client, which sets these
-            globals: { ...globals.node, Types: 'readonly', ItemTypes: 'readonly' }
+            globals: { ...globals.node }
         }
     }
 ];

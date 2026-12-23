@@ -17,10 +17,12 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types, lang */
 import MobData from './data/mobdata.js';
 import ItemLoot from './data/itemlootdata.js';
 import { NodeData } from './data/entitykinddata.js';
+import { game } from './context.js';
+import Types from '../shared/js/gametypes.js';
+import lang from './data/langdata.js';
 
 // FIX (conversion): 'QuestType' used to be a bare cross-script global; see clientcallbacks.js for
 // the full explanation. Aliased from Types.QuestType now that gametypes.js is a real ES module.

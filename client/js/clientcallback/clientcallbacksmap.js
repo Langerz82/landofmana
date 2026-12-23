@@ -19,7 +19,8 @@
 // Mixin extracted from clientcallbacks.js: map transitions (onPlayerTeleportMap, onMapStatus).
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
 import Pathfinder from '../pathfinder.js';
-/* global log, game */
+import { game } from '../context.js';
+import log from '../log.js';
 
 export function installClientCallbacksMap(proto) {
     proto.onPlayerTeleportMap = function (data) {

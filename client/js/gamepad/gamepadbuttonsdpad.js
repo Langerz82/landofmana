@@ -19,7 +19,7 @@
 // Extracted from gamepad.js/gamepadbuttons.js: shoulder buttons (leftTop/rightTop, plus
 // their shop/looks/craft dialog page-switch helpers) and the dpad direction bindings.
 // Installed once from gamepad.js's constructor via install*(self).
-/* global game */
+import { game } from '../context.js';
 
 export function installGamepadButtonsDpad(self) {
     // Selector lookups checked repeatedly in the shoulder-button handlers below - cached once

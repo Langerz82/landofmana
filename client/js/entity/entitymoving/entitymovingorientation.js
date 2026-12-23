@@ -20,7 +20,9 @@
 // (facing direction math, look-at helpers, reach/facing checks). Installed
 // directly onto EntityMoving.prototype -- see entitymovingpath.js's
 // header comment for why a mixin rather than a composed sub-object.
-/* global Types, Utils, G_TILESIZE */
+import { G_TILESIZE } from '../../constants.js';
+import Types from '../../../shared/js/gametypes.js';
+import Utils from '../../utils.js';
 
 export function installEntityMovingOrientation(proto) {
     /*******************************************************************************

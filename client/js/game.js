@@ -17,10 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// globalstate.js is imported first (side effect) since Game transitively owns InventoryDialog/BankDialog,
-// which rely on the shared DragItem/DragBank/ShortcutData globals seeded there.
-import './globalstate.js';
-
 import Detect from './detect.js';
 import InfoManager from './infomanager.js';
 import BubbleManager from './bubble.js';
@@ -69,8 +65,11 @@ import { installGameInteractionCombat } from './game/gameinteractioncombat.js';
 import { installGameInteractionInput } from './game/gameinteractioninput.js';
 import { installGameDialogue } from './game/gamedialogue.js';
 import { installGameUI } from './game/gameui.js';
-
-/* global Types, Utils, log, Container, game, app */
+import { app, game } from './context.js';
+import Types from '../shared/js/gametypes.js';
+import Utils from './utils.js';
+import Container from './renderer/container.js';
+import log from './log.js';
 
 // FIX: 'sprites' was a bare implicit global (assigned in setSpriteJSON, read in loadSprites);
 // confirmed single-file usage via grep, so it's declared here as a module-scoped variable.
@@ -331,8 +330,8 @@ export default class Game {
         // FIX: constructor takes `game` and stores it as `this.game`, but no
         // argument was ever passed here, so `this.game` was permanently
         // undefined. Every method in EquipmentHandler works around this by
-        // reading the bare global `game` instead, which happens to resolve
-        // via window.game -- but that makes the constructor param/this.game
+        // reading `game` from context.js instead, which happens to be the
+        // same object -- but that makes the constructor param/this.game
         // dead and misleading. Pass it through like InventoryHandler does.
         this.equipmentHandler = new EquipmentHandler(this);
 

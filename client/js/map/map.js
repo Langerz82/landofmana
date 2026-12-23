@@ -22,7 +22,8 @@ import { loadMapText } from '../clientdata.js';
 import { installMapObjects } from './mapobjects.js';
 import { installMapQueries } from './mapqueries.js';
 import { installMapCamera } from './mapcamera.js';
-/* global log, game */
+import { game } from '../context.js';
+import log from '../log.js';
 
 
 // Map's own behavior is split across mixin modules for readability - none of these

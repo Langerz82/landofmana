@@ -34,8 +34,9 @@
 // to the map files alone needs no reload.
 
 import config from './config.js';
+import Types from '../shared/js/gametypes.js';
 
-/* global Types, JSZip */
+/* global JSZip */
 
 const LS_META = 'clientdata.meta'; // { hash, files: { path: sha1 } } -- the server's list
 const LS_FILE = 'clientdata.file.'; // + path -> text of a start-up file

@@ -20,8 +20,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { anything } from '../helpers/browser.js';
 
-await import('../../js/globaltypes.js');
-await import('../../js/main/main.js');
+await import('../../js/home.js');
+const { setGame } = await import('../../js/context.js');
+const { default: ItemTypes } = await import('../../shared/js/itemtypes.js');
 const { default: InventoryHandler } = await import('../../js/inventoryhandler.js');
 
 const [KIND, OTHER] = Object.keys(ItemTypes.KindData)
@@ -63,7 +64,7 @@ test('using up a stack empties its slot', () => {
 
 test('splitting a stack sends the split amount and keeps the rest', () => {
     const sent = [];
-    globalThis.game = { client: { sendItemSlot: (data) => sent.push(data) } };
+    setGame({ client: { sendItemSlot: (data) => sent.push(data) } });
     const stack = item(1, KIND, 10);
     const handler = inventory(stack);
     handler.sendSplitItem({ action: 1, type: 0, slot: 1, type2: 0, slot2: 5, item: stack }, 4);

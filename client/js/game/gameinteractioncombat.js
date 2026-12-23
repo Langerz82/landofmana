@@ -20,7 +20,11 @@
 // (makePlayerAttack, scheduleAttackRetry, makePlayerHarvestEntity, makePlayerHarvest).
 // Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
 import Node from '../entity/node.js';
-/* global ATTACK_MAX, Utils, log, game, ItemTypes */
+import { game } from '../context.js';
+import { ATTACK_MAX } from '../constants.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
+import Utils from '../utils.js';
+import log from '../log.js';
 
 export function installGameInteractionCombat(proto) {
     proto.makePlayerAttack = function (entity) {

@@ -21,7 +21,7 @@
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
 import Player from '../entity/player/player.js';
 import AppearanceData from '../data/appearancedata.js';
-/* global game */
+import { game } from '../context.js';
 
 export function installClientCallbacksUpdates(proto) {
     proto.onSetSprite = function (data) {

@@ -18,7 +18,7 @@
 
 // Mixin extracted from clientcallbacks.js: Login, chat messages, disconnect handling, notifications, party updates.
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
-/* global game */
+import { game } from '../context.js';
 
 export function installClientCallbacksSocial(proto) {
     proto.onLogin = function () {

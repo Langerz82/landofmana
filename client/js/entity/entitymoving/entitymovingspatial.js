@@ -23,7 +23,9 @@
 // Installed directly onto EntityMoving.prototype via install*(...) call in
 // entitymoving.js; not a standalone class -- see entitymovingpath.js's header comment
 // for why a mixin rather than a composed sub-object.
-/* global Utils, G_TILESIZE, game */
+import { game } from '../../context.js';
+import { G_TILESIZE } from '../../constants.js';
+import Utils from '../../utils.js';
 
 export function installEntityMovingSpatial(proto) {
     proto.getSpotsAroundFrom = function (dest, adjStart, adjEnd) {

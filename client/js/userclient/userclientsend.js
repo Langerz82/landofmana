@@ -21,7 +21,7 @@
 // UserClient.prototype via installUserClientSend(...) call in userclient.js; not a standalone
 // class. Same split pattern used for gameclient/gameclient.js -> gameclient/gameclientsend.js.
 
-/* global Types */
+import Types from '../../shared/js/gametypes.js';
 
 export function installUserClientSend(proto) {
     proto.sendUserConnected = function () {

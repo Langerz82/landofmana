@@ -17,9 +17,9 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Utils */
 import Character from './character/character.js';
 import MobData from '../data/mobdata.js';
+import Utils from '../utils.js';
 
 export default class Mob extends Character {
     constructor(id, type, map, kind, name, level) {

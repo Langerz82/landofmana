@@ -17,7 +17,9 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types */
+import { game } from './context.js';
+import Types from '../shared/js/gametypes.js';
+import log from './log.js';
 
 export default class PlayerAnim {
     constructor() {
@@ -115,7 +117,7 @@ export default class PlayerAnim {
             }
         } else {
             // FIX: this.log_error doesn't exist anywhere on PlayerAnim/Entity - the
-            // codebase's convention is the global `log.error(...)` (see lib/log.js).
+            // codebase's convention is `log.error(...)` (see log.js).
             // Calling this branch threw a TypeError instead of logging the warning.
             log.error('Not ready for animation');
         }

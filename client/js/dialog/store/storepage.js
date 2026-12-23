@@ -21,7 +21,8 @@
 // Same split pattern used for dialog/appearancedialog.js.
 import TabPage from '../../tabpage.js';
 import StoreRack from './storerack.js';
-/* global ItemTypes */
+import ItemTypes from '../../../shared/js/itemtypes.js';
+import log from '../../log.js';
 
 export class StorePage extends TabPage {
     constructor(parent, id, itemType, items, scale, buttonIndex) {

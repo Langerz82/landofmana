@@ -19,8 +19,9 @@
 // Mixin extracted from game.js/gameinteraction.js: click/rightClick/processInput input
 // entry points.
 // Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
-/* global Utils, game */
 import Item from '../entity/item.js';
+import { game } from '../context.js';
+import Utils from '../utils.js';
 
 export function installGameInteractionInput(proto) {
     // Admin mode (the server tells us -- see clientcallbackssocial.js

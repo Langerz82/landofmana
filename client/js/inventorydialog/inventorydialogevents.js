@@ -19,8 +19,10 @@
 // Mixin extracted from inventorydialog.js: wiring up jQuery click/dragstart/dragover/drop
 // handlers for equipment and inventory slots: loadInventoryEvents.
 // Applied onto InventoryDialog.prototype via install*(...) call in inventorydialog.js; not a standalone class.
-// NOTE: `DragItem` is a cross-file shared "global"; see inventorydialog.js header comment.
-/* global Types */
+import { game } from '../context.js';
+import uiState from '../uistate.js';
+import Types from '../../shared/js/gametypes.js';
+
 const InventoryMode = Types.InventoryMode;
 
 export function installInventoryDialogEvents(proto) {
@@ -59,8 +61,8 @@ export function installInventoryDialogEvents(proto) {
                 if (self.selectedItem < 0) {
                     self.selectEquipment(event, type, slot);
                 } else {
-                    const dragItem = DragItem
-                        ? self.getItem(DragItem.type, DragItem.slot)
+                    const dragItem = uiState.dragItem
+                        ? self.getItem(uiState.dragItem.type, uiState.dragItem.slot)
                         : null;
                     const item = self.getItem(type, slot);
 
@@ -69,7 +71,7 @@ export function installInventoryDialogEvents(proto) {
                             self.activateItem(type, slot, item);
                         } else self.handler.moveItem(type, slot);
                     } else if (dragItem) {
-                        self.handler.useItem(DragItem.type, dragItem);
+                        self.handler.useItem(uiState.dragItem.type, dragItem);
                     } else if (item) {
                         self.handler.useItem(type, item);
                     }
@@ -91,8 +93,8 @@ export function installInventoryDialogEvents(proto) {
             });
 
             jqEquipBackground.on('drop', function (event) {
-                if (DragItem) {
-                    if ($(this).data('itemSlot') === DragItem.slot) return;
+                if (uiState.dragItem) {
+                    if ($(this).data('itemSlot') === uiState.dragItem.slot) return;
 
                     self.handler.moveItem(2, $(this).data('itemSlot'));
                     self.deselectItem();
@@ -117,8 +119,8 @@ export function installInventoryDialogEvents(proto) {
                 const slot = $(this).data('itemSlot');
 
                 if (self.selectedItem >= 0) {
-                    const dragItem = DragItem
-                        ? self.getItem(DragItem.type, DragItem.slot)
+                    const dragItem = uiState.dragItem
+                        ? self.getItem(uiState.dragItem.type, uiState.dragItem.slot)
                         : null;
                     const item = self.getItem(type, slot);
                     if (dragItem && item) {
@@ -155,8 +157,8 @@ export function installInventoryDialogEvents(proto) {
             });
 
             jqInventoryItemBackground.on('drop', function (event) {
-                if (DragItem) {
-                    if ($(this).data('itemSlot') === DragItem.slot) return;
+                if (uiState.dragItem) {
+                    if ($(this).data('itemSlot') === uiState.dragItem.slot) return;
 
                     self.handler.splitItem(0, $(this).data('itemSlot'));
                     self.deselectItem();
@@ -172,11 +174,11 @@ export function installInventoryDialogEvents(proto) {
         jqGame.on('drop', function (event) {
             game.app.setMouseCoordinates(event);
 
-            const invCheck = DragItem && DragItem.slot >= 0;
+            const invCheck = uiState.dragItem && uiState.dragItem.slot >= 0;
 
             if (invCheck) {
-                self.handler.dropItem(DragItem.slot);
-                DragItem = null;
+                self.handler.dropItem(uiState.dragItem.slot);
+                uiState.dragItem = null;
                 self.deselectItem();
             }
         });

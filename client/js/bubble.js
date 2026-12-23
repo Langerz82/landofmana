@@ -18,6 +18,7 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Timer from './timer.js';
+import { game } from './context.js';
 
 class Bubble {
     constructor(id, entity, content, time) {

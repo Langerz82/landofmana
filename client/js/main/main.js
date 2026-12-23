@@ -19,76 +19,18 @@
 // Converted from AMD (define) + top-level bootstrap globals to a native ES6 module.
 // 'dialog/dialog' (Dialog) is not referenced directly by identifier anywhere in this file, so it
 // is not imported here (consumers that need it already import dialog/dialog.js themselves).
-// PIXI, $, console, StatusBar, screen, Types, Utils remain classic (non-module) globals as
-// established throughout this conversion (Types/Utils are exposed via js/globaltypes.js, which
-// home.js imports before this file).
+// PIXI, $ and StatusBar are globals (see eslint.globals.js).
 import App from '../app/app.js';
-import LangData from '../data/langdata.js';
+import { G_DEBUG } from '../config.js';
+import { game, app, setGame } from '../context.js';
 import Detect from '../detect.js';
 import Game from '../game.js';
 import { installMainUI } from './mainui.js';
 import { installMainInput } from './maininput.js';
 import { installMainDialogs } from './maindialogs.js';
-import {
-    G_LATENCY,
-    G_ROUNDTRIP,
-    G_UPDATE_INTERVAL,
-    G_TILESIZE,
-    ATTACK_INTERVAL,
-    ATTACK_MAX
-} from '../constants.js';
-
-/* global PIXI, StatusBar */
-
-// FIX (conversion): these were bare top-level assignments relying on non-strict/classic-script
-// semantics to create window properties; ES modules are always strict mode and top-level
-// var/let/const do NOT create window properties, so they are made explicit here. This is the
-// canonical declaration site for these cross-file "global" identifiers (see js/globalstate.js
-// for the same pattern applied to DragItem/DragBank/ShortcutData).
-window.app = null;
-// FIX: was `window.log = console;`, unconditionally overwriting whatever
-// `log` already is. lib/log.js sets up its own level-gated Logger
-// (defaulting to "error" so log.debug()/log.info() -- ~230 call sites
-// across the client, including gameclient.js's per-packet recv/send
-// logging -- are silent by default; see that file's own FIX comment for
-// the full story) via a bare `log = new Logger("error");` assignment,
-// which (since log.js runs as a classic, non-strict script) creates an
-// implicit `window.log`. This file is part of the ES-module bundle, and
-// module scripts always execute after classic scripts have run -- so this
-// line ran *after* log.js's, unconditionally stomping the level-gated
-// Logger back to plain `console`, silently undoing that entire fix and
-// making every log.debug()/log.info() call fire unconditionally again in
-// production. Only fall back to `console` if log.js's Logger somehow isn't
-// present, instead of always overwriting it.
-window.log = window.log || console;
-
-// Defined in constants.js; still exposed as window globals because many
-// modules read them as globals (/* global G_TILESIZE */ etc.).
-Object.assign(window, {
-    G_LATENCY,
-    G_ROUNDTRIP,
-    G_UPDATE_INTERVAL,
-    G_TILESIZE,
-    ATTACK_INTERVAL,
-    ATTACK_MAX
-});
-
-window.Container = {
-    STAGE: new PIXI.Container(),
-    BACKGROUND: new PIXI.Container(),
-    ENTITIES: new PIXI.Container(),
-    FOREGROUND: new PIXI.Container(),
-    HUD: new PIXI.Container(),
-    HUD2: new PIXI.Container()
-};
-
-window.Container.STAGE.interactive = false;
-
-Object.freeze(window.Container);
-
-// FIX (conversion): 'lang' is another canonical cross-file global declaration site (was a bare
-// 'lang = new LangData("EN")').
-window.lang = new LangData('EN');
+import lang from '../data/langdata.js';
+import log from '../log.js';
+/* global StatusBar */
 
 const initApp = function (server) {
     const startEvents = function () {
@@ -106,11 +48,9 @@ const initApp = function (server) {
     };
 
     $(document).ready(function () {
-        app = new App();
+        new App(); // sets `app` (context.js)
+        if (G_DEBUG) window.app = app; // to look at in the browser's console
         app.center();
-
-        DragItem = null;
-        DragBank = null;
 
         const jqBody = $('body');
 
@@ -198,9 +138,8 @@ const initGame = function () {
     const canvas = document.getElementById('entities'),
         input = document.getElementById('chatinput');
 
-    // FIX (conversion): 'game' is another canonical cross-file global declaration site (was a
-    // bare 'game = new Game(app)').
-    window.game = new Game(app);
+    setGame(new Game(app));
+    if (G_DEBUG) window.game = game; // to look at in the browser's console
     game.setup(input);
 
     app.setGame(game);
@@ -237,7 +176,7 @@ const initGame = function () {
         // Texts from shared/data/lang.json (LEGAL_*); the fallbacks are for
         // cached shared data older than those keys.
         const text = function (key, fallback, args) {
-            const msg = (window.lang && lang.data && lang.data[key]) || fallback;
+            const msg = (lang.data && lang.data[key]) || fallback;
             return args ? msg.format(args) : msg;
         };
         const color = '#B3D9FF';

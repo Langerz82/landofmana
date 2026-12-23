@@ -27,7 +27,8 @@
 // exactly as if it were still written directly in the class body.
 import Timer from '../../timer.js';
 import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../constants.js';
-/* global Types, log */
+import Types from '../../../shared/js/gametypes.js';
+import log from '../../log.js';
 
 export function installEntityMovingPath(proto) {
     proto.moveTo_ = function (x, y, callback) {

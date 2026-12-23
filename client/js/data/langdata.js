@@ -21,9 +21,14 @@ import fetchJson from '../lib/fetchjson.js';
 
 const LangData = await fetchJson('shared/data/lang.json');
 
-export default class Lang {
+class Lang {
     constructor(lang) {
         this.lang = lang;
         this.data = LangData[lang];
     }
 }
+
+// The game's texts: lang.data[key], or lang.data[key].format([...]).
+const lang = new Lang('EN');
+
+export default lang;

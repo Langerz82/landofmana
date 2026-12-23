@@ -19,7 +19,9 @@
 // Mixin extracted from gameclient.js: outbound sendXxx() message builders
 // (each just packs args into a Types.Messages.* packet and calls sendMessage()).
 // Applied onto GameClient.prototype via install*(...) call in gameclient.js; not a standalone class.
-/* global Types, Utils */
+import Types from '../../shared/js/gametypes.js';
+import Utils from '../utils.js';
+import log from '../log.js';
 
 // REMOVED (packet-validation audit): sendDropItem/sendMapStatus/
 // sendSkillLoad/sendDelist referenced Types.Messages constants that don't

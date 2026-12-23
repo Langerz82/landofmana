@@ -17,8 +17,9 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global ItemTypes */
 import Items from './data/items.js';
+import { game } from './context.js';
+import ItemTypes from '../shared/js/itemtypes.js';
 
 export default class EquipmentHandler {
     constructor(game) {

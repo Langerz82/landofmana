@@ -18,8 +18,9 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import AStar from './lib/astar.js';
-
-/* global Utils */
+import { G_TILESIZE } from './constants.js';
+import Utils from './utils.js';
+import log from './log.js';
 
 // PERF: hoisted out of isValidGridPath, which used to recreate these as 3
 // closures (c1to2on3, xf, yf) on every single call. isValidGridPath is
@@ -173,7 +174,7 @@ export default class Pathfinder {
         // PERF: findDirectPath() runs on essentially every click-to-move request. The
         // JSON.stringify() calls below used to run unconditionally as arguments to
         // log.info(), which itself is a no-op unless log.level is "debug"/"info" (see
-        // lib/log.js) - so in the common (non-debug) case we were paying to stringify
+        // log.js) - so in the common (non-debug) case we were paying to stringify
         // these arrays on every path request just to throw the string away. Gate the
         // stringify behind the same check log.info() does internally.
         const debugLogging = log.level === 'debug' || log.level === 'info';

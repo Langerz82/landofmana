@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Utils */
+import Utils from './utils.js';
 
 export default class HoveringInfo {
     constructor(id, value, x, y, duration, type) {

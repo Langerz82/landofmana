@@ -26,7 +26,8 @@ import {
     AuctionArmorPage,
     AuctionWeaponPage
 } from './auctionpage.js';
-/* global game */
+import { game } from '../../context.js';
+import log from '../../log.js';
 
 export default class StoreFrame extends TabBook {
     constructor(parent) {

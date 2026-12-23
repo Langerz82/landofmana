@@ -18,8 +18,11 @@
 
 // Mixin extracted from game.js: HUD/callback plumbing: onGameStart/onPlayerDeath/etc callback registration, resize, updateBars/updateExpBar, showNotification, say, respawnPlayer.
 // Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
-/* global Types, lang, game */
 import { langVariant } from '../quest.js';
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import lang from '../data/langdata.js';
+import log from '../log.js';
 
 export function installGameUI(proto) {
     proto.say = function (message) {

@@ -21,7 +21,7 @@
 // and every gzipped ('2') server message (2048+ characters) was dropped. It's a UMD bundle that
 // sets `window.pako`, so it's imported for its side effect, like lib/localforage.js in app.js.
 // `BISON` (lib/bison.js) isn't loaded at all: it's only used if useBison is turned on.
-/* global Types, Utils, log, pako, BISON, lang */
+/* global pako, BISON */
 import EntityFactory from '../entityfactory.js';
 import { sendHello as sendClientDataHello, onMessage as onClientData } from '../clientdata.js';
 import '../lib/pako.js';
@@ -32,6 +32,11 @@ import '../lib/pako.js';
 // instances, just GameClient's own methods living in separate files.
 import { installGameClientCallbacks } from './gameclientcallbacks.js';
 import { installGameClientSend } from './gameclientsend.js';
+import { app, game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import Utils from '../utils.js';
+import lang from '../data/langdata.js';
+import log from '../log.js';
 
 export default class GameClient {
     constructor() {
@@ -58,7 +63,7 @@ export default class GameClient {
         this.onMessage = function (data) {
             // FIX: was console.warn'ing every inbound packet unconditionally (including
             // login-hash payloads) - switched to log.debug, which is already gated behind
-            // the log level (see lib/log.js) so this is silent outside debug builds
+            // the log level (see log.js) so this is silent outside debug builds
             log.debug('recv: ' + data);
             const fnProcessMessage = function (message) {
                 if (self.isListening) {
@@ -300,7 +305,7 @@ export default class GameClient {
         let data;
         if (this.connection.connected === true) {
             // FIX: was console.warn'ing every outbound packet unconditionally, including
-            // sendLoginPlayer's playername/hash - use log.debug (gated, see lib/log.js)
+            // sendLoginPlayer's playername/hash - use log.debug (gated, see log.js)
             if (this.useBison) {
                 data = BISON.encode(json);
                 // PERF: useBison is hardcoded false (see constructor), so this

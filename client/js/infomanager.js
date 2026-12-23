@@ -18,6 +18,8 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import HoveringInfo from './hoveringinfo.js';
+import { game } from './context.js';
+import Container from './renderer/container.js';
 
 export default class InfoManager {
     constructor(game) {

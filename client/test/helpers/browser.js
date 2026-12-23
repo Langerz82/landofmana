@@ -90,16 +90,6 @@ jQuery.each = (items, fn) => {
 };
 define('$', jQuery);
 
-// Messages the client logged as errors, for tests to look at.
-export const loggedErrors = [];
-define('log', {
-    level: 'error',
-    setLevel() {},
-    debug() {},
-    info() {},
-    error: (message) => void loggedErrors.push(String(message))
-});
-
 for (const name of ['Modernizr', 'JSZip', 'JSZipUtils', 'PIXI', 'CryptoJS', 'WebFont', 'VirtualJoystick', 'PxGamepad'])
     define(name, anything());
 
@@ -121,3 +111,8 @@ define('io', (url) => {
     sockets.push(socket);
     return socket;
 });
+
+// Messages the client logged as errors, for tests to look at.
+export const loggedErrors = [];
+const { default: log } = await import('../../js/log.js');
+log.error = (message) => void loggedErrors.push(String(message));

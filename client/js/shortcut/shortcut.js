@@ -19,10 +19,12 @@
 // Extracted from shortcuthandler.js: Shortcut (a single hotbar slot). Previously one of three
 // classes (Shortcut/Cooldown/ShortcutHandler) declared in that one file. Same split pattern
 // used for dialog/appearancedialog.js.
-/* global ItemTypes */
 import SkillData from '../data/skilldata.js';
 import Items from '../data/items.js';
 import Cooldown from './cooldown.js';
+import { game } from '../context.js';
+import uiState from '../uistate.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
 
 let DragShortcut = null; // FIX: was a bare global assignment (no var), which throws ReferenceError under ES module strict mode
 
@@ -33,9 +35,9 @@ let DragShortcut = null; // FIX: was a bare global assignment (no var), which th
 // ({type: 1, id: itemKind}, id -1 when it isn't a potion / food / weapon).
 // A weapon shortcut equips that weapon when triggered. null when
 // nothing is waiting, so the press runs the shortcut.
-// FIX: setup() used to take any DragItem as an inventory item
-// (game.inventory.rooms[DragItem.slot]) - a highlighted bank or equipment
-// item (DragItem.type 1 / 2) put whatever inventory item shared that slot
+// FIX: setup() used to take any dragItem as an inventory item
+// (game.inventory.rooms[dragItem.slot]) - a highlighted bank or equipment
+// item (dragItem.type 1 / 2) put whatever inventory item shared that slot
 // number on the bar. And a skill left highlighted after the skills window was
 // closed (Escape, the menu button) turned the next shortcut press into an
 // assign instead of running it.
@@ -52,14 +54,14 @@ function isWeaponShortcut(type, id) {
 }
 
 export function shortcutPick() {
-    if (ShortcutData && $('#skillsDialog').is(':visible'))
-        return { type: 2, id: ShortcutData.index };
+    if (uiState.shortcutData && $('#skillsDialog').is(':visible'))
+        return { type: 2, id: uiState.shortcutData.index };
     if (
-        DragItem &&
-        DragItem.type === 0 &&
+        uiState.dragItem &&
+        uiState.dragItem.type === 0 &&
         $('#allinventorywindow').is(':visible')
     ) {
-        const item = game.inventory.rooms[DragItem.slot];
+        const item = game.inventory.rooms[uiState.dragItem.slot];
         if (item)
             return {
                 type: 1,
@@ -129,8 +131,8 @@ export default class Shortcut {
                 self.setup(slot);
             }
             DragShortcut = null;
-            ShortcutData = null;
-            DragItem = null;
+            uiState.shortcutData = null;
+            uiState.dragItem = null;
         });
 
         this.jqBackground.unbind('dragover').bind('dragover', function (event) {
@@ -151,11 +153,11 @@ export default class Shortcut {
         if (pick.type === 1) {
             if (pick.id > -1) this.parent.install(slot, 1, pick.id);
             game.inventoryDialog.deselectItem();
-            DragItem = null;
+            uiState.dragItem = null;
         } else if (pick.type === 2) {
             this.parent.install(slot, 2, pick.id);
             game.skillDialog.page.clearHighlight();
-            ShortcutData = null;
+            uiState.shortcutData = null;
         }
         if (this.shortcutId > -1)
             game.client.sendShortcut(this.slot, this.type, this.shortcutId);

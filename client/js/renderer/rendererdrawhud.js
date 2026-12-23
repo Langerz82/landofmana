@@ -21,7 +21,11 @@
 // cutscene bars (drawDebugInfo, drawCombatInfo, drawTerrain, drawCursor, drawAnnouncement,
 // showCutScene/startCutScene/endCutScene).
 // Applied onto Renderer.prototype via install*(...) call in renderer.js; not a standalone class.
-/* global Utils, PIXI, Container */
+/* global PIXI */
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import Utils from '../utils.js';
+import Container from './container.js';
 
 // Guide arrows at the screen edge pointing at off-screen NPCs.
 const GUIDE_NEAR_TILES = Infinity; // plain NPC arrows only for NPCs this close (tiles; Infinity = any distance on the map)

@@ -21,7 +21,11 @@
 // and exposes `VirtualJoystick` as a global, so it is not imported here. `localforage` is now
 // imported (for its window.localforage side effect) once from app.js, which the import graph
 // guarantees runs before this file, so it's still safe to use here as a bare global.
-/* global localforage, VirtualJoystick, log */
+/* global localforage, VirtualJoystick */
+import { app } from './context.js';
+import uiState from './uistate.js';
+import log from './log.js';
+
 export default class SettingsHandler {
     constructor(game) {
         this.game = game;
@@ -214,7 +218,7 @@ export default class SettingsHandler {
             jqShortcutStyle
                 .find('option[value="' + val + '"]')
                 .attr('selected', true);
-            ShortcutStyle = val;
+            uiState.shortcutStyle = val;
         };
         if (game) {
             localforage.getItem('shortcutstyle', function (e, val) {

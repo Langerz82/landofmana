@@ -19,7 +19,9 @@
 // Mixin extracted from game.js: Cursor state: sprite cursors, hover-driven cursor logic, mouse->grid position helpers.
 // Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
 import Player from '../entity/player/player.js';
-/* global Container, G_TILESIZE, log */
+import { G_TILESIZE } from '../constants.js';
+import Container from '../renderer/container.js';
+import log from '../log.js';
 
 export function installGameCursor(proto) {
     proto.initCursors = function () {

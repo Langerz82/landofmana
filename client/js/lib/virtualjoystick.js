@@ -270,7 +270,6 @@ VirtualJoystick.prototype._onMouseDown	= function(event)
 	var offsetWidth = $('#canvas').offset().left;
 	var x = Math.round(event.pageX / this.getZoom() - offsetWidth);
 	var y = Math.round(event.pageY / this.getZoom() - $('#canvas').offset().top);
-	log.info("deltaX:" +this.deltaX()+",deltaY:"+this.deltaY());
 	if (this._game.usejoystick)
 	{
 		//alert("deltaX:" +this.deltaX()+",deltaY:"+this.deltaY());
@@ -365,7 +364,7 @@ VirtualJoystick.prototype._onTouchMove	= function(event)
 }
 
 VirtualJoystick.prototype.getZoom = function () {
-	return 1/game.renderer.gameZoom;
+	return 1/this._game.renderer.gameZoom;
 }
 
 //////////////////////////////////////////////////////////////////////////////////

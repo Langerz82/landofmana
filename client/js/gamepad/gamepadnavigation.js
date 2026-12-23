@@ -20,7 +20,9 @@
 // if/else-if chain). Each branch checks which dialog/window is currently visible and moves
 // the on-screen selection accordingly. Called from gamepad.js's funcNavigation() wrapper.
 import { Navigate } from './gamepad.js';
-/* global Utils, ShortcutData, ShortcutStyle, game */
+import { game } from '../context.js';
+import uiState from '../uistate.js';
+import Utils from '../utils.js';
 
 // jqBankWindow/jqInventoryWindow/jqLeaderWindow/jqLooksPreview/jqMenuWindow/
 // jqSettingsWindow/jqSkillWindow/jqStatWindow/jqStorePageNavPrev/jqStorePageNavNext/
@@ -154,7 +156,7 @@ export function runGamepadNavigation(self, navigate) {
         buttons['0-0'] = self.mainButtons[0];
         buttons['1-0'] = self.mainButtons[1];
 
-        if (ShortcutStyle.indexOf('horizontal') === 0) {
+        if (uiState.shortcutStyle.indexOf('horizontal') === 0) {
             buttons['1-1'] = self.playerShortcut[0];
             buttons['1-2'] = self.playerShortcut[1];
             buttons['1-3'] = self.playerShortcut[2];
@@ -163,10 +165,10 @@ export function runGamepadNavigation(self, navigate) {
             buttons['1-6'] = self.playerShortcut[5];
             buttons['1-7'] = self.playerShortcut[6];
 
-            if (ShortcutStyle === 'horizontal-asc') {
+            if (uiState.shortcutStyle === 'horizontal-asc') {
                 if (navigate === Navigate.LEFT) modx = -1;
                 if (navigate === Navigate.RIGHT) modx = 1;
-            } else if (ShortcutStyle === 'horizontal-desc') {
+            } else if (uiState.shortcutStyle === 'horizontal-desc') {
                 if (navigate === Navigate.LEFT) modx = 1;
                 if (navigate === Navigate.RIGHT) modx = -1;
             }
@@ -177,7 +179,7 @@ export function runGamepadNavigation(self, navigate) {
             self.joystickX = (self.joystickX + modx + 8) % 8;
             self.joystickY = (self.joystickY + mody + 2) % 2;
         }
-        if (ShortcutStyle.indexOf('vertical') === 0) {
+        if (uiState.shortcutStyle.indexOf('vertical') === 0) {
             buttons['1-1'] = self.playerShortcut[0];
             buttons['2-1'] = self.playerShortcut[1];
             buttons['3-1'] = self.playerShortcut[2];
@@ -186,10 +188,10 @@ export function runGamepadNavigation(self, navigate) {
             buttons['6-1'] = self.playerShortcut[5];
             buttons['7-1'] = self.playerShortcut[6];
 
-            if (ShortcutStyle === 'vertical-asc') {
+            if (uiState.shortcutStyle === 'vertical-asc') {
                 if (navigate === Navigate.UP) mody = -1;
                 if (navigate === Navigate.DOWN) mody = 1;
-            } else if (ShortcutStyle === 'vertical-desc') {
+            } else if (uiState.shortcutStyle === 'vertical-desc') {
                 if (navigate === Navigate.UP) mody = 1;
                 if (navigate === Navigate.DOWN) mody = -1;
             }
@@ -261,7 +263,7 @@ export function runGamepadNavigation(self, navigate) {
         if (navigate === Navigate.RIGHT) {
             modx = 1;
         }
-        if (navigate !== 0 || !ShortcutData) {
+        if (navigate !== 0 || !uiState.shortcutData) {
             self.joystickX = (self.joystickX + (4 + modx)) % 4;
             self.joystickY = (self.joystickY + (2 + mody)) % 2;
             const index = self.playerDialogSkill.format(

@@ -18,8 +18,6 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 
-/* global Types */
-
 // FIX (conversion): 'QuestType'/'QuestStatus' used to be bare cross-script globals (gametypes.js's
 // top-level consts were visible to sibling classic <script> tags). Now that gametypes.js is a real
 // ES module, they're aliased from Types.QuestType/Types.QuestStatus instead.
@@ -40,6 +38,7 @@ import { installClientCallbacksQuest } from './clientcallbacksquest.js';
 import { installClientCallbacksInventory } from './clientcallbacksinventory.js';
 import { installClientCallbacksSkills } from './clientcallbacksskills.js';
 import { installClientCallbacksSocial } from './clientcallbackssocial.js';
+import Types from '../../shared/js/gametypes.js';
 
 export default class ClientCallbacks {
     constructor(client) {

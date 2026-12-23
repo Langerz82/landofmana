@@ -23,7 +23,12 @@ import Item from '../entity/item.js';
 import ItemLoot from '../data/itemlootdata.js';
 import Player from '../entity/player/player.js';
 import Mob from '../entity/mob.js';
-/* global Types, ItemTypes, G_TILESIZE, PIXI, Container */
+import { game } from '../context.js';
+import { G_TILESIZE } from '../constants.js';
+import Types from '../../shared/js/gametypes.js';
+import ItemTypes from '../../shared/js/itemtypes.js';
+import Container from './container.js';
+/* global PIXI */
 
 export function installRendererDrawNames(proto) {
     proto.drawEntityName = function (entity) {

@@ -19,6 +19,7 @@
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 /* global JSZipUtils, JSZip */
 import fetchJson from './lib/fetchjson.js';
+import { game } from './context.js';
 
 export default class Sprites {
     constructor(data) {

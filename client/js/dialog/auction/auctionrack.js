@@ -21,7 +21,9 @@
 // AppearanceDialog -> appearancerack.js/appearancepage.js/appearanceframe.js).
 import Item from '../../entity/item.js';
 import Items from '../../data/items.js';
-/* global ItemTypes, game */
+import { game } from '../../context.js';
+import ItemTypes from '../../../shared/js/itemtypes.js';
+import log from '../../log.js';
 
 export default class StoreRack {
     constructor(parent, id, index) {

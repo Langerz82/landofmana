@@ -16,14 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Every global name the client's code uses besides the browser's own, and
-// where it comes from. eslint.config.js lets the code use these names (and
-// reports any other undeclared one), and test/globals.test.js checks that each
-// is really there -- lib/pako.js once wasn't loaded by anything, so every
-// compressed server message was dropped.
-//
-// When a module starts importing one of these instead, everywhere, delete it
-// from this list.
+// Every global name the client's code uses besides the browser's own: only
+// libraries, and where each one comes from. The client's own things are
+// imported by name (the running game and app from js/context.js).
+// eslint.config.js lets the code use these names (and reports any other
+// undeclared one), and test/app/globals.test.js checks that each is really there
+// -- lib/pako.js once wasn't loaded by anything, so every compressed server
+// message was dropped.
 
 // Set by a <script> tag in debug.html (and so in index.html, made from it).
 export const pageGlobals = {
@@ -35,33 +34,15 @@ export const pageGlobals = {
     CryptoJS: 'javascripts/crypto/index.min.js',
     WebFont: 'javascripts/webfontloader.js',
     io: 'js/lib/socket.io.js',
-    log: 'js/lib/log.js',
     VirtualJoystick: 'js/lib/virtualjoystick.js',
     PxGamepad: 'js/lib/pxgamepad.js'
 };
 
-// Set by one of the client's own modules, or a library that one imports.
-export const appGlobals = {
+// Set by a library that one of the client's own modules imports.
+export const moduleGlobals = {
     localforage: 'js/lib/localforage.js',
     pako: 'js/lib/pako.js',
-    jsSHA: 'js/lib/sha1.js',
-    Types: 'js/globaltypes.js',
-    ItemTypes: 'js/globaltypes.js',
-    Utils: 'js/globaltypes.js',
-    DragItem: 'js/globalstate.js',
-    DragBank: 'js/globalstate.js',
-    ShortcutData: 'js/globalstate.js',
-    ShortcutStyle: 'js/globalstate.js',
-    app: 'js/main/main.js',
-    game: 'js/main/main.js',
-    lang: 'js/main/main.js',
-    Container: 'js/main/main.js',
-    G_LATENCY: 'js/main/main.js',
-    G_ROUNDTRIP: 'js/main/main.js',
-    G_UPDATE_INTERVAL: 'js/main/main.js',
-    G_TILESIZE: 'js/main/main.js',
-    ATTACK_INTERVAL: 'js/main/main.js',
-    ATTACK_MAX: 'js/main/main.js'
+    jsSHA: 'js/lib/sha1.js'
 };
 
 // Not there in a normal browser. The code must cope without them.

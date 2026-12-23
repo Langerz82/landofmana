@@ -20,13 +20,14 @@
 // (WASD/arrow movement key press/release), fnKeyAction (shortcut keys, enter/escape
 // dialog routing), and the keydown/focus handlers for the various modal dialogs/inputs
 // that respond to keyboard events.
-// Called once from main.js's initGame(); reads/writes the same bare `game`/`app` globals
-// every other file in this codebase uses (see globalstate.js), not passed as parameters.
-/* global Types, game, app */
+// Called once from main.js's initGame(); uses `game`/`app` from context.js, like the rest of
+// the client, rather than taking them as parameters.
 // FIX: Detect.isFirefoxAndroid() is called below but this module never imported Detect,
 // so every chat-input focus event threw "ReferenceError: Detect is not defined" and the
 // placeholder-restore logic that follows it never ran, on any browser.
 import Detect from '../detect.js';
+import { game, app } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
 
 export function installMainInput() {
     $(document).bind('mousedown', function (event) {

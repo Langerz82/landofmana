@@ -19,8 +19,8 @@
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Item from './entity/item.js';
 import Items from './data/items.js';
-
-/* global ItemTypes, Utils */
+import ItemTypes from '../shared/js/itemtypes.js';
+import Utils from './utils.js';
 
 export default class InventoryStore {
     constructor(parent, index) {

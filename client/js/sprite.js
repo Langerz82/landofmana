@@ -18,6 +18,7 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Animation from './animation.js';
+import log from './log.js';
 
 export default class Sprite {
     constructor(data, scale, container) {

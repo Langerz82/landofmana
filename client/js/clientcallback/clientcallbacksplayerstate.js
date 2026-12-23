@@ -25,7 +25,9 @@ import AppearanceData from '../data/appearancedata.js';
 import Quest from '../quest.js';
 import Achievement from '../achievement.js';
 import SkillHandler from '../skillhandler.js';
-/* global Types, Utils, game */
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import Utils from '../utils.js';
 
 export function installClientCallbacksPlayerState(proto) {
     proto.onPlayerInfo = function (data) {

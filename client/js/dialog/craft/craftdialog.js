@@ -23,6 +23,7 @@
 // dialog/appearancedialog.js.
 import Dialog from '../dialog.js';
 import StoreFrame from './craftframe.js';
+import { game } from '../../context.js';
 
 export default class CraftDialog extends Dialog {
     constructor(game) {

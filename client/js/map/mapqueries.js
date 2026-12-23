@@ -32,7 +32,8 @@
 // this API's many external callers (game.currentMap.isColliding(x,y) and the like),
 // since `currentMap` already IS a Map instance. GridPositionToTileIndex isn't included
 // here - Map already has an identical native method of its own (see map.js).
-/* global Utils, G_TILESIZE */
+import { G_TILESIZE } from '../constants.js';
+import Utils from '../utils.js';
 
 // FIX (perf): was rebuilt (new object + new array literal) on every single
 // isHarvestTile() call below, which runs on every hover/cursor-position check.

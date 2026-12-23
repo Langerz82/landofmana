@@ -18,6 +18,8 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 
+import { game } from './context.js';
+
 export default class StoreHandler {
     constructor(game, app) {
         this.game = game;

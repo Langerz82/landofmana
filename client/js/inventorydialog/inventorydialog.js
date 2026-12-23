@@ -17,11 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// NOTE: `DragItem` is a cross-file shared "global" (also read/written by main.js,
-// shortcuthandler.js, inventoryhandler.js, gamepad.js). It relies on js/globalstate.js
-// having already run to seed `window.DragItem` under strict-mode ES modules - see the
-// comment in globalstate.js for the full explanation.
-/* global Types, Utils */
 import Button2 from '../button2.js';
 
 // FIX (conversion): 'InventoryMode' used to be a bare cross-script global; see game.js for the
@@ -36,6 +31,9 @@ import { installInventoryDialogSelection } from './inventorydialogselection.js';
 import { installInventoryDialogEvents } from './inventorydialogevents.js';
 import { installInventoryDialogDisplay } from './inventorydialogdisplay.js';
 import { installInventoryDialogCooldown } from './inventorydialogcooldown.js';
+import { game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import Utils from '../utils.js';
 
 export default class InventoryDialog {
     constructor() {

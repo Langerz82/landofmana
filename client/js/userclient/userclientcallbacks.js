@@ -21,8 +21,12 @@
 // installUserClientCallbacks(...) call in userclient.js; not a standalone class. Same split
 // pattern used for gameclient/gameclient.js -> gameclient/gameclientcallbacks.js.
 import config from '../config.js';
+import { app, game } from '../context.js';
+import Types from '../../shared/js/gametypes.js';
+import Utils from '../utils.js';
+import log from '../log.js';
 
-/* global Types, Utils, log, localforage */
+/* global localforage */
 
 export function installUserClientCallbacks(proto) {
     proto.onPlayerSummary = function (data) {

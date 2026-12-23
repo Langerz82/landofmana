@@ -22,7 +22,7 @@
 import TabPage from '../../tabpage.js';
 import AppearanceData from '../../data/appearancedata.js';
 import StoreRack from './appearancerack.js';
-/* global game */
+import { game } from '../../context.js';
 
 export class AppearancePage extends TabPage {
     constructor(parent, id, itemType, scale, buttonIndex) {
