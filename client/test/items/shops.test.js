@@ -103,16 +103,16 @@ test('auction listings: only for the open tab, the cheapest of the same item', (
     const lot = (index, buy, kind, count = 1) => ({ index, player: 'Ann', buy, item: new ItemRoom(0, kind, count, 900, 900, 0) });
     const shown = () => auction.frame.getActivePage().items.map((item) => item.index);
 
-    auction.setListings(0, [lot(1, 5, 2)]); // closed: nothing happens
+    auction.setListings(0, [lot(1, 5, 200)]); // closed: nothing happens
     auction.show();
-    auction.setListings(0, [lot(1, 90, 2), lot(2, 80, 2)]);
+    auction.setListings(0, [lot(1, 90, 200), lot(2, 80, 200)]);
     assert.deepEqual(shown(), [2, 1], 'all of your own');
 
     auction.frame.setPageIndex(1);
     assert.deepEqual(shown(), [], 'nothing to press until the answer');
-    auction.setListings(0, [lot(1, 90, 2)]); // the late answer for the other tab
+    auction.setListings(0, [lot(1, 90, 200)]); // the late answer for the other tab
     assert.deepEqual(shown(), []);
-    auction.setListings(1, [lot(3, 90, 23), lot(4, 80, 23), lot(5, 70, 23, 2)]);
+    auction.setListings(1, [lot(3, 90, 100), lot(4, 80, 100), lot(5, 70, 100, 2)]);
     assert.deepEqual(shown(), [4, 5]);
     press(auction, 0);
     assert.deepEqual(sent, [['sendAuctionOpen', 0], ['sendAuctionOpen', 1], ['sendAuctionBuy', 4, 1]]);

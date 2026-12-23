@@ -27,6 +27,8 @@
 //   xplevels.js        stats/gear after an XP-curve change ("xplevels")
 //   names.js           poisoned username/player-name cleanup
 //   readableformat.js  old comma-joined values -> readable JSON ("storageformat")
+//   achievementtotals.js  saved achievements -> running totals
+//   legacyitems.js     removes the old weapons and armor
 //   bans.js            legacy ban records (on first ban load)
 //   cleanup.js         opt-in key housekeeping (remove_old_values)
 //   deps.js            the shared client/gold cap/ban helpers
@@ -74,11 +76,13 @@ import { sanitizeNames } from './names.js';
 import { xpLevelsOnStartup, xpLevelMigrationMethods } from './xplevels.js';
 import { formatMigrationMethods } from './readableformat.js';
 import { achievementTotalsMigrationMethods } from './achievementtotals.js';
+import { legacyItemsMigrationMethods } from './legacyitems.js';
 
 export { initMigrations } from './deps.js';
 export { initXpLevelMigration } from './xplevels.js';
 export { initFormatMigration } from './readableformat.js';
 export { initAchievementTotalsMigration } from './achievementtotals.js';
+export { initLegacyItemsMigration } from './legacyitems.js';
 export {
     RENAME_EMAIL_QUEUE,
     stripName,
@@ -109,7 +113,8 @@ export const migrationMethods = {
     sanitizeNames,
     ...xpLevelMigrationMethods,
     ...formatMigrationMethods,
-    ...achievementTotalsMigrationMethods
+    ...achievementTotalsMigrationMethods,
+    ...legacyItemsMigrationMethods
 };
 
 // Starts every startup migration; returns a promise that resolves once all
@@ -260,5 +265,7 @@ export function startMigrations(dbh, config) {
         // Achievements to running totals -- after the readable format, which
         // has already turned any old CSV achievements into totals.
         .then(() => step('migrateAchievementTotals'))
+        // Last: every item list and auction is in the readable format by now.
+        .then(() => step('removeLegacyItems'))
         .finally(() => clearInterval(progress));
 }

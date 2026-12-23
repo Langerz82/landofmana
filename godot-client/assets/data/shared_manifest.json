@@ -1,5 +1,5 @@
 {
- "hash": "9b62b1d8493fc7e45376b4e53fe83c910116b98c",
+ "hash": "1812d1628d233ab4a67041ad626104a9ce8416a4",
  "files": {
   "data/achievements.json": "d6876f8850ec759ab637f4bd728a75b05be16ad5",
   "data/appearance.json": "a9237ad1d4cbfa682cc74ba3da64149ed383bc46",
@@ -7,7 +7,7 @@
   "data/craft.json": "ec0566c1983ad8a993343ea0d51fb906a7b635e2",
   "data/dailytasks.json": "6ef9ba1c074e3bd0130223dc720e48b8aedb821e",
   "data/itemloot.json": "ec4e9d6a3e339296a1bfaf5cbcf840428d03e6a3",
-  "data/items2.json": "c47cf1bacc2c78817d2c9078700492f20d2521d9",
+  "data/items2.json": "e31fff14b194993f1cb67704861827759e0a9a3a",
   "data/lang.json": "8aaf992f0c71c0caf5d759b6cdad287512a8964b",
   "data/missing_sprites.json": "045d1663d9be1b997ee339d32fcbfa4b7093dd65",
   "data/mobs.json": "4d34a9eb1aa7057bd989655ec0cfd51c93ddb996",
