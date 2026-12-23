@@ -57,8 +57,9 @@ Logger.prototype.error = function(message, stacktrace) {
     if(window.console) {
         console.error(message);
         if(stacktrace !== undefined && stacktrace === true) {
-            var trace = printStackTrace();
-            console.error(trace.join('\n\n'));
+            // FIX: called printStackTrace() from lib/stacktrace.js, which isn't
+            // loaded, so logging the error threw another one.
+            console.error(new Error().stack);
             console.error('-----------------------------');
         }
     }
@@ -72,7 +73,7 @@ Logger.prototype.error = function(message, stacktrace) {
 // (leaving just the no-op stubs at the top of this file) when r.js itself
 // processes this module during a build. This file is loaded today as a plain
 // classic <script> (see client/index.html), and the actual production build
-// (package.json's "build-es" script, esbuild bundling into js/compress.js --
+// (package.json's "build" script, esbuild bundling into js/compress.js --
 // the file index.html's <script type="module"> tag really loads) doesn't
 // understand these pragmas at all; they're inert comments to it. So the
 // pragma-based prod/dev split never actually happens, and "debug" was live

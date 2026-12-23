@@ -1,5 +1,5 @@
 # Builds the release zips for RetroRPG Online 2 into tools\zips\output.
-#   client.zip  <- client\                  (zip contains client\...)
+#   client.zip  <- client\                  (zip contains client\...; excludes node_modules)
 #   shared.zip  <- shared\                  (zip contains shared\...)
 #   web.zip     <- godot-client\build\web\  (zip contains web\...; excludes index.pck -- .htaccess serves index.pck.gz)
 #   crazygames.zip <- godot-client\build\crazygames\  (zip contains crazygames\...; excludes index.pck -- .htaccess serves index.pck.gz)
@@ -67,7 +67,8 @@ try {
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
     Write-Host "Building zips in $OutDir"
 
-    New-Zip -Source 'client' -Destination "$OutDir\client.zip" -Prefix 'client'
+    New-Zip -Source 'client' -Destination "$OutDir\client.zip" -Prefix 'client' `
+        -Exclude 'node_modules'
     New-Zip -Source 'shared' -Destination "$OutDir\shared.zip" -Prefix 'shared'
     New-Zip -Source 'godot-client\build\web' -Destination "$OutDir\web.zip" -Prefix 'web' `
         -Exclude 'index.pck'   # served as index.pck.gz via .htaccess rewrite

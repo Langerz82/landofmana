@@ -25,7 +25,7 @@
 // When a module starts importing one of these instead, everywhere, delete it
 // from this list.
 
-// Set by a <script> tag in index.html and debug.html.
+// Set by a <script> tag in debug.html (and so in index.html, made from it).
 export const pageGlobals = {
     $: 'js/lib/jquery.js',
     Modernizr: 'js/lib/modernizr.js',

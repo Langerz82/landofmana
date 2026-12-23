@@ -8,6 +8,7 @@
     "description": "Retro RPG Online 2 - Client",
     "devDependencies": {
         "@eslint/js": "^9.39.5",
+        "esbuild": "^0.28.2",
         "eslint": "^9.39.5",
         "globals": "^17.15.0",
         "nw": "^0.115.0"
@@ -30,9 +31,7 @@
     "type": "module",
     "scripts": {
         "start": "nw .",
-        "build-es": "npx esbuild js/home.js --bundle --minify --format=esm --outfile=js/compress.js",
-        "css": "cd css & del /Q min.css & cd .. & css-minify -d css -o mincss & cd mincss & type *.min.css >  ../css/min.css & cd .. & del /Q mincss & rmdir mincss",
-        "css-linux": "rm -f css/min.css && css-minify -d css -o mincss && cat mincss/*.min.css > css/min.css && rm -r mincss",
+        "build": "node build.js",
         "test": "node --test",
         "lint": "eslint ."
     },

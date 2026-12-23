@@ -43,37 +43,36 @@ The userserver and gameserver run straight from their source code, so there's no
 Copy the client directory to your web server, then open it in your browser, for example http://localhost/client/. It has to be served by a web server; opening index.html straight from disk won't work.
 
 The two pages load different settings and code:
-- **index.html** (the normal page) loads `js/compress.js`, `css/min.css` and `config/config_build_live.json`. After changing the client's code or CSS, rebuild those files (see [Building the web client](#building-the-web-client)).
-- **debug.html** loads the unbuilt code (`js/home.js`) and `config/config_build.json`, so changes show up without a rebuild. Use it while developing.
+- **index.html** (the normal page) loads `js/compress.js`, `css/min.css` and `config/config_build_live.json`. It's generated from debug.html, so don't edit it: after changing the client's page, code or CSS, rebuild it (see [Building the web client](#building-the-web-client)).
+- **debug.html** is the page to edit. It loads the unbuilt code (`js/home.js`) and `config/config_build.json`, so changes show up without a rebuild. Use it while developing.
 
 To connect the client to your own server, edit `config/config_build_live.json` (and `config_build.json` for debug.html): set `host` to your userserver's public hostname or IP, and `port`, `protocol` and `version` to match the userserver's config (see [Client settings to match](#client-settings-to-match)).
 
-The browser only lets the client connect to servers listed in the Content-Security-Policy at the top of `index.html` and `debug.html`. Add your server to its `connect-src` line, e.g. `https://game.example.com:* wss://game.example.com:*`. Without it the connection is blocked and the browser console shows a Content-Security-Policy error.
+The browser only lets the client connect to servers listed in the Content-Security-Policy at the top of the page. Add your server to the `connect-src` line in `debug.html` and rebuild, e.g. `https://game.example.com:* wss://game.example.com:*`. Without it the connection is blocked and the browser console shows a Content-Security-Policy error.
 
 ### Building the web client
-The web client's code is bundled into one file, `client/js/compress.js`, which `index.html` loads. The bundle doesn't update by itself, so rebuild it after changing anything in `client/js` or the shared code it imports:
+One command builds everything index.html needs. Run it after changing debug.html, the CSS, anything in `client/js` or the shared code it imports:
 ```
 cd client
-npm run build-es
+npm run build
 ```
-This runs esbuild to bundle and minify `js/home.js` and everything it imports into `js/compress.js`. esbuild isn't in package.json, so the first time `npx` asks to download it; answer `y`.
+Run `npm install` in the client folder first: once, and again whenever its package.json changes. The build (`client/build.js`) writes three files, so don't edit these by hand:
+
+- `index.html`, from debug.html, with its `build:` blocks swapped for the two files below.
+- `js/compress.js`: `js/home.js` and everything it imports, bundled and minified with esbuild.
+- `css/min.css`: the stylesheets debug.html links, in the same order. Link a new stylesheet there, or the build stops and names it.
+
+`npm run build -- --check` only reports whether they're up to date.
 
 On Windows, build from Windows (Command Prompt or PowerShell), not WSL: WSL can't read the `client\shared` link that link-shared-win.bat makes, and the build fails with `Cannot read directory "shared/js"`.
 
-Before building, check the code. Run `npm install` once in the client folder (for ESLint), then:
+To check the code before building:
 ```
 cd client
 npm test
 npm run lint
 ```
 `npm test` loads the client's code outside a browser and needs the shared folder linked in (see [Shared Directory](#shared-directory)). `npm run lint` must report 0 errors; the warnings are unused variables.
-
-To rebuild `css/min.css` after changing the CSS, run `npm install` once in the repository's top folder (it installs css-minify, which the CSS script uses), then:
-```
-cd client
-npm run css-linux
-```
-On Windows, use `npm run css` instead.
 
 ### For Godot Client:
 The Godot 4 client is in the godot-client directory. Open godot-client/project.godot in Godot 4.7 and press F5 to run it. It connects to the same user server and game server as the JavaScript client, so players on both clients can play together. See godot-client/README.md for details.
@@ -241,7 +240,7 @@ In the web client's `config/config_build_live.json` (used by index.html) and `co
 | `updatepage-android` | The update page for mobile players, e.g. your Google Play listing. The client also accepts `updatepage`, which it uses first if both are set. If neither is set, mobile players get the Ctrl+F5 message instead. The Godot client reads `updatepage-android` on Android and `updatepage` elsewhere, in its own `godot-client/assets/config/` files. |
 | `debug` | `1` turns on the browser console's debug logging, `0` for a public server. |
 
-Also add your server to the `connect-src` line in index.html and debug.html (see [For Web Client](#for-web-client)).
+Also add your server to the `connect-src` line in debug.html and rebuild (see [For Web Client](#for-web-client)).
 
 
 ## Linux Instructions for Servers:

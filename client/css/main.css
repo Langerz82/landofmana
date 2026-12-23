@@ -432,9 +432,7 @@ footer div  {display:inline-block;}
     padding: 4px 6px;
     color: #fff;
     background: rgba(45, 45, 45, 0.8);
-    z_index: 4;
     border-radius: 3px 3px 0 0;
-    diplay: none;
 }
 #chatbox .legend p {
     line-height: 1;
