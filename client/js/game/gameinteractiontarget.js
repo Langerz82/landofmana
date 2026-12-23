@@ -442,11 +442,11 @@ export function installGameInteractionTarget(proto) {
         let openedDialog = false;
 
         if (title === 'Craft') {
-            this.craftDialog.show(1, 100);
+            this.craftDialog.show();
             openedDialog = true;
         }
         if (title === 'Beginner shop') {
-            this.storeDialog.show(1, 100);
+            this.storeDialog.show();
             openedDialog = true;
         } else if (title === 'Bank') {
             this.bankDialog.show();

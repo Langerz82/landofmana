@@ -308,16 +308,16 @@ export default class Game {
         this.bankHandler = new BankHandler(this);
         this.setChatInput(input);
 
-        this.storeDialog = new StoreDialog(this);
+        this.storeDialog = new StoreDialog();
         this.dialogs.push(this.storeDialog);
-        this.craftDialog = new CraftDialog(this);
+        this.craftDialog = new CraftDialog();
         this.dialogs.push(this.craftDialog);
 
         this.bankDialog = new BankDialog(this);
         this.dialogs.push(this.bankDialog);
-        this.auctionDialog = new AuctionDialog(this);
+        this.auctionDialog = new AuctionDialog();
         this.dialogs.push(this.auctionDialog);
-        this.appearanceDialog = new AppearanceDialog(this);
+        this.appearanceDialog = new AppearanceDialog();
         this.dialogs.push(this.appearanceDialog);
         this.confirmDialog = new ConfirmDialog();
         this.notifyDialog = new NotifyDialog();

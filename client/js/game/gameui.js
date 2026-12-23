@@ -98,7 +98,6 @@ export function installGameUI(proto) {
         this.updateExpBar();
 
         this.inventoryDialog.refreshInventory();
-        if (this.storeDialog.visible) this.storeDialog.rescale();
         if (this.bankDialog.visible) {
             this.bankDialog.rescale();
         }

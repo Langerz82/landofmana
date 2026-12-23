@@ -18,8 +18,7 @@
 
 // Extracted from shortcuthandler.js: Cooldown (tracks/ticks down a shared cooldown timer across
 // every shortcut slot bound to the same item/skill). Previously one of three classes
-// (Shortcut/Cooldown/ShortcutHandler) declared in that one file. Same split pattern used for
-// dialog/appearancedialog.js.
+// (Shortcut/Cooldown/ShortcutHandler) declared in that one file.
 
 export default class Cooldown {
     constructor(shortcut) {

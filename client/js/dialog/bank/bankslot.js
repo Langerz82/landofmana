@@ -17,8 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Split out of dialog/bankdialog.js: a single bank-grid slot (one item cell), previously one of
-// three classes (BankSlot/BankFrame/BankDialog) declared in that one file. Same split pattern
-// used for dialog/appearancedialog.js (StoreRack/AppearancePage/StoreFrame/AppearanceDialog).
+// three classes (BankSlot/BankFrame/BankDialog) declared in that one file.
 import Item from '../../entity/item.js';
 import Items from '../../data/items.js';
 import ItemLoot from '../../data/itemlootdata.js';

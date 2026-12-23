@@ -17,8 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Extracted from shortcuthandler.js: Shortcut (a single hotbar slot). Previously one of three
-// classes (Shortcut/Cooldown/ShortcutHandler) declared in that one file. Same split pattern
-// used for dialog/appearancedialog.js.
+// classes (Shortcut/Cooldown/ShortcutHandler) declared in that one file.
 import SkillData from '../data/skilldata.js';
 import Items from '../data/items.js';
 import Cooldown from './cooldown.js';

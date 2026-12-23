@@ -21,9 +21,8 @@ import Entity from './entity.js';
 import ItemTypes from '../../shared/js/itemtypes.js';
 
 // This helper was a bare top-level global before (not part of the AMD define() below),
-// referenced elsewhere in the codebase (clientcallbacks.js, dialog/storedialog.js,
-// dialog/craftdialog.js) as `ItemRoom`. ES module top-level declarations are module-scoped,
-// not global, so it's exported here too and those call sites need to import it once converted.
+// referenced elsewhere in the codebase (clientcallbacks.js, dialog/shop/shoprack.js) as
+// `ItemRoom`. ES module top-level declarations are module-scoped, not global, so it's exported here too and those call sites need to import it once converted.
 export function ItemRoom(
     slot,
     itemKind,

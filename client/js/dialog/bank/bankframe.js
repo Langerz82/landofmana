@@ -18,8 +18,7 @@
 
 // Split out of dialog/bankdialog.js: the bank grid/page container (holds all BankSlot cells for
 // the currently-open bank page), previously one of three classes (BankSlot/BankFrame/
-// BankDialog) declared in that one file. Same split pattern used for dialog/appearancedialog.js
-// (StoreRack/AppearancePage/StoreFrame/AppearanceDialog).
+// BankDialog) declared in that one file.
 import BankSlot from './bankslot.js';
 import { game } from '../../context.js';
 import log from '../../log.js';

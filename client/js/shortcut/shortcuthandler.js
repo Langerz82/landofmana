@@ -18,8 +18,7 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 // FIX (maintainability): this file used to declare three classes (Shortcut/Cooldown/
-// ShortcutHandler) together; split into sibling files (shortcut.js/cooldown.js), same pattern
-// used for dialog/appearancedialog.js. This file now keeps only the ShortcutHandler class.
+// ShortcutHandler) together; split into sibling files (shortcut.js/cooldown.js). This file now keeps only the ShortcutHandler class.
 import Shortcut, { shortcutPick } from './shortcut.js';
 // FIX: Cooldown import is no longer used directly here now that cooldownItems()
 // goes through slot.cooldownStart() instead of constructing its own Cooldown

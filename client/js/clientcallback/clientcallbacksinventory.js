@@ -96,15 +96,7 @@ export function installClientCallbacksInventory(proto) {
             });
         }
 
-        // FIX: missing var - was an implicit global
-        const curPage = game.auctionDialog.storeFrame.getActivePage();
-        const page = game.auctionDialog.storeFrame.pages[type];
-        if (curPage !== page) {
-            game.auctionDialog.storeFrame.setPageIndex(type);
-        }
-        page.setPageIndex(0);
-        page.setItems(itemData);
-        page.reload();
+        game.auctionDialog.setListings(type, itemData);
     };
 
     proto.onAppearance = function (data) {

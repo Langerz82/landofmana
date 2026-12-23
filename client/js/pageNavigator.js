@@ -18,9 +18,10 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 export default class PageNavigator {
-    constructor(parent, scale, name) {
+    // parent: the dialog it's in. name: how its elements' ids start.
+    constructor(parent, name) {
         this.parent = parent;
-        this.name = name || 'store';
+        this.name = name;
         this.jqBody = $('#' + this.name + 'PageNav');
         this.jqMovePreviousButton = $('#' + this.name + 'PageNavPrev');
         this.jqNumbers = [];
@@ -30,8 +31,6 @@ export default class PageNavigator {
         this.jqMoveNextButton = $('#' + this.name + 'PageNavNext');
 
         this.changeHandler = null;
-
-        this.rescale(scale);
 
         const self = this;
 
@@ -50,8 +49,6 @@ export default class PageNavigator {
             }
         });
     }
-
-    rescale(scale) {}
 
     getCount() {
         return this.count;
@@ -94,10 +91,5 @@ export default class PageNavigator {
 
     onChange(handler) {
         this.changeHandler = handler;
-    }
-
-    open() {
-        this.setIndex(1);
-        this.setVisible(this.index < this.count);
     }
 }

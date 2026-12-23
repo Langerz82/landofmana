@@ -18,8 +18,7 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 // FIX (maintainability): this file used to declare three classes (BankSlot/BankFrame/
-// BankDialog) together; split into sibling files (bankslot.js/bankframe.js), same pattern
-// used for dialog/appearancedialog.js. This file now keeps only the BankDialog class itself.
+// BankDialog) together; split into sibling files (bankslot.js/bankframe.js). This file now keeps only the BankDialog class itself.
 import Dialog from '../dialog.js';
 import BankFrame from './bankframe.js';
 import { game } from '../../context.js';
