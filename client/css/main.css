@@ -364,41 +364,6 @@ footer div  {display:inline-block;}
     cursor: none;
 }
 
-#playerPopupMenuContainer {
-    position: absolute;
-    width: 150px;
-    height: 170px;
-    background: rgba(0, 0, 0, 0.5);
-    display: none;
-    pointer-events: all;
-    cursor: pointer;
-}
-#playerPopupMenuContainer div {
-    position: absolute;
-    left: 0px;
-    width: 150px;
-    height: 36px;
-    background: rgba(0, 0, 0, 0);
-    color: rgba(255, 255, 255, 1);
-    font-size: 24px;
-    text-align: center;
-    margin-top: 12px;
-}
-#playerPopupMenuName {
-    top: 0px;
-}
-#playerPopupMenuAttack {
-    top: 36px;
-}
-#playerPopupMenuPartyInvite {
-    top: 72px;
-}
-#playerPopupMenuPartyLeader {
-    top: 72px;
-}
-#playerPopupMenuPartyKick {
-    top: 108px;
-}
 
 #chatbox {
     position: absolute;

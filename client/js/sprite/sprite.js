@@ -85,8 +85,6 @@ export default class Sprite {
     }
 
     setAnimation(name, speed, count, onEndCount) {
-        const self = this;
-
         if (this.currentAnimation && this.currentAnimation.name === name) {
             return;
         }

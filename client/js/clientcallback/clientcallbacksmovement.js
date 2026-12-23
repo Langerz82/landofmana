@@ -137,10 +137,10 @@ export function installClientCallbacksMovement(proto) {
     proto.onEntityMovePath = function (data) {
         const time = Number(data.shift()),
             map = Number(data.shift()),
-            id = Number(data.shift()),
-            orientation = Number(data.shift()),
-            interrupted = !!data.shift(),
-            moveSpeed = Number(data.shift());
+            id = Number(data.shift());
+        data.shift(); // orientation: the path gives it
+        data.shift(); // whether it was interrupted
+        const moveSpeed = Number(data.shift());
 
         const path = data;
 

@@ -75,7 +75,6 @@ export function installEntityMovingSpatial(proto) {
 
         const coords = [];
         let p,
-            tp,
             len = points.length;
         for (let i = 0; i < len; ++i) {
             p = points[i];
@@ -92,8 +91,6 @@ export function installEntityMovingSpatial(proto) {
         adjStart = adjStart || 1;
         adjEnd = adjEnd || 1;
         let poss = this.getSpotsAroundFrom(dest, adjStart, adjEnd);
-        const sx = this.x,
-            sy = this.y;
 
         // PERF/FIX (carried over): the walkability filter here used to be declared
         // without `var`/`let` (an implicit global leak) and both filtering passes

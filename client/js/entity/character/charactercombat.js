@@ -69,8 +69,6 @@ export function installCharacterCombat(proto) {
     // harmless API surface is a judgment call outside this pass's scope - flagging
     // for a decision on whether to wire up a real hit-flash effect or delete this.
     proto.hurt = function () {
-        const self = this;
-
         this.stopHurting();
         this.sprite = this.hurtSprite;
         this.hurting = setTimeout(this.stopHurting.bind(this), 75);

@@ -28,7 +28,6 @@ import { installChatHandlerCommands } from './chathandlercommands.js';
 
 export default class ChatHandler {
     constructor(game) {
-        const self = this;
         //this.game = game;
         // kept for game.adminMode: an admin's chat log keeps every line
         this.game = game;

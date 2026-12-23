@@ -198,10 +198,6 @@ export default class BankSlot {
         this.jqBody.attr('title', '');
     }
     restore() {
-        const kind = this.item.itemKind,
-            itemKind = kind; // FIX: itemKind was an implicit global; declare it properly
-        const scale = game.renderer.getIconScaleFactor();
-
         Items.jqShowItem(this.jqBody, this.item, this.jqBody);
     }
 }

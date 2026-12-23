@@ -66,7 +66,6 @@ import { installGameInteractionInput } from './gameinteractioninput.js';
 import { installGameDialogue } from './gamedialogue.js';
 import { installGameUI } from './gameui.js';
 import { app, game } from '../context.js';
-import Types from '../../shared/js/gametypes.js';
 import Utils from '../utils.js';
 import Container from '../renderer/container.js';
 import log from '../log.js';
@@ -74,12 +73,6 @@ import log from '../log.js';
 // FIX: 'sprites' was a bare implicit global (assigned in setSpriteJSON, read in loadSprites);
 // confirmed single-file usage via grep, so it's declared here as a module-scoped variable.
 let sprites;
-
-// FIX (conversion): 'InventoryMode' used to be a bare cross-script global (gametypes.js's
-// top-level `const InventoryMode` was visible to sibling classic <script> tags even without a
-// window property). Now that gametypes.js is a real ES module, its top-level consts are scoped
-// to that module only, so this is aliased from Types.InventoryMode instead.
-const InventoryMode = Types.InventoryMode;
 
 // shared/maps/maplist.json (written by tools/maps/generator/split.py, read by the gameserver too),
 // loaded once before the game starts. null if it can't be loaded.
@@ -375,8 +368,6 @@ export default class Game {
     }
 
     addEntity(entity) {
-        const self = this;
-
         // PERF: was `this.entities[entity.id] = entity;` followed by
         // re-reading `this.entities[entity.id]` right back out one line
         // later just to hand it to updateCameraEntity() -- `entity` is

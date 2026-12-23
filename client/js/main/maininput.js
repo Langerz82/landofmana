@@ -43,12 +43,9 @@ export function installMainInput() {
 
     const jqGame = $('#game');
 
-    let touchX, touchY;
     jqGame.on('touchstart', function (e) {
-        const r = game.renderer;
         game.playerClick = false;
 
-        const dpr = window.devicePixelRatio || 1;
         const touch = e.touches[0];
         const rect = this.getBoundingClientRect();
 
@@ -88,7 +85,6 @@ export function installMainInput() {
     const jqChatbox = $('#chatbox');
     const jqDropDialog = $('#dropDialog');
     const jqChatInput = $('#chatinput');
-    const jqForeground = $('#foreground');
     const jqDropAccept = $('#dropAccept');
     const jqDropCancel = $('#dropCancel');
     const jqAuctionSellDialog = $('#auctionSellDialog');
@@ -407,8 +403,7 @@ export function installMainInput() {
         if (e.repeat) {
             return;
         }
-        const key = e.which,
-            placeholder = $(this).attr('placeholder');
+        const key = e.which;
 
         if (key === 13) {
             if (jqChatInput.val() !== '') {

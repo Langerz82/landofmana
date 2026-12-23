@@ -145,7 +145,6 @@ export function installGameInteractionInput(proto) {
     };
 
     proto.processInput = function (px, py) {
-        const ts = this.tilesize;
         const p = this.player;
 
         if (!this.started || !this.player || this.player.isDead) return;

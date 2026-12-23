@@ -114,7 +114,6 @@ export function installGameCursor(proto) {
     };
 
     proto.getMousePosition = function () {
-        const r = this.renderer;
         const c = this.camera;
         let mx = this.mouse.x;
         let my = this.mouse.y;

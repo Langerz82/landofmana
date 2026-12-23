@@ -62,7 +62,6 @@ const selectFirstItem = {
     dialogModalConfirm: '#dialogModalConfirmButton1',
     dialogModalNotify: '#dialogModalNotifyButton1',
     dropDialog: '#dropAccept',
-    playerPopupMenuContainer: '#playerPopupMenuPartyInvite',
 
     allinventorywindow: '#equipBackground0',
     statsDialog: '#charAddAttack',
@@ -113,7 +112,6 @@ export default class Gamepad {
         self.jqMenuWindow = $('#menucontainer');
         self.jqSkillWindow = $('#skillsDialog');
         self.jqStatWindow = $('#statsDialog');
-        self.jqPlayerPopupWindow = $('#playerPopupMenuContainer');
         self.jqInviteWindow = $('#partyconfirm');
         self.jqQuestWindow = $('#questlog');
         self.jqSocialWindow = $('#socialwindow');
@@ -320,7 +318,6 @@ export default class Gamepad {
         const p = game.player;
         if (!p || !game.started || !game.ready) return;
 
-        const o = p.orientation;
         if (game.joystick && game.usejoystick) {
             if (!game.joystick.isActive()) {
                 self.navigate = Navigate.NONE;
@@ -443,7 +440,6 @@ export default class Gamepad {
             this.jqInventoryWindow.is(':visible') ||
             this.jqSkillWindow.is(':visible') ||
             this.jqStatWindow.is(':visible') ||
-            this.jqPlayerPopupWindow.is(':visible') ||
             this.jqInviteWindow.is(':visible') ||
             this.jqQuestWindow.is(':visible') ||
             this.jqAchievementWindow.is(':visible') ||

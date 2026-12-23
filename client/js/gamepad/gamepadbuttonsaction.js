@@ -28,7 +28,7 @@ export function installGamepadButtonsAction(self) {
     // (installGamepadButtonsAction runs once, from Gamepad's constructor) as properties on
     // `self` (the Gamepad instance) instead of re-querying the DOM on every button press.
     // jqAuctionSellWindow/jqBankWindow/jqConfirmWindow/jqDiedWindow/jqDropWindow/
-    // jqInventoryWindow/jqLooksPreview/jqMenuWindow/jqNotifyWindow/jqPlayerPopupWindow/
+    // jqInventoryWindow/jqLooksPreview/jqMenuWindow/jqNotifyWindow/
     // jqSettingsWindow/jqSkillWindow/jqStatWindow are already set on `self` by Gamepad's
     // constructor (gamepad.js) before this function runs.
     self.jqDialogModalConfirmButton1 = $('#dialogModalConfirmButton1');
@@ -86,10 +86,6 @@ export function installGamepadButtonsAction(self) {
             }
             if (self.jqSocialConfirm.is(':visible')) {
                 self.jqSocialConfirmYes.trigger('click');
-            } else if (self.jqPlayerPopupWindow.is(':visible')) {
-                // NOTE: self.playerMode is a runtime-computed selector (not cached - varies
-                // by state, no single fixed value to cache).
-                $(self.playerMode).trigger('click');
             } else if (self.jqDropWindow.is(':visible')) {
                 self.jqDropAccept.trigger('click');
                 return;

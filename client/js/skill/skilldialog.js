@@ -167,7 +167,6 @@ class SkillPage extends TabPage {
         this.selectedSkill = null;
         this.jqSkillDetail = $('#skillDetail');
         this.buildSlots();
-        const self = this;
     }
 
     // One `#skill<i>` slot per skill in skills2.json, built here instead of

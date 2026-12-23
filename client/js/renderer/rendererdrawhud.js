@@ -568,7 +568,6 @@ export function installRendererDrawHud(proto) {
 
     proto.drawTerrain = function (ctx) {
         const self = this,
-            p = game.player,
             mc = game.currentMap,
             tilesetwidth = this.tilesets[0].baseTexture.width / mc.tilesize;
 

@@ -162,11 +162,9 @@ export default class PlayerAnim {
     }
 
     show() {
-        const animName = this.currentAnimation.name,
-            s = game.renderer.gameScale;
+        const s = game.renderer.gameScale;
 
         let i = 0;
-        const types = ['armor', 'weapon'];
         for (const sprite of this.sprites) {
             const anim = this.currentAnimation;
             const frame = anim.currentFrame;

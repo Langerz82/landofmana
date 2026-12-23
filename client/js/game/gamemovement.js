@@ -144,7 +144,6 @@ export function installGameMovement(proto) {
      */
     proto.findPath = function (character, x, y, ignoreList, includeList) {
         const ts = G_TILESIZE;
-        const self = this;
 
         const mc = this.currentMap;
         if (!mc || !mc.gridReady || this.mapStatus < 2) return null;
@@ -233,7 +232,6 @@ export function installGameMovement(proto) {
         const fspS = [Math.floor(spS[0]), Math.floor(spS[1])];
         const fspE = [Math.floor(spE[0]), Math.floor(spE[1])];
         let path = null;
-        let longPath = false;
         // findDirectPath() returns tile coords (converted via tile centres
         // below); the A* paths are already exact decimal grid coords.
         let gridPathExact = false;
@@ -269,7 +267,6 @@ export function installGameMovement(proto) {
             if (path) {
                 gridPath = path;
                 gridPathExact = true;
-                longPath = true;
                 shortGrid.minX = 0;
                 shortGrid.minY = 0;
                 log.info(

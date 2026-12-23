@@ -113,8 +113,7 @@ const initApp = function (server) {
 // invoked this declaration has long since run - safe as const despite the call site appearing
 // earlier in the file.
 const initGame = function () {
-    const canvas = document.getElementById('entities'),
-        input = document.getElementById('chatinput');
+    const input = document.getElementById('chatinput');
 
     setGame(new Game(app));
     if (G_DEBUG) window.game = game; // to look at in the browser's console

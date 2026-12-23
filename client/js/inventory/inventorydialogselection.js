@@ -59,7 +59,6 @@ export function installInventoryDialogSelection(proto) {
             this.jqActionButton.data('itemSlot', slot);
             this.jqActionButton.show();
 
-            const kind = item.itemKind;
             if (game.inventoryMode === InventoryMode.MODE_AUCTION) {
                 const value = ~~(ItemTypes.getEnchantSellPrice(item) / 2);
                 this.jqInventorySellGold.html(parseInt(value));

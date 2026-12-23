@@ -21,10 +21,7 @@ export default [
     js.configs.recommended,
     {
         rules: {
-            // Warnings for now: about 80 unused local variables are left over
-            // from the ES module conversion. Make this 'error', as on the
-            // servers, once they're gone.
-            'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
+            'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
             'no-empty': ['error', { allowEmptyCatch: true }],
             'no-fallthrough': ['error', { allowEmptyCase: true }],
             // The files' own /* global */ comments repeat names listed here.

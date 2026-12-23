@@ -74,8 +74,6 @@ export default class EquipmentHandler {
     }
 
     refreshEquipment() {
-        const scale = game.renderer.guiScale;
-
         // Dumped from Char dialog.
 
         for (let i = 0; i < this.maxNumber; ++i) {
@@ -87,7 +85,7 @@ export default class EquipmentHandler {
             }
             if (item) {
                 // Note: jqShowItem()'s `size` param is left at its default (1)
-                // here intentionally - passing `scale` (game.renderer.guiScale)
+                // here intentionally - passing game.renderer.guiScale
                 // makes equipped-item icons render far too large.
                 Items.jqShowItem(jqEquipment, item, jqEquipment);
             } else {

@@ -253,8 +253,7 @@ export function installClientCallbacksCombat(proto) {
         const hp = Number(data[1]);
         const hpMax = Number(data[2]);
         let hpMod = Number(data[3]);
-        const ep = Number(data[4]);
-        const epMax = Number(data[5]);
+        // data[4], data[5]: energy and its maximum
         const epMod = Number(data[6]);
         const crit = Number(data[7]) || 0;
 

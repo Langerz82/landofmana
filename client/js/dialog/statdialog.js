@@ -120,9 +120,6 @@ class StatPage extends TabPage {
     }
 
     assign(data) {
-        let weapon, armor, width1, height1, width2, height2, width3, height3;
-        const self = this;
-
         if (game.renderer) {
             if (game.isMobile) {
                 this.scale = 1;

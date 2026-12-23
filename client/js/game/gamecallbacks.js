@@ -30,7 +30,7 @@ import log from '../log.js';
 
 export function installGameCallbacks(proto) {
     proto.onWorldReady = function (data) {
-        const username = data[0];
+        // data[0]: the username
         const playername = data[1];
         const hash = data[2];
         const protocol = data[3];
@@ -130,9 +130,6 @@ export function installGameCallbacks(proto) {
             // Moving away closes any shop/bank window (see
             // closeServiceWindows() in gameinteractiontarget.js).
             self.closeServiceWindows();
-            const i = path.length - 1,
-                x = path[i][0],
-                y = path[i][1];
         });
 
         self.player.onKeyMove(function (sentMove) {
@@ -435,7 +432,6 @@ export function installGameCallbacks(proto) {
         self.player.onRequestPath(function (x, y) {
             const p = self.player;
             const ignored = [p]; // Always ignore self
-            const included = [];
 
             if (p.hasTarget() && !p.target.isDead) {
                 ignored.push(p.target);

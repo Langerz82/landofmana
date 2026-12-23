@@ -151,13 +151,11 @@ export function installRendererScaling(proto) {
 
     proto.getEntityOffset = function () {
         const cv = this.getCameraView();
-        const c = game.camera;
         return [cv[0], cv[1]];
     };
 
     proto.getScreenOffset = function () {
         const c = this.camera;
-        const gs = this.gameScale;
         const cv = this.getCameraView();
 
         return [cv[0] + c.wOffX, cv[1] + c.wOffY];
@@ -176,9 +174,6 @@ export function installRendererScaling(proto) {
         const c = this.camera;
         const fe = c.focusEntity;
         if (!fe) return;
-
-        const gx = fe.x >> 4;
-        const gy = fe.y >> 4;
 
         this.sox = fe.x % G_TILESIZE;
         this.soy = fe.y % G_TILESIZE;

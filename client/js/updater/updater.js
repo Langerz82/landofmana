@@ -58,7 +58,6 @@ export default class Updater {
 
     updateCharacters() {
         const self = this;
-        const mc = game.currentMap;
 
         // TODO - Optimization not working.
         // This code is intensive.
@@ -81,8 +80,7 @@ export default class Updater {
     }
 
     updateTransitions() {
-        let self = this,
-            m = null;
+        let m = null;
 
         game.forEachEntity(function (entity) {
             if (!entity || entity.freeze || entity.isDead || entity.isDying)
@@ -120,7 +118,6 @@ export default class Updater {
         if (game.appearanceDialog.visible) {
             const pa = game.appearanceDialog.playerAnim;
             if (pa.currentAnimation) {
-                const animName = pa.currentAnimation.name;
                 pa.currentAnimation.update(t);
                 pa.show();
             }
@@ -128,8 +125,7 @@ export default class Updater {
     }
 
     updateAnimatedTiles() {
-        const self = this,
-            t = game.currentTime;
+        const t = game.currentTime;
 
         game.forEachAnimatedTile(function (tile) {
             tile.animate(t);

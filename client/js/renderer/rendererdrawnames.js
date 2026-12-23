@@ -153,7 +153,6 @@ export function installRendererDrawNames(proto) {
     proto.drawBubble = function (bubble) {
         const eo = this.getEntityOffset();
         const ts = G_TILESIZE;
-        const c = game.camera;
         const s = this.scale;
         const id = 'bub_' + bubble.id;
         let sprite = this.pxSprite[id];

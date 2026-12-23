@@ -55,7 +55,6 @@ import Container from './container.js';
 
 export default class Renderer {
     constructor(game) {
-        const self = this;
         this.game = game;
 
         this.loadData = new LoadData();

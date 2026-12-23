@@ -142,8 +142,7 @@ export function installGameEntityQueries(proto) {
      *
      */
     proto.forEachVisibleTile = function (callback) {
-        const self = this,
-            mc = this.currentMap,
+        const mc = this.currentMap,
             tg = mc.tileGrid;
 
         if (mc.gridReady) {

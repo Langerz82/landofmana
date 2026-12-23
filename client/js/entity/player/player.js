@@ -33,7 +33,6 @@ import log from '../../log.js';
 export default class Player extends Character {
     constructor(id, type, map, kind, name) {
         super(id, type, map, kind);
-        const self = this;
 
         this.name = name;
 
@@ -304,7 +303,6 @@ export default class Player extends Character {
     makeAttack(entity) {
         log.info('makeAttack ' + entity.id);
         const time = game.currentTime;
-        const skillId = this.attackSkill ? this.attackSkill.skillId : -1;
 
         if (this === entity || this.isDead || this.isDying)
             // sanity check.

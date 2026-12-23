@@ -147,8 +147,6 @@ Utils._base64ToArrayBuffer = function (base64) {
 // the Utils.* namespace, so not part of the alphabetical ordering above).
 // ---------------------------------------------------------------------------
 
-const TRANSITIONEND = 'transitionend webkitTransitionEnd oTransitionEnd';
-
 // FIX: String.prototype.format was defined twice in this file (once near the top, again down
 // here); the second definition silently overwrote the first, leaving that copy dead while `.f`
 // (aliased to the dead copy in the same statement) kept pointing at it - so `.format()` and

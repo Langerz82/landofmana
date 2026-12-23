@@ -23,7 +23,6 @@ import Quest, { langLines } from '../quest/quest.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 
-const QuestType = Types.QuestType;
 const QuestStatus = Types.QuestStatus;
 
 export function installClientCallbacksQuest(proto) {

@@ -27,7 +27,7 @@ export function installGamepadButtonsCancel(self) {
     // `self` (the Gamepad instance) instead of re-querying the DOM on every button press.
     // jqAchievementWindow/jqAuctionSellWindow/jqBankWindow/jqConfirmWindow/jqDiedWindow/
     // jqDropWindow/jqInventoryWindow/jqLeaderWindow/jqLooksPreview/jqLooksWindow/jqMenuWindow/
-    // jqNotifyWindow/jqPlayerPopupWindow/jqQuestWindow/jqSettingsWindow/jqShopWindow/
+    // jqNotifyWindow/jqQuestWindow/jqSettingsWindow/jqShopWindow/
     // jqSkillWindow/jqSocialWindow/jqStatWindow are already set on `self` by Gamepad's
     // constructor (gamepad.js) before this function runs.
     self.jqDialogModalConfirmButton2 = $('#dialogModalConfirmButton2');
@@ -86,8 +86,6 @@ export function installGamepadButtonsCancel(self) {
             if (self.jqSocialConfirm.is(':visible')) {
                 self.jqSocialConfirmNo.trigger('click');
                 self.jqSocialConfirm.css('display', 'none');
-            } else if (self.jqPlayerPopupWindow.is(':visible')) {
-                game.playerPopupMenu.close();
             } else if (self.jqChatbox.is(':visible')) {
                 self.jqChatbox.hide();
             } else if (self.jqSkillWindow.is(':visible')) {
