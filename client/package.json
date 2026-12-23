@@ -11,7 +11,7 @@
         "esbuild": "^0.28.2",
         "eslint": "^9.39.5",
         "globals": "^17.15.0",
-        "nw": "^0.115.0"
+        "nw": "^0.123.0"
     },
     "domain": "localhost",
     "keywords": [
