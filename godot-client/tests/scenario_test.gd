@@ -57,7 +57,7 @@ func _process(_d: float) -> void:
 					t0 = now
 					world.make_player_interact_next_to()
 				if p.dialogue_entity == null:
-					print("dialogue finished; quests=", world.quests.keys())
+					print("dialogue finished; quests=", world.data.quests.keys())
 					t0 = now
 					phase = 2
 			elif now - t0 > 6000:

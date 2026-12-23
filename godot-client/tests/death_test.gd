@@ -26,7 +26,7 @@ func _process(_d: float) -> void:
 	var now := Time.get_ticks_msec()
 	match phase:
 		0:
-			world._on_change_points([p.id, 0, p.stats.hpMax, -p.stats.hpMax, 0, p.stats.epMax, 0, 0])
+			world.callbacks.combat.on_change_points([p.id, 0, p.stats.hpMax, -p.stats.hpMax, 0, p.stats.epMax, 0, 0])
 			print("dying=", p.is_dying, " anim=", p.current_anim.anim_name if p.current_anim else "")
 			t0 = now
 			phase = 1

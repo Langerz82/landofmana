@@ -109,10 +109,10 @@ func dead() -> void:
 
 
 func die() -> void:
-	clear_skill_effects()
 	force_stop()
 	remove_target()
 	is_dying = true
+	clear_skill_effects()   # once dying, so the end of a stun doesn't start a walk
 	freeze = true
 	if death_cb.is_valid():
 		death_cb.call()
@@ -226,7 +226,10 @@ func set_skill_effects(list: Array) -> void:
 	_fx_tint = tint
 	# Stunned (Daze / Thunderclap): no walking until it wears off, like the
 	# server, which ignores our moves meanwhile.
-	is_stunned = stun
+	if is_stunned != stun:
+		is_stunned = stun
+		if world != null:
+			world.movement.on_stun_change(self)
 	for k in _fx_auras.keys():
 		if not active.has(k):
 			var a = _fx_auras[k]

@@ -18,7 +18,7 @@
 class_name EntityMoving
 extends Entity
 ## Port of client/js/entity/entitymoving/*.js (path following, orientation,
-## spatial helpers). Movement is driven by World's updater each 16ms tick.
+## spatial helpers). Movement is driven by the Updater each 16ms tick.
 
 var move_speed := 100
 var walk_speed := 150
@@ -198,7 +198,7 @@ func get_closest_spot(dest, adj_start: int = 1, adj_end: int = 1) -> Variant:
 	var m = world.current_map
 	poss = poss.filter(func(p): return not m.is_colliding(p.x, p.y))
 	var tsh := TS >> 1
-	var others: Array = world.get_entities_near(x, y, adj_end * TS + TS * 2)
+	var others: Array = world.queries.get_entities_near(x, y, adj_end * TS + TS * 2)
 	poss = poss.filter(func(p):
 		for e2 in others:
 			if e2 == self or e2 == null:

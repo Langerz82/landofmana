@@ -49,7 +49,7 @@ var draw_offset := Vector2.ZERO
 var stats: Dictionary = {}
 
 var _views: Array = []            # Sprite2D per sprite layer
-var world = null                  # World (set by World.add_entity)
+var world = null                  # World (set by World.add_entity())
 
 
 func _init() -> void:

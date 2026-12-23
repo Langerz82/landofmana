@@ -632,7 +632,7 @@ func set_loading(on: bool, text := "Loading...") -> void:
 	_loading.text = text if on else ""
 
 
-## Solid black screen for map transitions (see World.teleport_maps).
+## Solid black screen for map transitions (see GameTeleport.teleport_maps).
 func set_blackout(on: bool) -> void:
 	if _blackout:
 		_blackout.visible = on
@@ -665,7 +665,7 @@ func _expire_chat_lines(now: int) -> void:
 	_chat_log.text = "\n".join(_chat_lines)
 
 
-## Admin mode on/off (World._on_notify ADMIN_MODE): see _keep_chat.
+## Admin mode on/off (SocialCallbacks.on_notify ADMIN_MODE): see _keep_chat.
 func set_keep_chat(on: bool) -> void:
 	_keep_chat = on
 	if _chat_log:

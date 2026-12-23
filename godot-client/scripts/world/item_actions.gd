@@ -36,6 +36,7 @@ var skill_cooldown_until: Dictionary = {}  # skill index -> ms ticks
 # real cooldown starts on the confirmation (skill_confirmed()).
 var skill_pending_until: Dictionary = {}
 const SKILL_PENDING_MS := 1000
+var auto_potion := 0                  # /autopotion <percent>, 0 = off
 
 
 func _init(w, d: PlayerData) -> void:
@@ -116,6 +117,21 @@ func use_item(store_type: int, slot: int) -> bool:
 				client().send_item_slot([1, store_type, slot, 0, 2, eslot])
 		return true
 	return false
+
+
+## /autopotion: drinks a healing item when health is below that percentage.
+func check_auto_potion() -> void:
+	var p = world.player
+	if auto_potion <= 0 or p == null or p.is_dead:
+		return
+	var hp := int(p.stats.get("hp", 0))
+	var mx := maxi(1, int(p.stats.get("hpMax", 1)))
+	if hp * 100 / mx >= auto_potion or item_cooldown_left() > 0:
+		return
+	for r in data.inventory:
+		if r != null and ItemTypes.is_healing_item(int(r.kind)):
+			use_item(PlayerData.Store.INVENTORY, int(r.slot))
+			return
 
 
 func is_stack(r, max_stack := false) -> bool:
@@ -366,15 +382,17 @@ func execute_skill(index: int) -> bool:
 	if skill_cooldown_left(index) > 0 or int(skill_pending_until.get(index, 0)) > now():
 		return false
 	var p = world.player
+	if p.is_stunned:
+		return false
 	match str(s.skillType):
 		"attack":
 			# Hit-based skill. Pressing it works like the attack button
 			# (targets / attacks as normal) with the skill armed; it doesn't
 			# execute until the player actually attacks -- it's sent with the
-			# hit (world.make_player_attack -> skill_fired) and its cooldown
+			# hit (InteractionCombat.make_player_attack -> skill_fired) and its cooldown
 			# starts once the server confirms it (skill_confirmed).
 			p.attack_skill = index
-			world.make_player_interact_next_to()
+			world.targeting.make_player_interact_next_to()
 			return false
 		"target":
 			if p.has_target() and p.target is Character:
@@ -384,11 +402,11 @@ func execute_skill(index: int) -> bool:
 				# with the attack.
 				if not p.can_reach_target():
 					p.attack_skill = index
-					world.make_player_interact_next_to()
+					world.targeting.make_player_interact_next_to()
 					return false
 				client().send([Types.Messages.CW_SKILL, index, p.target.id])
 			else:
-				world.make_player_interact_next_to()
+				world.targeting.make_player_interact_next_to()
 				return false
 		"self":
 			client().send([Types.Messages.CW_SKILL, index, 0])

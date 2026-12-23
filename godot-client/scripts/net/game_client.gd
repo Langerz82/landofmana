@@ -16,54 +16,32 @@
 # or <https://www.gnu.org/licenses/>.
 
 class_name GameClient
-extends Node
-## Port of client/js/gameclient/*.js - talks to the game (world) server.
-## Incoming actions are dispatched to Callables registered with on().
+extends ServerConnection
+## The connection to the game (world) server: the login handshake and what the
+## player sends. What the server's other messages do is in
+## world/callbacks/; which function handles which one is in game_messages.gd.
+## Port of client/js/gameclient/gameclient.js and gameclientsend.js.
 
 signal connected
 signal disconnected(reason: String)
 signal server_error(text: String)
 
-var sio: SocketIOClient
-var handlers: Dictionary = {}   # action id -> Callable(data: Array)
-var _login: Array = []
-var disconnect_reason := ""
-var listening := true
+var _login: Array = []          # [playername, hash], from the user server (UC_WORLD_READY)
 
 
-func _ready() -> void:
-	sio = SocketIOClient.new()
-	sio.name = "GameSocket"
-	add_child(sio)
-	sio.connected.connect(_on_connected)
-	sio.disconnected.connect(_on_disconnected)
-	sio.connect_error.connect(func(r): disconnected.emit("Could not connect to the game server (%s)" % r))
-	sio.message_received.connect(_on_message)
-	on(Types.Messages.BI_SYNCTIME, func(d): Game.set_world_time(Types.to_int(d[0]), Types.to_int(d[1])))
-	on(Types.Messages.WC_ERROR, _on_server_error)
-	on(Types.Messages.WC_CLIENTDATA, ClientData.on_message)
-
-
-func on(action: int, callable: Callable) -> void:
-	handlers[action] = callable
+func _init() -> void:
+	log_name = "game"
+	handlers = {
+		Types.Messages.BI_SYNCTIME: _on_sync_time,
+		Types.Messages.WC_VERSION: _on_version,
+		Types.Messages.WC_ERROR: _on_server_error,
+		Types.Messages.WC_CLIENTDATA: ClientData.on_message,
+	}
 
 
 func connect_to_server(url: String, playername: String, player_hash: String) -> void:
 	_login = [playername, player_hash]
-	sio.connect_to(url)
-
-
-func close() -> void:
-	listening = false
-	sio.disconnect_from_server()
-
-
-func send(packet: Array) -> void:
-	if not sio.is_connected_to_server():
-		return
-	if Config.log_packets:
-		print("[game] send ", JSON.stringify(packet))
-	sio.send_message(PacketCodec.encode(packet))
+	open(url)
 
 
 func _on_connected() -> void:
@@ -75,40 +53,25 @@ func _on_connected() -> void:
 	connected.emit()
 
 
-func _on_disconnected(reason: String) -> void:
-	if disconnect_reason != "":
-		var r := disconnect_reason
-		disconnect_reason = ""
-		disconnected.emit(r)
-		return
-	disconnected.emit(Types.format(GameData.tr_lang("DISCONNECT_SERVER_REASON"), [reason]))
+func _connect_error_text(reason: String) -> String:
+	return "Could not connect to the game server (%s)" % reason
 
 
+func _on_failed(message: String) -> void:
+	disconnected.emit(message)
+
+
+func _on_version(data: Array) -> void:
+	var problem := version_problem(data[0])
+	if problem != "":
+		server_error.emit(problem)
+
+
+## WC_ERROR: a lang.json key ("USER_BANNED", ...). The server closes the
+## connection right after each one, so it's also kept as the reason for that.
 func _on_server_error(data: Array) -> void:
-	var code := str(data[0]) if data.size() > 0 else ""
-	var msg := GameData.tr_lang(code)
-	disconnect_reason = msg
-	server_error.emit(msg)
-
-
-func _on_message(data: String) -> void:
-	if not listening:
-		return
-	if Config.log_packets:
-		print("[game] recv ", data.left(300))
-	for action in PacketCodec.decode(data):
-		_receive_action(action)
-
-
-func _receive_action(data: Array) -> void:
-	if data.is_empty():
-		return
-	var action := Types.to_int(data.pop_front())
-	var h: Callable = handlers.get(action, Callable())
-	if h.is_valid():
-		h.call(data)
-	elif Config.log_packets:
-		print("[game] unhandled action ", action)
+	disconnect_reason = GameData.tr_lang(str(data[0]) if data.size() > 0 else "")
+	server_error.emit(disconnect_reason)
 
 
 # ------------------------------------------------------------------ senders

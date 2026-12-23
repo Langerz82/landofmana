@@ -16,8 +16,10 @@
 # or <https://www.gnu.org/licenses/>.
 
 class_name UserClient
-extends Node
-## Port of client/js/userclient/*.js - talks to the user (login) server.
+extends ServerConnection
+## The connection to the user (login) server: accounts and choosing a character,
+## until the game server takes over (GameClient). Port of
+## client/js/userclient/*.js and the logic in client/js/app/answers.js.
 ## Flow: connect -> UC_VERSION(hash challenge) + UC_WORLDS -> login/register
 ## -> UC_PLAYER_SUM -> login/create player -> UC_WORLD_READY(game server info).
 
@@ -35,13 +37,20 @@ signal world_ready(info: Dictionary)         # {username, playername, hash, url}
 signal info(code: String)                    # UC_ERROR codes shown inline
 signal notice(lines: Array)                  # UC_NOTICE: one-time account notices after login
 
-var sio: SocketIOClient
-var intentional_disconnect := false
-## Why the user server is about to close the connection, when the last message
-## said so ("servererror" can be followed by a close): shown instead of the
-## bare transport reason. Cleared by every new message.
-var _close_reason := ""
-var version_checked := false
+## UC_ERROR codes the user server closes the connection right after -> the
+## lang.json text that says why.
+const CLOSE_REASONS := {
+	"loggedin": "USER_ALREADY_LOGGEDIN",
+	"ban": "USER_BANNED",
+	"full": "SERVERS_FULL",
+	"noserver": "NOSERVER",
+}
+## The same for codes that carry how many tries are left, once that is 0.
+const LOCKED_OUT_REASONS := {
+	"invalidlogin": "LOGIN_LOCKED_OUT",
+	"userexists": "USERNAME_LOCKED_OUT",
+}
+
 var players: Array = []
 ## The logged-in account's saved e-mail ("" if none), from UC_USER_INFO -- shown
 ## in the login screen's account settings window.
@@ -67,14 +76,18 @@ var worlds: Array = []
 var _last_login := ["", ""]
 
 
-func _ready() -> void:
-	sio = SocketIOClient.new()
-	sio.name = "UserSocket"
-	add_child(sio)
-	sio.connected.connect(_on_connected)
-	sio.disconnected.connect(_on_disconnected)
-	sio.connect_error.connect(_on_connect_error)
-	sio.message_received.connect(_on_message)
+func _init() -> void:
+	log_name = "user"
+	handlers = {
+		Types.Messages.BI_SYNCTIME: _on_sync_time,
+		Types.UserMessages.UC_VERSION: _on_version,
+		Types.UserMessages.UC_ERROR: _on_error,
+		Types.UserMessages.UC_NOTICE: _on_notice,
+		Types.UserMessages.UC_USER_INFO: _on_user_info,
+		Types.UserMessages.UC_PLAYER_SUM: _on_player_summary,
+		Types.UserMessages.UC_WORLDS: _on_worlds,
+		Types.UserMessages.UC_WORLD_READY: _on_world_ready,
+	}
 
 
 ## The "servererror" message: lang.json's SERVER_ERROR, else SERVER_ERROR_TEXT.
@@ -86,18 +99,7 @@ func server_error_text() -> String:
 func connect_to_server() -> void:
 	var url := Config.user_server_url()
 	status.emit("Connecting to %s ..." % url)
-	sio.connect_to(url)
-
-
-func close() -> void:
-	intentional_disconnect = true
-	sio.disconnect_from_server()
-
-
-func send(packet: Array) -> void:
-	if Config.log_packets:
-		print("[user] send ", JSON.stringify(packet))
-	sio.send_message(PacketCodec.encode(packet))
+	open(url)
 
 
 # ---------------------------------------------------------------- sending
@@ -227,58 +229,32 @@ func _on_connected() -> void:
 	send([Types.UserMessages.CU_CONNECT_USER])
 
 
-func _on_connect_error(reason: String) -> void:
-	error.emit(GameData.tr_lang("CONNECT_ERROR") + "\n(" + reason + ")")
+func _on_failed(message: String) -> void:
+	error.emit(message)
 
 
-func _on_disconnected(reason: String) -> void:
-	if intentional_disconnect:
-		return
-	if _close_reason != "":
-		reason = _close_reason
-	error.emit(Types.format(GameData.tr_lang("DISCONNECT_SERVER_REASON"), [reason]))
+## A reason to close only goes with the message right before the close.
+func _dispatch(message: Array) -> void:
+	disconnect_reason = ""
+	super(message)
 
 
-func _on_message(data: String) -> void:
-	if Config.log_packets:
-		print("[user] recv ", data.left(300))
-	_close_reason = ""
-	for action in PacketCodec.decode(data):
-		_receive_action(action)
+func _on_user_info(data: Array) -> void:
+	email = str(data[0]) if data.size() > 0 and data[0] != null else ""
+	is_guest = data.size() > 1 and Types.to_int(data[1]) == 1
+	if data.size() > 2:
+		invite_reward_gems = Types.to_int(data[2])
 
 
-func _receive_action(data: Array) -> void:
-	var action := Types.to_int(data.pop_front())
-	match action:
-		Types.UserMessages.UC_VERSION:
-			_on_version(data)
-		Types.UserMessages.UC_WORLDS:
-			_on_worlds(data)
-		Types.UserMessages.UC_PLAYER_SUM:
-			_on_player_summary(data)
-		Types.UserMessages.UC_WORLD_READY:
-			_on_world_ready(data)
-		Types.UserMessages.UC_ERROR:
-			_on_error(data)
-		Types.UserMessages.UC_USER_INFO:
-			email = str(data[0]) if data.size() > 0 and data[0] != null else ""
-			is_guest = data.size() > 1 and Types.to_int(data[1]) == 1
-			if data.size() > 2:
-				invite_reward_gems = Types.to_int(data[2])
-		Types.UserMessages.UC_NOTICE:
-			notice.emit(data.map(func(l): return str(l)))
-		Types.Messages.BI_SYNCTIME:
-			Game.set_world_time(Types.to_int(data[0]), Types.to_int(data[1]))
-		_:
-			push_warning("UserClient: unknown action %d" % action)
+func _on_notice(data: Array) -> void:
+	notice.emit(data.map(func(l): return str(l)))
 
 
 func _on_version(data: Array) -> void:
-	version_checked = true
-	var server_version := Types.to_int(data[0])
 	Game.hash_challenge = str(data[1])
-	if server_version != Config.get_version():
-		error.emit("Client version %d does not match server version %d.\nPlease update the client." % [Config.get_version(), server_version])
+	var problem := version_problem(data[0])
+	if problem != "":
+		error.emit(problem)
 		update_required.emit()
 		return
 	status.emit("Ready.")
@@ -326,15 +302,14 @@ func _on_world_ready(data: Array) -> void:
 		"hash": str(data[2]),
 		"url": "%s://%s:%s/" % [str(data[3]), str(data[4]), Types.to_str(data[5])],
 	}
-	intentional_disconnect = true
-	sio.disconnect_from_server()
+	close()   # the user server is done with us: the game server takes over
 	world_ready.emit(info_d)
 
 
 func _on_error(data: Array) -> void:
 	var code := str(data[0]) if data.size() > 0 else "unknown"
 	if code == "removed_user_ok" or code == "removed_user_fail":
-		intentional_disconnect = true  # the user server closes the connection next
+		closing = true  # the user server closes the connection next
 		info.emit(code)
 		return
 	# The user server couldn't read or write its database for this request
@@ -343,7 +318,13 @@ func _on_error(data: Array) -> void:
 	# re-enables its buttons so the player can try again. If the server closes
 	# the connection after it, the disconnect message says why.
 	if code == "servererror":
-		_close_reason = server_error_text()
+		disconnect_reason = server_error_text()
+	if CLOSE_REASONS.has(code):
+		disconnect_reason = GameData.tr_lang(CLOSE_REASONS[code])
+	if LOCKED_OUT_REASONS.has(code) and data.size() > 1 and Types.to_int(data[1]) == 0:
+		disconnect_reason = GameData.tr_lang(LOCKED_OUT_REASONS[code])
+	if code == "timeout":
+		timed_out = true
 	if code == "guestupgraded":
 		upgraded_username = str(data[1]) if data.size() > 1 else ""
 	if code == "invitesent" and data.size() > 4:
@@ -373,7 +354,8 @@ func _on_error(data: Array) -> void:
 		"emailupdated", "emailfail", \
 		"invitesent", "invitelimit", "inviteguest", "inviteself", "invitefail", \
 		"invalidtoken", "logintoken", "servererror", \
-		"cgaccount", "cgnotlinked", "cginvalid", "cglinked", "cglinkfail":
+		"cgaccount", "cgnotlinked", "cginvalid", "cglinked", "cglinkfail", \
+		"maxplayers":
 			info.emit(code)
 		_:
 			error.emit(GameData.tr_lang(code))

@@ -63,9 +63,9 @@ func run() -> void:
 	other.ename = "Blocker"
 	var bpos := p.get_tile_position_next_to(dir, 2)
 	other.set_pos(bpos.x, bpos.y)
-	world._add_entity(other)
-	check("other player blocks me", world.blocks_movement(other, p))
-	check("other players do not block each other", not world.blocks_movement(p, other))
+	world.add_entity(other)
+	check("other player blocks me", world.movement.blocks_movement(other, p))
+	check("other players do not block each other", not world.movement.blocks_movement(p, other))
 	# ---------------------------------------------- keyboard
 	p.key_input(dir, true)
 	await wait(1200)
@@ -76,7 +76,7 @@ func run() -> void:
 	check("keyboard still moved up to it", p.x != start.x or p.y != start.y)
 	# ---------------------------------------------- click past it
 	var beyond := p.get_tile_position_next_to(dir, 3)
-	var path := world.find_path(p, beyond.x, beyond.y)
+	var path := world.movement.find_path(p, beyond.x, beyond.y)
 	var through := false
 	for i in range(path.size() - 1):
 		var a: Array = path[i]
@@ -96,8 +96,8 @@ func run() -> void:
 	item.kind = 34
 	var ipos := p.get_tile_position_next_to(dir, 1)
 	item.set_pos(ipos.x, ipos.y)
-	world._add_entity(item)
-	check("items block too", world.blocks_movement(item, p))
+	world.add_entity(item)
+	check("items block too", world.movement.blocks_movement(item, p))
 	p.key_input(dir, true)
 	await wait(700)
 	p.key_input(dir, false)
@@ -135,7 +135,7 @@ func run() -> void:
 	blocker.type = Types.EntityType.PLAYER
 	var bp := p.get_tile_position_next_to(back, 2)
 	blocker.set_pos(bp.x, bp.y)
-	world._add_entity(blocker)
+	world.add_entity(blocker)
 	await wait(1500)
 	check("walking path stops before someone who steps in", Types.real_distance(p.x, p.y, blocker.x, blocker.y) >= TS and not p.is_moving_path(),
 		"pos %d,%d blocker %d,%d" % [p.x, p.y, blocker.x, blocker.y])

@@ -147,17 +147,20 @@ func server_move(time: int, o: int, state: int, px: int, py: int) -> void:
 		if not movement.in_progress or _moving_delay != null:
 			force_stop()
 			set_pos(px, py)
-			if _moving_delay:
-				_moving_delay.cancel()
-			_moving_delay = null
+			cancel_moving_delay()
 	elif state == 2 and o != Types.Orientation.NONE:
 		force_stop()
 		set_pos(px, py)
 		ex = -1
 		ey = -1
-		if _moving_delay:
-			_moving_delay.cancel()
-		_moving_delay = null
+		cancel_moving_delay()
+
+
+## Forgets a start of movement still waiting for its moment (server_move()).
+func cancel_moving_delay() -> void:
+	if _moving_delay:
+		_moving_delay.cancel()
+	_moving_delay = null
 
 
 func revive() -> void:
@@ -207,7 +210,7 @@ func force_stop() -> void:
 	var was_harvesting := fsm == "HARVEST" or start_harvest_time > 0
 	harvest_off()
 	if was_harvesting and world != null:
-		world.restore_harvest_weapon()
+		world.combat.restore_harvest_weapon()
 	if not is_moving_path():
 		if key_move_cb.is_valid():
 			key_move_cb.call(0)
@@ -247,6 +250,10 @@ func can_attack(_time: int = 0) -> bool:
 
 
 func send_move(state: int) -> void:
+	# Stunned: the server has stopped us already, and refuses moves.
+	if is_stunned:
+		sent_move = 0
+		return
 	if state != 0 or sent_move != state:
 		world.client.send_move_entity(self, state)
 		sent_move = state
@@ -261,12 +268,17 @@ func move_throttle(delay: int) -> bool:
 
 
 func schedule_move_retry(o: int, delay: int, still_wanted: Callable, recheck_throttle: bool) -> void:
-	if _move_retry:
-		_move_retry.cancel()
+	cancel_move_retry()
 	_move_retry = Game.after(delay, func():
 		if still_wanted.is_valid() and not still_wanted.call():
 			return
 		key_input(o, true, not recheck_throttle))
+
+
+func cancel_move_retry() -> void:
+	if _move_retry:
+		_move_retry.cancel()
+	_move_retry = null
 
 
 func reject_move() -> bool:
@@ -291,6 +303,8 @@ func move_to(px: int, py: int) -> void:
 	if not is_local:
 		super.move_to(px, py)
 		return
+	if is_stunned:
+		return
 	reset_movement_state()
 	if reject_move():
 		return
@@ -304,13 +318,21 @@ func move_to(px: int, py: int) -> void:
 func key_input(o: int, state: bool, skip_throttle: bool = false) -> void:
 	if is_dying or is_dead:
 		return
-	# Frozen during a teleport (World._freeze_for_teleport()): presses are ignored, and a release only clears
+	# Frozen during a teleport (GameMovement.freeze_for_teleport()): presses are ignored, and a release only clears
 	# the local key state, so nothing is walking when the player arrives.
-	if world != null and world.is_teleporting():
+	if world != null and world.movement.is_teleporting():
 		if not state:
 			key_move = false
 			stop_key_move = false
 			move_orientation = 0
+		return
+	# Stunned: only remember which direction is held
+	# (GameMovement.on_stun_change()).
+	if is_stunned:
+		key_move = false
+		stop_key_move = false
+		move_orientation = o if state else 0
+		cancel_move_retry()
 		return
 	if state and o != Types.Orientation.NONE:
 		if not skip_throttle and movement.in_progress and not is_moving_path() and orientation != o:
@@ -331,8 +353,7 @@ func key_input(o: int, state: bool, skip_throttle: bool = false) -> void:
 		key_move = false
 		stop_key_move = true
 		move_orientation = 0
-		if _move_retry:
-			_move_retry.cancel()
+		cancel_move_retry()
 		if not is_moving():
 			force_stop()
 
@@ -368,7 +389,7 @@ func start_key_movement(o: int) -> void:
 		key_move_cb.call(1)
 	# The start packet has just gone out; hold the actual movement back by
 	# G_MOVE_DELAY so it begins about when the server receives that packet
-	# (World._update_player_key_movement() waits for this).
+	# (Updater._update_player_key_movement() waits for this).
 	move_start_at = Time.get_ticks_msec() + Constants.G_MOVE_DELAY
 	movement.stop()
 	cancel_attack_delay()
@@ -457,7 +478,7 @@ func sync_view() -> void:
 
 ## A stop always clears freeze (EntityMoving.stop()). During a teleport (map_status below 2: from the
 ## request until the player stands on the loaded destination map) the player must stay frozen, so keep it
-## set then; World._on_teleport_map clears it when the teleport completes or is refused.
+## set then; MapCallbacks.on_teleport_map clears it when the teleport completes or is refused.
 func stop() -> void:
 	var keep: bool = freeze and world != null and world.map_status < 2
 	super.stop()

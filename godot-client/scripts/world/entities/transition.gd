@@ -82,6 +82,11 @@ func set_delay(move_delay: float) -> void:
 	delay = move_delay if move_delay > 0.0 else 0.0
 
 
+## Paused (stunned): stay put, and don't catch up on this time later.
+func hold() -> void:
+	frame_time = now()
+
+
 func step() -> void:
 	if not in_progress or not update_fn.is_valid():
 		return

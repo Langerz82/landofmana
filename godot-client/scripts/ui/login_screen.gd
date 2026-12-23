@@ -1818,6 +1818,8 @@ func _on_info(code: String) -> void:
 		msg = "Your account could not be saved. Please try again."
 	if code == "servererror" and msg == key:
 		msg = UserClient.SERVER_ERROR_TEXT
+	if code == "maxplayers":
+		msg = "This account has as many characters as it can have."
 	if msg == key:
 		msg = code
 	if code == "invalidemail" and _forgot_box.visible:

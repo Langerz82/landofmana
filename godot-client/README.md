@@ -11,7 +11,7 @@ Open this folder in **Godot 4.7** (`project.godot`) and press **F5**.
 | Area | Status | Original JS |
 | --- | --- | --- |
 | Socket.IO v4 / Engine.IO v4 client over WebSocket | done | `socket.io.js` |
-| Packet framing (`1`+JSON, `2`+gzip, CSV) | done | `gameclient.js`, `userclient.js` |
+| Packet framing (`1`+JSON, `2`+gzip, CSV), one connection class for both servers | done | `net/connection.js`, `gameclient/*`, `userclient/*` |
 | Login hash (SHA-1 + CryptoJS-compatible AES) | done | `user.js` |
 | Login, account creation, world + character select, character creation | done | `app/*.js`, `userclient/*` |
 | Map loading (map0–2), tile layers, "high" tiles above entities, camera areas | done | `map/*.js`, `renderer/*` |
@@ -20,6 +20,7 @@ Open this folder in **Godot 4.7** (`project.godot`) and press **F5**.
 | Keyboard movement (arrows/WASD/numpad) with the original tile-centre stop rules | done | `playerlocalmovement.js`, `updatermovement.js` |
 | Click-to-move with path finding (AStarGrid2D, server path format) | done | `pathfinder.js`, `gamemovement.js` |
 | Remote movement (`WC_MOVE`, `WC_MOVEPATH` lock-step) | done | `clientcallbacksmovement.js` |
+| Stuns: no moves, attacks, harvesting or skills; a held key walks on afterwards | done | `gamemovement.js` (`onStunChange`), `playerlocalmovement.js`, `transition.js` |
 | Combat: targeting (T/Y), click/Space attack, auto-repeat, damage numbers, death & respawn | done | `gameinteraction*.js`, `clientcallbackscombat.js` |
 | Doors / teleports between maps | done | `gamecallbacks.js`, `clientcallbacksmap.js` |
 | Chat, speech bubbles, notifications, announcements | done | `chathandler`, `bubble.js` |
@@ -137,16 +138,27 @@ godot --path godot-client -- --server=127.0.0.1:1340 --log-packets
 project.godot            autoloads: Config, GameData, Game
 scenes/main.tscn         entry point (scripts/main.gd)
 scripts/core/            config, shared data tables (shared/data/*.json), Types, session/time helpers
-scripts/net/             Socket.IO client, packet codec, CryptoJS-compatible login hash, user & game clients
-scripts/world/           World (game.js + callbacks + updater), map data/renderer, path finder, audio
-scripts/world/entities/  Entity → EntityMoving → Character → Player / Mob / Npc, ItemEntity, StaticEntity
-scripts/world/           also PlayerData (inventory/bank/quest/skill state) and ItemActions
+scripts/net/             ServerConnection (one connection to a server) → UserClient, GameClient; GameMessages (which
+                         function handles which game server message); ClientData (pushed shared data), Socket.IO
+                         client, packet codec, CryptoJS-compatible login hash
+scripts/world/           World (game.js): the state its parts share, the entities and the logic tick. Also PlayerData
+                         (inventory/bank/quest/skill state), ItemActions, ChatCommands, quests, skill effects, audio
+scripts/world/game/      World's parts (game/*.js, updater/*.js): movement, teleports, doors, targeting, combat,
+                         clicks, dialogue, input, camera, ... -- world.movement, world.doors, ...
+scripts/world/callbacks/ what the game server's messages do, by subject (clientcallback/*.js) -- world.callbacks.spawn, ...
+scripts/world/map/       map list, map data, map renderer, path finder
+scripts/world/entities/  Entity → EntityMoving → Character → Player / Mob / Npc, ItemEntity, StaticEntity, Transition
 scripts/ui/              login screen, HUD, overlay (names, health bars, bubbles, combat text), cursors
 scripts/ui/widgets/      GameWindow, ItemSlot (drag & drop), modals, shortcut bar, touch joystick
 scripts/ui/windows/      inventory, bank, store, craft, auction, looks, stats, skills, quests, ...
 assets/                  copies of client/img, audio, fonts, maps/*.json, data and shared/data
-tests/                   headless integration tests (need running servers)
+tests/                   headless integration tests (need running servers, except connection_test and compile_all)
 ```
+
+To handle a new game server message: its type in `scripts/core/types.gd`, a line in
+`scripts/net/game_messages.gd`, and the function it calls in `scripts/world/callbacks/`. A new part of
+the world extends `WorldModule` and is listed in `world.gd`; state that several parts use goes in `World`,
+the rest stays in the part.
 
 The game logic intentionally mirrors the JS client: positions are integer
 pixels, logic runs on the original fixed 16 ms tick, and movement/path rules
