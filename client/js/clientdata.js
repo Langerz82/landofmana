@@ -232,7 +232,7 @@ function settle(path, text, err) {
     else r.resolve(text);
 }
 
-// WC_CLIENTDATA from the game server (gameclient.js).
+// WC_CLIENTDATA from the game server (gameclient/gamemessages.js).
 export function onMessage(data) {
     const type = Number(data[0]);
     if (type === 0) {

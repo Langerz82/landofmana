@@ -16,18 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-
-// FIX (conversion): 'QuestType'/'QuestStatus' used to be bare cross-script globals (gametypes.js's
-// top-level consts were visible to sibling classic <script> tags). Now that gametypes.js is a real
-// ES module, they're aliased from Types.QuestType/Types.QuestStatus instead.
-const QuestType = Types.QuestType;
-const QuestStatus = Types.QuestStatus;
-
-// ClientCallbacks' own behavior is split across these mixin modules for readability
-// (clientcallbacks.js had grown to ~1400 lines across 40+ server-event handlers). Each
-// install* call below merges plain-function methods onto ClientCallbacks.prototype; they're
-// not subclasses/separate instances, just ClientCallbacks' own methods living in separate files.
+// What the game server's messages do (gameclient/gamemessages.js says which
+// method each one goes to). The methods are split by subject across the files
+// below; each install* call adds one file's to ClientCallbacks.prototype.
 import { installClientCallbacksMap } from './clientcallbacksmap.js';
 import { installClientCallbacksSpawn } from './clientcallbacksspawn.js';
 import { installClientCallbacksMovement } from './clientcallbacksmovement.js';
@@ -38,61 +29,10 @@ import { installClientCallbacksQuest } from './clientcallbacksquest.js';
 import { installClientCallbacksInventory } from './clientcallbacksinventory.js';
 import { installClientCallbacksSkills } from './clientcallbacksskills.js';
 import { installClientCallbacksSocial } from './clientcallbackssocial.js';
-import Types from '../../shared/js/gametypes.js';
 
 export default class ClientCallbacks {
     constructor(client) {
         this.client = client;
-
-        // FIX (maintainability): this constructor used to contain the full body of every
-        // message handler inline as an anonymous closure (37 handlers spread across ~1300
-        // lines, plus a few shared inner helper functions - spawnEntity, questSpeech,
-        // onPlayerChangeHealth, showDamageInfo - only reachable from inside specific handlers).
-        // That made individual handlers impossible to find by name, diff in isolation, or unit
-        // test. Split each handler out into its own named method below (same name as the
-        // registration, e.g. onPlayerTeleportMap); the constructor now just wires each server
-        // message to its handler method. The four inner helpers moved to methods too (see
-        // spawnEntity(), questSpeech(), applyPlayerHealthChange(), showDamageInfo() below) - all
-        // handler bodies are otherwise unchanged from before this refactor.
-        client.onPlayerTeleportMap(this.onPlayerTeleportMap.bind(this));
-        client.onLogin(this.onLogin.bind(this));
-        client.onSpawnItem(this.onSpawnItem.bind(this));
-        client.onSpawnCharacter(this.onSpawnCharacter.bind(this));
-        client.onDespawnEntity(this.onDespawnEntity.bind(this));
-        client.onEntityMove(this.onEntityMove.bind(this));
-        client.onEntityMovePath(this.onEntityMovePath.bind(this));
-        client.onEntityDestroy(this.onEntityDestroy.bind(this));
-        client.onCharacterDamage(this.onCharacterDamage.bind(this));
-        client.onPlayerStat(this.onPlayerStat.bind(this));
-        client.onPlayerLevelUp(this.onPlayerLevelUp.bind(this));
-        client.onPlayerItemLevelUp(this.onPlayerItemLevelUp.bind(this));
-        client.onGold(this.onGold.bind(this));
-        client.onChatMessage(this.onChatMessage.bind(this));
-        client.onDisconnected(this.onDisconnected.bind(this));
-        client.onQuest(this.onQuest.bind(this));
-        client.onAchievement(this.onAchievement.bind(this));
-        client.onDailyTasks(this.onDailyTasks.bind(this));
-        client.onItemSlot(this.onItemSlot.bind(this));
-        client.onNotify(this.onNotify.bind(this));
-        client.onStatInfo(this.onStatInfo.bind(this));
-        client.onAuction(this.onAuction.bind(this));
-        client.onSkillLoad(this.onSkillLoad.bind(this));
-        client.onSkillXP(this.onSkillXP.bind(this));
-        client.onSkillEffects(this.onSkillEffects.bind(this));
-        client.onSkillCast(this.onSkillCast.bind(this));
-        client.onSpeech(this.onSpeech.bind(this));
-        client.onMapStatus(this.onMapStatus.bind(this));
-        client.onSetSprite(this.onSetSprite.bind(this));
-        client.onSetAnimation(this.onSetAnimation.bind(this));
-        client.onProducts(this.onProducts.bind(this));
-        client.onAppearance(this.onAppearance.bind(this));
-        client.onBlockModify(this.onBlockModify.bind(this));
-        client.onCharacterChangePoints(this.onCharacterChangePoints.bind(this));
-        client.onParty(this.onParty.bind(this));
-        client.onGuild(this.onGuild.bind(this));
-        client.onHarvest(this.onHarvest.bind(this));
-        client.onPlayerInfo(this.onPlayerInfo.bind(this));
-        client.onPlayer(this.onPlayer.bind(this));
     }
 }
 

@@ -65,13 +65,9 @@ export default class LeaderboardHandler {
     }
 
     display() {
-        const self = this;
         const client = this.game.client;
         if (!client) return;
         if (!this.data) this.renderMessage('Loading...');
-        client.onLeaderboard(function (data) {
-            self.receive(data);
-        });
         client.sendLeaderboard();
     }
 

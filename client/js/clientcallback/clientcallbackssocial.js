@@ -21,13 +21,9 @@
 import { game } from '../context.js';
 
 export function installClientCallbacksSocial(proto) {
-    proto.onLogin = function () {
-        this.client.sendLogin(game.player);
-    };
-
     proto.onChatMessage = function (data) {
         // FIX: gameserver/js/net/message.js's Messages.Chat sends [WC_CHAT,
-        // playerId, group, message] -- after gameclient.js's receiveAction()
+        // playerId, group, message] -- after net/connection.js's dispatch()
         // strips the type byte, `data` here is [playerId, group, message], so
         // the real chat text is data[2], not data[1] (that's the group,
         // e.g. "world"/"whisper"). Every chat message -- not just the new
@@ -49,17 +45,6 @@ export function installClientCallbacksSocial(proto) {
             }
         }
         game.audioManager.playSound('chat');
-    };
-
-    // TODO - Try and reconnect on dc.
-    proto.onDisconnected = function (message) {
-        if (game.player) {
-            game.player.die();
-        }
-        if (game.disconnect_callback) {
-            game.disconnect_callback(message);
-        }
-        for (let dialog of game.dialogs) dialog.hide();
     };
 
     proto.onNotify = function (data) {

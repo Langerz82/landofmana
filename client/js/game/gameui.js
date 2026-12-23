@@ -68,10 +68,6 @@ export function installGameUI(proto) {
         this.clienterror_callback = callback;
     };
 
-    proto.onDisconnect = function (callback) {
-        this.disconnect_callback = callback;
-    };
-
     proto.onPlayerDeath = function (callback) {
         this.playerdeath_callback = callback;
     };

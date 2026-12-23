@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Mixin extracted from clientcallbacks.js: entity spawn/despawn/destroy
-// (onSpawnItem, spawnEntity, onSpawnCharacter, onDespawnEntity, onEntityDestroy).
+// (onSpawnItem, spawnEntity, onSpawnCharacter, onDespawnEntity).
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
 import EntityMoving from '../entity/entitymoving/entitymoving.js';
 import Item from '../entity/item.js';
@@ -350,19 +350,6 @@ export function installClientCallbacksSpawn(proto) {
                 game.removeEntity(entity);
             }
             entity.clean();
-        }
-    };
-
-    proto.onEntityDestroy = function (data) {
-        const id = Number(data[0]);
-        const entity = game.getEntityById(id);
-        if (entity) {
-            if (entity instanceof Item) {
-                game.removeItem(entity);
-            } else {
-                game.removeEntity(entity);
-            }
-            log.debug('Entity was destroyed: ' + entity.id);
         }
     };
 }

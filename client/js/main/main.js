@@ -39,12 +39,7 @@ const initApp = function (server) {
     document.addEventListener('deviceready', startEvents, false);
 
     window.onbeforeunload = function (e) {
-        if (
-            typeof game !== 'undefined' &&
-            game.client &&
-            game.client.connection
-        )
-            game.client.connection.close();
+        if (game && game.client) game.client.close();
     };
 
     $(document).ready(function () {
@@ -192,14 +187,6 @@ const initGame = function () {
     // instead of re-querying the DOM on every call.
     const jqErrorWindow = $('#errorwindow');
     const jqDiedWindow = $('#diedwindow');
-
-    game.onDisconnect(function (message) {
-        jqErrorWindow
-            .find('p')
-            .html(message + '<em>Disconnected. Please reload the page.</em>');
-        jqErrorWindow.show();
-        jqErrorWindow.focus();
-    });
 
     game.onClientError(function (message) {
         jqErrorWindow.find('p').html(message);

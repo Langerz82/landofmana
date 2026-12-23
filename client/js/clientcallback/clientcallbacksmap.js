@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from clientcallbacks.js: map transitions (onPlayerTeleportMap, onMapStatus).
+// Mixin extracted from clientcallbacks.js: map transitions (onPlayerTeleportMap).
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
 import Pathfinder from '../pathfinder.js';
 import { game } from '../context.js';
@@ -265,11 +265,5 @@ export function installClientCallbacksMap(proto) {
                 fnReady();
             });
         }
-    };
-
-    proto.onMapStatus = function (mapId, status) {
-        log.info('mapStatus=' + mapId + ',' + status);
-        game.mapIndex = Number(mapId);
-        game.mapStatus = Number(status);
     };
 }

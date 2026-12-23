@@ -72,7 +72,7 @@ export function installMapCamera(proto) {
         // once map.js's real map<N>.json data has actually parsed (see this
         // file's own header comment - there's no separate "camera" load step
         // left to gate this on). Read externally by gameentityqueries.js's
-        // getEntityAt() and gameclient.js's receiveSpawn().
+        // getEntityAt() and gameclient.js's onSpawn().
         this.mapLoaded = false;
         // Whether the render grid (collisionGrid/tileGrid below) has actually
         // been filled with real per-tile data via moveGrid()/_updateGrid() - as

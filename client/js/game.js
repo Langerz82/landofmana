@@ -119,7 +119,6 @@ export default class Game {
         this.ready = false;
         this.started = false;
         this.hasNeverStarted = true;
-        this.hasServerPlayer = false;
 
         this.client = null;
         this.renderer = null;
@@ -219,8 +218,6 @@ export default class Game {
 
         this.optimized = true;
 
-        this.products = null;
-
         /**
          * Settings - For player
          */
@@ -273,8 +270,8 @@ export default class Game {
         this.jqNpcName = $('#npcName');
 
         // NOTE: cached here (rather than lazily in game/gamecallbacks.js, where they're
-        // used) since gamecallbacks.js's proto.onVersionGame/onPlayerLoad are mixed onto
-        // Game.prototype and run with `this` bound to this Game instance - see
+        // used) since gamecallbacks.js's proto.onPlayerLoad is mixed onto
+        // Game.prototype and runs with `this` bound to this Game instance - see
         // installGameCallbacks(Game.prototype) below.
         this.jqContainer = $('#container');
         this.jqValidationSummary = $('.validation-summary');

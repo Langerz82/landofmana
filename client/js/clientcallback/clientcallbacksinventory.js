@@ -107,10 +107,6 @@ export function installClientCallbacksInventory(proto) {
         page.reload();
     };
 
-    proto.onProducts = function (data) {
-        game.products = data;
-    };
-
     proto.onAppearance = function (data) {
         game.appearanceDialog.assign(data);
     };

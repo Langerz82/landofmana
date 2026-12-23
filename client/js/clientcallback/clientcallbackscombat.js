@@ -61,7 +61,7 @@ export function installClientCallbacksCombat(proto) {
         )
             game.renderer.skillFx.shootArrow(sEntity, tEntity);
 
-        this.client.change_points_callback([
+        this.onCharacterChangePoints([
             tEntity.id,
             hp,
             hpMax,

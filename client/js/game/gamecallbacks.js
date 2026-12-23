@@ -18,9 +18,7 @@
 
 // Mixin extracted from game.js: Server-driven setup callbacks: version/world-ready handshake, player load, and the big addPlayerCallbacks() event wiring.
 // Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
-import config from '../config.js';
 import GameClient from '../gameclient/gameclient.js';
-import ClientCallbacks from '../clientcallback/clientcallbacks.js';
 import NpcMove from '../entity/npcmove.js';
 import NpcStatic from '../entity/npcstatic.js';
 import Node from '../entity/node.js';
@@ -31,33 +29,6 @@ import lang from '../data/langdata.js';
 import log from '../log.js';
 
 export function installGameCallbacks(proto) {
-    proto.onVersionGame = function (data) {
-        this.versionChecked = true;
-        const version = Number(data[0]);
-
-        const local_version = Number(config.build.version);
-        log.info('config.build.version=' + local_version);
-        if (version !== local_version) {
-            this.jqContainer.addClass('error');
-            let errmsg =
-                'Please download the new version of Land Of Mana.<br/>';
-
-            const updatePage = config.updatePage();
-            if (!game.isDesktop && updatePage) {
-                errmsg +=
-                    '<br/>For mobile see: <a href="' +
-                    updatePage +
-                    '" target="_self">UPDATE LINK</a> or search Google play for "Land of Mana".';
-            } else {
-                errmsg +=
-                    '<br/>For most browsers press Ctrl+F5 to reload the game cache files.';
-            }
-            game.clienterror_callback(errmsg);
-            if (!game.isDesktop && updatePage)
-                window.location.replace(updatePage);
-        }
-    };
-
     proto.onWorldReady = function (data) {
         const username = data[0];
         const playername = data[1];
@@ -73,11 +44,7 @@ export function installGameCallbacks(proto) {
 
         // Game Client takes over the processing of Messages.
         game.client = new GameClient();
-
-        game.client.callbacks = new ClientCallbacks(game.client);
-        game.client.setHandlers();
-
-        game.client.connect(url, [playername, hash]);
+        game.client.connect(url, playername, hash);
     };
 
     proto.onPlayerLoad = function (player) {
@@ -520,17 +487,4 @@ export function installGameCallbacks(proto) {
         self.player.onHasMoved(function (player) {});
     };
 
-    proto.connected = function (server) {
-        const self = this;
-
-        if (this.hasServerPlayer) {
-            if (this.client.connectgame_callback) {
-                this.client.connectgame_callback();
-            }
-            return;
-        }
-
-        this.client.connection.send('startgame,' + server);
-        this.hasServerPlayer = true;
-    };
 }

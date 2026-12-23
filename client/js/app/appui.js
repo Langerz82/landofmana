@@ -490,8 +490,8 @@ export function installAppUI(proto) {
     proto.loadWindow = function (origin, destination) {
         // TODO: origin/destination are computed selectors, and this function is called with
         // many different id pairs across the codebase (not just 'user_window'/'player_window' -
-        // see also 'playerwindow'/'errorwindow' in gameclient.js, 'loginWindow'/'passwordWindow'
-        // in main.js, 'loginwindow'/'errorwindow' in userclient.js), so there's no single fixed
+        // see also 'loginwindow'/'errorwindow' in net/connection.js, 'loginWindow'/'passwordWindow'
+        // in main.js), so there's no single fixed
         // pair of elements to cache here the way the other selectors in this file were. It's
         // also called once synchronously from App's constructor before this.jqUserWindow/
         // this.jqPlayerWindow (set later in that same constructor) are populated, so even the

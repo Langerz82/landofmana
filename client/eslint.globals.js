@@ -47,6 +47,5 @@ export const moduleGlobals = {
 
 // Not there in a normal browser. The code must cope without them.
 export const optionalGlobals = {
-    StatusBar: 'Cordova builds only, always behind a typeof check',
-    BISON: 'js/lib/bison.js isn\'t loaded: only used if useBison is turned on'
+    StatusBar: 'Cordova builds only, always behind a typeof check'
 };

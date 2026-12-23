@@ -17,10 +17,9 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Mixin extracted from userclient.js: inbound message handlers (onPlayerSummary/onWorlds/
-// onVersion/onSyncTime/onWorldReady/onError). Applied onto UserClient.prototype via
-// installUserClientCallbacks(...) call in userclient.js; not a standalone class. Same split
-// pattern used for gameclient/gameclient.js -> gameclient/gameclientcallbacks.js.
-import config from '../config.js';
+// onVersion/onWorldReady/onError; usermessages.js says which message each is for). Applied onto UserClient.prototype via
+// installUserClientCallbacks(...) call in userclient.js; not a standalone class.
+import checkVersion from '../net/version.js';
 import { app, game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import Utils from '../utils.js';
@@ -102,53 +101,14 @@ export function installUserClientCallbacks(proto) {
     };
 
     proto.onVersion = function (data) {
-        this.versionChecked = true;
-        const version = Number(data[0]);
-        const hash = data[1];
-        app.hashChallenge = hash;
-        log.info('onVersion: hash=' + hash);
-
-        const local_version = Number(config.build.version);
-        log.info('config.build.version=' + local_version);
-        if (version !== local_version) {
-            this.jqContainer.addClass('error');
-            let errmsg =
-                'Please download the new version of Land Of Mana.<br/>';
-
-            const updatePage = config.updatePage();
-            if (!game.isDesktop && updatePage) {
-                errmsg +=
-                    '<br/>For mobile see: <a href="' +
-                    updatePage +
-                    '" target="_self">UPDATE LINK</a> or search Google play for "Land of Mana".';
-            } else {
-                errmsg +=
-                    '<br/>For most browsers press Ctrl+F5 to reload the game cache files.';
-            }
-            game.clienterror_callback(errmsg);
-            if (!game.isDesktop && updatePage)
-                window.location.replace(updatePage);
-            return;
-        }
-        app.onUserReady();
-    };
-
-    proto.onSyncTime = function (data) {
-        // FIX: called bare `setWorldTime` (undefined/ReferenceError) instead of `Utils.setWorldTime`, unlike the identical handler in gameclient.js
-        Utils.setWorldTime(Number(data[0]), Number(data[1]));
+        app.hashChallenge = data[1];
+        log.info('onVersion: hash=' + data[1]);
+        if (checkVersion(data[0])) app.onUserReady();
     };
 
     proto.onWorldReady = function (data) {
-        // FIX: this deliberately closes the login/lobby-server connection as
-        // part of the normal handoff to the gameserver (the player is done
-        // with the userserver at this point) - that's expected, not a
-        // failure. userclient.js's 'disconnect' socket handler used to be
-        // dead (see its own FIX comment), so this never showed anything; now
-        // that it's wired up to actually report disconnects, it needs to be
-        // told this one is intentional so it doesn't show a spurious
-        // "connection lost" error during a completely normal transition.
-        this.intentionalDisconnect = true;
-        this.connection.disconnect();
+        // The user server is done with us: the game server takes over.
+        this.close();
         game.onWorldReady(data);
     };
 
@@ -226,6 +186,12 @@ export function installUserClientCallbacks(proto) {
             case 'invalidusername':
             case 'ban':
             case 'passwordChanged':
+            // FIX: these three weren't passed on, so the player got an error
+            // window saying "servererror" instead of app.js's message, and the
+            // button they'd clicked stayed greyed out.
+            case 'servererror':
+            case 'accountlimit':
+            case 'invalidname':
             // Form errors from the create-account / change-password windows - the
             // connection stays open, so they're shown on the form, not the error window.
             case 'invalidemail':
@@ -260,6 +226,6 @@ export function installUserClientCallbacks(proto) {
                 this.isTimeout = true;
                 return;
         }
-        this._onError(data);
+        this.showError(error);
     };
 }
