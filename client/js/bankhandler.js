@@ -17,7 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Types */
 
 export default class BankHandler {
     constructor(game) {

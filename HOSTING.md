@@ -60,6 +60,14 @@ This runs esbuild to bundle and minify `js/home.js` and everything it imports in
 
 On Windows, build from Windows (Command Prompt or PowerShell), not WSL: WSL can't read the `client\shared` link that link-shared-win.bat makes, and the build fails with `Cannot read directory "shared/js"`.
 
+Before building, check the code. Run `npm install` once in the client folder (for ESLint), then:
+```
+cd client
+npm test
+npm run lint
+```
+`npm test` loads the client's code outside a browser and needs the shared folder linked in (see [Shared Directory](#shared-directory)). `npm run lint` must report 0 errors; the warnings are unused variables.
+
 To rebuild `css/min.css` after changing the CSS, run `npm install` once in the repository's top folder (it installs css-minify, which the CSS script uses), then:
 ```
 cd client

@@ -17,7 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-import config from './config.js';
 
 export default class StoreHandler {
     constructor(game, app) {

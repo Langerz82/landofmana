@@ -17,7 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + RequireJS's text! plugin to a native ES6 module.
-/* global Types */
 import fetchJson from '../lib/fetchjson.js';
 
 const MobData = {};

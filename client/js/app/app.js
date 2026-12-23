@@ -24,15 +24,9 @@
 // its side effect still correctly falls through to the `window.localforage` branch, exactly as
 // it did as a classic <script> tag. This is the earliest point in the import graph
 // (main.js imports App before Game), so it's imported here once rather than in every consumer.
-/* global Mob, Item, Types, Utils, log, TRANSITIONEND, localforage, lang */
-import Detect from '../detect.js';
-import Mob from '../entity/mob.js';
-import Item from '../entity/item.js';
-import MobData from '../data/mobdata.js';
-import User, { PlayerSummary } from '../user.js';
+/* global log, localforage, lang */
 import UserClient from '../userclient/userclient.js';
 import config from '../config.js';
-import PlayerAnim from '../playeranim.js';
 import '../lib/localforage.js';
 
 // App's own behavior is split across these mixin modules for readability (app.js had

@@ -18,8 +18,6 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 /* global ItemTypes */
-import Item from './entity/item.js';
-import Items from './data/items.js';
 import ItemLoot from './data/itemlootdata.js';
 
 export default class InventoryHandler {

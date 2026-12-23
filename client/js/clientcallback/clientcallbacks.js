@@ -17,32 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-import HoveringInfo from '../hoveringinfo.js';
-import GameClient from '../gameclient/gameclient.js';
-import AudioManager from '../audio.js';
-import Pathfinder from '../pathfinder.js';
-import Entity from '../entity/entity.js';
-import EntityMoving from '../entity/entitymoving/entitymoving.js';
-import Item, { ItemRoom } from '../entity/item.js';
-import Items from '../data/items.js';
-import ItemLoot from '../data/itemlootdata.js';
-import Mob from '../entity/mob.js';
-import NpcStatic from '../entity/npcstatic.js';
-import NpcMove from '../entity/npcmove.js';
-import NpcData from '../data/npcdata.js';
-import Player from '../entity/player/player.js';
-import Character from '../entity/character/character.js';
-import Block from '../entity/block.js';
-import MobData from '../data/mobdata.js';
-import AppearanceData from '../data/appearancedata.js';
-import Quest from '../quest.js';
-import Achievement from '../achievement.js';
-import SkillHandler from '../skillhandler.js';
-import SkillData from '../data/skilldata.js';
-import LangData from '../data/langdata.js';
-import GamePad from '../gamepad/gamepad.js';
 
-/* global Types, ItemTypes, Utils */
+/* global Types */
 
 // FIX (conversion): 'QuestType'/'QuestStatus' used to be bare cross-script globals (gametypes.js's
 // top-level consts were visible to sibling classic <script> tags). Now that gametypes.js is a real

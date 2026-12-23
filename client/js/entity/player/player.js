@@ -20,7 +20,6 @@
 /* global Types, ItemTypes, Utils */
 
 // TODO - Make Death Sprite seperate instead of changing Armor Sprite.
-import Entity from '../entity.js';
 import Character from '../character/character.js';
 import PlayerCombat from './playercombat.js';
 import PlayerItems from './playeritems.js';

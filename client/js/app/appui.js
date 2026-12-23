@@ -18,7 +18,6 @@
 
 // Mixin extracted from app.js: HUD/dialog setup and show/hide: player bars, target HUD, menu/combat bar init, chat/drop/auction dialogs, window show/hide, resize.
 // Applied onto App.prototype via install*(...) call in app.js; not a standalone class.
-import Detect from '../detect.js';
 import Mob from '../entity/mob.js';
 import MobData from '../data/mobdata.js';
 import PlayerAnim from '../playeranim.js';

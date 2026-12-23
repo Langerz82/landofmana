@@ -21,10 +21,7 @@
 // BankDialog) together; split into sibling files (bankslot.js/bankframe.js), same pattern
 // used for dialog/appearancedialog.js. This file now keeps only the BankDialog class itself.
 import Dialog from '../dialog.js';
-import TabBook from '../../tabbook.js';
-import TabPage from '../../tabpage.js';
-/* global Types, ItemTypes */
-import InventoryStore from '../../inventorystore.js';
+/* global Types */
 import BankFrame from './bankframe.js';
 
 // FIX (conversion): 'InventoryMode' used to be a bare cross-script global; see game.js for the

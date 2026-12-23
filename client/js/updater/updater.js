@@ -18,7 +18,6 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Character from '../entity/character/character.js';
-import Timer from '../timer.js';
 import Player from '../entity/player/player.js';
 import EntityMoving from '../entity/entitymoving/entitymoving.js';
 // FIX (maintainability): Updater's low-level movement-step primitives (checkStopDanger/
@@ -30,7 +29,6 @@ import EntityMoving from '../entity/entitymoving/entitymoving.js';
 // class fields they replace were previously assigned during construction.
 import { installUpdaterMovement } from './updatermovement.js';
 
-/* global Types */
 
 export default class Updater {
     constructor(game) {
@@ -109,8 +107,7 @@ export default class Updater {
             // flag is isStunned (now set by renderer/skillfx.js while a stun
             // skill effect is on the entity), so stuns never paused animation.
             if (anim && !entity.isStunned) {
-                if (anim.update(t)) {
-                }
+                anim.update(t);
             }
         });
 

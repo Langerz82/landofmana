@@ -21,7 +21,7 @@
 // and exposes `VirtualJoystick` as a global, so it is not imported here. `localforage` is now
 // imported (for its window.localforage side effect) once from app.js, which the import graph
 // guarantees runs before this file, so it's still safe to use here as a bare global.
-/* global localforage, VirtualJoystick, log, ShortcutStyle */
+/* global localforage, VirtualJoystick, log */
 export default class SettingsHandler {
     constructor(game) {
         this.game = game;

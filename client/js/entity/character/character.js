@@ -19,7 +19,6 @@
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 /* global Types, Utils */
 import EntityMoving from '../entitymoving/entitymoving.js';
-import Transition from '../../transition.js';
 // FIX (maintainability): Character had grown large mixing constructor/stats with combat
 // (attack/aggro/attacker-tracking) and targeting (setTarget/removeTarget/canReach) behavior.
 // Split those two sections into sibling mixin files, same pattern used throughout this

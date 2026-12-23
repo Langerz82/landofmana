@@ -19,10 +19,6 @@
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 // NOTE: lib/pako.js is imported for its side effect (it sets `window.pako`), same as in
 // gameclient.js. `BISON` isn't loaded: it's only used if useBison is turned on.
-import GameClient from '../gameclient/gameclient.js';
-import SkillHandler from '../skillhandler.js';
-import Quest from '../quest.js';
-import Achievement from '../achievement.js';
 import '../lib/pako.js';
 // FIX (maintainability): UserClient's own behavior is split across these mixin modules for
 // readability, same pattern used for gameclient/gameclient.js. Each install* call below merges

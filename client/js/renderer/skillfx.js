@@ -27,7 +27,7 @@
 // so new skills get one with no code change. Particles are a soft dot drawn
 // in code -- no image files.
 
-/* global PIXI, Container, G_TILESIZE, game */
+/* global PIXI, Container, game */
 import Skill from '../data/skilldata.js';
 
 const TS = 16; // G_TILESIZE

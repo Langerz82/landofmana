@@ -22,7 +22,7 @@
 // NOTE: `DragBank` is a cross-file shared "global" (also read/written by main.js). It relies
 // on js/globalstate.js having already run to seed `window.DragBank` under strict-mode ES
 // modules - see the comment in globalstate.js for the full explanation.
-/* global Types, ItemTypes */
+/* global ItemTypes */
 import Item from '../../entity/item.js';
 import Items from '../../data/items.js';
 import ItemLoot from '../../data/itemlootdata.js';

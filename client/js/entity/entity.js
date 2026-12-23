@@ -19,11 +19,12 @@
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 // Was: define(['../timer'], function(Timer) { var Entity = Class.extend({ init: ..., ... }); return Entity; });
 //
-// NOTE ON GLOBALS: Utils, Types, _, log, game, G_TILESIZE and AppearanceData are still
-// legacy globals provided by not-yet-converted scripts (utils.js, data/*.js, main.js, etc).
+// NOTE ON GLOBALS: Types, log, game and G_TILESIZE are still legacy globals (see
+// eslint.globals.js for where each one comes from).
 // They are read here but never assigned, so they're safe under ES module strict mode.
 import Timer from '../timer.js';
 import Utils from '../utils.js';
+import AppearanceData from '../data/appearancedata.js';
 
 export default class Entity {
     constructor(id, type, mapIndex, kind) {

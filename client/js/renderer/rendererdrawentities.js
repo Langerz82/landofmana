@@ -24,7 +24,7 @@ import Item from '../entity/item.js';
 import Entity from '../entity/entity.js';
 import Player from '../entity/player/player.js';
 import NpcMove from '../entity/npcmove.js';
-/* global Types, ItemTypes, log, PIXI, Container */
+/* global log, PIXI, Container */
 
 export function installRendererDrawEntities(proto) {
     proto.drawEntity = function (entity) {

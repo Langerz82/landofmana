@@ -18,7 +18,7 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 // TODO - Add Menu Option Navigation. (Assign Skill, Add stat points, Change Settings, View Leaderboard etc).
-/* global Utils, game, log, DragItem, ShortcutData, ShortcutStyle, PxGamepad */
+/* global Utils, game, PxGamepad */
 
 export const Navigate = {
     NONE: 0,

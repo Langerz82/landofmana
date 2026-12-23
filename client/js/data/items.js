@@ -20,7 +20,7 @@
 // `Items[itemKey+1] = Item.extend({ init: function(id) { this._super(...); } })` becomes a real
 // ES6 subclass declared per-iteration (a class expression inside the loop body, same as the
 // original per-iteration Class.extend() call) with the super call moved into constructor().
-/* global $, ItemTypes */
+/* global ItemTypes */
 import fetchJson from '../lib/fetchjson.js';
 import Item from '../entity/item.js';
 import ItemLoot from './itemlootdata.js';

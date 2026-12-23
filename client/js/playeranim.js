@@ -18,9 +18,6 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 /* global Types */
-import Sprite from './sprite.js';
-import Animation from './animation.js';
-import Timer from './timer.js';
 
 export default class PlayerAnim {
     constructor() {

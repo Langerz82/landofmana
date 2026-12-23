@@ -17,7 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global Utils */
 // FIX (maintainability): the chat-command dispatchers (processSenders/processRecievers, the
 // big "/command" switch/pattern-match blocks) and their small handleXxx() helpers moved to
 // chathandlercommands.js as a mixin, same pattern used throughout this codebase (see

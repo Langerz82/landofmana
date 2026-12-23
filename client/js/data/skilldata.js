@@ -25,7 +25,6 @@
 // references either as a bare global - both were always accessed through the AMD module return
 // value (e.g. `define(['data/skilldata'], function(SkillData) {...})`), so scoping them to this
 // module only is safe.
-/* global Types */
 import fetchJson from '../lib/fetchjson.js';
 
 class EffectType {

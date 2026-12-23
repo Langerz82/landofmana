@@ -29,31 +29,12 @@ import fetchJson from './lib/fetchjson.js';
 import Animation from './animation.js';
 import Sprite from './sprite.js';
 import Sprites from './sprites.js';
-import AnimatedTile from './tile.js';
-import GameClient from './gameclient/gameclient.js';
-import ClientCallbacks from './clientcallback/clientcallbacks.js';
 import AudioManager from './audio.js';
 import Updater from './updater/updater.js';
-import Pathfinder from './pathfinder.js';
-import Entity from './entity/entity.js';
 import Item from './entity/item.js';
-import Items from './data/items.js';
-import ItemLoot from './data/itemlootdata.js';
-import AppearanceData from './data/appearancedata.js';
 import AppearanceDialog from './dialog/appearance/appearancedialog.js';
-import Mob from './entity/mob.js';
-import NpcStatic from './entity/npcstatic.js';
-import NpcMove from './entity/npcmove.js';
-import NpcData from './data/npcdata.js';
-import Player from './entity/player/player.js';
-import Character from './entity/character/character.js';
-import Block from './entity/block.js';
-import Node from './entity/node.js';
-import MobData from './data/mobdata.js';
 import config from './config.js';
 import ChatHandler from './chathandler/chathandler.js';
-import PlayerPopupMenu from './playerpopupmenu.js';
-import Quest from './quest.js';
 import QuestHandler from './questhandler.js';
 import AchievementHandler from './achievementhandler.js';
 import UserAlarm from './useralarm.js';
@@ -66,8 +47,6 @@ import SocialHandler from './socialhandler.js';
 import LeaderboardHandler from './leaderboardhandler.js';
 import SettingsHandler from './settingshandler.js';
 import StoreHandler from './storehandler.js';
-import SkillHandler from './skillhandler.js';
-import SkillData from './data/skilldata.js';
 import StatDialog from './dialog/statdialog.js';
 import SkillDialog from './dialog/skilldialog.js';
 import ConfirmDialog from './dialog/confirmdialog.js';
@@ -91,7 +70,7 @@ import { installGameInteractionInput } from './game/gameinteractioninput.js';
 import { installGameDialogue } from './game/gamedialogue.js';
 import { installGameUI } from './game/gameui.js';
 
-/* global Types, ItemTypes, Utils, log, Detect, lang, Container, G_TILESIZE, ATTACK_MAX, user, game, app, localforage */
+/* global Types, Utils, log, Container, game, app */
 
 // FIX: 'sprites' was a bare implicit global (assigned in setSpriteJSON, read in loadSprites);
 // confirmed single-file usage via grep, so it's declared here as a module-scoped variable.

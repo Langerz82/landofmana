@@ -22,15 +22,7 @@
 // sets `window.pako`, so it's imported for its side effect, like lib/localforage.js in app.js.
 // `BISON` (lib/bison.js) isn't loaded at all: it's only used if useBison is turned on.
 /* global Types, Utils, log, pako, BISON, lang */
-import Detect from '../detect.js';
-import Player from '../entity/player/player.js';
 import EntityFactory from '../entityfactory.js';
-import Mob from '../entity/mob.js';
-import Item from '../entity/item.js';
-import MobData from '../data/mobdata.js';
-import config from '../config.js';
-import ChatHandler from '../chathandler/chathandler.js';
-import Timer from '../timer.js';
 import { sendHello as sendClientDataHello, onMessage as onClientData } from '../clientdata.js';
 import '../lib/pako.js';
 
@@ -124,16 +116,6 @@ export default class GameClient {
             this.change_points_callback;
         this.handlers[Types.Messages.WC_CHAT] = this.chat_callback;
         this.handlers[Types.Messages.WC_DAMAGE] = this.dmg_callback;
-        // NOTE (packet-validation audit): `Types.Messages.WC_DESTROY` doesn't exist in
-        // shared/js/gametypes.js's Messages enum (no server-side sender was found
-        // either - grepped gameserver/js for WC_DESTROY/Messages.Destroy, no matches),
-        // so this key is `undefined` and always was. `destroy_callback` is also never
-        // assigned anywhere (no `client.onDestroy(...)` registration exists in
-        // clientcallbacks.js), so this line is inert on both ends - not a live bug, just
-        // vestigial dead wiring for a message type that was apparently removed (entity
-        // removal is handled via WC_DESPAWN instead). Left in place rather than deleted
-        // since there's no live caller to confirm it's safe to remove outright.
-        this.handlers[Types.Messages.WC_DESTROY] = this.destroy_callback;
         this.handlers[Types.Messages.WC_GOLD] = this.gold_callback;
         this.handlers[Types.Messages.WC_ITEMSLOT] = this.itemslot_callback;
         this.handlers[Types.Messages.WC_ITEMLEVELUP] =

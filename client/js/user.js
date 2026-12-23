@@ -25,9 +25,7 @@
 // outside js/ (javascripts/crypto/index.min.js) and is expected to still be loaded via its own
 // classic <script> tag.
 import './lib/sha1.js';
-import UserClient from './userclient/userclient.js';
 import Player from './entity/player/player.js';
-import AppearanceData from './data/appearancedata.js';
 // FIX (maintainability): createPlayer() used to inline ~14 monkey-patched override methods
 // (forceStop/idle/canAttack/hit/canMove/sendMove/moveThrottle/scheduleMoveRetry/rejectMove/
 // moveTo_/move/resetMovementState/canObserve/startKeyMovement) directly onto the new Player

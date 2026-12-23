@@ -22,7 +22,6 @@
 // craftrack.js/craftpage.js/craftframe.js for readability - same pattern used for
 // dialog/appearancedialog.js.
 import Dialog from '../dialog.js';
-import InventoryStore from '../../inventorystore.js';
 import StoreFrame from './craftframe.js';
 
 export default class CraftDialog extends Dialog {

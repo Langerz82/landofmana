@@ -21,10 +21,8 @@
 // shortcuthandler.js, inventoryhandler.js, gamepad.js). It relies on js/globalstate.js
 // having already run to seed `window.DragItem` under strict-mode ES modules - see the
 // comment in globalstate.js for the full explanation.
-/* global Types, ItemTypes, Utils */
+/* global Types, Utils */
 import Button2 from '../button2.js';
-import Item from '../entity/item.js';
-import ItemLoot from '../data/itemlootdata.js';
 
 // FIX (conversion): 'InventoryMode' used to be a bare cross-script global; see game.js for the
 // full explanation. Aliased from Types.InventoryMode now that gametypes.js is a real ES module.

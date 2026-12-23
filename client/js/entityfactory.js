@@ -18,7 +18,6 @@
 
 // Converted from AMD (define) to a native ES6 module.
 /* global Types, log */
-import Entity from './entity/entity.js';
 import Item from './entity/item.js';
 import Mob from './entity/mob.js';
 import NpcStatic from './entity/npcstatic.js';

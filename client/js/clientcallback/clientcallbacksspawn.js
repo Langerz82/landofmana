@@ -19,7 +19,6 @@
 // Mixin extracted from clientcallbacks.js: entity spawn/despawn/destroy
 // (onSpawnItem, spawnEntity, onSpawnCharacter, onDespawnEntity, onEntityDestroy).
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
-import Entity from '../entity/entity.js';
 import EntityMoving from '../entity/entitymoving/entitymoving.js';
 import Item from '../entity/item.js';
 import ItemLoot from '../data/itemlootdata.js';

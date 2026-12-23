@@ -20,7 +20,7 @@
 // Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
 import Player from '../entity/player/player.js';
 import GameMap from '../map/map.js';
-/* global Utils, G_TILESIZE, log */
+/* global G_TILESIZE, log */
 
 export function installGameMovement(proto) {
     proto.teleportMaps = function (mapIndex, x, y, portalId) {

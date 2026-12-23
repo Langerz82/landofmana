@@ -25,7 +25,6 @@
 import App from '../app/app.js';
 import LangData from '../data/langdata.js';
 import Detect from '../detect.js';
-import Button2 from '../button2.js';
 import Game from '../game.js';
 import { installMainUI } from './mainui.js';
 import { installMainInput } from './maininput.js';
@@ -39,7 +38,7 @@ import {
     ATTACK_MAX
 } from '../constants.js';
 
-/* global Types, Utils, PIXI, StatusBar, screen */
+/* global PIXI, StatusBar */
 
 // FIX (conversion): these were bare top-level assignments relying on non-strict/classic-script
 // semantics to create window properties; ES modules are always strict mode and top-level
@@ -98,9 +97,7 @@ const initApp = function (server) {
     document.addEventListener('deviceready', startEvents, false);
 
     window.onbeforeunload = function (e) {
-        if (typeof userclient !== 'undefined' && userclient.connection)
-            userclient.connection.close();
-        else if (
+        if (
             typeof game !== 'undefined' &&
             game.client &&
             game.client.connection

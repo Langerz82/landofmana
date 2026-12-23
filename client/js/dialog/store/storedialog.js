@@ -23,7 +23,6 @@
 // dialog/appearancedialog.js.
 import Dialog from '../dialog.js';
 /* global Types */
-import InventoryStore from '../../inventorystore.js';
 import StoreFrame from './storeframe.js';
 
 // FIX (conversion): 'InventoryMode' used to be a bare cross-script global; see game.js for the

@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
-/* global $, game */
+/* global game */
 
 // The game's alert box (quest found / completed, achievements, level ups, the
 // welcome tip), made to look and behave like the Godot client's alarm box
