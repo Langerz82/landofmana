@@ -16,19 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Split (see charactercombat.js/charactertargeting.js): this file used to
-// implement the "Stat Functions"/"Combat Functions"/"Target Functions"
-// sections directly in the class body (it had grown to ~560 lines). Those
-// three sections are now installed onto Character.prototype from sibling
-// files via the same installXxx(proto) mixin pattern used elsewhere in this
-// codebase (see e.g. mob.js's component wiring) -- external behavior and the
-// `character.setTarget(...)`/`character.onDamage(...)`-style call sites
-// throughout mob.js/player.js/mobai.js/packets/* are unchanged. Only the
-// constructor, "State Functions", and "Misc Functions" sections remain here.
+// Something that fights: players, mobs and walking NPCs. Its combat and target
+// methods are mixed in below, from charactercombat.js and charactertargeting.js.
 import EntityMoving from '../entitymoving/entitymoving.js';
 import Utils from '../../core/utils.js';
-import { installCharacterCombat } from './charactercombat.js';
-import { installCharacterTargeting } from './charactertargeting.js';
+import { mixin } from '../../core/mixin.js';
+import CharacterCombat from './charactercombat.js';
+import CharacterTargeting from './charactertargeting.js';
 import { G_DEBUG } from '../../core/constants.js';
 import { installEffectMods } from './effectstats.js';
 
@@ -155,7 +149,6 @@ class Character extends EntityMoving {
      ******************************************************************************/
 }
 
-installCharacterCombat(Character.prototype);
-installCharacterTargeting(Character.prototype);
+mixin(Character, CharacterCombat, CharacterTargeting);
 
 export default Character;

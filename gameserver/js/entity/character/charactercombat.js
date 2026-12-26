@@ -16,91 +16,84 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from character.js: the "Stat Functions" and "Combat Functions"
-// sections (hp/ep get/set/mod, damage application, attacker tracking, attack
-// rate/range, engage/disengage). Installed directly onto Character.prototype
-// (not composed as a sub-object) so every existing call site
-// (`character.setHp(...)`, `character.onDamage(...)`, etc., throughout
-// mob.js/player.js/mobai.js/packets/*) keeps working unchanged -- Player and
-// Mob both extend Character, so this is inherited exactly as if it were
-// still written directly in the class body.
+// Character's health, energy, damage and attackers. Mixed into Character
+// (character.js), so players and mobs both have these methods, on their own
+// fields.
+
 import Messages from '../../net/message.js';
 import Timer from '../../../shared/server/timer.js';
 import Utils from '../../core/utils.js';
 import Scheduler from '../../core/scheduler.js';
 
-export function installCharacterCombat(proto) {
-    /*******************************************************************************
-     * BEGIN - Stat Functions.
-     ******************************************************************************/
-    proto.getHpMax = function () {
+class CharacterCombat {
+    getHpMax() {
         return this.stats ? this.stats.hpMax : 0;
-    };
+    }
 
-    proto.getEpMax = function () {
+    getEpMax() {
         return this.stats ? this.stats.epMax : 0;
-    };
+    }
 
-    proto.resetHp = function () {
+    resetHp() {
         const max = this.getHpMax();
         this.stats.hpMax = max;
         const diff = max - this.stats.hp;
         this.stats.hp = max;
         const msg = new Messages.ChangePoints(this, diff, 0);
         this.map.entities.sendNeighbours(this, msg);
-    };
+    }
 
-    proto.resetEp = function () {
+    resetEp() {
         const max = this.getEpMax();
         this.stats.epMax = max;
         this.stats.ep = max;
-    };
+    }
 
-    proto.setHp = function (val) {
+    setHp(val) {
         val = val == null ? this.getHpMax() : val;
         this.stats.hp = val;
-    };
+    }
 
-    proto.setEp = function (val) {
+    setEp(val) {
         val = val == null ? this.getEpMax() : val;
         this.stats.ep = val;
-    };
+    }
 
-    proto.setHpMax = function (val) {
+    setHpMax(val) {
         val = val == null ? this.getHpMax() : val;
         this.stats.hpMax = val;
         this.stats.hp = val;
-    };
+    }
 
-    proto.setEpMax = function (val) {
+    setEpMax(val) {
         val = val == null ? this.getEpMax() : val;
         this.stats.epMax = val;
         this.stats.ep = val;
-    };
+    }
 
-    proto.hasFullHealth = function () {
+    hasFullHealth() {
         return this.stats.hp === this.stats.hpMax;
-    };
+    }
 
-    proto.hasFullEnergy = function () {
+    hasFullEnergy() {
         return this.stats.ep === this.stats.epMax;
-    };
+    }
 
-    proto.setAttackRange = function (range) {
+    setAttackRange(range) {
         this.attackRange = range;
-    };
+    }
 
-    proto.modHp = function (val) {
+    modHp(val) {
         const prev = this._modHp(val);
         return typeof game !== 'undefined' ? prev : this.changePoints(prev, 0);
-    };
+    }
 
-    proto.modEp = function (val) {
+    modEp(val) {
         const prev = this._modEp(val);
         return typeof game !== 'undefined' ? prev : this.changePoints(0, prev);
-    };
+    }
 
-    proto._modHp = function (val) {
+    _modHp(val) {
         const hp = this.stats.hp,
             max = this.stats.hpMax;
 
@@ -108,9 +101,9 @@ export function installCharacterCombat(proto) {
         this.stats.hp = Utils.clamp(0, max, hp + val);
         prev -= this.stats.hp;
         return prev;
-    };
+    }
 
-    proto._modEp = function (val) {
+    _modEp(val) {
         const ep = this.stats.ep,
             max = this.stats.epMax;
 
@@ -118,13 +111,13 @@ export function installCharacterCombat(proto) {
         this.stats.ep = Utils.clamp(0, max, ep + val);
         prev -= this.stats.ep;
         return prev;
-    };
+    }
 
-    proto.changePoints = function (modhp, modep) {
+    changePoints(modhp, modep) {
         return new Messages.ChangePoints(this, modhp, modep);
-    };
+    }
 
-    proto.onDamage = function (attacker, hpMod, epMod, crit, effects, isAttack) {
+    onDamage(attacker, hpMod, epMod, crit, effects, isAttack) {
         hpMod = hpMod || 0;
         epMod = epMod || 0;
         crit = crit || 0;
@@ -149,26 +142,18 @@ export function installCharacterCombat(proto) {
         // FIX: around the one who was hit. It was sent around the attacker, so
         // the victim of a poison whose caster had left saw no damage at all.
         this.map.entities.sendNeighbours(this, msg);
-    };
+    }
 
-    /*******************************************************************************
-     * END - Stat Functions.
-     ******************************************************************************/
-
-    /*******************************************************************************
-     * BEGIN - Combat Functions.
-     ******************************************************************************/
-
-    proto.hit = function (orientation) {
+    hit(orientation) {
         this.setOrientation(orientation);
         this.stop();
-    };
+    }
 
-    proto.onDeath = function (callback) {
+    onDeath(callback) {
         this.death_callback = callback;
-    };
+    }
 
-    proto.hurt = function () {
+    hurt() {
         const self = this;
 
         this.stopHurting();
@@ -176,94 +161,94 @@ export function installCharacterCombat(proto) {
         this.hurting = Scheduler.schedule(function () {
             self.stopHurting();
         }, 75);
-    };
+    }
 
-    proto.stopHurting = function () {
+    stopHurting() {
         this.sprite = this.normalSprite;
         // Scheduler.cancel() is a safe no-op for an already-fired/never-set
         // token, exactly like clearTimeout() was -- see scheduler.js.
         Scheduler.cancel(this.hurting);
         this.hurting = null;
-    };
+    }
 
     /**
      * Makes the character attack another character. Same as Character.follow but with an auto-attacking behavior.
      * @see Character.follow
      */
-    proto.engage = function (character) {
+    engage(character) {
         this.attackingMode = true;
         this.setTarget(character);
-    };
+    }
 
-    proto.disengage = function () {
+    disengage() {
         this.attackingMode = false;
         this.removeTarget();
-    };
+    }
 
     /**
      * Returns true if the character is currently attacking.
      */
-    proto.isAttacking = function () {
+    isAttacking() {
         return this.attackingMode;
-    };
+    }
 
     /**
      * Returns true if this character is currently attacked by a given character.
      * @param {Character} character The attacking character.
      * @returns {Boolean} Whether this is an attacker of this character.
      */
-    proto.isAttackedBy = function (character) {
+    isAttackedBy(character) {
         return (
             this.attackers.has(character.id) &&
             this.attackers.get(character.id) === character
         );
-    };
+    }
 
-    proto.isAttacked = function () {
+    isAttacked() {
         return this.attackers.size !== 0;
-    };
+    }
 
     /**
      * Registers a character as a current attacker of this one.
      * @param {Character} character The attacking character.
      */
-    proto.addAttacker = function (character) {
+    addAttacker(character) {
         if (!this.isAttackedBy(character)) {
             this.attackers.set(character.id, character);
         }
-    };
+    }
 
     /**
      * Unregisters a character as a current attacker of this one.
      * @param {Character} character The attacking character.
      */
-    proto.removeAttacker = function (character) {
+    removeAttacker(character) {
         if (!this.isAttacked()) {
             return;
         }
         this.attackers.delete(character.id);
-    };
+    }
 
-    proto.removeAttackers = function () {
+    removeAttackers() {
         this.attackers.clear();
-    };
+    }
 
-    proto.clearAttackerRefs = function () {
+    clearAttackerRefs() {
         const self = this;
         this.forEachAttacker(function (c) {
             c.removeAttacker(self);
         });
-    };
+    }
 
     /**
      * Loops through all the characters currently attacking this one.
      * @param {Function} callback Function which must accept one character argument.
      */
-    proto.forEachAttacker = function (callback) {
+    forEachAttacker(callback) {
         for (const attacker of this.attackers.values()) {
             callback(attacker);
         }
-    };
+    }
 
     /**
      * Marks this character as waiting to attack a target.
@@ -272,28 +257,28 @@ export function installCharacterCombat(proto) {
      *
      * @param {Character} character The target character
      */
-    proto.waitToAttack = function (character) {
+    waitToAttack(character) {
         this.unconfirmedTarget = character;
-    };
+    }
 
     /**
      * Returns true if this character is currently waiting to attack the target character.
      * @param {Character} character The target character.
      * @returns {Boolean} Whether this character is waiting to attack.
      */
-    proto.isWaitingToAttack = function (character) {
+    isWaitingToAttack(character) {
         return this.unconfirmedTarget === character;
-    };
+    }
 
-    proto.canAttack = function () {
+    canAttack() {
         return !this.isDead && this.attackCooldown.isOver();
-    };
+    }
 
-    proto.setAttackRate = function (rate) {
+    setAttackRate(rate) {
         this.attackCooldown = new Timer(rate);
-    };
+    }
 
-    proto.createAttackLink = function (target) {
+    createAttackLink(target) {
         if (this.hasTarget()) {
             this.removeTarget();
         }
@@ -301,9 +286,9 @@ export function installCharacterCombat(proto) {
 
         target.addAttacker(this);
         this.addAttacker(target);
-    };
+    }
 
-    proto.followAttack = function (entity) {
+    followAttack(entity) {
         const spot = this.getClosestSpot(entity, 1, this.attackRange);
 
         if (spot && spot.x != null && spot.y != null) {
@@ -311,9 +296,7 @@ export function installCharacterCombat(proto) {
             return spot;
         }
         return null;
-    };
-
-    /*******************************************************************************
-     * END - Combat Functions.
-     ******************************************************************************/
+    }
 }
+
+export default CharacterCombat;

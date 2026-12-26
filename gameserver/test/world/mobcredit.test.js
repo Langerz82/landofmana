@@ -34,7 +34,7 @@ function setup(t) {
     };
     const hit = (player, mob, damage) => {
         player.engage(mob);
-        mob.aggroPlayer(player);
+        mob.aggro.aggroPlayer(player);
         world.handleDamage(mob, player, -damage, 0);
     };
     const damageOf = (player) => player.achievements[DAMAGE].total;

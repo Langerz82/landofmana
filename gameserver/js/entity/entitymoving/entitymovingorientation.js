@@ -16,20 +16,15 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from entitymoving.js: the "Orientation Functions" section
-// (facing direction math, look-at helpers, reach/facing checks). Installed
-// directly onto EntityMoving.prototype -- see entitymovingpath.js's
-// header comment for why a mixin rather than a composed sub-object.
+// EntityMoving's facing: which way it looks, turning to something, whether it
+// faces it. Mixed into EntityMoving (entitymoving.js).
+
 import Utils from '../../core/utils.js';
 import { Types } from '../../core/common.js';
 import { G_TILESIZE } from '../../core/constants.js';
 
-export function installEntityMovingOrientation(proto) {
-    /*******************************************************************************
-     * BEGIN - Orientation Functions.
-     ******************************************************************************/
-
-    proto.getOrientation = function (p1, p2) {
+class EntityMovingOrientation {
+    getOrientation(p1, p2) {
         const x = Math.abs(p1[0] - p2[0]);
         const y = Math.abs(p1[1] - p2[1]);
         if (x > y) {
@@ -42,7 +37,7 @@ export function installEntityMovingOrientation(proto) {
             else return 2; // S
         }
         return 0;
-    };
+    }
 
     // NOTE: Types.Orientations.NONE is 0, so `if (orientation)` is also the
     // "was an explicit direction actually passed" check -- calling this with
@@ -52,20 +47,20 @@ export function installEntityMovingOrientation(proto) {
     // orientation is already known truthy, so it can never take the `|| 0`
     // fallback.) If a future caller ever needs to force-reset orientation to
     // NONE specifically, it'll need a different entry point than this one.
-    proto.setOrientation = function (orientation) {
+    setOrientation(orientation) {
         if (orientation) {
             this.orientation = orientation;
         }
-    };
+    }
 
-    proto.getOrientationTo = function (arr) {
+    getOrientationTo(arr) {
         return this.getOrientation([this.x, this.y], arr);
-    };
+    }
 
     /**
      * Changes the character's orientation so that it is facing its target.
      */
-    proto.lookAt = function (x, y) {
+    lookAt(x, y) {
         this.setOrientation(this.getOrientationTo([x, y]));
 
         if (!(
@@ -76,28 +71,28 @@ export function installEntityMovingOrientation(proto) {
         }
 
         return this.orientation;
-    };
+    }
 
     // Orientation Code.
-    proto.lookAtEntity = function (entity) {
+    lookAtEntity(entity) {
         this._lookAtEntity(entity);
-    };
+    }
 
-    proto._lookAtEntity = function (entity) {
+    _lookAtEntity(entity) {
         if (entity) {
             this.lookAt(entity.x, entity.y);
         }
         return this.orientation;
-    };
+    }
 
-    proto.lookAtTile = function (x, y) {
+    lookAtTile(x, y) {
         const tsh = G_TILESIZE >> 1;
         let pos = Utils.getGridPosition(x, y);
         pos = Utils.getPositionFromGrid(pos.gx, pos.gy);
         this.lookAt(pos.x + tsh, pos.y + tsh);
-    };
+    }
 
-    proto.isInReach = function (x, y, o, r, rs) {
+    isInReach(x, y, o, r, rs) {
         o = o || this.orientation;
         const ts = G_TILESIZE;
         rs = rs || ts >> 1;
@@ -118,9 +113,9 @@ export function installEntityMovingOrientation(proto) {
                 return false;
         }
         return Math.abs(this.x - x) <= a && Math.abs(this.y - y) <= b;
-    };
+    }
 
-    proto.isFacing = function (x, y) {
+    isFacing(x, y) {
         // NOTE: getOrientation() returns NONE(0) when dx===dy (the target is on
         // a perfect diagonal), since neither axis "wins" the tie. Comparing
         // this.orientation straight against getOrientationTo() would then
@@ -146,13 +141,11 @@ export function installEntityMovingOrientation(proto) {
             return this.orientation === horiz || this.orientation === vert;
         }
         return this.orientation === this.getOrientationTo([x, y]);
-    };
+    }
 
-    proto.isFacingEntity = function (entity) {
+    isFacingEntity(entity) {
         return this.isFacing(entity.x, entity.y);
-    };
-
-    /*******************************************************************************
-     * END - Orientation Functions.
-     ******************************************************************************/
+    }
 }
+
+export default EntityMovingOrientation;

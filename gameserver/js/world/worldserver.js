@@ -46,10 +46,11 @@ import LootManager from './lootmanager.js';
 import Utils from '../core/utils.js';
 // `players` is live server state owned by main.js; G_UPDATE_INTERVAL/G_DEBUG
 // are static constants that moved to constants.js (see that file's header).
-import { players, MainConfig } from '../core/context.js';
+import { MainConfig } from '../core/context.js';
 import { G_UPDATE_INTERVAL, G_DEBUG } from '../core/constants.js';
 import NotifyData from '../data/notificationdata.js';
 import { STEP_MS } from '../core/gameloop.js';
+import OnlinePlayers from './onlineplayers.js';
 
 class World {
     constructor(id, maxPlayers, socket) {
@@ -65,8 +66,7 @@ class World {
 
         self.maps = self.mapManager.maps;
 
-        self.players = [];
-        self.objPlayers = {};
+        self.players = new OnlinePlayers();
 
         // Set by app/lifecycle.js: a shutdown has started, so play has stopped;
         // and its last save has been sent.
@@ -130,11 +130,7 @@ class World {
 
     savePlayers(update) {
         if (this.userHandler.isConnected()) {
-            const playerNameList = [];
-            Utils.forEach(this.players, function (p) {
-                playerNameList.push(p.name);
-            });
-            this.userHandler.sendPlayersList(playerNameList);
+            this.userHandler.sendPlayersList([...this.players].map((p) => p.name));
         } else {
             console.warn(
                 'worldServer save: no user server connection aborting save.'
@@ -142,9 +138,7 @@ class World {
             return false;
         }
 
-        Utils.forEach(this.players, function (p) {
-            p.save(update);
-        });
+        for (const p of this.players) p.save(update);
         return true;
     }
 
@@ -225,7 +219,7 @@ class World {
             loop.every(30000, 'idle timeout', function () {
                 const now = Date.now();
                 // Copy: players leave self.players as their disconnects complete.
-                for (const p of self.players.slice()) {
+                for (const p of [...self.players]) {
                     if (!p.packetHandler || p.idleKicked) continue;
                     if (now - p.lastActivityTime < idleMs) continue;
                     console.info(
@@ -259,16 +253,9 @@ class World {
         });
     }
 
-    loggedInPlayer(name) {
-        return typeof this.getPlayerByName(name) === 'object';
-    }
-
+    // The online player of that name, or undefined.
     getPlayerByName(name) {
-        // SECURITY: `name` is whatever a client typed. "__proto__" used to find
-        // Object.prototype here, and a guild invite to that "player" then
-        // changed every object in the server.
-        const key = String(name).toLowerCase();
-        return Object.hasOwn(this.objPlayers, key) ? this.objPlayers[key] : undefined;
+        return this.players.getByName(name);
     }
 
     handleDamage(entity, attacker, damage, crit) {
@@ -299,14 +286,14 @@ class World {
         entity.onDamage(attacker, hpMod, epMod, crit, effects, true);
     }
 
-    // Player.start(): the player's connection is set up.
-    handlePlayerConnect(player) {
-        console.info('worldServer - handlePlayerConnect.');
-        if (this.players.indexOf(player) < 0) {
-            this.players.push(player);
-            this.userHandler.sendWorldPlayerCount(this.players.length, this.maxPlayers);
-        }
-        this.objPlayers[player.name.toLowerCase()] = player;
+    // WorldHandler: a player's login was accepted.
+    addPlayer(player) {
+        this.players.add(player);
+        this.sendPlayerCount();
+    }
+
+    sendPlayerCount() {
+        this.userHandler.sendWorldPlayerCount(this.players.size, this.maxPlayers);
     }
 
     // Player.sendPlayerToClient(): the player's data is loaded; place them
@@ -332,17 +319,14 @@ class World {
         this.party.removePlayer(player);
         this.guilds.onPlayerLogout(player);
         this.handlePlayerRemoved(player);
-        console.info('delete user: ' + player.user.name);
-        players.delete(player.user.name);
         player.map.entities.removePlayer(player);
     }
 
     handlePlayerRemoved(player) {
         console.info('worldServer - handlePlayerRemoved.');
-        delete this.objPlayers[player.name.toLowerCase()];
-        Utils.removeFromArray(this.players, player);
+        this.players.remove(player);
         this.userHandler.sendPlayerLogout(player);
-        this.userHandler.sendWorldPlayerCount(this.players.length, this.maxPlayers);
+        this.sendPlayerCount();
     }
 
     // Every 10s: players not in combat regain a sixth of their max HP.

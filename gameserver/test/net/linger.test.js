@@ -22,7 +22,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
-import { hashes, players, setMainConfig } from '../../js/core/context.js';
+import { hashes, setMainConfig } from '../../js/core/context.js';
 import WorldHandler from '../../js/user/worldhandler.js';
 import { Types } from '../../js/core/common.js';
 import { lingerMs, pingTimes } from '../../js/net/linger.js';
@@ -39,7 +39,7 @@ function setup(t, config) {
     return {
         ...w,
         p,
-        inWorld: () => w.map.entities.players.has(p.id) && players.has('hero'),
+        inWorld: () => w.map.entities.players.has(p.id) && w.world.players.hasUsername('hero'),
         saves: () => w.sent.filter((m) => m[0] === UM.WU_SAVE_PLAYER_DATA).length,
         logouts: () => w.sent.filter((m) => m[0] === UM.WU_PLAYER_LOGGED_IN && m[1] === 0).length
     };
@@ -68,13 +68,13 @@ test('the time is configurable, and 0 removes them straight away', (t) => {
     setMainConfig({ disconnect_linger_seconds: 0 });
     const q = three.join('Other');
     q.connection.lose();
-    assert.ok(!players.has('other'));
+    assert.ok(!three.world.players.hasUsername('other'));
     for (const bad of [undefined, null, -1, 'x', NaN])
         assert.equal(lingerMs({ disconnect_linger_seconds: bad }), 10000);
 });
 
 test('time spent silent counts, but only if the player really was silent', (t) => {
-    const { p, inWorld, join } = setup(t);
+    const { world, p, inWorld, join } = setup(t);
     const cheat = join('Cheat');
     t.mock.timers.tick(4000);
     cheat.connection.receive([M.CW_REQUEST, 3]); // plays on without answering pings
@@ -83,9 +83,9 @@ test('time spent silent counts, but only if the player really was silent', (t) =
     cheat.connection.lose('ping timeout');
     t.mock.timers.tick(1000);
     assert.equal(inWorld(), false);
-    assert.ok(players.has('cheat'));
+    assert.ok(world.players.hasUsername('cheat'));
     t.mock.timers.tick(4000);
-    assert.ok(!players.has('cheat'));
+    assert.ok(!world.players.hasUsername('cheat'));
 });
 
 test('a kicked player is gone at once, also while waiting', (t) => {
@@ -95,9 +95,9 @@ test('a kicked player is gone at once, also while waiting', (t) => {
     assert.equal(inWorld(), false);
     const q = join('Other');
     q.connection.lose();
-    assert.ok(players.has('other'));
+    assert.ok(world.players.hasUsername('other'));
     world.userHandler.handleKickUser('other');
-    assert.ok(!players.has('other'));
+    assert.ok(!world.players.hasUsername('other'));
 });
 
 test('a silent connection is noticed within the time, but not after a hiccup', () => {

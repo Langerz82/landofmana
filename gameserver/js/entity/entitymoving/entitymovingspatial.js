@@ -16,20 +16,16 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from entitymoving.js: spatial queries -- the file's original 'Grid
-// Functions' BEGIN/END blocks (candidate-spot search around a destination,
-// collision/entity-occupancy queries, simple tile-distance helpers) - getSpotsAround/
-// getClosestSpot/isColliding/getEntitiesAround/isNear/nextDist/nextTile/isWithinPath.
-// Installed directly onto EntityMoving.prototype via install*(...) call in
-// entitymoving.js; not a standalone class -- see entitymovingpath.js's header comment
-// for why a mixin rather than a composed sub-object.
+// EntityMoving's surroundings: free spots around a destination, what stands
+// where, the next tile. Mixed into EntityMoving (entitymoving.js).
+
 import Utils from '../../core/utils.js';
 import { G_TILESIZE } from '../../core/constants.js';
 
 /* global game */
 
-export function installEntityMovingSpatial(proto) {
-    proto.getSpotsAroundFrom = function (dest, adjStart, adjEnd) {
+class EntityMovingSpatial {
+    getSpotsAroundFrom(dest, adjStart, adjEnd) {
         adjStart = adjStart || 1;
         adjEnd = adjEnd || 1;
 
@@ -40,9 +36,9 @@ export function installEntityMovingSpatial(proto) {
             coords = coords.concat(this.getSpotsAround(dest, i));
         }
         return coords;
-    };
+    }
 
-    proto.getSpotsAround = function (dest, adjDist, startBlocks = 4) {
+    getSpotsAround(dest, adjDist, startBlocks = 4) {
         adjDist = adjDist || 1;
         const d = adjDist * G_TILESIZE;
         const iterations = adjDist * startBlocks;
@@ -86,9 +82,9 @@ export function installEntityMovingSpatial(proto) {
             });
         }
         return coords;
-    };
+    }
 
-    proto.getClosestSpot = function (dest, adjStart, adjEnd) {
+    getClosestSpot(dest, adjStart, adjEnd) {
         adjStart = adjStart || 1;
         adjEnd = adjEnd || 1;
         let poss = this.getSpotsAroundFrom(dest, adjStart, adjEnd);
@@ -149,11 +145,11 @@ export function installEntityMovingSpatial(proto) {
         });
 
         return { x: poss[0].x, y: poss[0].y };
-    };
+    }
 
     // True when another live character stands on the tile at pixel (x, y), or
     // has claimed it as its destination (server only).
-    proto.isSpotTaken = function (x, y) {
+    isSpotTaken(x, y) {
         const me = this.map && this.map.entities;
         if (
             me &&
@@ -169,42 +165,42 @@ export function installEntityMovingSpatial(proto) {
             if (~~(e.x / ts) === gx && ~~(e.y / ts) === gy) return true;
         }
         return false;
-    };
+    }
 
-    proto.isColliding = function (x, y) {
+    isColliding(x, y) {
         if (typeof game === 'undefined') return this.map.isColliding(x, y);
         else {
             return game.currentMap.isColliding(x, y);
         }
-    };
+    }
 
-    proto.getEntitiesAround = function (dist) {
+    getEntitiesAround(dist) {
         return this.getEntitiesAroundPos(this.x, this.y, dist);
-    };
+    }
 
     // Characters within `dist` tiles of the point (x, y) (getEntitiesAround(), but
     // around a position rather than around this entity).
-    proto.getEntitiesAroundPos = function (x, y, dist) {
+    getEntitiesAroundPos(x, y, dist) {
         if (typeof game === 'undefined')
             return this.map.entities.getCharactersAround({ x: x, y: y }, dist);
         else {
             return game.getEntitiesAround(x, y, dist * G_TILESIZE);
         }
-    };
+    }
 
-    proto.isNear = function (character, distance) {
+    isNear(character, distance) {
         const dx = Math.abs(this.x - character.x);
         const dy = Math.abs(this.y - character.y);
 
         return dx <= distance * G_TILESIZE && dy <= distance * G_TILESIZE;
-    };
+    }
 
-    proto.isNextToo = function (x, y) {
+    isNextToo(x, y) {
         const ts = G_TILESIZE;
         return Math.abs(this.x - x) <= ts && Math.abs(this.y - y) <= ts;
-    };
+    }
 
-    proto.nextDist = function (x, y, o, dist) {
+    nextDist(x, y, o, dist) {
         x = x ?? this.x;
         y = y ?? this.y;
         o = o || this.orientation;
@@ -221,23 +217,23 @@ export function installEntityMovingSpatial(proto) {
                 return [x + dist, y];
         }
         return [x, y];
-    };
+    }
 
-    proto.nextMove = function (x, y, o, dist) {
+    nextMove(x, y, o, dist) {
         dist = dist || 1;
         return this.nextDist(x, y, o, dist);
-    };
+    }
 
-    proto.nextTile = function (x, y, o, dist) {
+    nextTile(x, y, o, dist) {
         dist = dist || G_TILESIZE;
         return this.nextDist(x, y, o, dist);
-    };
+    }
 
     // Predicts the tile this entity is about to be on, as [x, y] at the tile's centre
     // (positions are tile centres, see area.js): while it is moving, the next tile in its
     // orientation (nextTile, snapped to the grid); when it is standing still, or the next
     // tile is blocked (it's walking into a wall), the tile it is on now.
-    proto.predictTile = function () {
+    predictTile() {
         const h = Utils.fixGridPosition(G_TILESIZE, this.x, this.y);
         const here = [h.x, h.y];
         if (!(typeof this.isMoving === 'function' && this.isMoving())) return here;
@@ -246,14 +242,14 @@ export function installEntityMovingSpatial(proto) {
         const next = [c.x, c.y];
         if (this.isColliding(next[0], next[1])) return here;
         return next;
-    };
+    }
 
     // NOTE: no caller anywhere in the client or server codebase currently (grepped
     // for isWithinPath()) -- dead code. Left as-is rather than guess-fixed, since
     // the original "probably broken with new path code" TODO gives no reproduction
     // and there's no live call site to verify a fix against. Treat as
     // unverified/unsafe to call until it has a real caller and a test.
-    proto.isWithinPath = function (coords) {
+    isWithinPath(coords) {
         let tCoords = null;
         if (typeof coords === 'object' && coords.x > 0 && coords.y > 0) {
             tCoords = [coords.x, coords.y];
@@ -278,5 +274,7 @@ export function installEntityMovingSpatial(proto) {
         }
 
         return null;
-    };
+    }
 }
+
+export default EntityMovingSpatial;

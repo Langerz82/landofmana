@@ -319,7 +319,7 @@ class CombatHandler {
     dealDamage(sEntity, tEntity, dmg, crit) {
         if (!tEntity) return;
 
-        if (tEntity instanceof Mob) tEntity.aggroPlayer(sEntity);
+        if (tEntity instanceof Mob) tEntity.aggro.aggroPlayer(sEntity);
 
         this.world.handleDamage(tEntity, sEntity, -dmg, crit);
         // PvP kills are counted when the player dies (callbacks/playercallback.js).

@@ -34,7 +34,7 @@ class MobAI {
 
         if (mob.hasTarget()) return;
 
-        if (mob.isAttackedBy(sEntity)) this.aggroPlayer(mob, sEntity);
+        if (mob.isAttackedBy(sEntity)) mob.aggro.aggroPlayer(sEntity);
         return;
     }
 
@@ -56,7 +56,7 @@ class MobAI {
             return;
         }
 
-        if (!mob.canMoveAI()) return;
+        if (!mob.aiHandler.canMoveAI()) return;
 
         const players = this.map.entities.getPlayerAround(mob, mob.aggroRange);
         const level = mob.level * 2;
@@ -69,7 +69,7 @@ class MobAI {
             if (player.isAdmin) continue;
 
             if (level >= player.level) {
-                mob.aggroPlayer(player);
+                mob.aggro.aggroPlayer(player);
             }
         }
     }
@@ -80,7 +80,7 @@ class MobAI {
         if (mob.isStunned || !mob.target || mob.freeze) return;
 
         if (!mob.canReach(mob.target)) {
-            mob.setAiState(mobState.CHASING);
+            mob.aiHandler.setAiState(mobState.CHASING);
             return;
         }
 
@@ -91,14 +91,14 @@ class MobAI {
         // taken by other characters; with none free it stays put and attacks.
         // Throttled by the same move cooldown as chasing, so it isn't checked
         // every tick.
-        if (!mob.isMovingPath() && mob.canMoveAI()) {
+        if (!mob.isMovingPath() && mob.aiHandler.canMoveAI()) {
             const around = mob.map.entities.getCharactersAround(mob, 1);
             if (mob.isOverlapping(around)) {
-                mob.setMoveAI(Utils.randomRangeInt(25, 50));
+                mob.aiHandler.setMoveAI(Utils.randomRangeInt(25, 50));
                 mob.forceStop();
                 mob.follow(this.predictedTile(mob.target));
                 if (mob.path) {
-                    mob.setAiState(mobState.CHASING);
+                    mob.aiHandler.setAiState(mobState.CHASING);
                     return;
                 }
             }
@@ -118,7 +118,7 @@ class MobAI {
         for (let i = this.mobsToRespawn.length - 1; i >= 0; i--) {
             const mob = this.mobsToRespawn[i];
             if (now - mob.respawnTime >= mob.spawnDelay) {
-                mob.execRespawn();
+                mob.respawner.execRespawn();
                 this.mobsToRespawn.splice(i, 1);
             }
         }
@@ -129,7 +129,7 @@ class MobAI {
 
             if (mob.aiState === mobState.RETURNING) continue;
 
-            if (mob.canAggro()) this.checkAggro(mob);
+            if (mob.aggro.canAggro()) this.checkAggro(mob);
             if (mob.hasTarget()) {
                 this.checkChase(mob);
                 this.checkHit(mob);
@@ -146,12 +146,12 @@ class MobAI {
         }
 
         if (target.isDead) {
-            mob.returnToSpawn();
+            mob.respawner.returnToSpawn();
             return;
         }
 
         if (mob.aiState === mobState.IDLE) {
-            mob.setAiState(mobState.AGGRO);
+            mob.aiHandler.setAiState(mobState.AGGRO);
         }
 
         if (!(
@@ -173,7 +173,7 @@ class MobAI {
                 return;
             }
 
-            if (mob.canMoveAI()) {
+            if (mob.aiHandler.canMoveAI()) {
                 if (this.checkReturn(mob)) return;
 
                 const dest = this.predictedTile(target);
@@ -182,25 +182,25 @@ class MobAI {
                     mob.ptx === dest.x &&
                     mob.pty === dest.y
                 ) {
-                    mob.setMoveAI(Utils.randomRangeInt(25, 50));
+                    mob.aiHandler.setMoveAI(Utils.randomRangeInt(25, 50));
                     return;
                 }
 
-                mob.setMoveAI(Utils.randomRangeInt(25, 50));
+                mob.aiHandler.setMoveAI(Utils.randomRangeInt(25, 50));
                 mob.ptx = dest.x;
                 mob.pty = dest.y;
 
                 const spot = mob.followAttack(dest);
                 if (mob.path) {
-                    mob.setAiState(mobState.CHASING);
+                    mob.aiHandler.setAiState(mobState.CHASING);
                     return;
                 }
                 if (!spot || (spot.x === mob.x && spot.y === mob.y)) {
                     mob.ptx = mob.pty = null;   // retry even if the target doesn't move
-                    mob.setAiState(mobState.CHASING);
+                    mob.aiHandler.setAiState(mobState.CHASING);
                     return;
                 }
-                mob.returnToSpawn();
+                mob.respawner.returnToSpawn();
                 return;
             }
         } else {
@@ -214,7 +214,7 @@ class MobAI {
 
                 mob.forceStop();
                 if (G_DEBUG) console.info(mob.id + ' within range');
-                mob.setAiState(mobState.ATTACKING);
+                mob.aiHandler.setAiState(mobState.ATTACKING);
             }
         }
     }
@@ -256,7 +256,7 @@ class MobAI {
             if (G_DEBUG) console.info('handleHurt');
             this.server.handleDamage(mob.target, mob, -dmg, mob.criticalHit);
             if (!mob.target) {
-                mob.returnToSpawn();
+                mob.respawner.returnToSpawn();
             }
         }
     }
@@ -272,7 +272,7 @@ class MobAI {
 
         const et = entity.target;
         if (et && et.isDead) {
-            entity.returnToSpawn();
+            entity.respawner.returnToSpawn();
             return true;
         }
 
@@ -282,7 +282,7 @@ class MobAI {
             (et && entity.distanceToPos(et.x, et.y) >= 12 * G_TILESIZE)
         ) {
             if (G_DEBUG) console.info('RETURN TO SPAWN!');
-            entity.returnToSpawn();
+            entity.respawner.returnToSpawn();
             return true;
         }
         return false;
@@ -298,7 +298,7 @@ class MobAI {
             const rand = Utils.randomInt(10) === 0;
             if (!rand) continue;
 
-            if (mob.canRoam()) {
+            if (mob.aiHandler.canRoam()) {
                 const area = mob.area;
                 // NOTE: every mob is spawned through a MobArea, which sets
                 // mob.area synchronously right after creation (see
@@ -325,7 +325,7 @@ class MobAI {
                 if (!pos) continue;
 
                 if (!(pos.x === mob.x && pos.y === mob.y)) {
-                    mob.goRoam(pos);
+                    mob.aiHandler.goRoam(pos);
                 }
             }
         }

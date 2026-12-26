@@ -250,7 +250,7 @@ class TaskHandler {
         );
         const pay = (xp) => {
             if (xp <= 0) return;
-            player.incExp(xp);
+            player.progression.incExp(xp);
             achievement.xpPaid = Math.min(ACHIEVEMENT_TOTAL_MAX, achievement.xpPaid + xp);
             toPay -= xp;
         };

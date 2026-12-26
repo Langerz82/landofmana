@@ -170,13 +170,11 @@ export function startGameServer(config, lifecycle) {
     server.start();
 
     server.onConnect((conn) => handlePlayerConnect(userHandler, config, conn));
-    // Called by UserHandler when a player enters; nothing to do here.
-    server.enterWorld = function () {};
     server.onError(function () {
         console.error(Array.prototype.join.call(arguments, ', '));
     });
     // Player count per world, polled by the hosting status check.
-    server.onRequestStatus(() => JSON.stringify([world.players.length]));
+    server.onRequestStatus(() => JSON.stringify([world.players.size]));
 
     return { server, world };
 }

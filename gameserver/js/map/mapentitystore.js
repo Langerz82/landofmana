@@ -433,7 +433,7 @@ class MapEntityStore {
                     if (rec.level) entity.setLevel(rec.level);
                     // After the level, so the boss HP is built on the
                     // final level (getHpMax() keeps creatureMulti).
-                    if (rec.boss > 1) entity.createBoss(rec.boss);
+                    if (rec.boss > 1) entity.respawner.createBoss(rec.boss);
                     if (rec.aggro) entity.isAggressive = true;
                     break;
                 case 'npcmove':
@@ -496,7 +496,7 @@ class MapEntityStore {
             // Don't route through Mob.destroy() -- it queues the mob for
             // respawn, which would bring it straight back.
             entity.endEffects();
-            entity.forgetEveryone();
+            entity.aggro.forgetEveryone();
             entity.clearTarget();
             const queue = entity.mobAI && entity.mobAI.mobsToRespawn;
             if (queue) {

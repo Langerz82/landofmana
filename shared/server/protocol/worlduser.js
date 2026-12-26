@@ -198,9 +198,10 @@ export function createWorldUserProtocol(z) {
     const recordField = (valueSchema, maxKeys) =>
         z.record(z.string(), valueSchema).refine(
             (obj) => Object.keys(obj).length <= maxKeys,
-            (obj) => ({
-                message: `too many keys: ${Object.keys(obj).length} > ${maxKeys}`
-            })
+            {
+                error: (issue) =>
+                    `too many keys: ${Object.keys(issue.input).length} > ${maxKeys}`
+            }
         );
     // An object with exactly these named fields. Unknown keys are rejected.
     const namedObject = (names, schemaFor) =>
@@ -348,7 +349,7 @@ export function createWorldUserProtocol(z) {
     const achievementsSchema = arrayField(achievementSchema, 0, L.achievementIndexMax);
 
     // [username, sessionHash, gems, looks, bankGold] -- gameserver
-    // user/worldhandler.js's loadPlayerDataUserInfo().
+    // entity/player/playerpersistence.js saveUser().
     const saveUserInfoSchema = tupleField([
         stringField(L.usernameLenMin, L.usernameLenMax),
         optionalStringField(L.sessionHashLen, L.sessionHashLen),

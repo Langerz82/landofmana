@@ -21,7 +21,13 @@ import ItemData from '../data/itemdata.js';
 import { ItemTypes } from '../core/common.js';
 import ItemRoom from '../items/itemroom.js';
 import { isNearServiceNpc } from './servicenpc.js';
+import { canAfford, trade } from './trade.js';
 
+// What a repair takes off an item's maximum durability.
+const REPAIR_WEAR = 50;
+
+// Shops, crafting, repairs, enchanting and the auction house. Each handler checks
+// the request and leaves the paying and giving to trade() (trade.js).
 class ShopHandler {
     constructor(packetHandler) {
         this.ph = packetHandler;
@@ -31,18 +37,11 @@ class ShopHandler {
         this.player = this.ph.player;
     }
 
-    // Returns false (after telling the player SHOP_NOGOLD) if they can't
-    // afford `price`.
-    _requireGold(price) {
-        const p = this.player;
-        // EXPLOIT FIX: a NaN price (getEnchantPrice() returns NaN at the
-        // enchant cap) passed `gold < NaN` (always false) as "affordable".
-        if (!Number.isFinite(price) || price <= 0) return false;
-        if (p.items.gold[0] < price) {
-            p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_NOGOLD'));
-            return false;
-        }
-        return true;
+    // Tells the player about a trade: SHOP_BUY, SHOP_SOLD, ... and the item's name.
+    _notify(what, itemKind) {
+        this.player.sendPlayer(
+            new Messages.Notify('SHOP', what, [ItemTypes.KindData[itemKind].name])
+        );
     }
 
     _isListingCurrent(index, auction) {
@@ -88,8 +87,7 @@ class ShopHandler {
         const itemKind = item.itemKind;
         p.items.inventory.makeEmptyItem(itemIndex);
         p.items.modifyGold(price);
-        const itemName = ItemTypes.KindData[itemKind].name;
-        p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_SOLD', [itemName]));
+        this._notify('SHOP_SOLD', itemKind);
     }
 
     handleAuctionSell(message) {
@@ -99,7 +97,7 @@ class ShopHandler {
         const itemIndex = parseInt(message[0]),
             price = parseInt(message[1]);
         if (itemIndex < 0 || itemIndex >= p.items.inventory.maxNumber) return;
-        // Nobody can buy a listing for 0 gold (_requireGold()).
+        // Nobody can buy a listing for 0 gold (handleAuctionBuy()).
         if (!(price >= 1)) {
             p.sendPlayer(
                 new Messages.Notify('CHAT', 'ADMIN_MESSAGE', ['The price must be at least 1 gold.'])
@@ -159,35 +157,26 @@ class ShopHandler {
         }
         if (auction.playerName === p.name) return;
 
-        const price = auction.price;
-        if (price < 0) return;
+        const { price, item, playerName } = auction;
+        if (!(price > 0)) return;
 
-        if (!this._requireGold(price)) return;
+        const itemKind = item.itemKind;
+        const bought = trade(p, {
+            price,
+            needsRoom: true,
+            give: () => auctions.putItem(p, item)
+        });
+        if (!bought) return;
+        this._notify('SHOP_SOLD', itemKind);
 
-        if (!p.items.inventory.hasRoom()) {
-            p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_NOSPACE'));
-            return;
-        }
+        const seller = this.world.getPlayerByName(playerName);
+        if (seller) seller.items.modifyGold(price);
+        // (queued if the userserver link is down)
+        else this.userHandler.sendPlayerGold(playerName, price);
 
-        const itemKind = auction.item.itemKind;
-        if (auctions.putItem(this.player, auction.item)) {
-            p.items.modifyGold(-price);
-            const itemName = ItemTypes.KindData[itemKind].name;
-            p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_SOLD', [itemName]));
-
-            const auctionPlayer = this.world.getPlayerByName(
-                auction.playerName
-            );
-            if (auctionPlayer) {
-                auctionPlayer.items.modifyGold(price);
-            } else {
-                // (queued if the userserver link is down)
-                this.userHandler.sendPlayerGold(auction.playerName, price);
-            }
-            this.auction.remove(auctionIndex);
-            this.auction.persist(p, auctionPlayer);
-            this.auction.list(this.player, type);
-        }
+        auctions.remove(auctionIndex);
+        auctions.persist(p, seller);
+        auctions.list(p, type);
     }
 
     handleAuctionDelete(message) {
@@ -215,21 +204,18 @@ class ShopHandler {
             return;
         }
 
-        if (!p.items.inventory.hasRoom()) {
-            p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_NOSPACE'));
-            return;
-        }
-
-        const itemKind = auction.item.itemKind;
-        if (auctions.putItem(this.player, auction.item)) {
-            const itemName = ItemTypes.KindData[itemKind].name;
-            p.sendPlayer(
-                new Messages.Notify('SHOP', 'SHOP_REMOVED', [itemName])
-            );
-            this.auction.remove(auctionIndex);
-            this.auction.persist(p);
-            this.auction.list(this.player, type);
-        }
+        const { item } = auction;
+        const itemKind = item.itemKind;
+        const returned = trade(p, {
+            price: 0,
+            needsRoom: true,
+            give: () => auctions.putItem(p, item)
+        });
+        if (!returned) return;
+        this._notify('SHOP_REMOVED', itemKind);
+        auctions.remove(auctionIndex);
+        auctions.persist(p);
+        auctions.list(p, type);
     }
 
     handleStoreModItem(msg) {
@@ -252,15 +238,17 @@ class ShopHandler {
         }
     }
 
+    // Sends the player a slot that was changed in place.
+    _sendSlot(type, item, index) {
+        item.slot = index;
+        this.player.sendPlayer(new Messages.ItemSlot(type, [item]));
+    }
+
     _repairItem(type, item, index) {
         const p = this.player;
 
-        let price = 0;
-
         if (!(item && item.itemKind)) return;
-
         if (!ItemTypes.isEquipment(item.itemKind)) return;
-
         if (item.itemDurability === item.itemDurabilityMax) return;
 
         // EXPLOIT FIX: getRepairPrice() used getEnchantPrice(), which is NaN
@@ -271,15 +259,14 @@ class ShopHandler {
             !Number.isFinite(ItemTypes.getEnchantPrice(item, true))
         )
             return;
-        price = ~~ItemTypes.getRepairPrice(item);
-        if (!Number.isFinite(price) || price <= 0) return;
+        const price = ~~ItemTypes.getRepairPrice(item);
+        if (!(price > 0)) return;
 
-        if (!this._requireGold(price)) return;
-
-        item.itemDurabilityMax -= 50;
-        item.itemDurability = item.itemDurabilityMax;
-        if (item.itemDurabilityMax <= 0) {
-            item = null;
+        // Each repair wears it a little for good. One that can't take another is
+        // gone, and the gold is not taken.
+        const durability = item.itemDurabilityMax - REPAIR_WEAR;
+        if (durability <= 0) {
+            if (!canAfford(p, price)) return;
             p.items.itemStore[type].makeEmptyItem(index);
             p.sendPlayer(
                 new Messages.ItemSlot(type, [{ slot: index, itemKind: -1 }])
@@ -287,174 +274,103 @@ class ShopHandler {
             return;
         }
 
-        console.info('itemNumber=' + item.itemNumber);
-        item.slot = index;
-        // EXPLOIT FIX: the charge's result was ignored; a failed charge
-        // still repaired the item for free.
-        if (!p.items.modifyGold(-price)) {
-            p.sendPlayer(new Messages.ItemSlot(type, [item]));
-            return;
-        }
-
-        p.sendPlayer(new Messages.ItemSlot(type, [item]));
-        const itemName = ItemTypes.KindData[item.itemKind].name;
-        p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_REPAIRED', [itemName]));
+        const repaired = trade(p, {
+            price,
+            give: () => {
+                item.itemDurabilityMax = item.itemDurability = durability;
+            }
+        });
+        if (!repaired) return;
+        this._sendSlot(type, item, index);
+        this._notify('SHOP_REPAIRED', item.itemKind);
     }
 
     _enchantItem(type, item, index) {
-        const p = this.player;
-
-        let price = 0;
-
         if (!(item && item.itemKind)) return;
-
         if (!ItemTypes.isEquipment(item.itemKind)) return;
 
-        // EXPLOIT FIX: at +24 getEnchantPrice() returns NaN (the enchant
-        // cap). `NaN <= 0` is false, _requireGold(NaN) passed, and
-        // modifyGold(-NaN) silently charged nothing -- so items at the cap
-        // could be enchanted forever for free. Reject non-finite prices, and
-        // charge first, applying the enchant only if the charge succeeded.
-        price = ItemTypes.getEnchantPrice(item);
-        if (!Number.isFinite(price) || price <= 0) return;
+        // (NaN at the enchant cap)
+        const price = ItemTypes.getEnchantPrice(item);
+        if (!(price > 0)) return;
         // The least experience an item of the new level has (as LootManager.getDrop()).
         const newExp = ItemTypes.itemExpForLevel[item.itemNumber];
         if (newExp === undefined) return;
 
-        if (!this._requireGold(price)) return;
-        if (!p.items.modifyGold(-price)) return;
-
-        // FIX: this was the experience of the level before, so enchanting threw
-        // away what the item had earned and it needed a level's worth more.
-        item.itemExperience = Math.max(item.itemExperience, newExp);
-        item.itemNumber++;
-
-        item.slot = index;
-
-        p.sendPlayer(new Messages.ItemSlot(type, [item]));
-        console.info('itemNumber=' + item.itemNumber);
-        const itemName = ItemTypes.KindData[item.itemKind].name;
-        p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_ENCHANTED', [itemName]));
+        const enchanted = trade(this.player, {
+            price,
+            give: () => {
+                // FIX: this was the experience of the level before, so enchanting threw
+                // away what the item had earned and it needed a level's worth more.
+                item.itemExperience = Math.max(item.itemExperience, newExp);
+                item.itemNumber++;
+            }
+        });
+        if (!enchanted) return;
+        this._sendSlot(type, item, index);
+        this._notify('SHOP_ENCHANTED', item.itemKind);
     }
 
     handleStoreBuy(message) {
         if (!isNearServiceNpc(this.player, 'Beginner shop')) return;
-        const p = this.player;
+        const inventory = this.player.items.inventory;
 
         const itemKind = parseInt(message[1]);
-        let itemCount = parseInt(message[2]);
-        let price = 0;
-
-        if (!itemKind || itemCount <= 0) {
-            return;
-        }
-
+        if (!itemKind || parseInt(message[2]) <= 0) return;
         if (itemKind < 0 || !Object.hasOwn(ItemTypes.KindData, itemKind))
             return;
 
-        const itemData = ItemTypes.KindData[itemKind];
+        const price = ItemTypes.getBuyPrice(itemKind);
+        if (!(price > 0)) return;
+        // Sold in packs of a fixed size, whatever count the client sends.
+        const itemCount = ItemTypes.Store.isBuyMultiple(itemKind)
+            ? ItemTypes.KindData[itemKind].buyCount
+            : 1;
 
-        const itemName = itemData.name;
-        price = ItemTypes.getBuyPrice(itemKind);
-        if (price > 0) {
-            if (ItemTypes.Store.isBuyMultiple(itemKind)) {
-                itemCount = itemData.buyCount;
-            } else {
-                itemCount = 1;
-            }
-            if (!this._requireGold(price)) return;
-
-            const consume = ItemTypes.isConsumableItem(itemKind);
-            if (consume || (!consume && p.items.inventory.hasRoom())) {
-                const item = new ItemRoom([itemKind, itemCount, null, null, 0]);
-                const res = p.items.inventory.putItem(item);
-                if (res === -1) return;
-                p.items.modifyGold(-price);
-                p.sendPlayer(
-                    new Messages.Notify('SHOP', 'SHOP_BUY', [itemName])
-                );
-            } else {
-                p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_NOSPACE'));
-            }
-        }
+        const bought = trade(this.player, {
+            price,
+            // (consumables may fit on a stack)
+            needsRoom: !ItemTypes.isConsumableItem(itemKind),
+            give: () =>
+                inventory.putItem(new ItemRoom([itemKind, itemCount, null, null, 0])) !== -1
+        });
+        if (bought) this._notify('SHOP_BUY', itemKind);
     }
 
     handleCraft(message) {
         if (!isNearServiceNpc(this.player, 'Craft')) return;
-        const p = this.player;
+        const inventory = this.player.items.inventory;
 
         const craftId = parseInt(message[0]);
         let itemCount = parseInt(message[1]);
-        let price = 0;
-
-        if (itemCount <= 0) {
-            return;
-        }
-
+        if (itemCount <= 0) return;
         if (craftId < 0 || craftId >= ItemData.CraftData.length) return;
 
         const craftData = ItemData.CraftData[craftId];
-
         const itemKind = Number(craftData.o);
-
         if (!Object.hasOwn(ItemTypes.KindData, itemKind)) {
             console.error(
                 'handleCraft - itemData not found for kind: ' + itemKind
             );
             return;
         }
-
         const itemData = ItemTypes.KindData[itemKind];
+        if (itemData.legacy || itemData.craft.length === 0) return;
 
-        const itemName = itemData.name;
-        price = ItemTypes.getCraftPrice(itemKind);
-        if (!Number.isFinite(price) || price < 0 || itemData.legacy) return;
+        itemCount = ItemTypes.Store.isBuyMultiple(itemKind)
+            ? Math.min(itemCount, itemData.buyCount)
+            : 1;
+        const isGear = ItemTypes.isWeapon(itemKind) || ItemTypes.isArmor(itemKind);
+        const durability = isGear ? 900 : 0;
 
-        if (ItemTypes.Store.isBuyMultiple(itemKind)) {
-            itemCount =
-                itemCount < itemData.buyCount ? itemCount : itemData.buyCount;
-        } else {
-            itemCount = 1;
-        }
-
-        price = price * itemCount;
-
-        // FIX: crafting materials (iron ingots) cost no gold, only their
-        // ingredients, and _requireGold() refuses a price of 0.
-        if (price > 0 && !this._requireGold(price)) return;
-
-        if (itemData.craft.length === 0) return;
-
-        for (const it of craftData.i) {
-            if (!p.items.inventory.hasItems(it[0], it[1] * itemCount)) {
-                p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_NOCRAFTITEMS'));
-                return;
-            }
-        }
-
-        if (!p.items.inventory.hasRoom()) {
-            p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_NOSPACE'));
-            return;
-        }
-
-        let durability = 0;
-        if (ItemTypes.isWeapon(itemKind) || ItemTypes.isArmor(itemKind))
-            durability = 900;
-
-        const item = new ItemRoom([
-            itemKind,
-            itemCount,
-            durability,
-            durability
-        ]);
-        if (p.items.inventory.putItem(item) === -1) return;
-
-        if (price > 0) p.items.modifyGold(-price);
-        for (const it of craftData.i) {
-            p.items.inventory.removeItemKind(it[0], it[1] * itemCount);
-        }
-
-        p.sendPlayer(new Messages.Notify('SHOP', 'SHOP_BUY', [itemName]));
+        const crafted = trade(this.player, {
+            // (0 for materials such as iron ingots: only their ingredients)
+            price: ItemTypes.getCraftPrice(itemKind) * itemCount,
+            ingredients: craftData.i.map(([kind, count]) => [kind, count * itemCount]),
+            needsRoom: true,
+            give: () =>
+                inventory.putItem(new ItemRoom([itemKind, itemCount, durability, durability])) !== -1
+        });
+        if (crafted) this._notify('SHOP_BUY', itemKind);
     }
 }
 

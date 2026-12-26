@@ -26,17 +26,15 @@ import { Types } from '../../core/common.js';
 import MobData from '../../data/mobdata.js';
 import { mobState, G_TILESIZE } from '../../core/constants.js';
 
-// mob.js was split into entity/components/mobaggro.js (hate-list tracking
-// + aggro decisions), entity/components/mobrespawn.js (boss/loot/drop
-// setup + the death -> respawn -> return-to-spawn lifecycle), and
-// entity/components/mobaistate.js (roam/move-tick AI state hooks), plus
-// dropGold/getXP moving into the pre-existing entity/components/
-// mobcombat.js. Every extracted method keeps a thin delegate here (see
-// below) so no external call site (callbacks/mobcallback.js, mobai.js,
-// packets/combathandler.js, etc.) had to change. Methods that call
-// super.X() (onDamage, canReach, followAttack, die) can't be delegate-
-// wrapped that way and stay directly on Mob, same reasoning as Player's
-// onDamage/modHp/modEp.
+// A monster. What it does is in its components, each with its own file:
+//   combat    mobcombat.js   damage, crits, gold and XP it is worth
+//   aggro     mobaggro.js    who it hates and goes after
+//   respawner mobrespawn.js  drops, dying, coming back, returning home
+//   aiHandler mobaistate.js  its AI state and roaming
+// Call them there (mob.aggro.aggroPlayer(p)). Mob itself has only what every
+// character has (getState, getXP, dropGold, onDamage, die, ...), which callers use
+// without knowing whether they have a player or a mob. map.entities.mobAI
+// (mobai.js) runs them all.
 class Mob extends Character {
     constructor(id, kind, x, y, map, mobArea) {
         super(id, Types.EntityTypes.MOB, kind, x, y, map);
@@ -97,18 +95,18 @@ class Mob extends Character {
         this.setMoveRate(this.moveSpeed);
 
         this.setAttackRate(this.data.attackRate);
-        this.setAggroRate(this.data.reactionDelay >> 2);
+        this.aggro.setAggroRate(this.data.reactionDelay >> 2);
 
-        this.setMoveAI(Utils.randomRangeInt(50, 150));
+        this.aiHandler.setMoveAI(Utils.randomRangeInt(50, 150));
 
-        this.setItemLoot();
+        this.respawner.setItemLoot();
 
         this.drops = {};
         this.questDrops = {};
         // Mob areas can multiply drop rates (mobarea.js bonusDrop).
         this.bonusDrop =
             mobArea && mobArea.bonusDrop > 0 ? mobArea.bonusDrop : 1;
-        this.setDrops();
+        this.respawner.setDrops();
 
         this.spawnDelay = this.data.respawn;
         this.canCall = true;
@@ -122,7 +120,7 @@ class Mob extends Character {
 
         this.freeze = false;
 
-        this.setAiState(mobState.IDLE);
+        this.aiHandler.setAiState(mobState.IDLE);
 
         this.effects = {};
 
@@ -172,33 +170,8 @@ class Mob extends Character {
         return ~~(this.data.ep * this.level);
     }
 
-    // --- Aggro / hate-list delegates (entity/components/mobaggro.js) ---
-    createBoss(multi) {
-        return this.respawner.createBoss(multi);
-    }
-
     getXP() {
         return this.combat.getXP();
-    }
-
-    setMoveAI(duration) {
-        return this.aiHandler.setMoveAI(duration);
-    }
-    canMoveAI() {
-        return this.aiHandler.canMoveAI();
-    }
-    resetMoveAI(time) {
-        return this.aiHandler.resetMoveAI(time);
-    }
-
-    setAggroRate(duration) {
-        return this.aggro.setAggroRate(duration);
-    }
-    canAggro() {
-        return this.aggro.canAggro();
-    }
-    resetAggro(time) {
-        return this.aggro.resetAggro(time);
     }
 
     onKilled(callback) {
@@ -227,12 +200,12 @@ class Mob extends Character {
     destroy() {
         this.isDead = true;
         this.endEffects();
-        this.forgetEveryone();
+        this.aggro.forgetEveryone();
         this.clearTarget();
 
         this.resetBars();
-        this.resetPosition();
-        this.handleRespawn();
+        this.respawner.resetPosition();
+        this.respawner.handleRespawn();
 
         this.damageCount = {};
         this.dealtCount = {};
@@ -255,69 +228,12 @@ class Mob extends Character {
         this.stats.ep = this.stats.epMax;
     }
 
-    hates(entity) {
-        return this.aggro.hates(entity);
-    }
-
-    increaseHateFor(entity, points) {
-        return this.aggro.increaseHateFor(entity, points);
-    }
-
-    getMostHated() {
-        return this.aggro.getMostHated();
-    }
-
-    forgetPlayer(playerId) {
-        return this.aggro.forgetPlayer(playerId);
-    }
-
-    forgetEveryone() {
-        return this.aggro.forgetEveryone();
-    }
-
-    // --- Respawn / spawn-lifecycle delegates (entity/components/mobrespawn.js) ---
-    execRespawn() {
-        return this.respawner.execRespawn();
-    }
-
-    handleRespawn() {
-        return this.respawner.handleRespawn();
-    }
-
-    onRespawn(callback) {
-        return this.respawner.onRespawn(callback);
-    }
-
-    respawn() {
-        return this.respawner.respawn();
-    }
-
-    resetBehaviour() {
-        return this.respawner.resetBehaviour();
-    }
-
-    resetPosition() {
-        return this.respawner.resetPosition();
-    }
-
-    returnToSpawn() {
-        return this.respawner.returnToSpawn();
-    }
-
     move(x, y) {
         this.setPosition(x, y);
     }
 
     distanceToPos(x, y) {
         return Utils.distanceTo(this.x, this.y, x, y);
-    }
-
-    setItemLoot() {
-        return this.respawner.setItemLoot();
-    }
-
-    setDrops() {
-        return this.respawner.setDrops();
     }
 
     Speech(key, value) {
@@ -334,11 +250,6 @@ class Mob extends Character {
             // colour aggressive mobs' names red from it.
             this.isAggressive ? 1 : 0
         ]);
-    }
-
-    // --- AI-state delegates (entity/components/mobaistate.js) ---
-    setAiState(state) {
-        return this.aiHandler.setAiState(state);
     }
 
     die(attacker) {
@@ -416,33 +327,6 @@ class Mob extends Character {
 
     dropGold() {
         return this.combat.dropGold();
-    }
-
-    returnedToSpawn() {
-        return this.respawner.returnedToSpawn();
-    }
-
-    handleMobHate(tEntity, hatePoints) {
-        return this.aggro.handleMobHate(tEntity, hatePoints);
-    }
-
-    aggroPlayer(player, dmg) {
-        return this.aggro.aggroPlayer(player, dmg);
-    }
-
-    goRoam(pos) {
-        return this.aiHandler.goRoam(pos);
-    }
-
-    canRoam() {
-        return this.aiHandler.canRoam();
-    }
-
-    // `entity` is anything with x/y: mobai.js passes the target's predicted tile
-    // (EntityMoving.predictTile(): its next tile while moving, else its own tile),
-    // so the prediction no longer happens here.
-    followAttack(entity) {
-        return super.followAttack(entity);
     }
 }
 

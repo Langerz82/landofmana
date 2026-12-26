@@ -26,8 +26,8 @@ class MobCallback {
     constructor() {}
 
     setCallbacks(entity) {
-        entity.onRespawn(function () {
-            this.respawn();
+        entity.respawner.onRespawn(function () {
+            this.respawner.respawn();
 
         });
 
@@ -79,10 +79,10 @@ class MobCallback {
                 );
 
             if (this.aiState === mobState.RETURNING) {
-                this.returnedToSpawn();
+                this.respawner.returnedToSpawn();
             }
 
-            if (!this.hasTarget()) this.setAiState(mobState.IDLE);
+            if (!this.hasTarget()) this.aiHandler.setAiState(mobState.IDLE);
 
             if (this.aiState === mobState.CHASING)
                 this.mobAI.checkReturn(this, x, y);
@@ -117,11 +117,11 @@ class MobCallback {
                 );
 
             if (this.aiState === mobState.RETURNING) {
-                this.returnedToSpawn();
+                this.respawner.returnedToSpawn();
                 return;
             }
 
-            if (!this.target) this.setAiState(mobState.IDLE);
+            if (!this.target) this.aiHandler.setAiState(mobState.IDLE);
         });
 
         entity.onKilled(function (attacker, damage) {

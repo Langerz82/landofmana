@@ -36,16 +36,10 @@ const STARTER_GEAR_DROP = 8;
 const STARTER_GEAR_BELOW = 2;
 const STARTER_GEAR_ABOVE = 3;
 
-// Split out of entity/mob.js -- everything to do with a mob's spawn/death/
-// respawn lifecycle (boss scaling, loot-table + drop-table setup, going
-// dead -> queued for respawn -> back on the map, and "returning to spawn"
-// after losing aggro) was the largest self-contained cluster directly on
-// the Mob class body, including the extensive RETURNING-DEBUG logging used
-// to chase the "mob permanently stuck/unattackable" bug. Same
-// constructor(entity) convention as the other entity/components/*.js
-// files. Reaches into the aggro and AI-state clusters (forgetEveryone,
-// setAiState) through entity.X(...) (Mob's own thin delegates), same as
-// any other cross-component call in this codebase.
+// A mob's life cycle (mob.respawner): what it can drop, boss scaling, dying ->
+// waiting to respawn -> back on the map, and returning home after losing its
+// target (with the RETURNING-DEBUG logging for the "mob permanently
+// stuck/unattackable" bug).
 class MobRespawn {
     constructor(entity) {
         this.entity = entity;
@@ -117,7 +111,7 @@ class MobRespawn {
         entity.isDead = false;
         entity.droppedItem = false;
         entity.invincible = false;
-        entity.resetBehaviour();
+        this.resetBehaviour();
         entity.activeEffects = [];
         entity.map.entities.sendNeighbours(entity, new Messages.Spawn(entity));
     }
@@ -126,8 +120,8 @@ class MobRespawn {
         const entity = this.entity;
         entity.disengage();
         entity.forceStop();
-        entity.forgetEveryone();
-        entity.setAiState(mobState.IDLE);
+        entity.aggro.forgetEveryone();
+        entity.aiHandler.setAiState(mobState.IDLE);
         entity.freeze = false;
     }
 
@@ -142,10 +136,10 @@ class MobRespawn {
         if (entity.aiState === mobState.RETURNING) return;
 
         entity.forceStop();
-        entity.setAiState(mobState.RETURNING);
+        entity.aiHandler.setAiState(mobState.RETURNING);
 
         if (entity.hasTarget()) entity.clearTarget();
-        entity.forgetEveryone();
+        entity.aggro.forgetEveryone();
         entity.invincible = true;
         entity.freeze = false;
         // TEMP-DEBUG: tracking the "mob permanently stuck/unattackable" bug
@@ -169,7 +163,7 @@ class MobRespawn {
                 console.info(
                     'RETURNING-DEBUG already-at-spawn id=' + entity.id
                 );
-            entity.returnedToSpawn();
+            this.returnedToSpawn();
             return;
         }
         // Home tile taken (someone standing there, or heading there): go to the
@@ -194,7 +188,7 @@ class MobRespawn {
                 }
             }
             if (entity.x === entity.spawnX && entity.y === entity.spawnY) {
-                entity.returnedToSpawn();
+                this.returnedToSpawn();
                 return;
             }
         }
@@ -213,7 +207,7 @@ class MobRespawn {
                     'RETURNING-DEBUG no-path-fallback id=' + entity.id
                 );
             }
-            entity.returnedToSpawn();
+            this.returnedToSpawn();
         }
     }
 
@@ -246,8 +240,8 @@ class MobRespawn {
         }
         const moved = !(entity.x === entity.spawnX && entity.y === entity.spawnY);
         entity.resetHp();
-        entity.resetPosition();
-        entity.resetBehaviour();
+        this.resetPosition();
+        this.resetBehaviour();
         entity.invincible = false;
         if (moved && entity.map) {
             entity.map.entities.sendNeighbours(

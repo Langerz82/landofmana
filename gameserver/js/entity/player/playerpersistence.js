@@ -16,219 +16,371 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import { fromSavedPosition } from '../../map/mapgroup.js';
+// A character's data, both ways: the userserver's record into a Player
+// (createPlayer), and a Player into the record that is saved (playerSaveData).
+// Every saved field is read and written here, side by side, so that one added
+// to the save is not forgotten in the load.
+//
+// The record, as plain JSON with named fields (the userserver's
+// database/redis/storageformat.js describes each; the shared protocol,
+// shared/server/protocol/worlduser.js, checks it):
+//   [userInfo, info, quests, achievements, inventory, bank, equipment]
+// Loading fills in what records from before a field existed don't have.
+
+import { fromSavedPosition, toSavedPosition } from '../../map/mapgroup.js';
 import Utils from '../../core/utils.js';
 import { Types } from '../../core/common.js';
+import AppearanceData from '../../data/appearancedata.js';
+import QuestData from '../../data/questdata.js';
 import SkillData from '../../data/skilldata.js';
+import Quest, { getQuestObject } from '../../quests/quest.js';
+import ItemRoom from '../../items/itemroom.js';
+import Inventory from '../../items/inventory.js';
+import Bank from '../../items/bank.js';
+import Equipment from '../../items/equipment.js';
+import {
+    getInitAchievements,
+    getSavedAchievement
+} from '../../world/taskhandler.js';
+import { toAchievementTotal } from '../../../shared/js/achievementtotals.js';
+import Player from './player.js';
 
-// Split out of entity/player.js -- restoring a Player from the
-// database-shaped `db_player` payload (map/position, sprites, exp, gold,
-// stat-total validation, quest-log sanitization, skills, shortcuts) was
-// almost a third of that file by itself, and every one of these steps is
-// only ever called from fillPlayerInfo() below -- nothing external reaches
-// _load*/_initDerivedStats directly (confirmed: zero external callers of
-// any of them). fillPlayerInfo() itself does have one external caller
-// (userhandler.js), so player.js keeps that one as a thin delegate; nothing
-// else needed to change. Same constructor(entity) convention as the other
-// entity/components/*.js files.
-class PlayerPersistence {
-    constructor(entity) {
-        this.entity = entity;
-    }
+const STAT_FIELDS = ['attack', 'defense', 'health', 'energy', 'luck', 'free'];
+const EXP_FIELDS = ['base', 'attack', 'defense', 'move', 'sword', 'bow', 'hammer', 'axe', 'logging', 'mining'];
+// player.sprites, by position.
+const SPRITE_FIELDS = ['armor', 'weapon', 'archerArmor', 'archerWeapon'];
+const DEFAULT_SPRITES = { archerArmor: 151, archerWeapon: 50 };
+const QUEST_FIELDS = ['id', 'type', 'npcQuestId', 'count', 'status', 'data1', 'data2'];
+const QUEST_OBJECT_FIELDS = ['type', 'kind', 'count', 'chance', 'minLevel', 'maxLevel'];
 
-    _loadMapState(db_player) {
-        const entity = this.entity;
-        // Players come back where they were when they left -- or, if there is no
-        // such place (a new character, a map that has been changed since), on the
-        // start map. The saved position is the map's base index and a full-map
-        // position (worldhandler.js, map/mapgroup.js toSavedPosition()), so it
-        // still means the same spot after the map is split differently;
-        // fromSavedPosition() finds the part holding it (and still reads older
-        // saves: a part's own index and coordinates).
-        // Stats loaded below can already send HP/EP changes to the player's map
-        // (sendChangePoints), so it must be a real one.
-        const world = entity.world;
-        const saved = fromSavedPosition(world.maps, db_player.map[0], db_player.map[1], db_player.map[2]);
-        entity.returnTo =
-            saved && saved.map.isReady && saved.x > 0 && saved.y > 0 &&
-            !saved.map.isCollidingPoint(saved.x, saved.y)
-                ? saved
+const SHORTCUT_SLOTS = 6;
+
+const int = (v) => parseInt(v, 10) || 0;
+const num = (v) => Utils.NaN2Zero(Number(v));
+const listOf = (v) => (Array.isArray(v) ? v : []);
+const valuesOf = (obj, names) => names.map((name) => obj[name]);
+// (names, i => value) -> { name: value }
+const record = (names, valueOf) =>
+    Object.fromEntries(names.map((name, i) => [name, valueOf(name, i)]));
+
+// ---- The account: [username, sessionHash, gems, looks, ...] ----
+// Loaded with the account's admin flag in fifth place, saved with its gold.
+
+function loadUser(world, connection, [username, , gems, looks, admin]) {
+    const user = {
+        name: username,
+        world,
+        conn: connection,
+        // (never NaN: the userserver refuses a save without a number here)
+        gems: int(gems),
+        // ADMIN: the account-level "admin" flag from Redis (u:<username>
+        // admin=1). Missing (older userserver) = not an admin.
+        admin: parseInt(admin, 10) === 1,
+        looks: Utils.Base64ToBinArray(looks || '', AppearanceData.Data.length)
+    };
+    // The looks are passed through as stored; the starter looks are always
+    // owned (a new account arrives with none).
+    for (const index of AppearanceData.STARTER_LOOKS) user.looks[index] = 1;
+    return user;
+}
+
+function saveUser(player) {
+    const user = player.user;
+    return [
+        user.name,
+        null, // the session hash: the userserver's own business
+        Number(user.gems),
+        Utils.BinArrayToBase64(user.looks),
+        // The account's shared bank gold.
+        player.items.gold[1]
+    ];
+}
+
+// ---- Where they are ----
+
+// Players come back where they were when they left -- or, if there is no
+// such place (a new character, a map that has been changed since), on the
+// start map. The saved position is the map's base index and a full-map
+// position (map/mapgroup.js toSavedPosition()), so it still means the same
+// spot after the map is split differently; fromSavedPosition() finds the part
+// holding it (and still reads older saves: a part's own index and coordinates).
+function loadPosition(player, map) {
+    const { mapIndex, x, y, orientation } = map || {};
+    const world = player.world;
+    const saved = fromSavedPosition(world.maps, mapIndex, x, y);
+    const usable =
+        saved && saved.map.isReady && saved.x > 0 && saved.y > 0 &&
+        !saved.map.isCollidingPoint(saved.x, saved.y);
+    player.returnTo = usable ? saved : null;
+    // Loading the stats can already send HP/EP changes to the player's map
+    // (sendChangePoints), so it must be a real one.
+    player.map = usable ? saved.map : world.getStartMap();
+    player.mapIndex = player.map.index;
+    player.x = usable ? saved.x : 0;
+    player.y = usable ? saved.y : 0;
+    player.orientation = parseInt(orientation, 10);
+}
+
+function savePosition(player) {
+    const [mapIndex, x, y] = toSavedPosition(player.map, player.x, player.y);
+    return {
+        mapIndex: num(mapIndex),
+        x: num(x),
+        y: num(y),
+        orientation: num(player.orientation)
+    };
+}
+
+// ---- Experience, stats, skills ----
+
+function loadExp(player, exps) {
+    for (const name of EXP_FIELDS) player.stats.exp[name] = int((exps || {})[name]);
+    player.level = Types.getLevel(player.stats.exp.base);
+}
+
+// Stats that don't fit the level (stat point rules: Types.STAT_POINTS_LEVEL
+// etc. in shared/js/gametypes.js) are reset, giving the player all their points
+// back to assign. So are those saved under the old rules (levels 1-9
+// auto-assigned, free points only from level 10): most have the wrong total
+// anyway, and for the rest energy is the sure sign. Players can't assign it
+// (playerhandler.js handleStatAdd()), so it's always exactly the default for
+// the level under the current rules -- the old rules left it at 2 * level (up
+// to 18).
+function loadStats(player, saved) {
+    let stats = valuesOf(saved || {}, STAT_FIELDS).map((v) => parseInt(v, 10));
+    const defaults = Types.defaultStatsForLevel(player.level);
+    const total = stats.reduce((a, b) => a + b, 0);
+    const energy = STAT_FIELDS.indexOf('energy');
+    // Told in chat once they're in the world (player.js
+    // sendStatsResetNotice()). Saved with the rest of the player, so it only
+    // happens once.
+    player.statsResetNotice =
+        total !== Types.statTotalForLevel(player.level) ||
+        stats[energy] !== defaults[energy];
+    if (player.statsResetNotice) stats = defaults;
+    STAT_FIELDS.forEach((name, i) => (player.stats[name] = stats[i]));
+}
+
+function loadSkills(player, saved) {
+    const skills = listOf(saved).slice();
+    // One skill alone is a placeholder, not a skill's XP.
+    if (skills.length === 1) skills.length = 0;
+    // Saves only hold the skills that existed when they were made -- any newer
+    // ones (e.g. Vampyrism) start at 0.
+    while (skills.length < SkillData.Skills.length) skills.push(0);
+    player.skillHandler.setSkills(player, skills);
+}
+
+// ---- Quests ----
+
+// [{ id, type, npcQuestId, count, status, data1, data2, object?, object2? }]
+// with each quest object { type, kind, count, chance, minLevel, maxLevel }.
+function loadQuests(player, saved) {
+    for (const rec of listOf(saved)) {
+        try {
+            if (!rec || typeof rec !== 'object') continue;
+            const quest = new Quest(valuesOf(rec, QUEST_FIELDS));
+            for (const key of ['object', 'object2'])
+                if (rec[key]) quest[key] = getQuestObject(valuesOf(rec[key], QUEST_OBJECT_FIELDS));
+            quest.data = Object.hasOwn(QuestData.Data, quest.id)
+                ? QuestData.Data[quest.id]
                 : null;
-        entity.map = entity.returnTo ? entity.returnTo.map : world.getStartMap();
-        entity.mapIndex = entity.map.index;
-        entity.x = entity.returnTo ? entity.returnTo.x : 0;
-        entity.y = entity.returnTo ? entity.returnTo.y : 0;
-        entity.orientation = parseInt(db_player.map[3]);
-    }
-
-    _loadSprites(db_player) {
-        const entity = this.entity;
-        if (db_player.sprites.length === 2) {
-            db_player.sprites[2] = 151;
-            db_player.sprites[3] = 50;
+            player.quests.quests.push(quest);
+        } catch (err) {
+            console.warn(err.stack);
         }
-        entity.sprites = Utils.ArrayParseInt(db_player.sprites);
-        entity.colors = db_player.colors;
-    }
-
-    _loadExp(db_player) {
-        const entity = this.entity;
-        entity.stats.exp.base = parseInt(db_player.exps[0]);
-        entity.stats.exp.attack = parseInt(db_player.exps[1]);
-        entity.stats.exp.defense = parseInt(db_player.exps[2]);
-        entity.stats.exp.move = parseInt(db_player.exps[3]);
-        if (db_player.exps.length >= 8) {
-            entity.stats.exp.sword = parseInt(db_player.exps[4]);
-            entity.stats.exp.bow = parseInt(db_player.exps[5]);
-            entity.stats.exp.hammer = parseInt(db_player.exps[6]);
-            entity.stats.exp.axe = parseInt(db_player.exps[7]);
-        } else {
-            entity.stats.exp.sword = 0;
-            entity.stats.exp.bow = 0;
-            entity.stats.exp.hammer = 0;
-            entity.stats.exp.axe = 0;
-        }
-        if (db_player.exps.length === 10) {
-            entity.stats.exp.logging = parseInt(db_player.exps[8]);
-            entity.stats.exp.mining = parseInt(db_player.exps[9]);
-        } else {
-            entity.stats.exp.logging = 0;
-            entity.stats.exp.mining = 0;
-        }
-
-        entity.level = Types.getLevel(entity.stats.exp.base);
-    }
-
-    _loadGold(db_player) {
-        const entity = this.entity;
-        // Gold already arrives as numbers; parse anyway rather than trust the
-        // payload.
-        entity.items.gold[0] = parseInt(db_player.gold[0], 10) || 0;
-        entity.items.gold[1] = parseInt(db_player.gold[1], 10) || 0;
-    }
-
-    _loadPStats(db_player) {
-        const entity = this.entity;
-        entity.pStats = Utils.ArrayParseInt(db_player.pStats);
-
-        db_player.stats = Utils.ArrayParseInt(db_player.stats);
-
-        // Check to make sure stats are correct for level (stat point rules:
-        // Types.STAT_POINTS_LEVEL etc. in shared/js/gametypes.js).
-        const isValidStats = function (lvl, stats) {
-            const statTotal = stats.reduce(function (a, b) {
-                return a + b;
-            }, 0);
-            return Types.statTotalForLevel(lvl) === statTotal;
-        };
-
-        // Stats saved under the old rules (levels 1-9 auto-assigned, free
-        // points only from level 10) get reset to the current layout, giving
-        // the player all their points back to assign. Most fail
-        // isValidStats() anyway (the old rules gave more points per level),
-        // but not all: energy is the sure sign. Players can't assign it
-        // (playerhandler.js handleStatAdd()), so it's always exactly the
-        // default for the level under the current rules -- the old rules
-        // left it at 2 * level (up to 18).
-        const isOldLayout = function (lvl, stats) {
-            return stats[3] !== Types.defaultStatsForLevel(lvl)[3];
-        };
-
-        const lvl = parseInt(entity.level);
-        let stats = db_player.stats;
-        entity.statsResetNotice = false;
-        if (!isValidStats(lvl, stats) || isOldLayout(lvl, stats)) {
-            stats = Types.defaultStatsForLevel(lvl);
-            // Told in chat once they're in the world (player.js
-            // sendStatsResetNotice()). Saved with the rest of the player, so
-            // it only happens once.
-            entity.statsResetNotice = true;
-        }
-        entity.stats.attack = stats[0];
-        entity.stats.defense = stats[1];
-        entity.stats.health = stats[2];
-        entity.stats.energy = stats[3];
-        entity.stats.luck = stats[4];
-        entity.stats.free = stats[5];
-    }
-
-    _loadQuests(db_player) {
-        const entity = this.entity;
-        // if quests old format create empty.
-        // if quests new but id not a Number delete.
-        if (
-            Array.isArray(db_player.completeQuests) ||
-            db_player.completeQuests == null
-        ) {
-            entity.quests.completeQuests = {};
-        } else {
-            for (const id in db_player.completeQuests) {
-                if (!Number(id)) delete db_player.completeQuests[id];
-            }
-            entity.quests.completeQuests = db_player.completeQuests;
-        }
-    }
-
-    _initDerivedStats() {
-        const entity = this.entity;
-        entity.setHpMax();
-        entity.setEpMax();
-
-        entity.resetBars();
-        entity.setMoveRate(500);
-    }
-
-    _loadSkills(db_player) {
-        const entity = this.entity;
-        if (db_player.skills.length === 1) {
-            for (let i = 0; i < SkillData.Skills.length; ++i)
-                db_player.skills[i] = 0;
-        }
-        // Existing saves only hold the skills that existed when they were
-        // made -- give any newer skills (e.g. Vampyrism) a starting XP of 0.
-        for (let i = db_player.skills.length; i < SkillData.Skills.length; ++i)
-            db_player.skills[i] = 0;
-        entity.skillHandler.setSkills(entity, db_player.skills);
-    }
-
-    _loadShortcuts(db_player) {
-        const entity = this.entity;
-        // Needs to convert shortcut into optimum data structure while
-        // remaining compatibiltity with old structures.
-        if (Array.isArray(db_player.shortcuts)) {
-            for (const shortcut of db_player.shortcuts) {
-                if (shortcut[0] >= 6) continue;
-
-                if (shortcut) entity.shortcuts[shortcut[0]] = shortcut;
-            }
-        } else {
-            for (const sid in db_player.shortcuts) {
-                if (sid >= 6) continue;
-
-                const shortcut = db_player.shortcuts[sid];
-                if (shortcut) entity.shortcuts[sid] = shortcut;
-            }
-        }
-    }
-
-    // TODO - Fill db_player variable assignments.
-    fillPlayerInfo(db_player) {
-        const entity = this.entity;
-        this._loadMapState(db_player);
-        this._loadSprites(db_player);
-        this._loadExp(db_player);
-        this._loadGold(db_player);
-
-        entity.isDead = false;
-
-        this._loadPStats(db_player);
-        this._loadQuests(db_player);
-        this._initDerivedStats();
-        this._loadSkills(db_player);
-        this._loadShortcuts(db_player);
-
-        entity.nextAttackTime = 0;
     }
 }
 
-export default PlayerPersistence;
+function saveQuests(player) {
+    const quests = [];
+    for (const quest of player.quests.quests) {
+        if (
+            !quest ||
+            quest.status === Types.QuestStatus.COMPLETE ||
+            Object.keys(quest).length === 0
+        )
+            continue;
+        const values = quest.toArray();
+        const rec = record(QUEST_FIELDS, (name, i) => Utils.NaN2Zero(values[i]));
+        for (const key of ['object', 'object2']) {
+            if (!quest[key]) continue;
+            const parts = quest[key].toArray(quest[key]);
+            rec[key] = record(QUEST_OBJECT_FIELDS, (name, i) => int(parts[i]));
+        }
+        quests.push(rec);
+    }
+    return quests;
+}
+
+// { quest id: { npcid } }. The oldest format, an array, had nothing usable.
+function loadCompleteQuests(player, saved) {
+    const complete = saved && !Array.isArray(saved) ? saved : {};
+    for (const id in complete) if (!Number(id)) delete complete[id];
+    player.quests.completeQuests = complete;
+}
+
+// ---- Achievements ----
+
+// [{ index, total, xpPaid }] -- running totals and the XP given for each so
+// far. Older records ({ index, total }, { index, rank, count }) are filled in
+// (shared/js/achievementtotals.js). One per achievement, in order; any the save
+// doesn't have start at 0.
+function loadAchievements(player, saved) {
+    const achievements = getInitAchievements();
+    for (const a of listOf(saved).map(toAchievementTotal)) {
+        if (a && a.index < achievements.length)
+            achievements[a.index] = getSavedAchievement([a.index, a.total, a.xpPaid]);
+    }
+    player.achievements.push(...achievements);
+}
+
+function saveAchievements(player) {
+    return player.achievements.map((achievement) => {
+        const values = achievement.toRedis(achievement);
+        return record(['index', 'total', 'xpPaid'], (name, i) => num(values[i]));
+    });
+}
+
+// ---- Items ----
+
+// [{ slot, kind, count, durability, durabilityMax, experience }] (saved by
+// the stores' own toItemList()).
+function loadItems(saved) {
+    const items = [];
+    for (const rec of listOf(saved)) {
+        if (!rec || typeof rec !== 'object') continue;
+        const item = new ItemRoom(
+            valuesOf(rec, ['kind', 'count', 'durability', 'durabilityMax', 'experience'])
+                .map((v) => parseInt(v, 10))
+        );
+        item.slot = parseInt(rec.slot, 10);
+        items.push(item);
+    }
+    return items;
+}
+
+function loadStores(player, inventory, bank, equipment) {
+    const items = player.items;
+    items.inventory = new Inventory(player, 30, loadItems(inventory));
+    items.itemStore[0] = items.inventory;
+    items.bank = new Bank(player, 96, loadItems(bank));
+    items.itemStore[1] = items.bank;
+    const worn = new Equipment(player, 5, loadItems(equipment));
+    // The weapon decides how far the player can reach.
+    worn.setItem = function (index, item) {
+        const res = worn._setItem(index, item);
+        player.setRange();
+        return res;
+    };
+    items.equipment = worn;
+    items.itemStore[2] = worn;
+}
+
+// ---- Hotbar ----
+
+// { slot: [slot, type, item kind or skill index] }, or in older saves a list
+// of those.
+function loadShortcuts(player, saved) {
+    const entries = Array.isArray(saved)
+        ? saved.filter(Boolean).map((shortcut) => [shortcut[0], shortcut])
+        : Object.entries(saved || {});
+    for (const [slot, shortcut] of entries)
+        if (shortcut && !(slot >= SHORTCUT_SLOTS)) player.shortcuts[slot] = shortcut;
+}
+
+// ---- The character: { name, map, stats, exps, gold, ... } ----
+
+function loadInfo(player, info) {
+    loadPosition(player, info.map);
+    const sprites = { ...DEFAULT_SPRITES, ...info.sprites };
+    player.sprites = valuesOf(sprites, SPRITE_FIELDS).map((v) => parseInt(v, 10));
+    player.colors = listOf(info.colors).slice();
+    loadExp(player, info.exps);
+    // [own gold, the account's shared bank gold]
+    player.items.gold[0] = int(info.gold);
+    player.items.gold[1] = int(info.bankGold);
+    player.isDead = false;
+
+    const { pvpKills, pvpDeaths } = info.pStats || {};
+    player.pStats = [int(pvpKills), int(pvpDeaths)];
+    loadStats(player, info.stats);
+    loadCompleteQuests(player, info.completeQuests);
+
+    player.setHpMax();
+    player.setEpMax();
+    player.resetBars();
+    player.setMoveRate(500);
+
+    loadSkills(player, info.skills);
+    loadShortcuts(player, info.shortcuts);
+    player.nextAttackTime = 0;
+
+    // Today's daily tasks, or a new day's (world/dailytasks.js) -- after the
+    // level they are sized for.
+    player.daily.load(info.daily || null);
+    // Set by the userserver only for a character that was just created
+    // (worldhandler.js handleCreatePlayerInfo); never saved back.
+    player.isNewCharacter = info.created === 1;
+}
+
+function saveInfo(player) {
+    const exp = player.stats.exp;
+    return {
+        name: player.name,
+        map: savePosition(player),
+        stats: record(STAT_FIELDS, (name) => num(player.stats[name])),
+        exps: record(EXP_FIELDS, (name) => num(exp[name])),
+        // Their own; the account's shared gold is saved with the account.
+        gold: player.items.gold[0],
+        skills: player.skills.map((skill) => num(skill.skillXP)),
+        pStats: {
+            pvpKills: num(player.pStats[0]),
+            pvpDeaths: num(player.pStats[1])
+        },
+        sprites: record(SPRITE_FIELDS, (name, i) => num(player.sprites[i])),
+        colors: player.colors.slice(0, 2),
+        shortcuts: player.shortcuts,
+        completeQuests: player.quests.completeQuests,
+        // Today's daily tasks and their progress (world/dailytasks.js).
+        daily: player.daily.toSave()
+    };
+}
+
+// ---- Both ways ----
+
+// The player for a character the userserver sent, not in the world yet.
+// `connection` stands in for the client's own until they log in
+// (Player.setConnection()).
+export function createPlayer(world, connection, playerName, data) {
+    const [userInfo, info, quests, achievements, inventory, bank, equipment] = data;
+    const user = loadUser(world, connection, userInfo);
+    const player = new Player(world, user, connection);
+    world.playerCallback.setCallbacks(player);
+
+    player.name = playerName;
+    // ADMIN: unlocks the admin chat commands (packets/admincommands.js), and
+    // makes this player untouchable by mobs and unable to attack (see
+    // mobaggro.js, mobai.js, player.js onDamage, combathandler.js
+    // canAttackTarget, skillactionhandler.js). An admin can switch it off and
+    // on for the session with "/setadmin off|on"; isAdminAccount stays.
+    player.isAdmin = player.isAdminAccount = user.admin;
+    if (user.admin) console.info('ADMIN logged in: ' + user.name + ' / ' + playerName);
+
+    loadInfo(player, info || {});
+    loadQuests(player, quests);
+    loadAchievements(player, achievements);
+    loadStores(player, inventory, bank, equipment);
+    return player;
+}
+
+// What WU_SAVE_PLAYER_DATA carries for a player.
+export function playerSaveData(player) {
+    return [
+        saveUser(player),
+        saveInfo(player),
+        saveQuests(player),
+        saveAchievements(player),
+        ...player.items.itemStore.slice(0, 3).map((store) => store.toItemList())
+    ];
+}

@@ -143,7 +143,7 @@ class GuildManager {
         console.info('guilds - loaded ' + this.guilds.size + ' guild(s).');
 
         // Anyone already online gets their guild now.
-        for (const player of this.world.players || []) {
+        for (const player of this.world.players) {
             this.dropStaleMembership(player);
             this.sendMembersTo(player);
         }

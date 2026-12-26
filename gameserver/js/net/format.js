@@ -91,9 +91,10 @@ const serverDateField = () =>
         .min(serverDateMin)
         .refine(
             (val) => val <= Date.now() + serverDateWindowMs,
-            (val) => ({
-                message: `timestamp ${val} too far in the future (now=${Date.now()})`
-            })
+            {
+                error: (issue) =>
+                    `timestamp ${issue.input} too far in the future (now=${Date.now()})`
+            }
         );
 
 const intField = (min, max) => numberField(min, max).int();

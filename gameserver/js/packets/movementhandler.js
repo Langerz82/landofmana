@@ -173,249 +173,231 @@ class MovementHandler {
         p.map.entities.sendNeighbours(p, msg);
     }
 
-    // TODO - enterCallback x,y not being overridden sometimes,
-    // and sending to wrong Map.
+    // CW_TELEPORT_MAP: [map, status, x, y, portal], sent twice. First (status 0)
+    // the client asks to go: checked, then the player is moved at once
+    // (_moveToMap()) and answered with status 1 and their place there. Once it
+    // has loaded the map the client says so (status 1): they appear to everyone
+    // else, and are answered with status 2 (_arriveOnMap()).
     handleTeleportMap(msg) {
-        console.info('handleTeleportMap');
-        const self = this;
         const mapId = parseInt(msg[0]),
-            status = parseInt(msg[1]);
-        console.info('status=' + status);
-        let x = parseInt(msg[2]),
-            y = parseInt(msg[3]);
-        const portalId = parseInt(msg[4]);
+            status = parseInt(msg[1]),
+            portalId = parseInt(msg[4]);
+        console.info('handleTeleportMap, status=' + status);
 
-        const p = this.player;
-        // "/warp <map> <gx> <gy>" (admins): the tile to land on, in the target map's own tiles
-        const warpTile = portalId === WARP_PORTAL && status === 0 && x >= 0 && y >= 0
-            ? { gx: Math.floor(x), gy: Math.floor(y) } : null;
-        if (status <= 0) {
-            x = -1;
-            y = -1;
-        }
-
-        // A refused transition request (status 0) is answered with status -1 and the player's
-        // current map, so the client goes back to the map it is still on instead of waiting
-        // forever on the one it already started loading.
-        const reject = function (why) {
-            console.info(why);
-            if (status !== 0 || !p.map) return;
-            self.ph.send([
-                Types.Messages.WC_TELEPORT_MAP,
-                p.map.index,
-                -1,
-                p.x,
-                p.y,
-                -1
-            ]);
-        };
-
-        if (mapId < 0 || !self.world.maps[mapId]) {
-            reject('Map non-index');
-            return;
-        }
-
-        const map = self.world.maps[mapId];
-        if (!(map && map.isReady)) {
-            reject('Map non-existant or not ready');
-            return;
-        }
-
-        if (portalId >= 0 && portalId >= p.map.doors.length) {
-            reject('Teleport does not exist.');
-            return;
-        }
-
-        if (status === 0 && p.freeze && !p.returnTo) {
-            reject('Player is stunned.');
-            return;
-        }
-
-        if (status === 0) {
-            let pos = { x: p.x, y: p.y };
-            let isDoor = false;
-            if (portalId === WARP_PORTAL && !p.isAdmin) {
-                self.ph.send(new Messages.Notify('CHAT', 'ADMIN_DENIED').serialize());
-                reject('Warp command from a player who is not an admin rejected.');
-                return;
-            }
-            if (portalId === -1 && map !== p.map && mapId !== 0 && !p.isAdmin) {
-                reject('Teleport without a door to map ' + mapId + ' rejected.');
-                return;
-            }
-            let warpPos = null;
-            // Entering the world: back to where they were when they left it.
-            const back = p.returnTo;
-            p.returnTo = null;
-            if (back && portalId === -1 && map === back.map) warpPos = { x: back.x, y: back.y };
-            if (warpTile) {
-                // an admin warp to a given tile: it must be on the map and not solid
-                const why = warpTile.gx >= map.width || warpTile.gy >= map.height
-                    ? 'is outside ' + (map.name || 'map ' + mapId) + ' (' + map.width + 'x' + map.height + ')'
-                    : map.isCollidingPoint(warpTile.gx * G_TILESIZE + (G_TILESIZE >> 1), warpTile.gy * G_TILESIZE + (G_TILESIZE >> 1))
-                      ? 'on ' + (map.name || 'map ' + mapId) + ' is a collision tile'
-                      : null;
-                if (why) {
-                    self.ph.send(new Messages.Notify('CHAT', 'ADMIN_MESSAGE',
-                        ['Cannot warp: tile ' + warpTile.gx + ',' + warpTile.gy + ' ' + why + '.']).serialize());
-                    reject('Warp to tile ' + warpTile.gx + ',' + warpTile.gy + ' of map ' + mapId + ' refused: ' + why);
-                    return;
-                }
-                warpPos = { x: warpTile.gx * G_TILESIZE + (G_TILESIZE >> 1), y: warpTile.gy * G_TILESIZE + (G_TILESIZE >> 1) };
-            }
-            if (portalId >= 0) {
-                const door = p.map.doors[portalId];
-                if (door.tmap !== mapId) {
-                    // The client's copy of this map (from shared/, sent in shared.zip) and the server's
-                    // own (maps/) disagree about where this door leads -- see check-maps.mjs.
-                    reject(
-                        'Teleport door does not lead to requested map: door ' + portalId + ' of ' +
-                            (p.map.name || 'map ' + p.map.index) + ' (' + p.map.index + ') leads to map ' +
-                            door.tmap + ' on the server, but the client asked for map ' + mapId + '.'
-                    );
-                    return;
-                }
-                if (!isNearDoor(p, door)) {
-                    reject('Player is not at teleport door ' + portalId + '.');
-                    return;
-                }
-                // The door's level range, checked here on the server
-                // whatever the client did (the clients check the minimum
-                // themselves before asking, but not the maximum). The
-                // player gets a chat message naming the limits the door
-                // actually has; both ends of the range are allowed.
-                if (p.level < door.minLevel || p.level > door.maxLevel) {
-                    let notice;
-                    if (door.hasMinLevel && door.hasMaxLevel)
-                        notice = new Messages.Notify('CHAT', 'TELEPORT_LEVEL_REQUIRED', [
-                            door.minLevel,
-                            door.maxLevel
-                        ]);
-                    else if (p.level < door.minLevel)
-                        notice = new Messages.Notify('CHAT', 'TELEPORT_LEVEL_MIN', [door.minLevel]);
-                    else
-                        notice = new Messages.Notify('CHAT', 'TELEPORT_LEVEL_MAX', [door.maxLevel]);
-                    p.sendPlayer(notice);
-                    reject(
-                        'Teleport door level requirement not met: player ' +
-                            p.name +
-                            ' (level ' +
-                            p.level +
-                            ') at door ' +
-                            portalId +
-                            ' of ' +
-                            (p.map.name || 'map ' + p.map.index) +
-                            ' to map ' +
-                            mapId +
-                            ', needs level ' +
-                            (door.hasMinLevel ? door.minLevel : 1) +
-                            (door.hasMaxLevel ? '-' + door.maxLevel : '+') +
-                            '.'
-                    );
-                    return;
-                }
-                if (door.tx >= 0 && door.ty >= 0) {
-                    pos = { x: door.tx, y: door.ty };
-                    if (door.rel) {
-                        // edge door between map sections: keep the player's tile offset along
-                        // the door, so crossing an edge at row 120 arrives at row 120 of the
-                        // neighbouring section (clamped to the door's own extent)
-                        pos.x += relDoorOffset(p.x, door.x, door.width);
-                        pos.y += relDoorOffset(p.y, door.y, door.height);
-                    }
-                    pos.x += G_TILESIZE >> 1;
-                    pos.y += G_TILESIZE >> 1;
-                    isDoor = true;
-                }
-            }
-
-            // A door must not put the player inside something solid on the destination map (e.g. crossing
-            // a split map's edge where the tile across it is a tree or a wall): refuse the teleport, and
-            // the client stays where it is (status -1) and won't retry until the player steps off the door.
-            if (isDoor && map.isCollidingPoint(pos.x, pos.y)) {
-                reject(
-                    'Teleport destination ' +
-                        Math.floor(pos.x / G_TILESIZE) +
-                        ',' +
-                        Math.floor(pos.y / G_TILESIZE) +
-                        ' on map ' +
-                        mapId +
-                        ' is a collision tile.'
-                );
-                return;
-            }
-
-            if (!isDoor && !warpPos && !map.hasStartingPosition()) {
-                reject(
-                    'Map ' + mapId + ' has no starting checkpoint to land on.'
-                );
-                return;
-            }
-
-            if (p.teleportPending) {
-                console.warn(
-                    'handleTeleportMap - ignoring duplicate status=0 request, transition already in progress for player ' +
-                        p.id
-                );
-                return;
-            }
-            p.teleportPending = true;
-
-            p.forceStop();
-            p.mapStatus = 0;
-            p.clearTarget();
-
-            p.handleTeleport();
-
-            p.map.entities.removePlayer(p, false);
-
-            p.setMap(map);
-
-            if (warpPos) {
-                pos = warpPos;
-            } else if (!isDoor) {
-                pos = p.map.getRandomStartingPosition();
-            }
-
-            p.map.entities.addPlayer(p);
-
-            p.setPosition(pos.x, pos.y);
-            p.forceStop();
-
-            this.ph.send([
-                Types.Messages.WC_TELEPORT_MAP,
+        const map = this.world.maps[mapId];
+        const refused = this._checkTeleportMap(mapId, map, portalId);
+        if (refused) {
+            console.info(refused);
+            if (status === 0) this._sendTeleportRefused();
+        } else if (status === 0) {
+            this._requestTeleport({
                 mapId,
-                1,
-                p.x,
-                p.y,
-                portalId
-            ]);
+                map,
+                portalId,
+                x: parseInt(msg[2]),
+                y: parseInt(msg[3])
+            });
         } else if (status === 1) {
-            if (!p.teleportPending) return;
-            p.mapStatus = 2;
-            p.teleportPending = false;
-
-            p.knownIds = [];
-
-            p.setPosition(p.x, p.y);
-            // The player was relocated by the server, so movement
-            // validation restarts from here.
-            p.setMoveAnchor(p.x, p.y);
-            p.map.entities.processWho(p);
-            p.map.entities.sendNeighbours(p, new Messages.Spawn(p), p);
-            // Which of this map's NPCs have no more quests for us (guide arrows).
-            p.quests.sendNpcQuestState(true);
-            if (p.rejoined) p.sendRejoinState();
-
-            this.ph.send([
-                Types.Messages.WC_TELEPORT_MAP,
-                mapId,
-                2,
-                p.x,
-                p.y,
-                portalId
-            ]);
+            this._arriveOnMap(mapId, portalId);
         }
+    }
+
+    _requestTeleport(request) {
+        const p = this.player;
+        const refused = this._checkMayTeleport(request);
+        const dest = refused ? { refused } : this._findDestination(request);
+        if (dest.refused) {
+            console.info(dest.refused);
+            this._sendTeleportRefused();
+            return;
+        }
+        if (p.teleportPending) {
+            console.warn(
+                'handleTeleportMap - ignoring duplicate status=0 request, transition already in progress for player ' +
+                    p.id
+            );
+            return;
+        }
+        this._moveToMap(request.map, dest.at);
+        this._sendTeleportMap(request.mapId, 1, request.portalId);
+    }
+
+    _sendTeleportMap(mapId, status, portalId) {
+        const p = this.player;
+        this.ph.send([Types.Messages.WC_TELEPORT_MAP, mapId, status, p.x, p.y, portalId]);
+    }
+
+    // A refused request is answered with status -1 and the player's current map,
+    // so the client goes back to the map it is still on instead of waiting
+    // forever on the one it already started loading.
+    _sendTeleportRefused() {
+        if (this.player.map) this._sendTeleportMap(this.player.map.index, -1, -1);
+    }
+
+    // ---- 1. May they? Each check returns why not, or null; those the player
+    // should hear about send the notice themselves. ----
+
+    // For both packets.
+    _checkTeleportMap(mapId, map, portalId) {
+        if (mapId < 0 || !map) return 'Map non-index';
+        if (!map.isReady) return 'Map non-existant or not ready';
+        if (portalId >= 0 && portalId >= this.player.map.doors.length)
+            return 'Teleport does not exist.';
+        return null;
+    }
+
+    _checkMayTeleport({ mapId, map, portalId }) {
+        const p = this.player;
+        // (a player just entering the world may)
+        if (p.freeze && !p.returnTo) return 'Player is stunned.';
+        if (p.isAdmin) return null;
+        if (portalId === WARP_PORTAL) {
+            this.ph.send(new Messages.Notify('CHAT', 'ADMIN_DENIED').serialize());
+            return 'Warp command from a player who is not an admin rejected.';
+        }
+        if (portalId === -1 && map !== p.map && mapId !== 0)
+            return 'Teleport without a door to map ' + mapId + ' rejected.';
+        return null;
+    }
+
+    _checkDoor(door, { mapId, portalId }) {
+        const p = this.player;
+        const mapName = (p.map.name || 'map ' + p.map.index);
+        // The client's copy of this map (from shared/, sent in shared.zip) and the
+        // server's own (maps/) disagree about where this door leads -- see
+        // check-maps.mjs.
+        if (door.tmap !== mapId)
+            return 'Teleport door does not lead to requested map: door ' + portalId + ' of ' +
+                mapName + ' (' + p.map.index + ') leads to map ' + door.tmap +
+                ' on the server, but the client asked for map ' + mapId + '.';
+        if (!isNearDoor(p, door)) return 'Player is not at teleport door ' + portalId + '.';
+        // The door's level range, checked here on the server whatever the client
+        // did (the clients check the minimum themselves before asking, but not the
+        // maximum). Both ends of the range are allowed.
+        if (p.level < door.minLevel || p.level > door.maxLevel) {
+            p.sendPlayer(this._doorLevelNotice(door));
+            return 'Teleport door level requirement not met: player ' + p.name +
+                ' (level ' + p.level + ') at door ' + portalId + ' of ' + mapName +
+                ' to map ' + mapId + ', needs level ' +
+                (door.hasMinLevel ? door.minLevel : 1) +
+                (door.hasMaxLevel ? '-' + door.maxLevel : '+') + '.';
+        }
+        return null;
+    }
+
+    // Names only the limits the door actually has.
+    _doorLevelNotice(door) {
+        if (door.hasMinLevel && door.hasMaxLevel)
+            return new Messages.Notify('CHAT', 'TELEPORT_LEVEL_REQUIRED', [door.minLevel, door.maxLevel]);
+        if (this.player.level < door.minLevel)
+            return new Messages.Notify('CHAT', 'TELEPORT_LEVEL_MIN', [door.minLevel]);
+        return new Messages.Notify('CHAT', 'TELEPORT_LEVEL_MAX', [door.maxLevel]);
+    }
+
+    // ---- 2. Where to? { at: {x, y} }, { at: null } for the start of the map,
+    // or { refused: why }. ----
+
+    _findDestination(request) {
+        const p = this.player;
+        const { mapId, map, portalId, x, y } = request;
+        // Entering the world: back to where they were when they left it.
+        const back = p.returnTo;
+        p.returnTo = null;
+
+        if (portalId === WARP_PORTAL && x >= 0 && y >= 0) return this._warpDestination(request);
+        if (portalId >= 0) {
+            const door = p.map.doors[portalId];
+            const refused = this._checkDoor(door, request);
+            if (refused) return { refused };
+            if (door.tx >= 0 && door.ty >= 0) return this._doorDestination(door, request);
+        }
+        if (back && portalId === -1 && map === back.map) return { at: { x: back.x, y: back.y } };
+        if (!map.hasStartingPosition())
+            return { refused: 'Map ' + mapId + ' has no starting checkpoint to land on.' };
+        return { at: null };
+    }
+
+    // "/warp <map> <gx> <gy>" (admins): a tile of the target map, which must be
+    // on it and not solid.
+    _warpDestination({ mapId, map, x: gx, y: gy }) {
+        const at = {
+            x: gx * G_TILESIZE + (G_TILESIZE >> 1),
+            y: gy * G_TILESIZE + (G_TILESIZE >> 1)
+        };
+        const mapName = map.name || 'map ' + mapId;
+        let why = null;
+        if (gx >= map.width || gy >= map.height)
+            why = 'is outside ' + mapName + ' (' + map.width + 'x' + map.height + ')';
+        else if (map.isCollidingPoint(at.x, at.y)) why = 'on ' + mapName + ' is a collision tile';
+        if (!why) return { at };
+
+        const tile = gx + ',' + gy;
+        this.ph.send(
+            new Messages.Notify('CHAT', 'ADMIN_MESSAGE', ['Cannot warp: tile ' + tile + ' ' + why + '.']).serialize()
+        );
+        return { refused: 'Warp to tile ' + tile + ' of map ' + mapId + ' refused: ' + why };
+    }
+
+    _doorDestination(door, { mapId, map }) {
+        const p = this.player;
+        const at = { x: door.tx, y: door.ty };
+        if (door.rel) {
+            // edge door between map sections: keep the player's tile offset along
+            // the door, so crossing an edge at row 120 arrives at row 120 of the
+            // neighbouring section (clamped to the door's own extent)
+            at.x += relDoorOffset(p.x, door.x, door.width);
+            at.y += relDoorOffset(p.y, door.y, door.height);
+        }
+        at.x += G_TILESIZE >> 1;
+        at.y += G_TILESIZE >> 1;
+        // A door must not put the player inside something solid on the destination map (e.g. crossing
+        // a split map's edge where the tile across it is a tree or a wall): refuse the teleport, and
+        // the client stays where it is (status -1) and won't retry until the player steps off the door.
+        if (map.isCollidingPoint(at.x, at.y))
+            return {
+                refused: 'Teleport destination ' + Math.floor(at.x / G_TILESIZE) + ',' +
+                    Math.floor(at.y / G_TILESIZE) + ' on map ' + mapId + ' is a collision tile.'
+            };
+        return { at };
+    }
+
+    // ---- 3. Go. ----
+
+    // Takes the player to `at` on `map` (null: one of its starting positions). They
+    // get no more packets from the map until their client has loaded it.
+    _moveToMap(map, at) {
+        const p = this.player;
+        p.teleportPending = true;
+        p.forceStop();
+        p.mapStatus = 0;
+        p.clearTarget();
+        p.handleTeleport();
+
+        p.map.entities.removePlayer(p, false);
+        p.setMap(map);
+        const { x, y } = at || map.getRandomStartingPosition();
+        map.entities.addPlayer(p);
+        p.setPosition(x, y);
+        p.forceStop();
+    }
+
+    _arriveOnMap(mapId, portalId) {
+        const p = this.player;
+        if (!p.teleportPending) return;
+        p.mapStatus = 2;
+        p.teleportPending = false;
+        p.knownIds = [];
+        p.setPosition(p.x, p.y);
+        // The player was relocated by the server, so movement
+        // validation restarts from here.
+        p.setMoveAnchor(p.x, p.y);
+        p.map.entities.processWho(p);
+        p.map.entities.sendNeighbours(p, new Messages.Spawn(p), p);
+        // Which of this map's NPCs have no more quests for us (guide arrows).
+        p.quests.sendNpcQuestState(true);
+        if (p.rejoined) p.sendRejoinState();
+
+        this._sendTeleportMap(mapId, 2, portalId);
     }
 }
 

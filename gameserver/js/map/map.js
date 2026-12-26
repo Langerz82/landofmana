@@ -447,7 +447,7 @@ class GameMap {
                 // MobRespawn.createBoss). A mob respawns as the same entity,
                 // so this lasts for the life of the server.
                 if (ma.boss > 1) {
-                    for (const mob of mobarea.entities) mob.createBoss(ma.boss);
+                    for (const mob of mobarea.entities) mob.respawner.createBoss(ma.boss);
                 }
                 // "spawnDelay": seconds a dead mob of this area waits before it
                 // respawns, in place of its kind's own time (mobs.json

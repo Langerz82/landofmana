@@ -24,15 +24,11 @@ import { G_DEBUG } from '../core/constants.js';
 class PlayerCallback {
     constructor() {}
 
-    setCallbacks(entity) {
-        const p = entity;
-        this.player = entity;
-        this.entities = p.map.entities;
-
+    setCallbacks(p) {
         p.onStep(function (player, x, y) {});
 
         p.onRequestPath(function (x, y) {
-            const path = this.entities.findPath(this, x, y);
+            const path = this.map.entities.findPath(this, x, y);
             if (G_DEBUG)
                 console.info(
                     'onRequestPath, id:' +
@@ -85,7 +81,7 @@ class PlayerCallback {
         p.onTeleport(function () {
             this.forEachAttacker(function (entity) {
                 if (entity instanceof Mob) {
-                    entity.returnToSpawn();
+                    entity.respawner.returnToSpawn();
                 }
             });
             this.clearAttackerRefs();

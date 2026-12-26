@@ -221,7 +221,7 @@ class PlayerQuests {
     completeQuest(quest, xp) {
         if (xp > 0) {
             const multiplier = quest.data ? quest.data.expMultiplier : 1;
-            this.player.incExp(xp * multiplier);
+            this.player.progression.incExp(xp * multiplier);
         }
 
         quest.status = Types.QuestStatus.COMPLETE;

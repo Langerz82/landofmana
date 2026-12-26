@@ -22,9 +22,7 @@
 // The `let` exports are live bindings: importers always see the current
 // value, so MainConfig reads the loaded config once main() has called
 // setMainConfig(). Nothing here imports gameserver modules, so any module
-// can import it without creating an import cycle (players/hashes used to be
-// exported from main.js, which made worldserver.js and user/*.js import the
-// entry point).
+// can import it without creating an import cycle.
 
 import { createLog } from '../../shared/server/logging.js';
 
@@ -38,9 +36,9 @@ export function setMainConfig(config) {
     MainConfig = config;
 }
 
-// Online players, and the session hashes handed over by the userserver.
-// Mutated in place, never reassigned.
-export const players = new Map();
+// Login key -> the player it lets in: loaded, but not in the world yet, or back
+// after losing their connection. Mutated in place, never reassigned.
+// (Who is in the world: world.players, world/onlineplayers.js.)
 export const hashes = new Map();
 // username -> when that account last entered this world (kept a few seconds;
 // user/userhandler.js handleLoadPlayerData).

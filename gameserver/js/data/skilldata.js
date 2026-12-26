@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import SkillsJSON from '../../shared/data/skills2.json' with { type: 'json' };
-import { EffectType } from '../effecthandler/effecthandler.js';
+import { EffectType } from '../effecthandler/effecttype.js';
 import { G_DEBUG } from '../core/constants.js';
 
 const Skills = [];

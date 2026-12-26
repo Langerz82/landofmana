@@ -27,7 +27,6 @@ import PlayerHarvest from './playerharvest.js';
 import PlayerItems from './playeritems.js';
 import PlayerCombat from './playercombat.js';
 import PlayerProgression from './playerprogression.js';
-import PlayerPersistence from './playerpersistence.js';
 import DailyTasks from '../../world/dailytasks.js';
 import Timer from '../../../shared/server/timer.js';
 import Utils from '../../core/utils.js';
@@ -45,16 +44,18 @@ const STATS_RESET_NOTICE_DELAY = 3000;
 // ms after another player's hit before health comes back.
 const PVP_REGEN_DELAY_MS = 10000;
 
-// Split out of this file -- leveling/XP moved to
-// components/playerprogression.js, database load/restore moved to
-// components/playerpersistence.js, and onKillEntity/dropGold moved into the
-// existing components/playercombat.js (onDamage/modHp/modEp/resetBars
-// stayed here: onDamage/modHp/modEp override Character and need
-// `super.X()`, and resetBars -- despite initially moving to playercombat.js
-// too -- turned out not to be a combat concept at all, see the NOTE on it
-// below). Every method that had an external caller keeps its name and is
-// still callable exactly the same way -- `player.X(...)` -- as a one-line
-// delegate, so nothing outside this file needed to change.
+// A player's character. What it does is in its components, each with its own
+// file:
+//   quests      playerquests.js       quests, and talking to NPCs
+//   harvest     playerharvest.js      trees, ore, chests
+//   items       playeritems.js        inventory, bank, equipment, gold, gems
+//   combat      playercombat.js       damage, crits, what a kill brings
+//   progression playerprogression.js  XP and levels
+//   daily       world/dailytasks.js   today's tasks
+// Call them there (player.progression.incExp(xp)). Player itself has only what
+// every character has (getState, getXP, dropGold, onKillEntity, onDamage, ...),
+// which callers use without knowing whether they have a player or a mob, and the
+// player's connection, map and looks. Loading and saving: playerpersistence.js.
 
 class Player extends Character {
     constructor(world, user, connection) {
@@ -123,7 +124,7 @@ class Player extends Character {
         this.chatBanEndTime = 0; // ms timestamp; 0 = not muted
 
         // ADMIN: set from the account's Redis admin flag when the player is
-        // loaded (user/userhandler.js handleLoadUserInfo).
+        // loaded (playerpersistence.js createPlayer()).
         this.isAdmin = false;
 
         this.quests = new PlayerQuests(this);
@@ -131,7 +132,6 @@ class Player extends Character {
         this.items = new PlayerItems(this);
         this.combat = new PlayerCombat(this);
         this.progression = new PlayerProgression(this);
-        this.persistence = new PlayerPersistence(this);
 
         this.knownIds = [];
 
@@ -145,8 +145,6 @@ class Player extends Character {
         this.colors = [];
 
         this.shortcuts = {};
-
-        this.loaded = 0;
 
         this.config = {};
         this.config.screenWidth = 50;
@@ -162,7 +160,6 @@ class Player extends Character {
 
     // Called once the connection and packetHandler are set.
     start() {
-        this.world.handlePlayerConnect(this);
         this.sendPlayerToClient();
     }
 
@@ -279,42 +276,6 @@ class Player extends Character {
         }
     }
 
-    getLevel() {
-        return this.progression.getLevel();
-    }
-
-    getAttackLevel() {
-        return this.progression.getAttackLevel();
-    }
-
-    getDefenseLevel() {
-        return this.progression.getDefenseLevel();
-    }
-
-    incExp(gotexp) {
-        return this.progression.incExp(gotexp);
-    }
-
-    incAttackExp(gotexp) {
-        return this.progression.incAttackExp(gotexp);
-    }
-
-    incDefenseExp(gotexp) {
-        return this.progression.incDefenseExp(gotexp);
-    }
-
-    incWeaponExp(gotexp) {
-        return this.progression.incWeaponExp(gotexp);
-    }
-
-    getExpBonus() {
-        return this.progression.getExpBonus();
-    }
-
-    levelUp(prevLevel) {
-        return this.progression.levelUp(prevLevel);
-    }
-
     sendPlayerToClient() {
         const self = this;
 
@@ -353,7 +314,7 @@ class Player extends Character {
     }
 
     // If this player's stats were reset on load (playerpersistence.js
-    // _loadPStats(): saved under the old stat point rules, or not matching
+    // loadStats(): saved under the old stat point rules, or not matching
     // their level), tells them in the chat log how many free points they now
     // have to assign. Sent a few seconds after entering the world, through
     // the map like tutorial.js's tips, so the client is ready to show it
@@ -367,10 +328,6 @@ class Player extends Character {
                 new Messages.Notify('CHAT', 'STATS_RESET', [this.stats.free])
             );
         }, STATS_RESET_NOTICE_DELAY);
-    }
-
-    fillPlayerInfo(db_player) {
-        return this.persistence.fillPlayerInfo(db_player);
     }
 
     sendChangePoints(health, energy) {
@@ -393,16 +350,6 @@ class Player extends Character {
     // Same curve as HP so Energy and Health points are worth the same.
     getEpMax() {
         return 200 + this.level * 20 + this.stats.energy * 40;
-    }
-
-    sendToUserServer(msg) {
-        if (this.world) this.world.send(msg.serialize());
-        else {
-            console.warn(
-                'Player, sendToUserServer called without world being set. ' +
-                    JSON.stringify(msg)
-            );
-        }
     }
 
     save(update) {
@@ -628,7 +575,7 @@ class Player extends Character {
     // NOTE: kept here rather than in components/playercombat.js -- it's built
     // directly from modHp/modEp above (same reasoning: not really a combat
     // concept), and its actual callers (respawn() below, progression.js's
-    // levelUp(), persistence.js's _initDerivedStats()) are lifecycle/
+    // levelUp(), playerpersistence.js's loadInfo()) are lifecycle/
     // progression/load, not combat. Mob has its own separate resetBars()
     // (mob.js), so this isn't shared Character behavior either.
     resetBars() {
@@ -672,7 +619,7 @@ class Player extends Character {
         this.dropBlock();
         this.forEachAttacker(function (entity) {
             if (entity.type === Types.EntityTypes.MOB) {
-                entity.returnToSpawn();
+                entity.respawner.returnToSpawn();
             }
         });
 

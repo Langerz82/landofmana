@@ -16,15 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from entitymoving.js: pathfinding/movement-state functions -- the file's
-// original 'Movement Functions' BEGIN/END blocks (moveTo_/followPath/nextStep/movePath/
-// stop/idle/walk and related state and callback registration). Installed directly onto
-// EntityMoving.prototype via install*(...) call in entitymoving.js, not composed as a
-// separate sub-object/standalone class, so every existing call site (`entity.moveTo_(...)`,
-// `entity.stop()`, etc., throughout character.js/mob.js/player.js and the per-tick
-// movement/AI update loops -- updater.js on both sides, plus mobai.js on the server)
-// keeps working unchanged -- Character (and everything that extends it) inherits this
-// exactly as if it were still written directly in the class body.
+// EntityMoving's movement: finding, following and stopping paths, and the
+// callbacks around them. Mixed into EntityMoving (entitymoving.js), so these are
+// methods of every moving entity and share its fields.
+
 import Timer from '../../../shared/server/timer.js';
 import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../core/constants.js';
 import { Types } from '../../core/common.js';
@@ -32,13 +27,12 @@ import Utils from '../../core/utils.js';
 import { effectTotal } from '../character/effectstats.js';
 import { log } from '../../core/context.js';
 
-
-export function installEntityMovingPath(proto) {
-    proto.moveTo_ = function (x, y, callback) {
+class EntityMovingPath {
+    moveTo_(x, y, callback) {
         return this._moveTo(x, y, callback);
-    };
+    }
 
-    proto._moveTo = function (x, y, callback) {
+    _moveTo(x, y, callback) {
         this.destination = {
             x: x,
             y: y
@@ -51,9 +45,9 @@ export function installEntityMovingPath(proto) {
 
             if (path) this.followPath(path);
         }
-    };
+    }
 
-    proto.requestPathfindingTo = function (x, y) {
+    requestPathfindingTo(x, y) {
         if (this.request_path_callback) {
             return this.request_path_callback(x, y);
         } else {
@@ -66,41 +60,41 @@ export function installEntityMovingPath(proto) {
             log.info(Utils.captureStack());
             return null;
         }
-    };
+    }
 
-    proto.onRequestPath = function (callback) {
+    onRequestPath(callback) {
         this.request_path_callback = callback;
-    };
+    }
 
-    proto.onStartPathing = function (callback) {
+    onStartPathing(callback) {
         this.start_pathing_callback = callback;
-    };
+    }
 
-    proto.onStopPathing = function (callback) {
+    onStopPathing(callback) {
         this.stop_pathing_callback = callback;
-    };
+    }
 
-    proto.onAbortPathing = function (callback) {
+    onAbortPathing(callback) {
         this.abort_pathing_callback = callback;
-    };
+    }
 
     // Claimed tiles (map/mapentities.js claimTile): server only.
-    proto._claimTile = function (x, y) {
+    _claimTile(x, y) {
         const me = this.map && this.map.entities;
         if (me && typeof me.claimTile === 'function') me.claimTile(this, x, y);
-    };
+    }
 
-    proto._releaseTile = function () {
+    _releaseTile() {
         const me = this.map && this.map.entities;
         if (me && typeof me.releaseClaim === 'function') me.releaseClaim(this);
-    };
+    }
 
-    proto._claimPathEnd = function () {
+    _claimPathEnd() {
         const last = this.getLastMove();
         if (last) this._claimTile(last[0], last[1]);
-    };
+    }
 
-    proto.followPath = function (path) {
+    followPath(path) {
         if (!path) return;
         this.path = path;
         this.step = 0;
@@ -109,26 +103,26 @@ export function installEntityMovingPath(proto) {
         if (this.start_pathing_callback) {
             this.start_pathing_callback(path);
         }
-    };
+    }
 
-    proto.continueTo = function (x, y) {
+    continueTo(x, y) {
         this.newDestination = { x: x, y: y };
         // The old path is kept until the next step re-paths; claim the new
         // target now so nobody else picks it in the meantime.
         this._claimTile(x, y);
-    };
+    }
 
     /**
      *
      */
-    proto.go = function (x, y) {
+    go(x, y) {
         this.moveTo_(x, y);
-    };
+    }
 
     /**
      * Makes the character follow another one.
      */
-    proto.follow = function (entity, min, max) {
+    follow(entity, min, max) {
         min = min || 1;
         max = max || 1;
 
@@ -139,47 +133,47 @@ export function installEntityMovingPath(proto) {
             return true;
         }
         return false;
-    };
+    }
 
-    proto.getLastMove = function () {
+    getLastMove() {
         if (!this.path) return null;
         const lastPath = this.path[this.path.length - 1];
         return lastPath;
-    };
+    }
 
     // Where this entity will end up: a redirect (continueTo()) only stores the
     // new target in newDestination and keeps the old path until the next step
     // re-paths, so getLastMove() alone would still report the old tile.
-    proto.getDestination = function () {
+    getDestination() {
         if (this.newDestination)
             return [this.newDestination.x, this.newDestination.y];
         return this.getLastMove();
-    };
+    }
 
-    proto.idle = function (orientation) {
+    idle(orientation) {
         this.setOrientation(orientation || this.orientation);
         if (typeof this.animate === 'function')
             this.animate('idle', this.idleSpeed);
-    };
+    }
 
-    proto.walk = function (orientation) {
+    walk(orientation) {
         this.setOrientation(orientation || this.orientation);
         if (typeof this.animate === 'function')
             this.animate('walk', this.walkSpeed);
-    };
+    }
 
-    proto.forceStop = function () {
+    forceStop() {
         this.stop();
-    };
+    }
 
-    proto._forceStop = function () {
+    _forceStop() {
         this.stop();
-    };
+    }
 
     /**
      * Stops a moving character.
      */
-    proto.stop = function () {
+    stop() {
         if (this.isMoving() && !this.isMovingPath()) {
             if (this.movestop_callback) this.movestop_callback();
         }
@@ -192,13 +186,13 @@ export function installEntityMovingPath(proto) {
         if (typeof this.idle === 'function') {
             this.idle(this.orientation);
         }
-    };
+    }
 
-    proto.stopPath = function () {
+    stopPath() {
         this._stopPath();
-    };
+    }
 
-    proto._stopPath = function () {
+    _stopPath() {
         if (!this.isMovingPath()) return;
 
         const lnode = this.getLastMove();
@@ -217,17 +211,17 @@ export function installEntityMovingPath(proto) {
         } else if (this.stop_pathing_callback) {
             this.stop_pathing_callback(this.x, this.y);
         }
-    };
+    }
 
-    proto.onMoveStop = function (callback) {
+    onMoveStop(callback) {
         this.movestop_callback = callback;
-    };
+    }
 
-    proto.hasMoved = function () {
+    hasMoved() {
         this.setDirty();
-    };
+    }
 
-    proto.setMoveRate = function (rate) {
+    setMoveRate(rate) {
         this.moveSpeed = rate;
         this.walkSpeed = ~~(rate / 4);
         this.moveCooldown = new Timer(rate);
@@ -240,16 +234,16 @@ export function installEntityMovingPath(proto) {
                 ? ((this.moveSpeed / 1000) * MOVE_FRAME_MS) / MOVE_SPEED_SCALE
                 : 0;
         if (this.movement) this.movement.setDelay(this.moveDelay);
-    };
+    }
 
     // New function to make coding easier.
-    proto.getPathIndex = function (step) {
+    getPathIndex(step) {
         if (this.path === null || this.path.length === 0) return null;
         if (step < 0 || step >= this.path.length) return null;
         return this.path[step];
-    };
+    }
 
-    proto.updateMovement = function () {
+    updateMovement() {
         const p = this.path,
             i = this.step;
 
@@ -258,9 +252,9 @@ export function installEntityMovingPath(proto) {
         const orientation = this.getOrientation([this.x, this.y], p[i]);
         this.setOrientation(orientation);
         this.walk(this.orientation);
-    };
+    }
 
-    proto.nextStepPath = function () {
+    nextStepPath() {
         if (this.step === 0) {
             this.step++;
             this.updateMovement();
@@ -277,9 +271,9 @@ export function installEntityMovingPath(proto) {
             }
         }
         return false;
-    };
+    }
 
-    proto.nextStep = function () {
+    nextStep() {
         let stop = false,
             res = false,
             path,
@@ -326,43 +320,43 @@ export function installEntityMovingPath(proto) {
             res = true;
         }
         return res;
-    };
+    }
 
-    proto.onStep = function (callback) {
+    onStep(callback) {
         this.step_callback = callback;
-    };
+    }
 
-    proto.isMoving = function () {
+    isMoving() {
         return this.movement.inProgress;
-    };
+    }
 
-    proto.isMovingPath = function () {
+    isMovingPath() {
         return this.path && this.path.length > 0;
-    };
+    }
 
-    proto.hasNextStep = function () {
+    hasNextStep() {
         return this.path && this.path.length - 1 > this.step;
-    };
+    }
 
-    proto.hasChangedItsPath = function () {
+    hasChangedItsPath() {
         return this.newDestination !== null;
-    };
+    }
 
-    proto.setPath = function (path) {
+    setPath(path) {
         this.path = path;
         this.step = 0;
         this._claimPathEnd();
         this.orientation = this.getOrientationTo(path[1]);
-    };
+    }
 
-    proto.movePath = function (path) {
+    movePath(path) {
         this.forceStop();
         this.setPosition(path[0][0], path[0][1]);
         this.setPath(path);
         this.walk();
-    };
+    }
 
-    proto.move = function (time, orientation, state, x, y) {
+    move(time, orientation, state, x, y) {
         this.setOrientation(orientation);
         if (state === 1 && orientation !== Types.Orientations.NONE) {
             this.forceStop();
@@ -376,17 +370,19 @@ export function installEntityMovingPath(proto) {
             this.forceStop();
             this.setPosition(x, y);
         }
-    };
+    }
 
-    proto.canMove = function () {
+    canMove() {
         return !this.isDead && this.moveCooldown.isOver();
-    };
+    }
 
-    proto.getLastPosition = function () {
+    getLastPosition() {
         if (this.path) {
             const lastMove = this.path[this.path.length - 1];
             return lastMove;
         }
         return [this.x, this.y];
-    };
+    }
 }
+
+export default EntityMovingPath;

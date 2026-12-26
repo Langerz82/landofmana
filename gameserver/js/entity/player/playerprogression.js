@@ -25,12 +25,8 @@ import { PlayerEvent } from '../../world/taskhandler.js';
 // ms after the level-up before the stat points tutorial alert.
 const STATS_TIP_DELAY = 2000;
 
-// Split out of entity/player.js -- leveling/XP was one of the largest
-// self-contained clusters directly on the Player class body (base/attack/
-// defense/weapon exp, level-up, and the party-proximity exp bonus). None of
-// it is called externally except through Player's own thin delegates (see
-// player.js), so this follows the same constructor(entity) convention as
-// the other entity/components/*.js files.
+// A player's XP and levels (player.progression): base, attack, defense and
+// weapon XP, what a level brings, and the bonus for party members nearby.
 class PlayerProgression {
     constructor(entity) {
         this.entity = entity;

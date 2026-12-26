@@ -28,7 +28,7 @@
 // level and are fixed here:
 //
 //   1. "stats" (attack,defense,health,energy,luck,free). The gameserver's
-//      playerpersistence.js _loadPStats() checks the stat total against the
+//      playerpersistence.js loadStats() checks the stat total against the
 //      level (Types.statTotalForLevel(): 10 per level up to 4, then 5 free
 //      points per level) and, if it doesn't
 //      match, resets the player to the default layout. This migration

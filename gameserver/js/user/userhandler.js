@@ -18,49 +18,11 @@
 
 import UserMessages from './usermessage.js';
 import { Types } from '../core/common.js';
-import Player from '../entity/player/player.js';
-import Utils from '../core/utils.js';
-import AppearanceData from '../data/appearancedata.js';
-import Quest, { getQuestObject } from '../quests/quest.js';
-import QuestData from '../data/questdata.js';
-import ItemRoom from '../items/itemroom.js';
-import Inventory from '../items/inventory.js';
-import Bank from '../items/bank.js';
-import Equipment from '../items/equipment.js';
-import { hashes, players, recentEntries, MainConfig } from '../core/context.js';
-import {
-    getInitAchievements,
-    getSavedAchievement
-} from '../world/taskhandler.js';
-import { toAchievementTotal } from '../../shared/js/achievementtotals.js';
+import { createPlayer } from '../entity/player/playerpersistence.js';
+import { hashes, recentEntries, MainConfig } from '../core/context.js';
 import { G_DEBUG } from '../core/constants.js';
 import protocol from '../net/protocol.js';
 import Messages from '../net/message.js';
-
-// The userserver sends saved game data as JSON objects with named fields
-// (userserver database/redis/storageformat.js). The loaders below still
-// work with positional arrays, so this turns { a, b, c } into [a, b, c] in
-// the given order, stopping at the first missing name -- a record saved
-// before a field existed (e.g. only 4 exps) keeps its shorter length, which
-// playerpersistence.js already handles.
-const fieldsOf = (obj, names) => {
-    const out = [];
-    if (!obj || typeof obj !== 'object') return out;
-    for (const name of names) {
-        if (!Object.prototype.hasOwnProperty.call(obj, name)) break;
-        out.push(obj[name]);
-    }
-    return out;
-};
-
-const MAP_FIELDS = ['mapIndex', 'x', 'y', 'orientation'];
-const STAT_FIELDS = ['attack', 'defense', 'health', 'energy', 'luck', 'free'];
-const EXP_FIELDS = ['base', 'attack', 'defense', 'move', 'sword', 'bow', 'hammer', 'axe', 'logging', 'mining'];
-const PSTAT_FIELDS = ['pvpKills', 'pvpDeaths'];
-const SPRITE_FIELDS = ['armor', 'weapon', 'archerArmor', 'archerWeapon'];
-const QUEST_FIELDS = ['id', 'type', 'npcQuestId', 'count', 'status', 'data1', 'data2'];
-const QUEST_OBJECT_FIELDS = ['type', 'kind', 'count', 'chance', 'minLevel', 'maxLevel'];
-const ITEM_FIELDS = ['slot', 'kind', 'count', 'durability', 'durabilityMax', 'experience'];
 
 // How long a login token stays valid if the client never connects to this
 // server to use it.
@@ -143,7 +105,7 @@ class UserHandler {
                         if (self.world.guilds) self.world.guilds.load(message[0]);
                         return;
                     case Types.UserMessages.UW_PLAYER_HOLD: {
-                        const lost = players.get(message[0]);
+                        const lost = self.world.players.getByUsername(message[0]);
                         if (lost) lost.packetHandler.holdForRejoin();
                         return;
                     }
@@ -180,21 +142,21 @@ class UserHandler {
     // the userserver who is still here, so none of them can log in twice, and
     // save them. Nobody is online yet on the first connection.
     announceOnlinePlayers() {
-        if (players.size === 0) return;
-        for (const player of players.values()) {
+        if (this.world.players.size === 0) return;
+        for (const player of this.world.players) {
             this.sendToUserServer(
                 new UserMessages.playerLoggedIn(1, player.user.name, player.name)
             );
             if (player.packetHandler.isLost) this.sendPlayerLost(player);
         }
-        this.sendWorldPlayerCount(this.world.players.length, this.world.maxPlayers);
+        this.world.sendPlayerCount();
         this.world.savePlayers(true);
     }
 
     // The account is in game on another world (it logged in there while this
     // gameserver was cut off from the userserver).
     handleKickUser(username) {
-        const player = players.get(username);
+        const player = this.world.players.getByUsername(username);
         if (!player) return;
         console.warn('userHandler: disconnecting ' + username + ' -- in game on another world.');
         player.connection.send(new Messages.Error('USER_ALREADY_LOGGEDIN').serialize());
@@ -205,7 +167,7 @@ class UserHandler {
     // the world: their key lets them into it as they are. Nothing is loaded, so
     // nothing is lost or doubled.
     handlePlayerRejoin([username, playerName, key]) {
-        const player = players.get(username);
+        const player = this.world.players.getByUsername(username);
         const ph = player && player.packetHandler;
         if (!ph || player.name !== playerName || !ph.isLost || this.world.closing) {
             this.sendToUserServer(new UserMessages.RejoinFailed(username, playerName));
@@ -323,7 +285,7 @@ class UserHandler {
 
         const playerName = msg[0];
         const data = msg[1];
-        const username = data[0][0];
+        const [username, key] = data[0];
 
         if (this.world.ban.isUserBanned(username)) {
             console.info('USER IS BANNED.');
@@ -335,7 +297,7 @@ class UserHandler {
         // account that is in game here (or only just entered: this message may
         // have crossed with that), and a new load cancels any earlier one whose
         // key was never used. The userserver tells the client the load failed.
-        if (players.has(username) || recentEntries.has(username)) {
+        if (this.world.players.hasUsername(username) || recentEntries.has(username)) {
             console.warn('handleLoadPlayerData: ' + username + ' is already in game, load refused.');
             return;
         }
@@ -343,18 +305,7 @@ class UserHandler {
             if (waiting.user.name === username) hashes.delete(key);
         }
 
-        if (G_DEBUG)
-            console.info('handleLoadPlayerData data: ' + JSON.stringify(data));
-        this.handleLoadUserInfo(playerName, data[0]);
-        this.handleLoadPlayerInfo(data[1]);
-        this.handleLoadPlayerQuests(data[2]);
-        this.handleLoadPlayerAchievements(data[3]);
-        this.handleLoadPlayerItems(0, data[4]);
-        this.handleLoadPlayerItems(1, data[5]);
-        this.handleLoadPlayerItems(2, data[6]);
-
-        const player = this.player;
-        if (typeof player.hash !== 'string' || player.hash.length < 32) {
+        if (typeof key !== 'string' || key.length < 32) {
             // SECURITY: an empty or short key would let any client claim this
             // player (see worldhandler.js handleLoginPlayer). Needs a
             // userserver that sends a random per-login key.
@@ -362,196 +313,17 @@ class UserHandler {
                 'handleLoadPlayerData: refusing ' + playerName +
                     ' -- the userserver sent no usable login key. Update the userserver.'
             );
-            this.player = null;
             return;
         }
-        hashes.set(player.hash, player);
-        const loginHash = player.hash;
-        const loadedPlayer = player;
+
+        if (G_DEBUG)
+            console.info('handleLoadPlayerData data: ' + JSON.stringify(data));
+        const player = createPlayer(this.world, this.connection, playerName, data);
+        hashes.set(key, player);
         setTimeout(function () {
-            if (hashes.get(loginHash) === loadedPlayer) hashes.delete(loginHash);
+            if (hashes.get(key) === player) hashes.delete(key);
         }, LOGIN_HASH_TTL_MS).unref();
-        this.player = null;
         this.sendPlayerReady(playerName);
-    }
-
-    handleLoadUserInfo(playerName, msg) {
-        if (G_DEBUG)
-            console.info('handleLoadUserInfo: ' + JSON.stringify(msg));
-
-        const username = msg[0],
-            hash = msg[1],
-            // (never NaN: the userserver refuses a save without a number here)
-            gems = parseInt(msg[2], 10) || 0,
-            looks = msg[3],
-            // ADMIN: 5th userInfo element, the account-level "admin" flag
-            // from Redis (u:<username> admin=1), normalized to 0/1 by the
-            // userserver. Missing (older userserver) = not an admin.
-            admin = parseInt(msg[4], 10) === 1;
-
-        const conn = this.connection;
-        const user = {};
-        user.hashChallenge = conn.hash;
-        user.world = this.world;
-        user.conn = conn;
-        user.userHandler = this;
-
-        this.server.enterWorld(conn);
-
-        user.gems = gems;
-        user.admin = admin;
-        // The userserver passes the account's looks through as stored; the
-        // starter looks are always owned (a new account arrives with none).
-        user.looks = Utils.Base64ToBinArray(looks || '', AppearanceData.Data.length);
-        for (const index of AppearanceData.STARTER_LOOKS) user.looks[index] = 1;
-        user.name = username;
-
-        const player = new Player(this.world, user, conn);
-        this.world.playerCallback.setCallbacks(player);
-
-        player.name = playerName;
-        player.hash = hash;
-        // ADMIN: unlocks the admin chat commands (packets/admincommands.js),
-        // and makes this player untouchable by mobs and unable to attack
-        // (see mobaggro.js, mobai.js, player.js onDamage, combathandler.js
-        // canAttackTarget, skillactionhandler.js).
-        player.isAdmin = admin;
-        // the account's admin rights; isAdmin above is whether admin mode is active, which an admin can
-        // switch off and on for the session with "/setadmin off|on" (packets/admincommands.js)
-        player.isAdminAccount = admin;
-        if (admin) console.info('ADMIN logged in: ' + username + ' / ' + playerName);
-        player.loaded = 0;
-        this.player = player;
-
-        this.loadedPlayer = true;
-    }
-
-    handleLoadPlayerInfo(msg) {
-        if (G_DEBUG)
-            console.info('handleLoadPlayerInfo: ' + JSON.stringify(msg));
-        const player = this.player;
-        // msg: the player object (userserver DatabaseLogic.loadPlayerInfo()).
-        const info = msg || {};
-        const data_player = {
-            name: info.name,
-            map: fieldsOf(info.map, MAP_FIELDS),
-            stats: fieldsOf(info.stats, STAT_FIELDS),
-            exps: fieldsOf(info.exps, EXP_FIELDS),
-            // [own gold, account's shared bank gold] -- playerpersistence.js
-            // reads db_player.gold[0]/[1].
-            gold: [info.gold, info.bankGold],
-            skills: Array.isArray(info.skills) ? info.skills.slice() : [],
-            pStats: fieldsOf(info.pStats, PSTAT_FIELDS),
-            sprites: fieldsOf(info.sprites, SPRITE_FIELDS),
-            colors: Array.isArray(info.colors) ? info.colors.slice() : [],
-            shortcuts: info.shortcuts || {},
-            completeQuests: info.completeQuests || {}
-        };
-
-        if (G_DEBUG)
-            console.info(
-                'shortcuts: ' + JSON.stringify(data_player.shortcuts)
-            );
-        if (G_DEBUG)
-            console.info(
-                'completeQuests: ' + JSON.stringify(data_player.completeQuests)
-            );
-
-        player.fillPlayerInfo(data_player);
-        // Today's daily tasks, or a new day's (world/dailytasks.js) -- after
-        // fillPlayerInfo, which sets the level they are sized for.
-        player.daily.load(info.daily || null);
-        // Set by the userserver only for a character that was just created
-        // (worldhandler.js handleCreatePlayerInfo); never saved back.
-        player.isNewCharacter = info.created === 1;
-    }
-
-    // msg: array of quest objects { id, type, npcQuestId, count, status,
-    // data1, data2, object?, object2? } (userserver loadQuests()).
-    handleLoadPlayerQuests(msg) {
-        if (G_DEBUG)
-            console.info('handleLoadPlayerQuests: ' + JSON.stringify(msg));
-        const player = this.player;
-
-        for (const rec of Array.isArray(msg) ? msg : []) {
-            try {
-                if (!rec || typeof rec !== 'object') continue;
-                const quest = new Quest(fieldsOf(rec, QUEST_FIELDS));
-                if (rec.object)
-                    quest.object = getQuestObject(fieldsOf(rec.object, QUEST_OBJECT_FIELDS));
-                if (rec.object2)
-                    quest.object2 = getQuestObject(fieldsOf(rec.object2, QUEST_OBJECT_FIELDS));
-                quest.data = Object.hasOwn(QuestData.Data, quest.id)
-                    ? QuestData.Data[quest.id]
-                    : null;
-                player.quests.quests.push(quest);
-            } catch (err) {
-                console.warn(err.stack);
-            }
-        }
-    }
-
-    handleLoadPlayerAchievements(msg) {
-        if (G_DEBUG)
-            console.info(
-                'handleLoadPlayerAchievements: ' + JSON.stringify(msg)
-            );
-        const player = this.player;
-
-        // msg: array of { index, total, xpPaid } (running totals and the XP
-        // given so far). Older records ({ index, total }, { index, rank,
-        // count }) are filled in (shared/js/achievementtotals.js).
-        const achievements = getInitAchievements();
-        const saved = (Array.isArray(msg) ? msg : [])
-            .map(toAchievementTotal)
-            .filter((a) => a && a.index < achievements.length);
-        // One per achievement, in order; any the save doesn't have start at 0.
-        for (const a of saved) {
-            achievements[a.index] = getSavedAchievement([a.index, a.total, a.xpPaid]);
-        }
-        for (const achievement of achievements) {
-            player.achievements.push(achievement);
-        }
-    }
-
-    handleLoadPlayerItems(type, msg) {
-        if (G_DEBUG)
-            console.info('handleLoadPlayerItems: ' + JSON.stringify(msg));
-        const player = this.player;
-        const items = [];
-
-        // msg: array of { slot, kind, count, durability, durabilityMax,
-        // experience }.
-        for (const rec of Array.isArray(msg) ? msg : []) {
-            if (!rec || typeof rec !== 'object') continue;
-            const itemData = fieldsOf(rec, ITEM_FIELDS);
-            const item = new ItemRoom([
-                parseInt(itemData[1]),
-                parseInt(itemData[2]),
-                parseInt(itemData[3]),
-                parseInt(itemData[4]),
-                parseInt(itemData[5])
-            ]);
-            item.slot = parseInt(itemData[0]);
-            items.push(item);
-        }
-        let storeType = null;
-        if (type === 0) {
-            player.items.inventory = new Inventory(player, 30, items);
-            storeType = player.items.inventory;
-        } else if (type === 1) {
-            player.items.bank = new Bank(player, 96, items);
-            storeType = player.items.bank;
-        } else if (type === 2) {
-            player.items.equipment = new Equipment(player, 5, items);
-            storeType = player.items.equipment;
-            player.items.equipment.setItem = function (index, item) {
-                const res = player.items.equipment._setItem(index, item);
-                player.setRange();
-                return res;
-            };
-        }
-        player.items.itemStore[type] = storeType;
     }
 
     sendToUserServer(msg) {

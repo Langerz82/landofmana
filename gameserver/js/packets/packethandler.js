@@ -30,7 +30,7 @@ import PlayerHandler from './playerhandler.js';
 import { Types } from '../core/common.js';
 import SkillData from '../data/skilldata.js';
 import { G_DEBUG } from '../core/constants.js';
-import { hashes, players } from '../core/context.js';
+import { hashes } from '../core/context.js';
 import { handleClientDataPacket } from '../net/clientdata.js';
 import { lingerLeftMs, REJOIN_MS } from '../net/linger.js';
 
@@ -462,10 +462,7 @@ class PacketHandler {
         // Only a player who got as far as entering the world is in it. One
         // who didn't must still be logged out.
         if (this.inWorld) this.world.handlePlayerExit(this.player);
-        else {
-            players.delete(this.user.name);
-            this.world.handlePlayerRemoved(this.player);
-        }
+        else this.world.handlePlayerRemoved(this.player);
     }
 
     // Idle-timeout kick (see WorldServer.run()'s idle check). Sends the
@@ -651,7 +648,7 @@ class PacketHandler {
         // of truth for it.
         if (type < 1 || type > 2) return;
 
-        // Slot is always 0-5 (player.js's load path, fillPlayerInfo, only
+        // Slot is always 0-5 (playerpersistence.js loadShortcuts() only
         // restores slots < 6) regardless of shortcut type. format.js's
         // CW_SHORTCUT schema now enforces this same [0, 5] range via
         // playerShortcutsMax, so -- like the type check above -- this is a

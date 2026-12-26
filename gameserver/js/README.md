@@ -1,0 +1,58 @@
+# Gameserver layout
+
+One world: its maps, mobs and players. Players arrive here from the userserver
+with a login key, and everything is loaded from and saved to the userserver; this
+process never talks to the database.
+
+| Folder | What is in it |
+|---|---|
+| `main.js` | Entry point: `node ./js/main [config file]`. |
+| `app/` | `config.js` loads the settings, `bootstrap.js` starts the server, `lifecycle.js` saves and shuts down. |
+| `core/` | Used everywhere: `context.js` (config, login keys), `gameloop.js`, `scheduler.js`, `mixin.js`, constants. |
+| `net/`, `ws/` | Messages, their checks, and the connections. |
+| `user/` | The userserver link (`userhandler.js`) and a client's login and saves (`worldhandler.js`). |
+| `packets/` | What a client can ask for, one handler per subject. |
+| `world/` | The world and what is shared by all maps: online players, parties, guilds, auctions, loot. |
+| `map/`, `area/` | One map, its entities, pathfinding, and spawn areas. |
+| `entity/` | Players, mobs, NPCs, nodes, items on the ground. |
+| `items/`, `quests/`, `combat/`, `effecthandler/` | Item stores, quests, damage formulas, skill effects. |
+| `data/` | Loads the game data files. |
+
+## Players
+
+- `world.players` (`world/onlineplayers.js`) is the one list of who is in the
+  world, by account and by name. Each map lists who is on it.
+- `entity/player/playerpersistence.js` turns a saved record into a player and
+  back. A new saved field goes in both halves, and in the shared protocol
+  (`shared/server/protocol/worlduser.js`).
+
+## Building classes
+
+There are two ways, and no others:
+
+- **A component**, for a concern of its own: an object the entity holds, with the
+  entity as `this.entity`. Call it there: `mob.aggro.aggroPlayer(player)`,
+  `player.progression.incExp(xp)`. Don't add a method to `Player` or `Mob` that
+  only passes the call on. The exceptions are the few that are called without
+  knowing whether it is a player or a mob (`getState`, `getXP`, `dropGold`,
+  `onKillEntity`).
+- **`mixin()`** (`core/mixin.js`), for one class too long for one file, whose
+  methods all work on the same fields (`Character`, `EntityMoving`,
+  `MapEntities`). Two methods with the same name stop the server at startup.
+
+No module may import itself through others (`test/core/imports.test.js`). To ask
+what an entity is where importing its class would do that, check `entity.type`.
+
+## Trades
+
+Anything that costs gold in a shop goes through `trade()` (`packets/trade.js`):
+everything is checked, then paid, then given, or nothing happens.
+
+## Changing map
+
+`packets/movementhandler.js` `handleTeleportMap()`: may they, where to, go. The
+client asks once, and confirms once it has loaded the map.
+
+## Checks
+
+`npm test` and `npm run lint`.

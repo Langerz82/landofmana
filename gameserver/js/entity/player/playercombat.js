@@ -18,7 +18,6 @@
 
 import Utils from '../../core/utils.js';
 import { Types, ItemTypes } from '../../core/common.js';
-import Mob from '../mob/mob.js';
 import { log } from '../../core/context.js';
 
 class PlayerCombat {
@@ -111,7 +110,7 @@ class PlayerCombat {
         // Bonus damage from active skill effects (Explosive / Deadly Attack).
         dmg += entity.stats.mod.damage;
 
-        if (defender && defender instanceof Mob) {
+        if (defender && defender.type === Types.EntityTypes.MOB) {
             const type = entity.items.getWeaponType();
             if (type) {
                 const mod = defender.data.modDamage[type];
@@ -160,7 +159,7 @@ class PlayerCombat {
     // resolution), the same domain as the damage-calc methods above.
     // resetBars() was moved here too at first, but it isn't actually a
     // combat concept -- its callers are respawn()/levelUp()/
-    // playerpersistence.js's _initDerivedStats(), never anything
+    // playerpersistence.js's loadInfo(), never anything
     // combat-related, and Mob has its own separate resetBars() (mob.js), so
     // it isn't even shared Character behavior. It moved back to Player
     // itself, next to modHp/modEp (which it's built directly from, and
@@ -184,8 +183,8 @@ class PlayerCombat {
             Utils.clamp(-diff, diff, entity2.level - entity.level) * div;
         xp = ~~(xp * mod);
 
-        entity.incExp(xp);
-        entity.incWeaponExp(xp);
+        entity.progression.incExp(xp);
+        entity.progression.incWeaponExp(xp);
 
         const weaponSlot = entity.items.equipment.weaponSlot;
         const armorDamage = Math.min(5, Math.ceil(dealt / 300));

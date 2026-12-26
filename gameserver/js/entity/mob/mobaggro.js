@@ -16,31 +16,15 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Player from '../player/player.js';
 import Timer from '../../../shared/server/timer.js';
+import { Types } from '../../core/common.js';
 import { mobState, G_DEBUG } from '../../core/constants.js';
 import { effectTotal } from '../character/effectstats.js';
 
-// Split out of entity/mob.js -- hate-list tracking and the aggro decision
-// it feeds (who a mob is currently mad at, and picking/attacking its most-
-// hated target) was one of the largest self-contained clusters directly on
-// the Mob class body. Same constructor(entity) convention as the other
-// entity/components/*.js files. A few of these methods reach across into
-// the respawn/spawn-lifecycle and AI-state clusters (forgetPlayer ->
-// returnToSpawn, handleMobHate/aggroPlayer -> setAiState) -- those go
-// through entity.X(...) (Mob's own thin delegates), same as any other
-// cross-component call in this codebase, rather than importing those
-// components directly.
+// Who a mob hates and goes after (mob.aggro).
 class MobAggro {
     constructor(entity) {
         this.entity = entity;
-    }
-
-    hates(target) {
-        const entity = this.entity;
-        return entity.hatelist.some(function (obj) {
-            return obj.entity === target;
-        });
     }
 
     increaseHateFor(target, points) {
@@ -71,17 +55,6 @@ class MobAggro {
         return best ? best.entity : null;
     }
 
-    forgetPlayer(playerId) {
-        const entity = this.entity;
-        entity.hatelist = entity.hatelist.filter(function (obj) {
-            return obj.entity.id !== playerId;
-        });
-
-        if (entity.hatelist.length === 0 /*|| this.tankerlist === 0*/) {
-            entity.returnToSpawn();
-        }
-    }
-
     forgetEveryone() {
         const entity = this.entity;
         entity.hatelist = [];
@@ -108,11 +81,11 @@ class MobAggro {
         if (G_DEBUG) console.info('handleMobHate');
         // ADMIN: mobs never build hate toward (and so never target) an admin.
         if (tEntity && tEntity.isAdmin) return;
-        if (tEntity && tEntity instanceof Player) {
-            entity.increaseHateFor(tEntity, hatePoints);
+        if (tEntity && tEntity.type === Types.EntityTypes.PLAYER) {
+            this.increaseHateFor(tEntity, hatePoints);
 
             if (entity.stats.hp > 0) {
-                const hEntity = entity.getMostHated();
+                const hEntity = this.getMostHated();
                 if (hEntity) entity.createAttackLink(hEntity);
             }
         }
@@ -124,10 +97,10 @@ class MobAggro {
         if (!player || player.isAdmin) return;
         dmg = dmg || 1;
 
-        entity.resetAggro(0);
+        this.resetAggro(0);
         entity.attackingMode = true;
-        entity.handleMobHate(player, 1);
-        entity.setAiState(mobState.AGGRO);
+        this.handleMobHate(player, 1);
+        entity.aiHandler.setAiState(mobState.AGGRO);
         entity.freeze = effectTotal(entity, 'freeze') > 0;
     }
 }

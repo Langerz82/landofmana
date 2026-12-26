@@ -232,13 +232,24 @@ class PlayerItems {
         return item;
     }
 
+    // Adds gold (negative: takes it) and tells the player. Returns false, having
+    // done nothing, if they don't have that much.
     modifyGold(gold, type) {
+        const change = this.addGold(gold, type);
+        if (change === null) return false;
+        this.sendGoldChange(change);
+        return true;
+    }
+
+    // The same without telling them (packets/trade.js does, once the trade is
+    // done). Returns the change made, which is less than asked at the most gold
+    // a player can have, or null if refused.
+    addGold(gold, type = 0) {
         const entity = this.entity;
 
-        type = type || 0;
         gold = parseInt(gold);
-        if (!Number.isFinite(gold)) return false;
-        if (this.gold[type] + gold < 0) return false;
+        if (!Number.isFinite(gold)) return null;
+        if (this.gold[type] + gold < 0) return null;
 
         if (this.gold[type] + gold > GOLD_MAX) {
             console.warn(
@@ -249,19 +260,16 @@ class PlayerItems {
         }
 
         this.gold[type] += gold;
+        return gold;
+    }
 
+    sendGoldChange(change) {
+        const entity = this.entity;
         entity.sendPlayer(new Messages.Gold(entity));
-        if (gold > 0)
-            entity.sendPlayer(
-                new Messages.Notify('CHAT', 'GOLD_ADDED', [gold])
-            );
-        else if (gold < 0) {
-            gold *= -1;
-            entity.sendPlayer(
-                new Messages.Notify('CHAT', 'GOLD_REMOVED', [gold])
-            );
-        }
-        return true;
+        if (change > 0)
+            entity.sendPlayer(new Messages.Notify('CHAT', 'GOLD_ADDED', [change]));
+        else if (change < 0)
+            entity.sendPlayer(new Messages.Notify('CHAT', 'GOLD_REMOVED', [-change]));
     }
 
     modifyGems(diff) {

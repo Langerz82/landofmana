@@ -19,10 +19,11 @@
 // empty 40x40 map with real entities, and real players on fake connections.
 
 import '../../js/data/data.js';
-import { hashes, players, recentEntries, setMainConfig } from '../../js/core/context.js';
+import { hashes, recentEntries, setMainConfig } from '../../js/core/context.js';
 import GameMap from '../../js/map/map.js';
 import MapEntities from '../../js/map/mapentities.js';
 import World from '../../js/world/worldserver.js';
+import OnlinePlayers from '../../js/world/onlineplayers.js';
 import PartyManager from '../../js/world/partymanager.js';
 import GuildManager from '../../js/world/guildmanager.js';
 import LootManager from '../../js/world/lootmanager.js';
@@ -52,19 +53,17 @@ export function makeWorld(t, mapCount = 1) {
     setMainConfig({ protocol: 'http', address: '127.0.0.1', port: 1342 });
     t.after(() => {
         hashes.clear();
-        players.clear();
         recentEntries.clear();
     });
     const world = Object.create(World.prototype);
     const conns = new Map();
     Object.assign(world, {
-        players: [], maxPlayers: 100, startMapIndex: 0,
+        players: new OnlinePlayers(), maxPlayers: 100, startMapIndex: 0,
         socket: { getConnection: (id) => conns.get(id) },
         ban: { isUserBanned: () => false },
         taskHandler: new TaskHandler(),
         playerCallback: new PlayerCallback()
     });
-    world.objPlayers = {};
     world.party = new PartyManager(world);
     world.guilds = new GuildManager(world);
     world.loot = new LootManager(world);
@@ -72,7 +71,7 @@ export function makeWorld(t, mapCount = 1) {
     world.looks = new Looks();
     world.maps = [];
     for (let i = 0; i < mapCount; i++) world.maps.push(makeMap(world, i));
-    const userHandler = new UserHandler({}, { enterWorld() {} }, world);
+    const userHandler = new UserHandler({}, {}, world);
     world.userHandler = userHandler;
     // What the userserver would get.
     const sent = [];
@@ -84,7 +83,7 @@ export function makeWorld(t, mapCount = 1) {
 
     // The userserver's data for a character; `parts` replaces some of it.
     const load = (name, parts = {}) => {
-        const k = key();
+        const k = parts.key || key();
         const names = ['base', 'attack', 'defense', 'move', 'sword', 'bow', 'hammer', 'axe', 'logging', 'mining'];
         const info = {
             name, map: { mapIndex: 0, x: 168, y: 168, orientation: 2 },
@@ -94,7 +93,7 @@ export function makeWorld(t, mapCount = 1) {
             sprites: { armor: 77, weapon: 0, archerArmor: 151, archerWeapon: 50 },
             colors: [0, 0], shortcuts: {}, completeQuests: {}, ...parts.info
         };
-        const username = name.toLowerCase();
+        const username = parts.username || name.toLowerCase();
         userHandler.handleLoadPlayerData([
             name,
             [[username, k, 'gems' in parts ? parts.gems : 0, '', 0], info, [], [], parts.inventory || [], [], []]
@@ -117,7 +116,7 @@ export function makeWorld(t, mapCount = 1) {
         conns.set(conn.id, conn);
         conn.worldHandler = new WorldHandler(userHandler, conn);
         conn.worldHandler.handleLoginPlayer([name, k]);
-        const p = players.get(name.toLowerCase());
+        const p = world.players.getByUsername(name.toLowerCase());
         p.mapStatus = 2;
         p.setPosition(168, 168);
         p.setMoveAnchor(p.x, p.y);

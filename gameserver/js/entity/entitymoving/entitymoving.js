@@ -16,23 +16,18 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Split (see entitymovingpath.js/entitymovingspatial.js/entitymovingorientation.js):
-// this file used to implement the "Movement Functions"/"Grid Functions"/
-// "Orientation Functions" sections directly in the class body (it had grown
-// to ~780 lines). Those are now installed onto EntityMoving.prototype from
-// sibling files via the same installXxx(proto) mixin pattern used for
-// character.js's split -- external behavior and every
-// `entity.moveTo_(...)`/`entity.stop()`/`entity.isFacing(...)`-style call
-// site throughout character.js/mob.js/player.js/mobai.js/updater.js is
-// unchanged. Only the constructor and "Misc Functions" section remain here.
+// An entity that can move. Its methods are in three files, mixed in below:
+//   entitymovingpath.js        finding and following paths
+//   entitymovingspatial.js     free spots, neighbours, the next tile
+//   entitymovingorientation.js which way it faces
 import Entity from '../entity.js';
 import Scheduler from '../../core/scheduler.js';
 import Transition from './transition.js';
 import Utils from '../../core/utils.js';
-import { installEntityMovingPath } from './entitymovingpath.js';
-import { installEntityMovingSpatial } from './entitymovingspatial.js';
-import { installEntityMovingOrientation } from './entitymovingorientation.js';
-
+import { mixin } from '../../core/mixin.js';
+import EntityMovingPath from './entitymovingpath.js';
+import EntityMovingSpatial from './entitymovingspatial.js';
+import EntityMovingOrientation from './entitymovingorientation.js';
 
 class EntityMoving extends Entity {
     constructor(id, type, kind, x, y, map) {
@@ -80,8 +75,6 @@ class EntityMoving extends Entity {
      ******************************************************************************/
 }
 
-installEntityMovingPath(EntityMoving.prototype);
-installEntityMovingSpatial(EntityMoving.prototype);
-installEntityMovingOrientation(EntityMoving.prototype);
+mixin(EntityMoving, EntityMovingPath, EntityMovingSpatial, EntityMovingOrientation);
 
 export default EntityMoving;

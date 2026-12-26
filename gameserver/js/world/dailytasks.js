@@ -197,7 +197,7 @@ export default class DailyTasks {
                 task.xp
             ])
         );
-        if (task.xp > 0) p.incExp(task.xp);
+        if (task.xp > 0) p.progression.incExp(task.xp);
         if (task.gold > 0) p.items.modifyGold(task.gold);
     }
 

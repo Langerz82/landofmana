@@ -51,7 +51,7 @@ Formulas.dmgAOE = function (attacker) {
     if (G_DEBUG) console.info('attacker baseDamage=' + attacker_damage);
     const dmg = ~~(attacker_damage * attackPower);
 
-    if (attacker instanceof Player && dmg > 0) attacker.incAttackExp(dmg);
+    if (attacker instanceof Player && dmg > 0) attacker.progression.incAttackExp(dmg);
 
     return ~~dmg;
 };
@@ -74,9 +74,9 @@ Formulas.dmg = function (attacker, defender) {
 
     dmg = Utils.clamp(1, 5000, dmg);
 
-    if (attacker instanceof Player && dmg > 0) attacker.incAttackExp(dmg);
+    if (attacker instanceof Player && dmg > 0) attacker.progression.incAttackExp(dmg);
 
-    if (defender instanceof Player && dmg > 0) defender.incDefenseExp(dmg);
+    if (defender instanceof Player && dmg > 0) defender.progression.incDefenseExp(dmg);
 
     return ~~dmg;
 };

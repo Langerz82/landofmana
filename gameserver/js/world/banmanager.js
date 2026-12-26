@@ -73,7 +73,7 @@ class BanManager {
     // had quit -- the same path the idle-timeout kick relies on.
     kickBannedPlayers() {
         // Copy: players leave world.players as their disconnects complete.
-        for (const player of this.world.players.slice()) {
+        for (const player of [...this.world.players]) {
             if (!player.user || player.banKicked) continue;
             if (!this.isUserBanned(player.user.name)) continue;
 

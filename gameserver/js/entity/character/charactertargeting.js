@@ -16,30 +16,17 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from character.js: the "Target Functions" section (set/remove/
-// query the character's current attack target). Installed directly onto
-// Character.prototype (see charactercombat.js's header comment for why a
-// mixin rather than a composed sub-object -- callers use `character.setTarget(...)`
-// directly, not `character.targeting.setTarget(...)`).
-// NOTE: imports Character from character.js -- a circular import (character.js
-// imports installCharacterTargeting from this file). Safe here because the
-// only use (removeTarget()'s `instanceof Character` check below) is inside a
-// function body invoked well after both modules have finished evaluating,
-// not at module-eval time; ES module bindings are live, so by the time this
-// runs the import is fully resolved.
+// Character's attack target: setting and dropping it, whether it can be
+// reached. Mixed into Character (character.js).
+
 import { G_TILESIZE } from '../../core/constants.js';
-import Character from './character.js';
 
-export function installCharacterTargeting(proto) {
-    /*******************************************************************************
-     * BEGIN - Target Functions.
-     ******************************************************************************/
-
+class CharacterTargeting {
     /**
      * Sets this character's attack target. It can only have one target at any time.
      * @param {Character} character The target character.
      */
-    proto.setTarget = function (character) {
+    setTarget(character) {
         if (character === null || character.isDying || character.isDead) {
             this.removeTarget();
             return;
@@ -55,43 +42,42 @@ export function installCharacterTargeting(proto) {
                 character.id + ' is already the target of ' + this.id
             );
         }
-    };
+    }
 
-    proto.showTarget = function (character) {
+    showTarget(character) {
         if (this.inspecting !== character && character !== this) {
             this.inspecting = character;
         }
-    };
+    }
 
     /**
      * Removes the current attack target.
      */
-    proto.removeTarget = function () {
+    removeTarget() {
         if (this.target) {
-            if (this.target instanceof Character) {
-                this.target.removeAttacker(this);
-            }
+            // (only characters keep a list of their attackers)
+            if (this.target.removeAttacker) this.target.removeAttacker(this);
             this.target = null;
         }
-    };
+    }
 
     /**
      * Returns true if this character has a current attack target.
      * @returns {Boolean} Whether this character has a target.
      */
-    proto.hasTarget = function () {
+    hasTarget() {
         return this.target !== null;
-    };
+    }
 
-    proto.canReachTarget = function () {
+    canReachTarget() {
         return this.canReach(this.target);
-    };
+    }
 
-    proto.canInteract = function (entity) {
+    canInteract(entity) {
         return this.isNextTooEntity(entity) && this.isFacingEntity(entity);
-    };
+    }
 
-    proto.canReach = function (entity) {
+    canReach(entity) {
         if (this.attackRange === 1)
             return this.isNextTooEntity(entity) && this.isFacingEntity(entity);
 
@@ -102,13 +88,11 @@ export function installCharacterTargeting(proto) {
             );
         }
         return false;
-    };
+    }
 
-    proto.clearTarget = function () {
+    clearTarget() {
         this.target = null;
-    };
-
-    /*******************************************************************************
-     * END - Target Functions.
-     ******************************************************************************/
+    }
 }
+
+export default CharacterTargeting;
