@@ -23,13 +23,13 @@
 import { Types } from '../core/common.js';
 import { MainConfig, DBLogic, users, worldHandlers } from '../core/context.js';
 import { inBackground } from '../core/background.js';
-import { clearReservation } from './reservations.js';
+import { clearReservation, whileSaving } from './reservations.js';
 import { rewardInviteIfDue } from '../services/invites.js';
 import { funnelEnterWorld, funnelSave } from '../services/funnel.js';
 
 const LOGOUT_SAVE_WAIT_MS = 30 * 1000;
-// A character save the database refused is tried again this often, all within
-// LOGOUT_SAVE_WAIT_MS: the account counts as in game until then.
+// A character save the database refused is tried again this often. The account
+// can't be loaded until that is over (reservations.js whileSaving()).
 const SAVE_RETRY_MS = 5 * 1000;
 const SAVE_RETRIES = 4;
 // character -> its newest save being written, whichever link it came over.
@@ -74,7 +74,7 @@ export default class PlayerSaving {
         // Pending until it is written: a shutdown waits for all of them.
         const written = this.trackWrite(
             'character ' + playerName,
-            this.writePlayer(username, playerName, [account, ...data.slice(1)])
+            whileSaving(username, () => this.writePlayer(username, playerName, [account, ...data.slice(1)]))
         );
         inBackground(
             written.then((ok) => {

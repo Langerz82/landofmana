@@ -27,6 +27,7 @@ import { MainConfig, DBLogic, worldHandlers, users } from '../core/context.js';
 import { inBackground } from '../core/background.js';
 import { NEW_ACCOUNT_GEMS } from '../database/limits.js';
 import { mailConfigured, sendMail } from '../services/mailer.js';
+import { isBeingSaved } from '../world/reservations.js';
 import { createInvite, redeemInvite } from '../services/invites.js';
 import { funnelNewAccount, funnelGuestSaved } from '../services/funnel.js';
 import { cleanUsername, unwrapPassword } from './credentials.js';
@@ -166,9 +167,10 @@ class AccountHandler {
             this.connection.close('Username not available: ' + this.name + ' (max attempts reached)');
     }
 
-    // In a world, or lost from one and not out of it yet.
+    // In a world, or lost from one and not out of it yet, or out of it with the
+    // last save still to be written.
     isInAnyWorld() {
-        return worldHandlers.some((wh) => wh.loggedInUsers.has(this.name));
+        return isBeingSaved(this.name) || worldHandlers.some((wh) => wh.loggedInUsers.has(this.name));
     }
 
     // SAVE ACCOUNT, once logged in to a guest account: [username, password, email,

@@ -516,6 +516,39 @@ test('a new character finds the gold already in the account bank', async (t) => 
     assert.equal(world.loads()[0][2][1].bankGold, 750);
 });
 
+test('an account waits for its last save when the world it was on is gone', async (t) => {
+    const { addAccount, addWorld, login } = setup(t);
+    const w1 = addWorld('w1', 1342);
+    const w2 = addWorld('w2', 1343);
+    await addAccount('alice');
+    let saved;
+    t.mock.method(DBLogic, 'savePlayer', () => new Promise((resolve) => (saved = resolve)));
+    w1.deliver([UM.WU_PLAYER_LOGGED_IN, 1, 'alice', 'Hero']);
+    w1.wh.handleSavePlayerData(SAVE());
+    w1.deliver([UM.WU_PLAYER_LOGGED_IN, 0, 'alice', 'Hero']);
+    w1.wh.release('client namespace disconnect');
+    removeWorldHandler(w1.wh);
+    const c = await login('alice');
+    c.deliver([UM.CU_LOGIN_PLAYER, w2.wh.worldId, 0]);
+    await settle(300);
+    assert.equal(w2.loads().length, 0);
+    saved();
+    await until('the character', () => w2.loads().length === 1);
+});
+
+test('offline gold that can not be added at a load waits for the next one', async (t) => {
+    const { db, addAccount } = setup(t);
+    await addAccount('alice');
+    db.ops.setFields('player', 'Hero', { goldoffline: 40 });
+    db.fail = (name, args) => name === 'getField' && args[2] === 'gold_0';
+    assert.equal((await DBLogic.loadPlayerInfo('alice', 'Hero')).gold, 5);
+    assert.equal(db.ops.getField('player', 'Hero', 'goldoffline'), '40');
+    db.fail = () => false;
+    assert.equal((await DBLogic.loadPlayerInfo('alice', 'Hero')).gold, 45);
+    assert.equal(db.ops.getField('player', 'Hero', 'gold_0'), '45');
+    assert.equal(db.ops.getField('player', 'Hero', 'goldoffline'), null);
+});
+
 test('a refused save that a newer one replaced does not count as a failed one', async (t) => {
     const { addAccount, addWorld } = setup(t);
     const { wh } = addWorld('w1', 1342);

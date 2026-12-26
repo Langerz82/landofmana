@@ -23,7 +23,7 @@
 import { PLAYER_GOLD_MAX } from '../limits.js';
 import { SPRITE_FIELDS } from '../storageformat.js';
 import { lockUser, lockPlayer } from './locks.js';
-import { keepIfLost } from '../failedsaves.js';
+import { keepIfLost, listingOf } from '../failedsaves.js';
 import protocol from '../../net/protocol.js';
 import { storedInt, clamp, nameTaken } from './values.js';
 
@@ -41,13 +41,21 @@ export default class CharacterLogic {
     }
 
     // Adds a character to the account's list (if it isn't there yet) -- a
-    // read-then-write, so under the account's lock.
+    // read-then-write, so under the account's lock. Kept if it fails
+    // (../failedsaves.js): the character would exist but could not be chosen.
     async createPlayerNameInUser(username, playerName) {
-        await lockUser(username, async () => {
+        const save = {
+            logic: () => [['createPlayerNameInUser', username, playerName]],
+            parts: [{
+                name: listingOf(username, playerName),
+                stored: () => [['addToListField', 'user', username, 'players', playerName]]
+            }]
+        };
+        await keepIfLost([save], () => lockUser(username, async () => {
             const names = await this.getUserPlayerNames(username);
             if (names.includes(playerName)) return;
             await this.setUserPlayerNames(username, names.concat(playerName));
-        });
+        }));
     }
 
     // The account's characters for the character list, in the account's order:
@@ -98,14 +106,16 @@ export default class CharacterLogic {
     // credit staged by addPlayerGoldOffline() added.
     async loadPlayerInfo(username, playerName) {
         const { goldOffline, ...data } = await this.readPlayerInfo(username, playerName);
-        const credit = parseInt(goldOffline, 10) || 0;
+        let credit = parseInt(goldOffline, 10) || 0;
         if (credit !== 0) {
             try {
                 await this.modifyGold(playerName, credit, 0);
             } catch (err) {
-                // It has been taken out of "goldoffline" and is in the data below,
-                // so the character's next save stores it.
-                console.warn('loadPlayerInfo: offline gold of ' + playerName + ' not stored yet: ' + err);
+                // Back to where it was taken from, for the next load: this one may
+                // never get as far as a save.
+                console.warn('loadPlayerInfo: offline gold of ' + playerName + ' not added: ' + err);
+                await this.addPlayerGoldOffline(playerName, credit).catch(() => {}); // (logged)
+                credit = 0;
             }
         }
         data.gold = clamp((parseInt(data.gold, 10) || 0) + credit, PLAYER_GOLD_MAX);

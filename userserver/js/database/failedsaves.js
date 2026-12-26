@@ -76,6 +76,9 @@ function recordUnfinished() {
     inProgress.clear();
 }
 
+// The name of a character's place on its account's list, for the logs.
+export const listingOf = (username, playerName) => playerName + ' on the character list of ' + username;
+
 // The calls that add to a value: they are kept with `once`.
 const ADDING = ['addPlayerGoldOffline', 'addUserGemsOffline'];
 

@@ -94,6 +94,14 @@ test('everything is stored, in order, and leaves both logs', async (t) => {
     assert.equal(db.ops.getValue('worldGuilds', 'w1'), '[]');
 });
 
+test('a character that could not be put on its account\'s list', async (t) => {
+    const { db, lines, fail, command } = setup(t);
+    await fail((l) => l.createPlayerNameInUser('alice', 'Mage'), (l) => l.createPlayerNameInUser('alice', 'Rogue'));
+    assert.match(await command('run', 'all'), /0 left/);
+    assert.equal(db.ops.getField('user', 'alice', 'players'), '["Hero","Mage","Rogue"]');
+    assert.deepEqual(lines(), []);
+});
+
 test('gold entries are stored one by one', async (t) => {
     const { db, lines, fail, command } = setup(t);
     await fail((l) => l.addPlayerGoldOffline('Hero', 10), (l) => l.addPlayerGoldOffline('Hero', 5));

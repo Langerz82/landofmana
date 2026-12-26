@@ -61,6 +61,24 @@ export function clearHeldPlayers(worldKey) {
     }
 }
 
+// Accounts with a character save that is being written, or tried again. Kept
+// here rather than by the world, which can close or lose its link before the
+// save is through: loading the account then would bring back old data.
+const saving = new Map(); // username -> how many
+
+export const isBeingSaved = (username) => saving.has(username);
+
+export async function whileSaving(username, write) {
+    saving.set(username, (saving.get(username) || 0) + 1);
+    try {
+        return await write();
+    } finally {
+        const left = saving.get(username) - 1;
+        if (left > 0) saving.set(username, left);
+        else saving.delete(username);
+    }
+}
+
 setInterval(() => {
     for (const username of [...reservations.keys()]) findReservation(username);
 }, 60 * 1000).unref();

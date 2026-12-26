@@ -25,15 +25,15 @@
 
 import { DBLogic, worldHandlers } from '../core/context.js';
 import { listFailedSaves, runFailedSave } from '../database/failedsaves.js';
-import { findReservation } from '../world/reservations.js';
+import { findReservation, isBeingSaved } from '../world/reservations.js';
 import { sendBansToWorlds } from '../world/worlddata.js';
 
-const inGame = (username, playerName) =>
+const inGame = (username) =>
     !!findReservation(username) ||
+    isBeingSaved(username) ||
     worldHandlers.some(
         (wh) =>
             wh.loggedInUsers.has(username) ||
-            wh.savingPlayers.has(playerName) ||
             [...wh.pendingLogins.values()].some((user) => user.name === username)
     );
 
@@ -45,8 +45,7 @@ const anyTime = () => false;
 
 // The calls that can be in the log, and why one can't be made now (or false).
 const CALLS = {
-    savePlayer: (username, playerName) =>
-        inGame(username, playerName) && username + ' is in the game, and would overwrite it',
+    savePlayer: (username) => inGame(username) && username + ' is in the game, and would overwrite it',
     createPlayerNameInUser: anyTime,
     saveAuctions: worldBusy,
     saveLooks: worldBusy,

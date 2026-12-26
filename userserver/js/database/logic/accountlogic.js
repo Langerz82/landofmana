@@ -26,7 +26,7 @@
 import { GEMS_MAX, NEW_ACCOUNT_GEMS } from '../limits.js';
 import { inBackground } from '../../core/background.js';
 import { lockUser } from './locks.js';
-import { dropFailedSaves } from '../failedsaves.js';
+import { dropFailedSaves, listingOf } from '../failedsaves.js';
 import { storedInt, clamp, nameTaken } from './values.js';
 
 // An account's stored notices text -> the list (anything unreadable counts
@@ -44,7 +44,9 @@ const readNoticeList = (raw) => {
 const failedSavesOf = (username, playerNames = []) => [
     'account ' + username,
     'gems for ' + username,
-    ...playerNames.flatMap((name) => ['character ' + name, 'gold for ' + name])
+    ...playerNames.flatMap((name) => [
+        'character ' + name, 'gold for ' + name, listingOf(username, name)
+    ])
 ];
 
 export default class AccountLogic {
