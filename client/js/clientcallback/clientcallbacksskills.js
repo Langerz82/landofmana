@@ -51,7 +51,7 @@ export function installClientCallbacksSkills(proto) {
             const skill = sh.skills[index];
             const after = skill ? skill.getLevel() : 0;
             // A skill levelled up: text over the player and an alert with the
-            // skill's icon, as the Godot client does (world.gd _on_skill_xp).
+            // skill's icon, as the Godot client does (skill_callbacks.gd on_skill_xp).
             if (skill && after > before && this.levelAlarm) {
                 const name = (skill.data && skill.data.name) || 'Skill';
                 this.levelInfo('lsu' + game.player.id + '_' + index + '_' + after, name + ' Level ' + after, 3500, 'minorLevelUp');

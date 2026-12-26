@@ -123,7 +123,7 @@ func builtin_hash() -> String:
 				# Only claim the manifest's hash if the packed files really are the ones it lists. The
 				# game server only pushes its files when the hash we send differs from its own, so a
 				# build whose manifest is newer than its packed maps/data (a partial asset sync, an
-				# export made before the maps were copied in, line endings changed by git) would
+				# export made before the maps were copied in) would
 				# otherwise play on stale files -- e.g. an old map whose door leads somewhere the
 				# server refuses ("Teleport door does not lead to requested map"). With no hash
 				# claimed, the server pushes its files and those are used instead.
@@ -149,9 +149,17 @@ func _stale_builtin_files(files: Dictionary) -> PackedStringArray:
 			res = RES_DATA + path.trim_prefix("data/")
 		elif path.begins_with("maps/"):
 			res = RES_MAPS + path.trim_prefix("maps/")
-		if res == "" or not FileAccess.file_exists(res) or _sha1(FileAccess.get_file_as_bytes(res)) != str(files[p]):
+		if res == "" or not FileAccess.file_exists(res) or not _is_packed_file(FileAccess.get_file_as_bytes(res), str(files[p])):
 			stale.append(path)
 	return stale
+
+
+## Whether `bytes` are the file the manifest means by `sha1`. The manifest's hashes are of
+## the files with \n line endings (gameserver/js/lib/shareddata.js), but a build made on
+## Windows can have packed them with \r\n: the same file.
+func _is_packed_file(bytes: PackedByteArray, sha1: String) -> bool:
+	return _sha1(bytes) == sha1 \
+		or _sha1(bytes.get_string_from_utf8().replace("\r\n", "\n").to_utf8_buffer()) == sha1
 
 
 ## The shared hash of the files in use: the downloaded ones', else this build's. A downloaded

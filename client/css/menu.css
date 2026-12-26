@@ -912,7 +912,7 @@
 
 
 /* Invite window, once logged in: friend's e-mail and SEND, then the invite
-   link to copy (app.js showInviteWindow / appvalidation.js trySendInvite). */
+   link to copy (js/app/screens/invitescreen.js). */
 #invite_window {
     display: none;
     position: absolute;
@@ -1033,8 +1033,8 @@
     cursor: pointer;
 }
 /* The create-account window's agreement line is a checkbox label: ticking it
-   (or clicking its text) is required to CREATE - appvalidation.js
-   validateRegisterForm. */
+   (or clicking its text) is required to CREATE
+   (js/app/screens/registerscreen.js). */
 #register_legal {
     top: 262px;
     display: flex;

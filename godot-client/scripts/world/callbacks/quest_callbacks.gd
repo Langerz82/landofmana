@@ -87,7 +87,6 @@ func quest_alarm(q) -> void:
 		hud.alarm("Quest Completed\n%s" % q.summary, 0, "quest")
 
 
-## clientcallbacksquest.js onQuest + questSpeech
 ## WC_DAILY_TASKS (gameserver world/dailytasks.js): the Quests window's Daily
 ## tab, and the alert for a task that just completed.
 func on_daily_tasks(d: Array) -> void:
@@ -106,6 +105,7 @@ func on_daily_tasks(d: Array) -> void:
 		hud.alarm(GameData.tr_lang("DAILY_TASKS_ALL_DONE") + "\n" + GameData.tr_lang("DAILY_TASKS_ALL_DONE_TEXT", [when]), 0, "quest")
 
 
+## clientcallbacksquest.js onQuest + questSpeech
 func on_quest(d: Array) -> void:
 	var q: Quest = data.set_quest(d)
 	var npc = null

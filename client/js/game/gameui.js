@@ -121,7 +121,7 @@ export function installGameUI(proto) {
     // One tutorial tip (a lang.json key): shown in the alert box (useralarm.js),
     // like an achievement, so it can't be missed, and as a yellow
     // "[TUTORIAL]: ..." chat line, to read again later. Same in the Godot
-    // client (world.gd _show_tutorial_tip).
+    // client (tutorial.gd show_tip).
     // Phones and tablets get the "<key>_TOUCH" version when there is one
     // (quest.js langVariant).
     // welcome: one of the welcome tips for a character with 0 exp

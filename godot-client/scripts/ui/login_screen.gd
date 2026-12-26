@@ -1379,7 +1379,7 @@ func _update_settings_save_btn(on := _ready_for_login, edited := false) -> void:
 			else "Account: %s" % Game.username
 
 
-## Same rules as the JS client's settingsPasswordProblem (app/appvalidation.js):
+## Same rules as the JS client's newPasswordProblem (app/screens/settingsscreen.js):
 ## "" if the new password can be saved, else the lang key saying why not.
 func _settings_password_problem(pw: String, pw2: String) -> String:
 	if pw.length() < 6 or pw.length() > 32:
@@ -1450,7 +1450,7 @@ const AGREE_FONT := preload("res://assets/fonts/graphicpixel-webfont.ttf")
 const TERMS_REQUIRED_MSG := "Please tick the box to agree to the Terms and Privacy Policy."
 
 
-## Same rules as the JS client's validateRegisterForm (app/appvalidation.js);
+## Same rules as the JS client's create-account window (app/screens/registerscreen.js);
 ## the e-mail check matches shared/js/utils.js Utils.checkInputEmail, which the
 ## user server applies again.
 func _try_register() -> void:

@@ -1967,7 +1967,6 @@ func _on_party_invite(inviter: String) -> void:
 		world.client.send([Types.Messages.CW_PARTY, 1, inviter, 1 if ok else 2]))
 
 
-## PlayerPopupMenu (playerpopupmenu.js) - right click on another player.
 ## Pending "select, then click a shortcut slot" assignment: the most recent
 ## selection in the skills or inventory window. Clears it when taken.
 ## What take_shortcut_pick() would give, without clearing the selection

@@ -118,7 +118,7 @@ export function installClientCallbacksCombat(proto) {
     };
 
     // Level-up text over the player, and an alert (useralarm.js) -- as the
-    // Godot client does (world.gd _on_level_up). Always shown: the server only
+    // Godot client does (player_state_callbacks.gd on_level_up). Always shown: the server only
     // sends this on a level up, and WC_STAT exp.base usually sets p.level
     // first, which used to hide the "Level N" text.
     const capitalize = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);

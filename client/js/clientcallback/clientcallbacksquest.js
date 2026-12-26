@@ -73,7 +73,7 @@ export function installClientCallbacksQuest(proto) {
             game.questReturn[quest.npcQuestId] = true;
 
         // The "Quest Found" / "Quest Completed" alert comes once, as in the Godot
-        // client (world.gd _on_quest): when the quest's NPC is talking, at the
+        // client (quest_callbacks.gd on_quest): when the quest's NPC is talking, at the
         // end of that dialogue (gamedialogue.js); otherwise straight away.
         // (It used to be queued here as well as at the dialogue's end, so a
         // quest given by an NPC showed "Quest Found" twice.)

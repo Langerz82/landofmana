@@ -192,9 +192,7 @@ class StatPage extends TabPage {
         fnXP = Types.weaponExp;
         ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
         ratioFmt = Utils.Percent(ratio);
-        this.jqCharacterLevelAxe.text(
-            'Axe Level\t\t' + lvl + '\t' + ratioFmt + '%'
-        );
+        this.jqCharacterLevelAxe.text('Axe Level\t\t' + lvl + '\t' + ratioFmt);
 
         xp = p.stats.exp.logging || 0;
         lvl = Types.getSkillLevel(xp);

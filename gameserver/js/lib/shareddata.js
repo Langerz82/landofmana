@@ -21,7 +21,9 @@
 //
 // The set is identified by one hash, its "shared hash": the sha1 of every file's
 // "<path>:<sha1>\n" line, in path order. Clients compare it with the hash of the
-// files they have instead of a version number.
+// files they have instead of a version number. Line endings don't count: every
+// file is hashed, zipped and sent with plain \n ones, so a Windows checkout
+// (\r\n) and a Linux one of the same files have the same hash.
 //
 // Two files are made from the set, next to data/ and maps/:
 //   shared.zip      every file; its archive comment is "shared_hash=<hash>"
@@ -42,6 +44,11 @@ export const ZIP_FILE = 'shared.zip';
 export const MANIFEST_FILE = 'manifest.json';
 
 const sha1Hex = (data) => crypto.createHash('sha1').update(data).digest('hex');
+
+// The file's bytes with \r\n line endings as \n (latin1 keeps every byte as it is).
+function unixLines(data) {
+    return data.includes('\r\n') ? Buffer.from(data.toString('latin1').replaceAll('\r\n', '\n'), 'latin1') : data;
+}
 
 function listJson(sharedDir, dir, out) {
     let entries;
@@ -71,7 +78,7 @@ export function readSharedFiles(sharedDir, paths) {
     for (const rel of paths || listSharedPaths(sharedDir)) {
         const abs = path.join(sharedDir, rel);
         try {
-            const data = fs.readFileSync(abs);
+            const data = unixLines(fs.readFileSync(abs));
             files.push({ path: rel, data, mtime: fs.statSync(abs).mtime, sha1: sha1Hex(data) });
         } catch (err) {
             /* vanished between listing and reading: skip */

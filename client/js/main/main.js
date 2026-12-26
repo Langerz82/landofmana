@@ -127,7 +127,7 @@ const initGame = function () {
     // On entering the world with a brand-new character (0 exp, like the
     // welcome tutorial tips in gamecallbacks.js -- a new account's first
     // login): chat log messages with the Terms of Service and Privacy Policy
-    // links and a password-safety tip (godot-client: world.gd _legal_notice_once).
+    // links and a password-safety tip (godot-client: tutorial.gd legal_notice_once).
     // Once per character on this device: its name is kept in localStorage
     // ("legalNotice.<name>") so logging in again before earning exp doesn't
     // repeat them.
