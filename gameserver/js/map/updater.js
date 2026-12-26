@@ -70,6 +70,7 @@ class Updater {
         this.playerKey = function (c, x, y) {
             const stop = function () {
                 c.forceStop();
+                c.packetHandler.worldActionHandler.processHarvest();
                 return true;
             };
             if (self.checkCollide(c, x, y)) {

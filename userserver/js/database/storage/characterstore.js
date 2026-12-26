@@ -63,13 +63,6 @@ export default class CharacterStore {
     }
 
     // --- character records ("player")
-    deletePlayerRecord(playerName) {
-        return this.db.batch([
-            ['remove', 'player', playerName],
-            ['setRemove', 'playerNames', null, playerName]
-        ]);
-    }
-
     // For the character-select summary: { name, map, exps, colors, sprites },
     // or null when there is no such character.
     async getPlayerSummaryFields(playerName) {

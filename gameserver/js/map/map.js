@@ -592,10 +592,12 @@ class GameMap {
         const gx = x / G_TILESIZE,
             gy = y / G_TILESIZE,
             d = 0.49, // A little less than 0.5.
-            x1 = ~~(gx - d),
-            y1 = ~~(gy - d),
-            x2 = ~~(gx + d),
-            y2 = ~~(gy + d);
+            // (rounded down, as on the clients: ~~ would round -0.9 to 0 and let
+            // players half a tile off the top and left edges)
+            x1 = Math.floor(gx - d),
+            y1 = Math.floor(gy - d),
+            x2 = Math.floor(gx + d),
+            y2 = Math.floor(gy + d);
 
         if (x1 < 0 || y1 < 0 || x2 >= this.width || y2 >= this.height)
             return true;

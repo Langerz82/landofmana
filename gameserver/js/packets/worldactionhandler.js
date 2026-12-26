@@ -229,15 +229,11 @@ class WorldActionHandler {
         p.map.entities.sendNeighbours(p, sendMsg, p);
     }
 
-    // Mirrors the identical fix already in place for attacks (combathandler.js's
-    // attackQueue/processAttack()): while the player is still moving, queue the raw packet
-    // instead of validating it against a position that's about to change anyway; playercallback.js's
-    // stopPathing() (fired once the player's *server-side* path simulation actually
-    // completes/stops - clean arrival or interrupted redirect alike) calls processHarvest()
-    // right alongside the existing attack queue drain, which re-runs the exact same
-    // validation these handlers always ran, just against the player's by-then-settled
-    // position. A genuinely invalid attempt (too far, node gone, wrong tool) still gets
-    // rejected correctly at that point - this only removes the race, not the check.
+    // While the player is still walking the packet is kept (as an attack is, in
+    // combathandler.js) rather than checked against a position that is about to
+    // change. processHarvest() runs it once they have stopped: at the end of a
+    // path (playercallback.js stopPathing()), or when they stop walking with the
+    // keys (movementhandler.js handleMoveEntity(), and updater.js at a wall).
     handleHarvest(msg) {
         const p = this.player;
         if (p.freeze) return; // stunned
@@ -276,11 +272,8 @@ class WorldActionHandler {
             p.harvest.onHarvestEntity(entity);
     }
 
-    // Companion to processAttack() (combathandler.js) - drains whichever harvest packet
-    // (tile or node) got queued by handleHarvest()/handleUseNode() while the player was
-    // still moving, by just calling that same handler again with the msg it was given the
-    // first time. The player has stopped by then, so that second call reaches the real
-    // check/action instead of re-queuing itself.
+    // Runs the harvest packet kept while the player was walking, if any. They have
+    // to have stopped by now, or it is just kept again.
     processHarvest() {
         const p = this.player;
 

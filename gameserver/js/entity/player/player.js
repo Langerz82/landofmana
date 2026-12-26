@@ -599,6 +599,7 @@ class Player extends Character {
         // When this player died -- packethandler.js handleRevive() won't
         // revive them until REVIVE_DELAY_MS after this.
         this.deathTime = Date.now();
+        this.harvest.cancel();
         this.dropBlock();
         this.forEachAttacker(function (entity) {
             if (entity.type === Types.EntityTypes.MOB) {

@@ -152,7 +152,7 @@ const PACKET_HANDLERS = new Map([
     ],
     [
         Types.Messages.CW_SKILL,
-        (h, message) => h.skillActionHandler.handleSkill(message)
+        (h, message) => h.skillActionHandler.handleSkillPacket(message)
     ],
     [Types.Messages.CW_SHORTCUT, (h, message) => h.handleShortcut(message)],
     [

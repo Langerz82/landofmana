@@ -124,6 +124,7 @@ class MovementHandler {
                     `handleMoveEntity - rejected state:${state} x:${x} y:${y} p.x:${p.x} p.y:${p.y}`
                 );
             p.resetMove(p.x, p.y);
+            this.ph.worldActionHandler.processHarvest();
             return;
         }
 
@@ -131,7 +132,10 @@ class MovementHandler {
         // Walking (key pressed) cancels a harvest; a stop cancels it only when
         // the player ended up off the spot it was started from.
         if (state === 1) p.harvest.cancel();
-        else p.harvest.cancelIfMovedFrom(x, y);
+        else {
+            p.harvest.cancelIfMovedFrom(x, y);
+            this.ph.worldActionHandler.processHarvest();
+        }
         if (state === 2) return;
         if (state === 1) p.startKeyMove(orientation);
 
@@ -155,6 +159,7 @@ class MovementHandler {
                     'handleMovePath - rejected path: ' + JSON.stringify(path)
                 );
             p.resetMove(p.x, p.y);
+            this.ph.worldActionHandler.processHarvest();
             return;
         }
 
@@ -364,6 +369,7 @@ class MovementHandler {
     _moveToMap(map, at) {
         const p = this.player;
         p.teleportPending = true;
+        p.harvest.cancel(); // also one queued for when they stop
         p.forceStop();
         p.mapStatus = 0;
         p.clearTarget();

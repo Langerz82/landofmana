@@ -25,7 +25,7 @@
 
 import { GEMS_MAX, NEW_ACCOUNT_GEMS } from '../limits.js';
 import { inBackground } from '../../core/background.js';
-import { lockUser } from './locks.js';
+import { lockUser, lockTokens } from './locks.js';
 import { dropFailedSaves, listingOf } from '../failedsaves.js';
 import { storedInt, clamp, nameTaken } from './values.js';
 
@@ -152,20 +152,15 @@ export default class AccountLogic {
         await Promise.all(writes);
     }
 
-    // Deletes the account and its characters. All of it is sent to the database
-    // at once, in this order, so a login that comes in meanwhile can't find half
-    // an account. The remember-me tokens go too: they would outlive it, and let
-    // a remembered device into the next account of that name.
+    // Deletes the account and its characters: all of it, or nothing if the
+    // database refuses. The remember-me tokens go too: they would outlive it, and
+    // let a remembered device into the next account of that name. Under the
+    // account's token lock, so that one being made right now goes as well.
     async deleteAccount(username, playerNames) {
-        const results = await Promise.allSettled([
-            ...playerNames.map((name) => this.deletePlayerRecord(name)),
-            this.unlinkCrazyGames(username),
-            this.revokeLoginTokens(username),
-            this.deleteUserRecord(username),
-            this.unreserveUsername(username)
-        ]);
-        const failed = results.find((r) => r.status === 'rejected');
-        if (failed) throw failed.reason;
+        await lockTokens(username, async () => {
+            const { cgUserId, tokenHashes } = await this.loadAccountLinks(username);
+            await this.removeAccountRecords(username, playerNames, cgUserId, tokenHashes);
+        });
         dropFailedSaves(failedSavesOf(username, playerNames), 'deleted.');
     }
 

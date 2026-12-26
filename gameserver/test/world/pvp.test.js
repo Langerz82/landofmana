@@ -169,13 +169,32 @@ test('Explosive Attack hits what is near the hit, not whatever it was aimed at',
         alice.setPosition(168, 184);
         alice.setOrientation(RIGHT);
         alice.skills[skillId('Explosive Attack')].skillCooldown.lastTime = 0;
-        send(alice, M.CW_SKILL, skillId('Explosive Attack'), near.id);
+        // (on its own it is refused: see the next test)
+        alice.packetHandler.skillActionHandler.handleSkill([skillId('Explosive Attack'), near.id]);
         assert.equal(alice.activeEffects.length, 1);
     };
     cast();
     assert.deepEqual(swing(168, 184, near), [true, true, false]);
     cast();
     assert.deepEqual(swing(504, 520, far), [false, false, true]);
+});
+
+test('an attack skill only comes with a hit, and is over with it', (t) => {
+    const { alice, bob } = setup(t);
+    const active = (p) => p.activeEffects.map((e) => SkillData[e.skillId].name);
+    alice.setOrientation(RIGHT);
+    // on its own it would wait for the next hit, however long that took
+    send(alice, M.CW_SKILL, skillId('Deadly Attack'), bob.id);
+    send(alice, M.CW_SKILL, skillId('Explosive Attack'), bob.id);
+    assert.deepEqual(active(alice), []);
+    send(alice, M.CW_SKILL, skillId('Shield'), 0);
+    send(alice, M.CW_SKILL, skillId('Weaken'), bob.id);
+    assert.deepEqual([active(alice), active(bob)], [['Shield'], ['Weaken']]);
+    const skill = alice.skills[skillId('Deadly Attack')];
+    const xp = skill.skillXP;
+    alice.packetHandler.combatHandler.handleHitEntity(alice, [0, bob.id, RIGHT, skillId('Deadly Attack')]);
+    assert.equal(skill.skillXP, xp + 1);
+    assert.deepEqual(active(alice), ['Shield']);
 });
 
 test('an enemy skill can not be cast on yourself, others still can', (t) => {
@@ -263,4 +282,20 @@ test('disconnecting is no way out of a fight', (t) => {
     assert.ok(!map.entities.players.has(bob.id));
     const save = sent.find((m) => m[0] === Types.UserMessages.WU_SAVE_PLAYER_DATA && m[1] === 'Bob');
     assert.equal(save[2][1].gold, 1000 - alice.items.gold[0]);
+});
+
+test('a mob lets go of a player who leaves, whatever a mob of its id does on another map', (t) => {
+    const { world, map, join } = makeWorld(t, 3);
+    world.mobCallback = new MobCallback();
+    const alice = join('Alice');
+    const [there, here] = [map, world.maps[1]].map((m) => m.entities.addMob(1, 184, 168, null));
+    assert.equal(there.id, here.id);
+    const go = (m) => alice.packetHandler.movementHandler._moveToMap(world.maps[m], { x: 168, y: 168 });
+    go(1);
+    there.addAttacker(alice); // her poison is still on it
+    here.aggro.aggroPlayer(alice);
+    there.respawner.returnToSpawn();
+    assert.equal(alice.isAttackedBy(here), true);
+    go(2);
+    assert.equal(here.hasTarget(), false);
 });

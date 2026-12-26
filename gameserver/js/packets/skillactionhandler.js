@@ -26,6 +26,15 @@ class SkillActionHandler {
         this.world = this.ph.world;
     }
 
+    // Attack skills ("attack": their effect lasts until the next hit) only come
+    // with a hit, in CW_ATTACK (combathandler.js). Cast on their own, one could
+    // be kept ready for any length of time.
+    handleSkillPacket(message) {
+        const skill = this.player.skills[parseInt(message[0])];
+        if (skill && skill.skillData.skillType === 'attack') return;
+        this.handleSkill(message);
+    }
+
     handleSkill(message) {
         const skillId = parseInt(message[0]),
             targetId = parseInt(message[1]),

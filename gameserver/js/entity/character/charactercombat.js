@@ -222,10 +222,9 @@ class CharacterCombat {
      * @param {Character} character The attacking character.
      */
     removeAttacker(character) {
-        if (!this.isAttacked()) {
-            return;
-        }
-        this.attackers.delete(character.id);
+        // (mobs on two maps can have the same id: a mob on the map a player came
+        // from, dying of their poison, is not the one that attacks them here)
+        if (this.isAttackedBy(character)) this.attackers.delete(character.id);
     }
 
     removeAttackers() {

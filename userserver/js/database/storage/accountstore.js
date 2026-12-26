@@ -118,6 +118,32 @@ export default class AccountStore {
         return this.db.remove('user', username);
     }
 
+    // What else is stored for an account under ids of its own: its CrazyGames
+    // user (or null) and its remember-me tokens.
+    async loadAccountLinks(username) {
+        const [cgUserId, tokenHashes] = await this.db.batch([
+            ['getField', 'user', username, 'crazygames'],
+            ['setMembers', 'userLoginTokens', username]
+        ]);
+        return { cgUserId, tokenHashes };
+    }
+
+    // Everything of an account and its characters, in one batch: half an account
+    // could not be logged in to, and would keep its name taken.
+    removeAccountRecords(username, playerNames, cgUserId, tokenHashes) {
+        return this.db.batch([
+            ...playerNames.flatMap((name) => [
+                ['remove', 'player', name],
+                ['setRemove', 'playerNames', null, name]
+            ]),
+            ...(cgUserId ? [['remove', 'crazyGamesUser', cgUserId]] : []),
+            ...tokenHashes.map((hash) => ['remove', 'loginToken', hash]),
+            ['remove', 'userLoginTokens', username],
+            ['remove', 'user', username],
+            ['setRemove', 'usernames', null, username]
+        ]);
+    }
+
     // False if newName has a record already.
     renameUserRecord(oldName, newName) {
         return this.db.rename('user', oldName, newName);
@@ -250,13 +276,5 @@ export default class AccountStore {
     async relinkCrazyGames(username) {
         const cgUserId = await this.db.getField('user', username, 'crazygames');
         if (cgUserId) await this.db.setValue('crazyGamesUser', cgUserId, username);
-    }
-
-    // As the account is deleted: free its CrazyGames user (who gets a new
-    // account on their next CrazyGames login). The read must be sent before
-    // the delete is.
-    async unlinkCrazyGames(username) {
-        const cgUserId = await this.db.getField('user', username, 'crazygames');
-        if (cgUserId) await this.db.remove('crazyGamesUser', cgUserId);
     }
 }

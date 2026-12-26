@@ -20,6 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
 import Scheduler from '../../js/core/scheduler.js';
+import Updater from '../../js/map/updater.js';
 import { ItemTypes } from '../../js/core/common.js';
 import ItemRoom from '../../js/items/itemroom.js';
 
@@ -75,4 +76,41 @@ test('no harvest on other tiles or out of reach', (t) => {
 
 test('no harvest without an axe', (t) => {
     assert.equal(setup(t, 'sword').chop(184, 168), false);
+});
+
+// Walking with the keys: the harvest is kept until the player has stopped.
+test('a harvest sent while walking with the keys starts when they stop', (t) => {
+    const { map, p } = setup(t, 'axe');
+    const ph = p.packetHandler;
+    const updater = new Updater(p.world, map);
+    const walk = () => {
+        p.packetHandler.movementHandler.handleMoveEntity([0, p.id, 1, 4, p.x, p.y]);
+        updater.update();
+        assert.ok(p.isMoving());
+        ph.worldActionHandler.handleHarvest([184, 168]);
+        assert.ok(!p.isHarvesting);
+    };
+    // the key is let go
+    walk();
+    ph.movementHandler.handleMoveEntity([0, p.id, 0, 4, p.x, p.y]);
+    assert.equal(p.harvestQueue, null);
+    assert.ok(p.isHarvesting);
+    p.harvest.cancel();
+    // walking on, or somewhere else, drops it
+    walk();
+    ph.movementHandler.handleMoveEntity([0, p.id, 1, 3, p.x, p.y]);
+    assert.equal(p.harvestQueue, null);
+    assert.ok(!p.isHarvesting);
+    ph.movementHandler.handleMoveEntity([0, p.id, 0, 3, p.x, p.y]);
+    // they walk into something
+    walk();
+    map.grid[10][11] = 1;
+    p.movement.updateFunction(p, 1);
+    assert.equal(p.harvestQueue, null);
+    assert.ok(p.isHarvesting);
+    // and it is gone when they die
+    p.harvest.cancel();
+    walk();
+    p.die();
+    assert.equal(p.harvestQueue, null);
 });
