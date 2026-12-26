@@ -29,6 +29,7 @@ class AuctionRecord {
         this.item = item;
     }
 
+    // { seller, price, item: { kind, count, durability, durabilityMax,
     // experience } } -- the JSON the userserver saves.
     save() {
         const [kind, count, durability, durabilityMax, experience] = this.item.toArrayNoSlot();

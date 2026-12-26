@@ -158,7 +158,7 @@ test('an auction sale moves the item to the buyer and the gold to the seller', (
 
     // never shown the list
     assert.deepEqual(buyer.does(M.CW_AUCTIONBUY, 0, 2), ['SHOP_MISMATCH ' + sword]);
-    assert.deepEqual(buyer.does(M.CW_AUCTIONBUY, 0, 2), ['slot', 'gold', 'GOLD_REMOVED 600', 'SHOP_SOLD ' + sword]);
+    assert.deepEqual(buyer.does(M.CW_AUCTIONBUY, 0, 2), ['slot', 'gold', 'GOLD_REMOVED 600', 'SHOP_BUY ' + sword]);
     assert.deepEqual([buyer.items.gold[0], seller.items.gold[0], buyer.has(SWORD), listed()], [400, 600, 3, 1]);
     assert.deepEqual(buyer.does(M.CW_AUCTIONBUY, 1, 2), ['SHOP_NOGOLD']);
 

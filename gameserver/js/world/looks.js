@@ -29,10 +29,7 @@ class Looks {
     reset() {
         console.info('LOOKS INIT');
 
-        const length = AppearanceData.Data.length;
-        for (let i = 0; i < length; i++) {
-            this.prices.push(500);
-        }
+        this.prices = new Array(AppearanceData.Data.length).fill(500);
         this.prices[0] = 0; // Sword1
         this.prices[50] = 0; // WoodenBow
         this.prices[77] = 0; // Cloth armor

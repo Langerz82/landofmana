@@ -216,7 +216,11 @@ class MapEntities {
 
         if (this.entities.has(entity.id)) this.entities.delete(entity.id);
 
-        if (destroy) entity.destroy();
+        if (destroy) {
+            entity.destroy();
+            // Again: dying stops a walk, which puts them on their last position.
+            this.removeSpatial(entity);
+        }
     }
 
     removePlayer(player, destroy = true) {

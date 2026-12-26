@@ -158,4 +158,9 @@ export default class CharacterLogic {
     async loadUserBank(username, playerName) {
         return (await this.readAccountBank(username)) ?? this.readCharacterBank(playerName);
     }
+
+    // The gold in the account's bank, shared by its characters.
+    async loadBankGold(username) {
+        return parseInt(await this.readBankGold(username), 10) || 0;
+    }
 }

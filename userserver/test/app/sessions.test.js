@@ -505,3 +505,53 @@ test('requests for a new password sent together get one e-mail', async (t) => {
     await settle(300);
     assert.equal(mails, 1);
 });
+
+test('a new character finds the gold already in the account bank', async (t) => {
+    const { addAccount, addWorld, login } = setup(t);
+    const world = addWorld('w1', 1342);
+    await addAccount('alice', { bank_gold: 750 });
+    const c = await login('alice');
+    c.deliver([UM.CU_CREATE_PLAYER, 0, 'Second']);
+    await until('the character', () => world.loads().length === 1);
+    assert.equal(world.loads()[0][2][1].bankGold, 750);
+});
+
+test('a refused save that a newer one replaced does not count as a failed one', async (t) => {
+    const { addAccount, addWorld } = setup(t);
+    const { wh } = addWorld('w1', 1342);
+    await addAccount('alice');
+    const saves = [];
+    t.mock.method(DBLogic, 'savePlayer', () => new Promise((resolve, reject) => saves.push({ resolve, reject })));
+    wh.sendWorldSave();
+    wh.handleSavePlayerData(SAVE());
+    wh.handleSavePlayerData(SAVE());
+    wh.handleWorldSaveDone();
+    saves[0].reject(new Error('OOM'));
+    saves[1].resolve();
+    await until('both writes', () => wh.isWorldSaved());
+    assert.equal(wh.saveFailed, false);
+});
+
+test('a ban the database refused is not taken back from the gameserver that sent it', async (t) => {
+    const { db, addWorld } = setup(t);
+    const world = addWorld('w1', 1342);
+    await settle();
+    const lists = () => world.sent.filter((m) => m[0] === UM.UW_LOAD_USER_BANS).length;
+    const before = lists();
+    const ban = [[{ username: 'mallory', banTime: Date.now() + 1e6 }]];
+    db.fail = (name) => name === 'batch';
+    world.wh.handleSaveUserBans(ban);
+    await settle();
+    assert.equal(lists(), before);
+    db.fail = () => false;
+    world.wh.handleSaveUserBans(ban);
+    await settle();
+    assert.equal(lists(), before + 1);
+});
+
+test('gems given while away are kept for next time when they cannot be added', async (t) => {
+    const { db, addAccount } = setup(t);
+    await addAccount('alice', { gems: 'odd', gemsoffline: 1000 });
+    assert.equal((await DBLogic.loadPlayerUserInfo('alice', { gems: 5 }))[0], 5);
+    assert.equal(db.ops.getField('user', 'alice', 'gemsoffline'), '1000');
+});

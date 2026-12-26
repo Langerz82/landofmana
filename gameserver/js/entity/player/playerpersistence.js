@@ -320,7 +320,7 @@ function loadInfo(player, info) {
     // level they are sized for.
     player.daily.load(info.daily || null);
     // Set by the userserver only for a character that was just created
-    // (its handleCreatePlayerInfo()); never saved back.
+    // (its world/playerloading.js); never saved back.
     player.isNewCharacter = info.created === 1;
 }
 

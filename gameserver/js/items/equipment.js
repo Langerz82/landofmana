@@ -92,6 +92,7 @@ class Equipment extends BaseItemRoomStore {
         if (item) {
             const kind = item.itemKind;
             const data = ItemData.Kinds[kind];
+            if (!data) return -1; // a quest item
             if (data.type === 'helm') return 0;
             else if (data.type === 'chest') return 1;
             else if (data.type === 'gloves') return 2;

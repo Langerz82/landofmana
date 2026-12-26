@@ -96,7 +96,8 @@ export default class Lifecycle {
         console.info('Lifecycle - saveServer!');
         if (this.world && this._userServerUp()) {
             this._saveStarted = true;
-            this.world.save();
+            // (once shutting down it is each player's last save, not an update)
+            this.world.save(this.isRunning);
             // The last save of a shutdown: see _stopPlay().
             if (!this.isRunning) this.world.closingSaved = true;
             return true;

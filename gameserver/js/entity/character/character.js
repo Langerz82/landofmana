@@ -35,7 +35,7 @@ class Character extends EntityMoving {
         this.moveSpeed = 100;
         this.setMoveRate(this.moveSpeed);
         this.walkSpeed = 150;
-        this.idleSpeed = Utils.randomInt(750, 1000);
+        this.idleSpeed = Utils.randomRangeInt(750, 1000);
         this.setAttackRate(1024);
 
         // Combat

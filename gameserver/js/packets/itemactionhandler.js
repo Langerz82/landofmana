@@ -182,7 +182,7 @@ class ItemActionHandler {
                 );
 
                 this.ph.sendPlayer(
-                    new Messages.Notify('SHOP', 'SHOP_SOLD', [itemData.name])
+                    new Messages.Notify('SHOP', 'SHOP_BUY', [itemData.name])
                 );
                 this.looks.sendLooks(this.player);
             } else {

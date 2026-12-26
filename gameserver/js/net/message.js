@@ -520,7 +520,6 @@ Messages.LevelUp = class extends Message {
     }
 };
 
-// Rankings (world/leaderboard.js): [[category, [[name, value], ...], myRank, myValue], ...]
 // [secondsUntilReset, [[kind, target, progress, xp, gold], ...]]
 // (world/dailytasks.js).
 Messages.DailyTasks = class extends Message {
@@ -538,6 +537,7 @@ Messages.DailyTasks = class extends Message {
     }
 };
 
+// Rankings (world/leaderboard.js): [[category, [[name, value], ...], myRank, myValue], ...]
 Messages.Leaderboard = class extends Message {
     constructor(categories) {
         super();

@@ -197,7 +197,13 @@ export default class AccountLogic {
     async addOfflineGems(username) {
         try {
             const gems = parseInt(await this.takeUserGemsOffline(username), 10) || 0;
-            if (gems !== 0) await this.modifyGems(username, gems);
+            if (gems === 0) return;
+            try {
+                await this.modifyGems(username, gems);
+            } catch (err) {
+                await this.addUserGemsOffline(username, gems); // for next time
+                throw err;
+            }
         } catch (err) {
             console.warn('addOfflineGems ' + username + ': ' + err);
         }

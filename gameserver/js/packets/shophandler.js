@@ -166,7 +166,7 @@ class ShopHandler {
             give: () => auctions.putItem(p, item)
         });
         if (!bought) return;
-        this._notify('SHOP_SOLD', itemKind);
+        this._notify('SHOP_BUY', itemKind);
 
         const seller = this.world.getPlayerByName(playerName);
         if (seller) seller.items.modifyGold(price);

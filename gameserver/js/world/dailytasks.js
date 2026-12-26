@@ -124,7 +124,8 @@ export default class DailyTasks {
         this.sendTimer = null;
     }
 
-    // The saved state ({ day, tasks }) at login: kept if it is today's, else a
+    // The saved state ({ day, tasks }) at login: kept if it is today's, else new
+    // tasks are picked.
     load(saved) {
         const today = dailyDay();
         const tasks =

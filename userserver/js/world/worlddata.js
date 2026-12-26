@@ -53,7 +53,9 @@ export default class WorldData {
     async handleSaveUserBans(msg) {
         if (!this.hasWorld('handleSaveUserBans')) return;
         if (Array.isArray(msg[0]) && msg[0].length === 0) return;
-        await this.trackWrite('bans', DBLogic.saveBans(msg[0]));
+        // Not saved: a list without them would lift them on that gameserver, which
+        // sends every ban it has again with its next save.
+        if (!(await this.trackWrite('bans', DBLogic.saveBans(msg[0])))) return;
         const bans = await DBLogic.loadBans();
         for (const wh of worldHandlers)
             if (wh.world && wh.game_server) wh.sendMessage(new UserMessages.LoadUserBans(bans));

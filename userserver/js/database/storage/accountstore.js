@@ -194,6 +194,10 @@ export default class AccountStore {
         return data != null ? itemsCodec.read(data) : null;
     }
 
+    readBankGold(username) {
+        return this.db.getField('user', username, 'bank_gold');
+    }
+
     // Accounts renamed by the name cleanup, waiting for their e-mail
     // (renamenotices.js).
     loadRenameEmailQueue() {

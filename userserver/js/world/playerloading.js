@@ -43,7 +43,7 @@ const LOAD_ANSWER_MS = 15 * 1000;
 // What a brand-new character starts with. The same shape
 // DatabaseLogic.loadPlayerInfo() gives for an existing one (see
 // database/storageformat.js).
-function newPlayerInfo(playername) {
+function newPlayerInfo(playername, bankGold) {
     return {
         name: playername,
         map: { mapIndex: 0, x: 0, y: 0, orientation: 0 },
@@ -53,7 +53,7 @@ function newPlayerInfo(playername) {
             bow: 0, hammer: 0, axe: 0, logging: 0, mining: 0
         },
         gold: 0,
-        bankGold: 0,
+        bankGold, // the account's: its other characters may have filled it
         skills: [0, 0, 0, 0, 0, 0, 0],
         pStats: { pvpKills: 0, pvpDeaths: 0 },
         sprites: { armor: 77, weapon: 0, archerArmor: 151, archerWeapon: 50 },
@@ -113,19 +113,25 @@ export default class PlayerLoading {
         );
     }
 
-    // A brand-new character: starting data, except the bank -- that belongs
-    // to the account, so other characters may already have items in it.
+    // A brand-new character: starting data, except the bank and its gold -- those
+    // belong to the account, so its other characters may have filled them.
     createPlayerToWorld(user, username, playername) {
         console.info('createPlayerToWorld');
         inBackground(
-            this.loadIntoWorld(user, username, playername, async () => [
-                newPlayerInfo(playername),
-                [], // quests
-                [], // achievements
-                newPlayerInventory(),
-                await DBLogic.loadUserBank(username, playername),
-                [] // equipment
-            ]),
+            this.loadIntoWorld(user, username, playername, async () => {
+                const [bankGold, bank] = await Promise.all([
+                    DBLogic.loadBankGold(username),
+                    DBLogic.loadUserBank(username, playername)
+                ]);
+                return [
+                    newPlayerInfo(playername, bankGold),
+                    [], // quests
+                    [], // achievements
+                    newPlayerInventory(),
+                    bank,
+                    [] // equipment
+                ];
+            }),
             'createPlayerToWorld ' + playername
         );
     }

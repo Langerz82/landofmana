@@ -67,6 +67,9 @@ class EntityQuests {
 
         pQuest = Object.assign(new Quest(), quest);
         pQuest.data = quest.data;
+        // Their own copies: a quest item's chance goes up with every kill.
+        for (const key of ['object', 'object2'])
+            if (quest[key]) pQuest[key] = { ...quest[key] };
         pQuest.npcQuestId = this.entity.npcQuestId;
         player.quests.foundQuest(pQuest);
     }

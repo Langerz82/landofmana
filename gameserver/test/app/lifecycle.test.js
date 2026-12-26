@@ -152,3 +152,13 @@ test('a userserver that never says to close: forced to exit after 90s', (t) => {
     t.mock.timers.tick(1000);
     assert.deepEqual(exits, [1]);
 });
+
+test('a save made while the players stay is not their last one', (t) => {
+    const { lifecycle, world } = setup(t);
+    const updates = [];
+    world.save = (update) => updates.push(update);
+    lifecycle.saveServer(); // the console's "save"
+    lifecycle.closeServer();
+    lifecycle.saveServer();
+    assert.deepEqual(updates, [true, false]);
+});

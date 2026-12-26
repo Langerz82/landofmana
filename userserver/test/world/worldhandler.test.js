@@ -45,6 +45,7 @@ function setup(t) {
         loadAchievements: later(['achievements']),
         loadItems: (name, field) => later([field])(),
         loadUserBank: later(['bank']),
+        loadBankGold: later(75),
         addPlayerGoldOffline: async (...args) => void golds.push(args)
     });
     const sent = [];
@@ -108,7 +109,7 @@ test('a new character gets the account bank and starter items', async (t) => {
     await release();
     const data = sent[0][2];
     assert.equal(data.length, 7);
-    assert.equal(data[1].created, 1);
+    assert.deepEqual([data[1].created, data[1].bankGold], [1, 75]);
     assert.equal(data[4][0].count, 10);
     assert.deepEqual(data[5], ['bank']);
 });

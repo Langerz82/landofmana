@@ -26,6 +26,10 @@ import NpcData from '../../js/data/npcdata.js';
 import Scheduler from '../../js/core/scheduler.js';
 import EntityArea from '../../js/area/entityarea.js';
 import MobCallback from '../../js/callbacks/mobcallback.js';
+import EntityQuests from '../../js/quests/entityquests.js';
+import QuestData from '../../js/data/questdata.js';
+import BanManager from '../../js/world/banmanager.js';
+import { runCommand } from '../../js/console/commands.js';
 
 const M = Types.Messages;
 const send = (p, ...message) => p.connection.receive(message);
@@ -187,4 +191,55 @@ test('a node that has respawned still belongs to its area', (t) => {
     assert.equal(area.entities.length, 0);
     Scheduler.tick(Date.now() + 10 * 60 * 1000);
     assert.deepEqual(area.entities, [node]);
+});
+
+test('a player who leaves while walking is gone from the map', (t) => {
+    const { map, join } = makeWorld(t);
+    const p = join('Hero');
+    send(p, M.CW_MOVEPATH, Date.now() - 200, p.id, 4, 0, [[168, 168], [264, 168]]);
+    assert.ok(p.isMovingPath());
+    p.x += 5;
+    p.packetHandler.leave();
+    p.connection.lose();
+    assert.equal(map.entities.spatialIndex.spatial.flat(2).length, 0);
+});
+
+test('the rising chance of a quest item is each player\'s own', (t) => {
+    const { map, join } = makeWorld(t);
+    const id = Object.keys(QuestData.Data).find((k) => QuestData.Data[k].object2 && !QuestData.Data[k].level);
+    const defined = QuestData.Data[id];
+    const chance = defined.object2.chance;
+    const [a, b] = [join('Aa'), join('Bb')];
+    const npc = Object.assign(Object.create(null), { id: 1, npcQuestId: defined.npcQuestId, map });
+    const quests = new EntityQuests(npc);
+    quests.quests[id] = defined;
+    const mob = { kind: defined.object.kind, questDrops: {} };
+    quests.acceptQuest(a, id);
+    for (let i = 0; i < 5; i++) a.quests.questAboutItemCheck(mob, a.quests.quests[0]);
+    assert.equal(a.quests.quests[0].object2.chance, chance + 5);
+    quests.acceptQuest(b, id);
+    assert.deepEqual([defined.object2.chance, b.quests.quests[0].object2.chance], [chance, chance]);
+    assert.deepEqual(b.quests.quests[0].toArray(), defined.toArray());
+});
+
+test('a quest item cannot be worn, and trying is no error', (t) => {
+    const LOOT = 1001;
+    const { join } = makeWorld(t);
+    const p = join('Hero', { inventory: [item(0, LOOT, 3)] });
+    console.error.mock.resetCalls();
+    send(p, M.CW_ITEMSLOT, 1, 0, 0, 1, 2, -1);
+    assert.equal(console.error.mock.callCount(), 0);
+    assert.equal(p.items.inventory.rooms[0].itemNumber, 3);
+    assert.deepEqual(p.items.equipment.rooms.filter(Boolean), []);
+});
+
+test('console bans find the account whatever the case it is typed in', (t) => {
+    const { world, join } = makeWorld(t);
+    world.ban = new BanManager(world);
+    const p = join('Hero');
+    runCommand('banuser Hero 2', { world });
+    assert.equal(p.connection.gone, true);
+    assert.equal(world.ban.isUserBanned('hero'), true);
+    runCommand('unbanuser HERO', { world });
+    assert.equal(world.ban.isUserBanned('hero'), false);
 });

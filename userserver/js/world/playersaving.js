@@ -99,7 +99,8 @@ export default class PlayerSaving {
                     await DBLogic.savePlayer(username, playerName, data);
                     return;
                 } catch (err) {
-                    if (retries === 0 || !isLatest()) throw err;
+                    if (!isLatest()) return;
+                    if (retries === 0) throw err;
                     console.error('handleSavePlayerData: ' + playerName + ' not saved, trying again: ' + err);
                 }
                 await new Promise((resolve) => setTimeout(resolve, SAVE_RETRY_MS));

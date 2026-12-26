@@ -48,18 +48,21 @@ function banplayer(args, { world }) {
     world.ban.banplayer(playerName, duration);
 }
 
+// Account names are lower-case.
+const accountName = (typed) => (typed || '').toLowerCase();
+
 function banuser(args, { world }) {
-    const username = args[0];
+    const username = accountName(args[0]);
     const duration = parseInt(args[1], 10);
-    if (!duration) {
-        console.info('banuser - provide how many days banned.');
+    if (!username || !duration) {
+        console.info('banuser - provide the username and how many days banned.');
         return;
     }
     world.ban.banuser(username, duration);
 }
 
 function unbanuser(args, { world }) {
-    const username = args[0];
+    const username = accountName(args[0]);
     if (!username) {
         console.info('unbanuser - provide the username.');
         return;
