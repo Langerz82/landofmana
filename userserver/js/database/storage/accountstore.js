@@ -33,202 +33,149 @@ import {
 
 export default class AccountStore {
     // --- names: the "usernames" set of every account.
-    hasUsername(name, callback) {
-        this.db.setHas('usernames', null, name, callback);
+    hasUsername(name) {
+        return this.db.setHas('usernames', null, name);
     }
 
-    listUsernames(callback) {
-        this.db.setMembers('usernames', null, callback);
+    listUsernames() {
+        return this.db.setMembers('usernames', null);
     }
 
-    // Claims a username (only one account can add it). callback(name, ok, err).
-    reserveUsername(name, callback) {
-        this.db.setAdd('usernames', null, name, (err, added) => {
-            if (callback) callback(name, !err && !!added, err);
-        });
+    // Claims a username: false if another account has it (one atomic step).
+    async reserveUsername(name) {
+        return (await this.db.setAdd('usernames', null, name)) > 0;
     }
 
-    unreserveUsername(name, callback) {
-        this.db.setRemove('usernames', null, name, (err) => {
-            if (callback) callback(name, !err, err);
-        });
+    unreserveUsername(name) {
+        return this.db.setRemove('usernames', null, name);
     }
 
     // --- account records ("user")
-    // A new account's whole record (data: see createUserValues()).
-    // callback(username, data, err).
-    writeUserInfo(username, data, callback) {
-        this.db.batch(
-            [
-                ['setAdd', 'usernames', null, username],
-                // (anything left by a deleted account of that name)
-                ['remove', 'user', username],
-                ['setFields', 'user', username, {
-                    username: username,
-                    hash: data[0],
-                    salt: data[1],
-                    banTime: data[2],
-                    banDuration: data[3],
-                    lastLoginTime: data[4],
-                    membership: data[5],
-                    players: nameListCodec.write(data[6] || []),
-                    gems: data[7],
-                    [appearancesField]: appearancesCodec.encode(data[8]),
-                    ipAddresses: ipListCodec.write(data[9] || []),
-                    bank_gold: data[10],
-                    bank: itemsCodec.write(data[11] || []),
-                    email: data[12] || '',
-                    guest: data[13] ? 1 : 0
-                }]
-            ],
-            (err) => {
-                if (err) console.error('writeUserInfo u:' + username + ': ' + err);
-                if (callback) callback(username, data, err || null);
-            }
-        );
+    // A new account's whole record (accountlogic.js createAccount()).
+    writeNewUser(username, account) {
+        return this.db.batch([
+            ['setAdd', 'usernames', null, username],
+            // (anything left by a deleted account of that name)
+            ['remove', 'user', username],
+            ['setFields', 'user', username, {
+                username,
+                hash: account.hash,
+                salt: '', // only the old sha1 hashes have one
+                banTime: 0,
+                banDuration: '',
+                lastLoginTime: account.lastLoginTime,
+                membership: 0,
+                players: nameListCodec.write([]),
+                gems: account.gems,
+                [appearancesField]: appearancesCodec.encode(account.looks),
+                ipAddresses: ipListCodec.write(account.ipAddresses),
+                bank_gold: 0,
+                bank: itemsCodec.write([]),
+                email: account.email,
+                guest: account.isGuest ? 1 : 0
+            }]
+        ]);
     }
 
     // The whole account record, decoded (userRecordFromStored()), with the
     // account's entry in the userserver-wide ban list as userBanTime.
-    // callback(username, data), or callback(username, null) on an error or
-    // a missing record.
-    loadUserInfo(username, callback) {
-        this.db.batch(
-            [
-                ['getRecord', 'user', username],
-                ['getField', 'bans', null, username]
-            ],
-            (err, raw) => {
-                if (err || !Array.isArray(raw)) {
-                    console.error('loadUserInfo ' + username + ': ' + err);
-                    if (callback) callback(username, null);
-                    return;
-                }
-                const data = userRecordFromStored(raw[0]);
-                if (data === null || !(typeof data === 'object')) {
-                    if (callback) callback(username, null);
-                    return;
-                }
-                data.userBanTime = raw[1];
-                if (callback) callback(username, data);
-            }
-        );
+    // null if there is no such record.
+    async loadUserInfo(username) {
+        const [record, userBanTime] = await this.db.batch([
+            ['getRecord', 'user', username],
+            ['getField', 'bans', null, username]
+        ]);
+        const data = userRecordFromStored(record);
+        if (data === null || typeof data !== 'object') return null;
+        data.userBanTime = userBanTime;
+        return data;
     }
 
-    // [gems, looks, admin] for a gameserver load; callback(username, data),
-    // or callback(username, null) on an error.
-    readPlayerUserInfo(username, callback) {
-        this.db.getFields('user', username, ['gems', appearancesField, 'admin', legacyLooksField], (err, raw) => {
-            if (err || !Array.isArray(raw)) {
-                console.error('readPlayerUserInfo ' + username + ': ' + err);
-                if (callback) callback(username, null);
-                return;
-            }
-            if (callback) callback(username, [raw[0], userLooksFromStored(raw[1], raw[3]), raw[2]]);
-        });
+    // [gems, looks, admin] as stored, for a gameserver load.
+    async readPlayerUserInfo(username) {
+        const [gems, looks, admin, legacyLooks] = await this.db.getFields('user', username, [
+            'gems', appearancesField, 'admin', legacyLooksField
+        ]);
+        return [gems, userLooksFromStored(looks, legacyLooks), admin];
     }
 
-    savePassword(username, hash, salt) {
-        this.db.setFields('user', username, { hash: hash, salt: salt });
+    savePassword(username, hash) {
+        return this.db.setFields('user', username, { hash, salt: '' });
     }
 
-    userExists(username, callback) {
-        this.db.exists('user', username, callback);
+    userExists(username) {
+        return this.db.exists('user', username);
     }
 
-    setUserAdminFlag(username, flag, callback) {
-        if (flag) this.db.setFields('user', username, { admin: '1' }, callback);
-        else this.db.deleteFields('user', username, ['admin'], callback);
+    setUserAdminFlag(username, flag) {
+        return flag
+            ? this.db.setFields('user', username, { admin: '1' })
+            : this.db.deleteFields('user', username, ['admin']);
     }
 
-    deleteUserRecord(username, callback) {
-        this.db.remove('user', username, (err) => {
-            if (callback) callback(username, !err, err);
-        });
+    deleteUserRecord(username) {
+        return this.db.remove('user', username);
     }
 
-    renameUserRecord(oldName, newName, callback) {
-        this.db.rename('user', oldName, newName, (err, renamed) => {
-            if (callback) callback(!err && renamed, err);
-        });
+    // False if newName has a record already.
+    renameUserRecord(oldName, newName) {
+        return this.db.rename('user', oldName, newName);
     }
 
-    // The account's characters: callback(username, names) -- null on an
-    // error (not []: an empty list would look like an account with no
-    // characters, and createPlayerNameInUser() would then save a list
-    // holding only the new one).
-    getUserPlayerNames(username, callback) {
-        this.db.getField('user', username, 'players', (err, reply) => {
-            if (err) {
-                console.error('getUserPlayerNames ' + username + ': ' + err);
-                if (callback) callback(username, null);
-                return;
-            }
-            if (callback) callback(username, nameListCodec.toArray(reply));
-        });
+    // The names of the account's characters.
+    async getUserPlayerNames(username) {
+        return nameListCodec.toArray(await this.db.getField('user', username, 'players'));
     }
 
-    setUserPlayerNames(username, names, callback) {
-        this.db.setFields('user', username, { players: nameListCodec.write(names) }, (err) => {
-            if (callback) callback(username, !err, err);
-        });
+    setUserPlayerNames(username, names) {
+        return this.db.setFields('user', username, { players: nameListCodec.write(names) });
     }
 
-    setUserIpAddresses(username, addresses, callback) {
-        this.db.setFields('user', username, { ipAddresses: ipListCodec.write(addresses) }, (err) => {
-            if (callback) callback(username, !err, err);
-        });
+    setUserIpAddresses(username, addresses) {
+        return this.db.setFields('user', username, { ipAddresses: ipListCodec.write(addresses) });
     }
 
-    setUserEmail(username, email, callback) {
-        this.db.setFields('user', username, { email: email }, (err) => {
-            if (callback) callback(username, !err, err);
-        });
+    setUserEmail(username, email) {
+        return this.db.setFields('user', username, { email });
     }
 
-    setUserLastLoginTime(username, value, callback) {
-        this.db.setFields('user', username, { lastLoginTime: value }, (err) => {
-            if (callback) callback(username, !err, err);
-        });
+    setUserLastLoginTime(username, value) {
+        return this.db.setFields('user', username, { lastLoginTime: value });
     }
 
-    // Sets several account fields together. callback(ok, err).
-    setUserFields(username, fields, callback) {
-        this.db.batch([['setFields', 'user', username, fields]], (err) => {
-            if (callback) callback(!err, err);
-        });
+    // Sets several account fields together.
+    setUserFields(username, fields) {
+        return this.db.batch([['setFields', 'user', username, fields]]);
     }
 
-    deleteUserFields(username, fields, callback) {
-        this.db.deleteFields('user', username, fields, (err) => {
-            if (callback) callback(!err, err);
-        });
+    deleteUserFields(username, fields) {
+        return this.db.deleteFields('user', username, fields);
     }
 
     // [email, notices] as stored.
-    readUserEmailAndNotices(username, callback) {
-        this.db.getFields('user', username, ['email', 'notices'], callback);
+    readUserEmailAndNotices(username) {
+        return this.db.getFields('user', username, ['email', 'notices']);
     }
 
-    readNotices(username, callback) {
-        this.db.getField('user', username, 'notices', callback);
+    readNotices(username) {
+        return this.db.getField('user', username, 'notices');
     }
 
-    writeNotices(username, notices, callback) {
-        this.db.setFields('user', username, { notices: JSON.stringify(notices) }, callback);
+    writeNotices(username, notices) {
+        return this.db.setFields('user', username, { notices: JSON.stringify(notices) });
     }
 
-    readUserGems(username, callback) {
-        this.db.getField('user', username, 'gems', callback);
+    readUserGems(username) {
+        return this.db.getField('user', username, 'gems');
     }
 
-    writeUserGems(username, value, callback) {
-        this.db.setFields('user', username, { gems: value }, callback);
+    writeUserGems(username, value) {
+        return this.db.setFields('user', username, { gems: value });
     }
 
-    // Reads and clears the staged credit, together: callback(err, value or null).
-    takeUserGemsOffline(username, callback) {
-        this.db.takeField('user', username, 'gemsoffline', callback);
+    // Reads and clears the staged credit, together: the value or null.
+    takeUserGemsOffline(username) {
+        return this.db.takeField('user', username, 'gemsoffline');
     }
 
     // Staged gems credit/debit (added to gems at the next character load): one
@@ -236,80 +183,61 @@ export default class AccountStore {
     // delta, not a balance.
     addUserGemsOffline(username, amount) {
         console.info('addUserGemsOffline: ' + username + ' ' + amount);
-        this.db.incrementField('user', username, 'gemsoffline', amount, (err) => {
-            if (err) console.warn('addUserGemsOffline: save error, ' + JSON.stringify(err));
-        });
+        return this.db.incrementField('user', username, 'gemsoffline', amount);
     }
 
     // --- banks: the account's shared bank, or (accounts the bank merge
     // left alone) each character's own -- see loadUserBank().
-    // callback(err, items or null) -- null when the account has no shared bank.
-    readAccountBank(username, callback) {
-        this.db.getField('user', username, 'bank', (err, data) => {
-            if (err) return callback(err);
-            callback(null, data != null ? itemsCodec.read(data) : null);
-        });
+    // null when the account has no shared bank.
+    async readAccountBank(username) {
+        const data = await this.db.getField('user', username, 'bank');
+        return data != null ? itemsCodec.read(data) : null;
     }
 
     // Accounts renamed by the name cleanup, waiting for their e-mail
-    // (renamenotices.js). callback(names).
-    loadRenameEmailQueue(callback) {
-        this.db.setMembers('renameEmailQueue', null, (err, names) => {
-            callback(err ? [] : names || []);
-        });
+    // (renamenotices.js).
+    loadRenameEmailQueue() {
+        return this.db.setMembers('renameEmailQueue', null);
     }
 
-    removeFromRenameEmailQueue(username, callback) {
-        this.db.setRemove('renameEmailQueue', null, username, () => {
-            if (callback) callback();
-        });
+    removeFromRenameEmailQueue(username) {
+        return this.db.setRemove('renameEmailQueue', null, username);
     }
 
     // --- CrazyGames accounts (user/crazygames.js): "crazyGamesUser" (CrazyGames
     // userId -> username) and the account's "crazygames" field (that userId).
 
-    // callback(username or null, err)
-    getCrazyGamesAccount(cgUserId, callback) {
-        this.db.getValue('crazyGamesUser', cgUserId, (err, name) => {
-            callback(err ? null : name || null, err);
-        });
+    // The linked username, or null.
+    async getCrazyGamesAccount(cgUserId) {
+        return (await this.db.getValue('crazyGamesUser', cgUserId)) || null;
     }
 
     // Links only when neither the CrazyGames user nor the account is linked
-    // yet. callback(ok)
-    linkCrazyGames(cgUserId, username, callback) {
-        this.db.getField('user', username, 'crazygames', (err, existing) => {
-            if (err || existing) {
-                callback(false);
-                return;
-            }
-            this.db.setValue('crazyGamesUser', cgUserId, username, { onlyIfNew: true }, (err2, stored) => {
-                if (err2 || !stored) {
-                    callback(false);
-                    return;
-                }
-                this.db.setFields('user', username, { crazygames: cgUserId }, (err3) => {
-                    if (err3) this.db.remove('crazyGamesUser', cgUserId, () => {});
-                    callback(!err3);
-                });
-            });
-        });
+    // yet: whether it did.
+    async linkCrazyGames(cgUserId, username) {
+        if (await this.db.getField('user', username, 'crazygames')) return false;
+        if (!(await this.db.setValue('crazyGamesUser', cgUserId, username, { onlyIfNew: true }))) return false;
+        try {
+            await this.db.setFields('user', username, { crazygames: cgUserId });
+        } catch (err) {
+            await this.db.remove('crazyGamesUser', cgUserId);
+            throw err;
+        }
+        return true;
     }
 
     // After the account was renamed (SAVE ACCOUNT): point its CrazyGames link
     // at the new name.
-    relinkCrazyGames(username) {
-        this.db.getField('user', username, 'crazygames', (err, cgUserId) => {
-            if (!err && cgUserId) this.db.setValue('crazyGamesUser', cgUserId, username, {}, () => {});
-        });
+    async relinkCrazyGames(username) {
+        const cgUserId = await this.db.getField('user', username, 'crazygames');
+        if (cgUserId) await this.db.setValue('crazyGamesUser', cgUserId, username);
     }
 
-    // Before the account is deleted: free its CrazyGames user (who gets a new
-    // account on their next CrazyGames login). Read before the delete, which
-    // the single Redis connection runs after this read.
-    unlinkCrazyGames(username) {
-        this.db.getField('user', username, 'crazygames', (err, cgUserId) => {
-            if (!err && cgUserId) this.db.remove('crazyGamesUser', cgUserId, () => {});
-        });
+    // As the account is deleted: free its CrazyGames user (who gets a new
+    // account on their next CrazyGames login). The read must be sent before
+    // the delete is.
+    async unlinkCrazyGames(username) {
+        const cgUserId = await this.db.getField('user', username, 'crazygames');
+        if (cgUserId) await this.db.remove('crazyGamesUser', cgUserId);
     }
 }

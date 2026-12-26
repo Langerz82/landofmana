@@ -37,20 +37,22 @@
 //   set funnelVisitors)
 // Collections with a single entry (usernames, bans...) ignore the id.
 //
-// Every call takes a callback(err, result) last. A call made of one Redis
-// command runs on its own; one made of several runs them in one MULTI, so
-// together or not at all, and batch() runs several calls in one MULTI.
+// Every call returns a promise of its result, rejected on a database error.
+// Its commands are sent before it returns, so calls reach Redis in the order
+// they are made. A call made of one Redis command runs on its own; one made
+// of several runs them in one MULTI, so together or not at all, and batch()
+// runs several calls in one MULTI.
 // (Inside a MULTI a command with an invalid argument -- undefined, null or
 // an object -- is skipped on its own and the rest still run, as with
-// node-redis 3; on its own it fails with err. See redisclient.js.)
+// node-redis 3; on its own it is refused. See redisclient.js.)
 //
-// The data migrations (migrations/, run at startup) are Redis-specific and
-// use the client directly.
+// The data migrations (migrations/, run at startup) are Redis-specific, use
+// the client directly, and take callbacks (see logic/maintenancelogic.js).
 //
 // ONE USERSERVER PER REDIS: DatabaseLogic keeps its locks in memory (see
 // ../keylock.js), so no other process may write to this database.
 
-import { RedisClient } from './redisclient.js';
+import { RedisClient, to } from './redisclient.js';
 import { PLAYER_GOLD_MAX } from '../limits.js';
 import { auctionsKey, legacyAuctionsKey } from '../storageformat.js';
 
@@ -135,19 +137,19 @@ const keyOf = (collection, id) => {
 const list = (v) => (Array.isArray(v) ? v : [v]);
 
 // Each call: the Redis commands it needs, and how their replies become its
-// result. args are the call's arguments without the callback.
+// result.
 const OPS = {
     // --- records
-    // callback(err, { field: value, ... } or null when there is none)
+    // { field: value, ... }, or null when there is none
     getRecord: (c, id) => ({ commands: [['hgetall', keyOf(c, id)]], result: (r) => r[0] }),
-    // callback(err, [value or null, ...]) in the order of `fields`
+    // [value or null, ...] in the order of `fields`
     getFields: (c, id, fields) => ({
         commands: fields.map((f) => ['hget', keyOf(c, id), f]),
         result: (r) => r
     }),
     getField: (c, id, field) => ({ commands: [['hget', keyOf(c, id), field]], result: (r) => r[0] }),
-    // values: { field: value, ... }; one HSET per field. callback(err,
-    // number of fields that are new).
+    // values: { field: value, ... }; one HSET per field. The
+    // number of fields that are new.
     setFields: (c, id, values) => ({
         commands: Object.entries(values).map(([f, v]) => ['hset', keyOf(c, id), f, v]),
         result: (r) => r.reduce((n, x) => n + (typeof x === 'number' ? x : 0), 0)
@@ -156,19 +158,19 @@ const OPS = {
         commands: [['hdel', keyOf(c, id), list(fields)]],
         result: () => undefined
     }),
-    // adds `by` (a whole number, may be negative); callback(err, new value).
+    // adds `by` (a whole number, may be negative): the new value.
     // One atomic step.
     incrementField: (c, id, field, by) => ({
         commands: [['hincrby', keyOf(c, id), field, by]],
         result: (r) => r[0]
     }),
-    // sets a field only if the record doesn't have it yet; callback(err,
-    // true when it was set). One atomic step.
+    // sets a field only if the record doesn't have it yet: true when
+    // it was set. One atomic step.
     setFieldIfNew: (c, id, field, value) => ({
         commands: [['hsetnx', keyOf(c, id), field, value]],
         result: (r) => r[0] === 1
     }),
-    // reads a field and deletes it, together; callback(err, value or null)
+    // reads a field and deletes it, together: value or null
     takeField: (c, id, field) => ({
         commands: [['hget', keyOf(c, id), field], ['hdel', keyOf(c, id), field]],
         result: (r) => r[0]
@@ -182,7 +184,7 @@ const OPS = {
     // --- any entry
     exists: (c, id) => ({ commands: [['exists', keyOf(c, id)]], result: (r) => r[0] > 0 }),
     remove: (c, id) => ({ commands: [['del', keyOf(c, id)]], result: () => undefined }),
-    // renames an entry unless the new id is taken; callback(err, renamed)
+    // renames an entry unless the new id is taken: whether it was
     rename: (c, oldId, newId) => ({
         commands: [['renamenx', keyOf(c, oldId), keyOf(c, newId)]],
         result: (r) => r[0] === 1
@@ -192,8 +194,8 @@ const OPS = {
 
     // --- values
     getValue: (c, id) => ({ commands: [['get', keyOf(c, id)]], result: (r) => r[0] }),
-    // options: { ttlMs, onlyIfNew }; callback(err, stored) -- stored is
-    // false when onlyIfNew and the entry already exists
+    // options: { ttlMs, onlyIfNew }. Whether it was stored -- false when
+    // onlyIfNew and the entry already exists
     setValue: (c, id, value, options = {}) => ({
         commands: [[
             'set',
@@ -205,11 +207,11 @@ const OPS = {
         result: (r) => r[0] !== null && r[0] !== undefined
     }),
 
-    // --- sets; callback(err, number added/removed) for setAdd/setRemove
+    // --- sets: setAdd/setRemove give the number added/removed
     setAdd: (c, id, members) => ({ commands: [['sadd', keyOf(c, id), list(members)]], result: (r) => r[0] }),
     setRemove: (c, id, members) => ({ commands: [['srem', keyOf(c, id), list(members)]], result: (r) => r[0] }),
     setHas: (c, id, member) => ({ commands: [['sismember', keyOf(c, id), member]], result: (r) => r[0] > 0 }),
-    // callback(err, [member, ...])
+    // [member, ...]
     setMembers: (c, id) => ({ commands: [['smembers', keyOf(c, id)]], result: (r) => r[0] }),
 
     // --- sorted sets
@@ -220,7 +222,7 @@ const OPS = {
         commands: [['zremrangebyscore', keyOf(c, id), '-inf', maxScore]],
         result: (r) => r[0]
     }),
-    // callback(err, [[member, score], ...]) lowest score first
+    // [[member, score], ...] lowest score first
     sortedRange: (c, id) => ({
         commands: [['zrange', keyOf(c, id), 0, -1, 'WITHSCORES']],
         result: (r) => {
@@ -232,27 +234,29 @@ const OPS = {
     })
 };
 
-// Sends one call's commands (one on its own, several in a MULTI) and hands
-// back its result.
-function run(op, callback) {
-    if (op.commands.length === 0) {
-        process.nextTick(callback, null, op.result([]));
-        return;
-    }
+// The reply to commands already sent; throws on an error (to() keeps the
+// client from logging it as well).
+async function replyTo(promise) {
+    const [err, reply] = await to(promise);
+    if (err) throw err;
+    return reply;
+}
+
+function sendTogether(commands) {
+    const m = client.multi();
+    for (const [name, ...args] of commands) m[name](...args);
+    return replyTo(m.exec());
+}
+
+// Sends one call's commands (one on its own, several in a MULTI) and gives
+// its result.
+async function run(op) {
+    if (op.commands.length === 0) return op.result([]);
     if (op.commands.length === 1) {
         const [name, ...args] = op.commands[0];
-        client[name](...args, (err, reply) => {
-            if (err) return callback(err);
-            callback(null, op.result([reply]));
-        });
-        return;
+        return op.result([await replyTo(client[name](...args))]);
     }
-    const m = client.multi();
-    for (const [name, ...args] of op.commands) m[name](...args);
-    m.exec((err, replies) => {
-        if (err) return callback(err);
-        callback(null, op.result(replies));
-    });
+    return op.result(await sendTogether(op.commands));
 }
 
 class DatabaseHandler {
@@ -274,66 +278,26 @@ class DatabaseHandler {
         this.migrationReady = startMigrations(this, config);
     }
 
-    // batch([[call, ...args], ...], callback(err, [result, ...])): several
-    // calls in one MULTI -- they all happen, in order, with nothing else in
-    // between. results[i] is call i's result.
-    batch(calls, callback) {
-        // With no callback, a failure is logged (as for the single calls).
-        if (typeof callback !== 'function') {
-            callback = (err) => {
-                if (err) console.error('Redis error: ' + err);
-            };
-        }
-        // A call that can't be built (unknown name or collection, bad
-        // arguments) fails the batch through the callback, as a single call
-        // does -- nothing is sent.
-        let ops;
-        try {
-            ops = calls.map(([name, ...args]) => {
-                if (!OPS[name]) throw new Error('database: unknown call ' + name);
-                return OPS[name](...args);
-            });
-        } catch (err) {
-            process.nextTick(callback, err);
-            return;
-        }
-        const commands = [];
-        const spans = ops.map((op) => {
-            const start = commands.length;
-            commands.push(...op.commands);
-            return [start, commands.length];
+    // batch([[call, ...args], ...]) -> [result, ...]: several calls in one
+    // MULTI -- they all happen, in order, with nothing else in between.
+    // A call that can't be built (unknown name or collection) fails the whole
+    // batch: nothing is sent.
+    async batch(calls) {
+        const ops = calls.map(([name, ...args]) => {
+            if (!OPS[name]) throw new Error('database: unknown call ' + name);
+            return OPS[name](...args);
         });
-        if (commands.length === 0) {
-            process.nextTick(callback, null, ops.map((op) => op.result([])));
-            return;
-        }
-        const m = client.multi();
-        for (const [name, ...args] of commands) m[name](...args);
-        m.exec((err, replies) => {
-            if (err) return callback(err);
-            callback(null, ops.map((op, i) => op.result(replies.slice(spans[i][0], spans[i][1]))));
-        });
+        const commands = ops.flatMap((op) => op.commands);
+        const replies = commands.length > 0 ? await sendTogether(commands) : [];
+        let next = 0;
+        return ops.map((op) => op.result(replies.slice(next, (next += op.commands.length))));
     }
 }
 
-// db.getRecord('user', name, callback), db.setFields('player', name, {...}, callback), ...
+// await db.getRecord('user', name), await db.setFields('player', name, {...}), ...
 for (const name of Object.keys(OPS)) {
-    DatabaseHandler.prototype[name] = function (...args) {
-        // With no callback, a failure is logged.
-        const callback =
-            typeof args[args.length - 1] === 'function'
-                ? args.pop()
-                : (err) => {
-                      if (err) console.error('Redis error: ' + err);
-                  };
-        let op;
-        try {
-            op = OPS[name](...args);
-        } catch (err) {
-            process.nextTick(callback, err);
-            return;
-        }
-        run(op, callback);
+    DatabaseHandler.prototype[name] = async function (...args) {
+        return run(OPS[name](...args));
     };
 }
 

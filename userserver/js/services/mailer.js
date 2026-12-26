@@ -72,26 +72,20 @@ function getTransport() {
     return transport;
 }
 
-// Sends a plain-text e-mail. callback(ok) -- never throws.
-export function sendMail(to, subject, text, callback) {
+// Sends a plain-text e-mail: resolves to whether it was sent, never rejects.
+export function sendMail(to, subject, text) {
     if (!mailConfigured()) {
         if (!nodemailer)
             console.error('mailer: nodemailer is not installed (run npm install in userserver)');
         else console.error('mailer: smtp_host / mail_from not set in config.json');
-        callback(false);
-        return;
+        return Promise.resolve(false);
     }
-    getTransport().sendMail(
-        { from: config().mail_from, to, subject, text },
-        (err) => {
-            if (err) {
-                console.error('mailer: send failed: ' + err.message);
-                callback(false);
-                return;
-            }
-            callback(true);
-        }
-    );
+    return new Promise((resolve) => {
+        getTransport().sendMail({ from: config().mail_from, to, subject, text }, (err) => {
+            if (err) console.error('mailer: send failed: ' + err.message);
+            resolve(!err);
+        });
+    });
 }
 
 export default { mailConfigured, sendMail };

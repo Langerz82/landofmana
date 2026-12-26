@@ -25,46 +25,41 @@ export default class FunnelStore {
     // new account (day -> the day it was made, step -> the day it got there)
     // and a "funnelVisitors" set per day (hashed addresses).
 
-    // A visitor's hashed address on `day`; callback(err, true if it is the
-    // first visit that day). The day's set is deleted after keepMs.
-    funnelAddVisitor(day, visitorId, keepMs, callback) {
-        this.db.setAdd('funnelVisitors', day, visitorId, (err, added) => {
-            if (err) return callback(err);
-            if (added > 0) this.db.expire('funnelVisitors', day, keepMs);
-            callback(null, added > 0);
-        });
+    // A visitor's hashed address on `day`: whether it is the first visit that
+    // day. The day's set is deleted after keepMs.
+    async funnelAddVisitor(day, visitorId, keepMs) {
+        const added = await this.db.setAdd('funnelVisitors', day, visitorId);
+        if (added > 0) await this.db.expire('funnelVisitors', day, keepMs);
+        return added > 0;
     }
 
     // Adds 1 to each of `steps` on `day`.
     funnelCount(day, steps) {
-        this.db.batch(steps.map((step) => ['incrementField', 'funnelDay', day, step, 1]));
+        return this.db.batch(steps.map((step) => ['incrementField', 'funnelDay', day, step, 1]));
     }
 
-    // callback(err, the day the account was made or null, the day it reached `step` or null)
-    funnelAccountStep(username, step, callback) {
-        this.db.getFields('funnelAccount', username, ['day', step], (err, r) => {
-            if (err) return callback(err);
-            callback(null, r[0] || null, r[1] || null);
-        });
+    // { dayMade, reached }: the day the account was made and the day it
+    // reached `step`, each or null.
+    async funnelAccountStep(username, step) {
+        const [dayMade, reached] = await this.db.getFields('funnelAccount', username, ['day', step]);
+        return { dayMade: dayMade || null, reached: reached || null };
     }
 
-    // Marks `step` reached on `day`; callback(err, true if it wasn't already).
+    // Marks `step` reached on `day`: true if it wasn't already.
     // The record is deleted after keepMs (counted from when it was made).
-    funnelSetAccountStep(username, step, day, keepMs, callback) {
-        this.db.setFieldIfNew('funnelAccount', username, step, day, (err, isNew) => {
-            if (err) return callback(err);
-            if (isNew && step === 'day') this.db.expire('funnelAccount', username, keepMs);
-            callback(null, isNew);
-        });
+    async funnelSetAccountStep(username, step, day, keepMs) {
+        const isNew = await this.db.setFieldIfNew('funnelAccount', username, step, day);
+        if (isNew && step === 'day') await this.db.expire('funnelAccount', username, keepMs);
+        return isNew;
     }
 
     // SAVE ACCOUNT renamed the account: its record goes with it.
-    funnelRenameAccount(oldName, newName, callback) {
-        this.db.rename('funnelAccount', oldName, newName, callback);
+    funnelRenameAccount(oldName, newName) {
+        return this.db.rename('funnelAccount', oldName, newName);
     }
 
-    // callback(err, [{ step: count, ... } or null, ...]) for each of `days`.
-    funnelReadDays(days, callback) {
-        this.db.batch(days.map((d) => ['getRecord', 'funnelDay', d]), callback);
+    // [{ step: count, ... } or null, ...] for each of `days`.
+    funnelReadDays(days) {
+        return this.db.batch(days.map((d) => ['getRecord', 'funnelDay', d]));
     }
 }

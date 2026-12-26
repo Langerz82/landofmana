@@ -19,91 +19,59 @@
 // Remember-me tokens and invite codes for DatabaseLogic. Mixed into
 // DatabaseLogic.prototype by ../databaselogic.js.
 
+import { inBackground } from '../../core/background.js';
 import { lockInvites, lockTokens } from './locks.js';
 
 export default class AccessLogic {
-    // Remember-me tokens (user/loginhandler.js handleLoginToken / handleMakeLoginToken):
-    // logs out every device that remembered this account. Called when the
-    // password is changed or reset, not when it's only re-hashed.
-    revokeLoginTokens(username) {
-        // Under the account's token lock, so a token being made at the same
-        // moment (saveLoginToken()) can't slip between the read and the
-        // delete and survive.
-        lockTokens(username, (release) => {
-            this.listLoginTokens(username, (err, hashes) => {
-                this.deleteLoginTokens(username, err ? [] : hashes || [], () => release());
-            });
+    // Logs out every device that remembered this account: when the password is
+    // changed or reset (not when it's only re-hashed), or the account deleted.
+    // Under the account's token lock, so a token being made at the same moment
+    // (saveLoginToken()) can't slip between the read and the delete and survive.
+    async revokeLoginTokens(username) {
+        await lockTokens(username, async () => {
+            const hashes = await this.listLoginTokens(username);
+            await this.deleteLoginTokens(username, hashes);
         });
     }
 
-    // Remember-me tokens (user/loginhandler.js handleMakeLoginToken /
-    // handleLoginToken). Made under the account's token lock (see
-    // revokeLoginTokens()).
-    saveLoginToken(username, tokenHash, ttlSeconds, callback) {
-        lockTokens(username, (release) => {
-            this.writeLoginToken(username, tokenHash, ttlSeconds, (ok) => {
-                release();
-                callback(ok);
-            });
-        });
+    async saveLoginToken(username, tokenHash, ttlSeconds) {
+        await lockTokens(username, () => this.writeLoginToken(username, tokenHash, ttlSeconds));
     }
 
-    // callback(ok): the token belongs to `username` -- it is then renewed for
-    // another ttlSeconds.
-    useLoginToken(username, tokenHash, ttlSeconds, callback) {
-        this.getLoginTokenOwner(tokenHash, (err, owner) => {
-            if (err || owner !== username) {
-                callback(false);
-                return;
-            }
-            this.refreshLoginToken(username, tokenHash, ttlSeconds, () => {
-                callback(true);
-            });
-        });
+    // Whether the token belongs to `username` -- it is then renewed for another
+    // ttlSeconds.
+    async useLoginToken(username, tokenHash, ttlSeconds) {
+        if ((await this.getLoginTokenOwner(tokenHash)) !== username) return false;
+        inBackground(this.refreshLoginToken(username, tokenHash, ttlSeconds), 'renewing a login token');
+        return true;
     }
 
     // Invite rate limit: drops sends older than windowMs, and if fewer than
     // `limit` remain, records this one (member = the invite code) -- the
     // check and the record under the account's invite lock, so two sends at
-    // once can't both squeeze past the limit. callback(allowed,
-    // countInWindow, oldestTimeInWindow); (false, -1, 0) on an error.
-    reserveInviteSlot(username, now, windowMs, limit, member, callback) {
-        lockInvites(username, (release) => {
-            const fail = (err) => {
-                release();
-                console.warn('reserveInviteSlot: ' + err);
-                callback(false, -1, 0);
-            };
-            this.readInviteLog(username, now - windowMs, (err, entries) => {
-                if (err) return fail(err);
-                const count = entries.length;
-                if (count >= limit) {
-                    release();
-                    callback(false, count, count > 0 ? entries[0][1] : 0);
-                    return;
-                }
-                this.addToInviteLog(username, member, now, windowMs, (err2) => {
-                    if (err2) return fail(err2);
-                    release();
-                    callback(true, count + 1, 0);
-                });
-            });
+    // once can't both squeeze past the limit. { allowed, count, oldest }: the
+    // sends in the window, this one included, and when the oldest was.
+    async reserveInviteSlot(username, now, windowMs, limit, member) {
+        return lockInvites(username, async () => {
+            const sends = await this.readInviteLog(username, now - windowMs);
+            if (sends.length >= limit) {
+                return { allowed: false, count: sends.length, oldest: sends.length > 0 ? sends[0][1] : 0 };
+            }
+            await this.addToInviteLog(username, member, now, windowMs);
+            return { allowed: true, count: sends.length + 1, oldest: 0 };
         });
     }
 
     // Gives back a slot taken by reserveInviteSlot() (the invite couldn't be
     // saved).
-    releaseInviteSlot(username, member) {
-        lockInvites(username, (release) => {
-            this.removeFromInviteLog(username, member, () => release());
-        });
+    async releaseInviteSlot(username, member) {
+        await lockInvites(username, () => this.removeFromInviteLog(username, member));
     }
 
-    // Uses up an invite code: callback(fields) for a real invite (one with an
-    // inviter), else callback(null).
-    takeInvite(code, callback) {
-        this.takeInviteRecord(code, (data) => {
-            callback(data && typeof data === 'object' && data.inviter ? data : null);
-        });
+    // Uses up an invite code: its fields for a real invite (one with an
+    // inviter), else null.
+    async takeInvite(code) {
+        const invite = await this.takeInviteRecord(code);
+        return invite && invite.inviter ? invite : null;
     }
 }

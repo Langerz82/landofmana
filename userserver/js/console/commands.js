@@ -24,12 +24,13 @@
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { DBLogic, worldHandlers } from '../core/context.js';
+import { inBackground } from '../core/background.js';
 import { BCRYPT_SALT_ROUNDS } from '../user/security.js';
 import { replayPacket } from './replay.js';
 import { funnelReport } from '../services/funnel.js';
 
 // `setpass <username> <new password>`
-function changePassword(args) {
+async function changePassword(args) {
     const username = (args[0] || '').trim().toLowerCase();
     const password = args[1];
     if (!username || !password) {
@@ -44,23 +45,17 @@ function changePassword(args) {
     // send sha1(username + password), and that is what gets bcrypted (the same
     // as user/accounthandler.js handleForgotPassword).
     const loginValue = crypto.createHash('sha1').update(username + password).digest('hex');
-    DBLogic.userExists(username, (err, exists) => {
-        if (err || !exists) {
-            console.error('setpass: ' + (err ? err.message : 'no such account: ' + username));
+    try {
+        if (!(await DBLogic.userExists(username))) {
+            console.error('setpass: no such account: ' + username);
             return;
         }
-        bcrypt.hash(loginValue, BCRYPT_SALT_ROUNDS, (err2, hash) => {
-            if (err2) {
-                console.error('setpass - bcrypt.hash failed: ' + err2.message);
-                return;
-            }
-            DBLogic.savePassword(username, hash, '');
-            // A pending forgot-password reset or old name no longer applies.
-            DBLogic.clearUserFields(username, ['resetHash', 'resetExpires', 'legacy_name']);
-            DBLogic.revokeLoginTokens(username);
-            console.info('setpass: password changed for ' + username);
-        });
-    });
+        // (an old name, "legacy_name", no longer applies either)
+        await DBLogic.changePassword(username, await bcrypt.hash(loginValue, BCRYPT_SALT_ROUNDS), ['legacy_name']);
+        console.info('setpass: password changed for ' + username);
+    } catch (err) {
+        console.error('setpass: ' + err.message);
+    }
 }
 
 // One-time, admin-triggered console command -- run this manually if/when
@@ -77,21 +72,18 @@ function changePassword(args) {
 // skipped), but there's no reason to -- it's expected to only ever need
 // running once, hence no automatic wiring into migrationReady (redis.js)
 // the way the real "looks2" -> "looks_b64" migration has.
-function fixLegacyLooks() {
+async function fixLegacyLooks() {
     if (!DBLogic) {
         console.error('fixlegacylooks: database not ready yet.');
         return;
     }
     console.info('fixlegacylooks: starting...');
-    DBLogic.resetLegacyLooksToDefault((err) => {
-        if (err) {
-            console.error(
-                'fixlegacylooks: finished with errors -- see log above.'
-            );
-            return;
-        }
+    try {
+        await DBLogic.resetLegacyLooksToDefault();
         console.info('fixlegacylooks: done -- see log above for how many accounts were reset.');
-    });
+    } catch (err) {
+        console.error('fixlegacylooks: finished with errors -- see log above.');
+    }
 }
 
 // One-off, admin-triggered console command -- unconditionally clears every
@@ -105,23 +97,18 @@ function fixLegacyLooks() {
 // stuck holding quest progress that no longer lines up with the new
 // quest/NPC data. See database/redis/migrations/quests.js's wipeAllNewQuests() for the full
 // rationale.
-function wipeNewQuests() {
+async function wipeNewQuests() {
     if (!DBLogic) {
         console.error('wipenewquests: database not ready yet.');
         return;
     }
     console.info('wipenewquests: starting...');
-    DBLogic.wipeAllNewQuests((err) => {
-        if (err) {
-            console.error(
-                'wipenewquests: finished with errors -- see log above.'
-            );
-            return;
-        }
-        console.info(
-            'wipenewquests: done -- see log above for how many players were wiped.'
-        );
-    });
+    try {
+        await DBLogic.wipeAllNewQuests();
+        console.info('wipenewquests: done -- see log above for how many players were wiped.');
+    } catch (err) {
+        console.error('wipenewquests: finished with errors -- see log above.');
+    }
 }
 
 // ADMIN: `wipequests [force]` -- clears every player's in-progress AND
@@ -130,7 +117,7 @@ function wipeNewQuests() {
 // logged in: an online player's quests live in the gameserver's memory, and
 // its next save would write them straight back. `wipequests force` runs it
 // anyway (those players keep their quests).
-function wipeQuests(args) {
+async function wipeQuests(args) {
     if (!DBLogic) {
         console.error('wipequests: database not ready yet.');
         return;
@@ -149,15 +136,12 @@ function wipeQuests(args) {
         return;
     }
     console.info('wipequests: starting...');
-    DBLogic.wipeAllQuests((err) => {
-        if (err) {
-            console.error('wipequests: finished with errors -- see log above.');
-            return;
-        }
-        console.info(
-            'wipequests: done -- see log above for how many players were wiped.'
-        );
-    });
+    try {
+        await DBLogic.wipeAllQuests();
+        console.info('wipequests: done -- see log above for how many players were wiped.');
+    } catch (err) {
+        console.error('wipequests: finished with errors -- see log above.');
+    }
 }
 
 // ADMIN: `setadmin <username> [1|0]` -- grants (default) or revokes the
@@ -165,7 +149,7 @@ function wipeQuests(args) {
 // setUserAdmin()/loadPlayerUserInfo()). The gameserver reads it when a
 // character loads, so the change takes effect on that account's next
 // login (log out and back in if they're currently online).
-function setAdmin(args) {
+async function setAdmin(args) {
     const username = (args[0] || '').trim().toLowerCase();
     if (!username) {
         console.info('usage: setadmin <username> [1|0]');
@@ -176,22 +160,18 @@ function setAdmin(args) {
         return;
     }
     const flag = args[1] === undefined ? true : args[1] !== '0';
-    DBLogic.setUserAdmin(username, flag, (name, ok, err) => {
-        if (ok) {
-            console.info(
-                'setadmin: ' +
-                    name +
-                    (flag ? ' is now an admin' : ' is no longer an admin') +
-                    ' (takes effect on next login).'
-            );
-        } else {
-            console.error(
-                'setadmin: failed for ' +
-                    name +
-                    (err ? ': ' + err.message : ' -- no such account.')
-            );
+    try {
+        if (!(await DBLogic.setUserAdmin(username, flag))) {
+            console.error('setadmin: failed for ' + username + ' -- no such account.');
+            return;
         }
-    });
+        console.info(
+            'setadmin: ' + username + (flag ? ' is now an admin' : ' is no longer an admin') +
+                ' (takes effect on next login).'
+        );
+    } catch (err) {
+        console.error('setadmin: failed for ' + username + ': ' + err.message);
+    }
 }
 
 // ADMIN: `xplevels [dry|run|undo|clearbackup] [force|confirm]` -- run after
@@ -208,7 +188,7 @@ function setAdmin(args) {
 //   xplevels startup [on|off] -- show, arm or disarm the once-at-startup run
 //                                (Redis key migrations:xplevels_on_startup)
 let xpLevelsBusy = false;
-function xpLevels(args) {
+async function xpLevels(args) {
     if (!DBLogic) {
         console.error('xplevels: database not ready yet.');
         return;
@@ -223,7 +203,10 @@ function xpLevels(args) {
         (n, wh) => n + (wh.loggedInUsers ? wh.loggedInUsers.size : 0),
         0
     );
-    const done = () => {
+    // (the migration logs its own errors)
+    const run = async (work) => {
+        xpLevelsBusy = true;
+        await work.catch(() => {});
         xpLevelsBusy = false;
     };
 
@@ -234,8 +217,7 @@ function xpLevels(args) {
 
     switch (sub) {
         case 'dry':
-            xpLevelsBusy = true;
-            DBLogic.migrateXpLevels('dry', isOnline, done);
+            await run(DBLogic.migrateXpLevels('dry', isOnline));
             break;
         case 'run':
             if (onlineCount > 0 && opt !== 'force') {
@@ -246,8 +228,7 @@ function xpLevels(args) {
                 );
                 return;
             }
-            xpLevelsBusy = true;
-            DBLogic.migrateXpLevels('run', isOnline, done);
+            await run(DBLogic.migrateXpLevels('run', isOnline));
             break;
         case 'undo':
             if (opt !== 'confirm' && opt !== 'force') {
@@ -264,24 +245,19 @@ function xpLevels(args) {
                 );
                 return;
             }
-            xpLevelsBusy = true;
-            DBLogic.undoXpLevels(isOnline, done);
+            await run(DBLogic.undoXpLevels(isOnline));
             break;
         case 'clearbackup':
-            DBLogic.clearXpLevelsBackup();
+            await DBLogic.clearXpLevelsBackup();
             break;
         case 'startup': {
             const key = 'migrations:xplevels_on_startup';
             if (opt === 'on' || opt === 'off') {
-                DBLogic.setXpLevelsStartup(opt === 'on', (err) => {
-                    if (err) console.error('xplevels: could not set ' + key + ': ' + err.message);
-                    else console.info('xplevels: ' + key + ' = ' + (opt === 'on' ? 'true -- runs once at the next start.' : 'false -- will not run at startup.'));
-                });
+                await DBLogic.setXpLevelsStartup(opt === 'on');
+                console.info('xplevels: ' + key + ' = ' + (opt === 'on' ? 'true -- runs once at the next start.' : 'false -- will not run at startup.'));
             } else {
-                DBLogic.getXpLevelsStartup((err, v) => {
-                    if (err) console.error('xplevels: could not read ' + key + ': ' + err.message);
-                    else console.info('xplevels: ' + key + ' = ' + (v === null ? 'not set (runs at the next start)' : v === 'false' ? 'false (will not run at startup)' : v + ' (runs at the next start)'));
-                });
+                const v = await DBLogic.getXpLevelsStartup();
+                console.info('xplevels: ' + key + ' = ' + (v === null ? 'not set (runs at the next start)' : v === 'false' ? 'false (will not run at startup)' : v + ' (runs at the next start)'));
             }
             break;
         }
@@ -294,7 +270,7 @@ function xpLevels(args) {
 // conversion runs on its own at startup; this is for checking it and for
 // rolling back to a build from before it.
 let storageFormatBusy = false;
-function storageFormat(args) {
+async function storageFormat(args) {
     if (!DBLogic) {
         console.error('storageformat: database not ready yet.');
         return;
@@ -309,18 +285,19 @@ function storageFormat(args) {
         (n, wh) => n + (wh.loggedInUsers ? wh.loggedInUsers.size : 0),
         0
     );
-    const done = () => {
+    // (the migration logs its own errors)
+    const run = async (work) => {
+        storageFormatBusy = true;
+        await work.catch(() => {});
         storageFormatBusy = false;
     };
 
     switch (sub) {
         case 'status':
-            storageFormatBusy = true;
-            DBLogic.storageFormatStatus(done);
+            await run(DBLogic.storageFormatStatus());
             break;
         case 'run':
-            storageFormatBusy = true;
-            DBLogic.migrateToReadableFormat(done);
+            await run(DBLogic.migrateToReadableFormat());
             break;
         case 'down':
             if (opt !== 'confirm') {
@@ -340,8 +317,7 @@ function storageFormat(args) {
                 );
                 return;
             }
-            storageFormatBusy = true;
-            DBLogic.migrateToLegacyFormat(done);
+            await run(DBLogic.migrateToLegacyFormat());
             break;
         default:
             console.info('usage: storageformat [status|run|down confirm]');
@@ -355,30 +331,32 @@ export function runCommand(cmd, server) {
     const cmdarg = args[0];
     args.shift();
 
+    const start = (work) => inBackground(work, cmdarg + ' failed');
+
     // (a new password isn't logged)
     console.info('cmd: ' + (cmdarg === 'setpass' ? 'setpass ' + (args[0] || '') + ' ***' : cmd));
 
     switch (cmdarg) {
         case 'setpass':
-            changePassword(args);
+            start(changePassword(args));
             break;
         case 'setadmin':
-            setAdmin(args);
+            start(setAdmin(args));
             break;
         case 'fixlegacylooks':
-            fixLegacyLooks();
+            start(fixLegacyLooks());
             break;
         case 'wipenewquests':
-            wipeNewQuests();
+            start(wipeNewQuests());
             break;
         case 'wipequests':
-            wipeQuests(args);
+            start(wipeQuests(args));
             break;
         case 'xplevels':
-            xpLevels(args);
+            start(xpLevels(args));
             break;
         case 'storageformat':
-            storageFormat(args);
+            start(storageFormat(args));
             break;
         case 'replay': {
             // reject.log has a ready `replay <packet>` line for every
@@ -402,9 +380,7 @@ export function runCommand(cmd, server) {
             // rank + count, for rolling back to a build from before running
             // totals (database/redis/migrations/achievementtotals.js).
             if (args[0] === 'down' && args[1] === 'confirm' && DBLogic) {
-                DBLogic.achievementTotalsDown((err) => {
-                    if (err) console.error('achievementtotals down failed: ' + (err.stack || err));
-                });
+                start(DBLogic.achievementTotalsDown());
             } else {
                 console.info('usage: achievementtotals down confirm   (rollback only -- see migrations/achievementtotals.js)');
             }
@@ -415,9 +391,7 @@ export function runCommand(cmd, server) {
             // already paid under the new rules -- no XP given. Run with no one
             // online (database/redis/migrations/achievementtotals.js).
             if (args[0] === 'rebase' && args[1] === 'confirm' && DBLogic) {
-                DBLogic.achievementXpRebase((err) => {
-                    if (err) console.error('achievementxp rebase failed: ' + (err.stack || err));
-                });
+                start(DBLogic.achievementXpRebase());
             } else {
                 console.info('usage: achievementxp rebase confirm   (no one online -- see migrations/achievementtotals.js)');
             }
@@ -425,7 +399,7 @@ export function runCommand(cmd, server) {
         case 'funnel': {
             // Drop-off counters (funnel.js): "funnel" = last 14 days, "funnel 30" ...
             const days = Math.min(Math.max(parseInt(args[0], 10) || 14, 1), 90);
-            funnelReport(days, (lines) => lines.forEach((l) => console.info(l)));
+            start(funnelReport(days).then((lines) => lines.forEach((l) => console.info(l))));
             break;
         }
         case 'exit':

@@ -21,137 +21,65 @@
 // into WorldHandler.prototype by worldhandler.js.
 
 import { DBLogic, worldHandlers } from '../core/context.js';
+import { inBackground } from '../core/background.js';
 import UserMessages from '../net/usermessage.js';
 
 export default class WorldData {
+    // --- saved by the gameserver (trackWrite(): worldsaving.js)
+
+    // An empty list really means "no listings": the gameserver doesn't save
+    // before it has loaded them (its world/auction.js save()).
     handleSavePlayerAuctions(msg) {
-        console.info(
-            'worldHandler, handleSavePlayerAuctions: ' + JSON.stringify(msg)
-        );
-        const self = this;
-        if (!this.world) {
-            console.warn('handleSavePlayerAuctions: world is not set.');
-            return;
-        }
-        // FIX: an empty list used to be skipped, so once the last listing was
-        // bought or removed the old list stayed in Redis and came back on the
-        // next start -- the items were duplicated. The gameserver now refuses
-        // to save before it has loaded the listings (auction.js save()), so
-        // an empty list here really means "no listings".
-        this.SAVED_AUCTIONS = false;
-        DBLogic.saveAuctions(this.world.key, msg, function (key, data, err) {
-            if (err) self.saveFailed = true;
-            self.SAVED_AUCTIONS = true;
-        });
+        if (!this.hasWorld('handleSavePlayerAuctions')) return;
+        this.trackWrite('auctions', DBLogic.saveAuctions(this.world.key, msg));
     }
 
     // [json] -- every guild on this world (format.js has already checked it
     // is a JSON string within the size limit).
     handleSaveGuilds(msg) {
-        if (!this.world) {
-            console.warn('handleSaveGuilds: world is not set.');
-            return;
-        }
-        const self = this;
-        this.SAVED_GUILDS = false;
-        DBLogic.saveGuilds(this.world.key, msg[0], function (key, stored, err) {
-            if (err) self.saveFailed = true;
-            self.SAVED_GUILDS = true;
-        });
+        if (!this.hasWorld('handleSaveGuilds')) return;
+        this.trackWrite('guilds', DBLogic.saveGuilds(this.world.key, msg[0]));
     }
 
+    // [prices] -- an array of numbers (format.js checks it).
     handleSavePlayerLooks(msg) {
-        console.info(
-            'worldHandler, handleSavePlayerLooks: ' /*+JSON.stringify(msg)*/
+        if (!this.hasWorld('handleSavePlayerLooks')) return;
+        this.trackWrite('appearance prices', DBLogic.saveLooks(this.world.key, msg[0]));
+    }
+
+    // Bans are userserver-wide: these are merged into the shared list, then the
+    // updated list goes to EVERY attached gameserver, so a ban issued on one
+    // takes effect on all of them straight away.
+    async handleSaveUserBans(msg) {
+        if (!this.hasWorld('handleSaveUserBans')) return;
+        if (Array.isArray(msg[0]) && msg[0].length === 0) return;
+        await this.trackWrite('bans', DBLogic.saveBans(msg[0]));
+        const bans = await DBLogic.loadBans();
+        for (const wh of worldHandlers)
+            if (wh.world && wh.game_server) wh.sendMessage(new UserMessages.LoadUserBans(bans));
+    }
+
+    hasWorld(what) {
+        if (!this.world) console.warn(what + ': world is not set.');
+        return !!this.world;
+    }
+
+    // --- sent to a gameserver that has just connected, each as soon as it is
+    // loaded.
+    sendWorldData() {
+        const key = this.world.key;
+        const sendLoaded = (what, loading, message) =>
+            inBackground(loading.then((data) => this.sendMessage(message(data))), 'sending ' + what);
+
+        sendLoaded('auctions', DBLogic.loadAuctions(key), (data) => new UserMessages.LoadPlayerAuctions(data));
+        // (none saved yet: the gameserver keeps its default prices)
+        inBackground(
+            DBLogic.loadLooks(key).then((prices) => {
+                if (prices) this.sendMessage(new UserMessages.LoadPlayerLooks(prices));
+            }),
+            'sending appearance prices'
         );
-        const self = this;
-        if (!this.world) {
-            console.warn('handleSavePlayerLooks: world is not set.');
-            return;
-        }
-        // msg[0]: the prices, an array of numbers (format.js checks it).
-        this.SAVED_LOOKS = false;
-        DBLogic.saveLooks(this.world.key, msg[0], function (key, data, err) {
-            if (err) self.saveFailed = true;
-            self.SAVED_LOOKS = true;
-        });
-    }
-
-    handleSaveUserBans(msg) {
-        console.info(
-            'worldHandler, handleSaveUserBans: ' /*+JSON.stringify(msg)*/
-        );
-        const self = this;
-        if (!this.world) {
-            console.warn('handleSaveUserBans: world is not set.');
-            return;
-        }
-        if (Array.isArray(msg[0]) && msg[0].length === 0) {
-            self.SAVED_BANS = true;
-            return;
-        }
-
-        // CHANGE: bans are userserver-wide (see loadBans()/saveBans() in
-        // redis.js). Merge these into the shared ban list, then push the
-        // updated list to EVERY attached gameserver, so a ban issued on one
-        // gameserver takes effect on all of them straight away.
-        self.SAVED_BANS = false;
-        DBLogic.saveBans(msg[0], function (count, err) {
-            if (err) self.saveFailed = true;
-            self.SAVED_BANS = true;
-            DBLogic.loadBans(function (data) {
-                for (const wh of worldHandlers) {
-                    if (wh.world && wh.game_server) {
-                        wh.sendMessage(new UserMessages.LoadUserBans(data));
-                    }
-                }
-            });
-        });
-    }
-
-    sendAuctionsToWorld() {
-        const self = this;
-        if (!this.world) {
-            console.warn('sendAuctionsToWorld - no world set.');
-            return;
-        }
-        DBLogic.loadAuctions(this.world.key, function (key, db_data) {
-            console.info('sendAuctionsToWorld: ' + JSON.stringify(db_data));
-            self.sendMessage(new UserMessages.LoadPlayerAuctions(db_data));
-        });
-    }
-
-    sendLooksToWorld() {
-        const self = this;
-        if (!this.world) {
-            console.warn('sendLooksToWorld - no world set.');
-            return;
-        }
-        // db_data: the prices, an array of numbers.
-        DBLogic.loadLooks(this.world.key, function (key, db_data) {
-            self.sendMessage(new UserMessages.LoadPlayerLooks(db_data));
-        });
-    }
-
-    sendGuildsToWorld() {
-        const self = this;
-        if (!this.world) {
-            console.warn('sendGuildsToWorld - no world set.');
-            return;
-        }
-        DBLogic.loadGuilds(this.world.key, function (key, json) {
-            self.sendMessage(new UserMessages.LoadGuilds(json));
-        });
-    }
-
-    sendBansToWorld() {
-        const self = this;
-        if (!this.world) {
-            console.warn('sendLooksToWorld - no world set.');
-            return;
-        }
-        DBLogic.loadBans(function (db_data) {
-            self.sendMessage(new UserMessages.LoadUserBans(db_data));
-        });
+        sendLoaded('bans', DBLogic.loadBans(), (data) => new UserMessages.LoadUserBans(data));
+        sendLoaded('guilds', DBLogic.loadGuilds(key), (json) => new UserMessages.LoadGuilds(json));
     }
 }

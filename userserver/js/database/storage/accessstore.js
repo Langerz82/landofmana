@@ -24,125 +24,95 @@ import { ipListCodec } from '../storageformat.js';
 export default class AccessStore {
     // --- remember-me tokens: "loginToken" (token hash -> username, expires)
     // and "userLoginTokens" (an account's token hashes).
-    writeLoginToken(username, tokenHash, ttlSeconds, callback) {
-        this.db.batch(
-            [
-                ['setValue', 'loginToken', tokenHash, username, { ttlMs: ttlSeconds * 1000 }],
-                ['setAdd', 'userLoginTokens', username, tokenHash],
-                ['expire', 'userLoginTokens', username, ttlSeconds * 1000]
-            ],
-            (err) => callback(!err)
-        );
+    writeLoginToken(username, tokenHash, ttlSeconds) {
+        return this.db.batch([
+            ['setValue', 'loginToken', tokenHash, username, { ttlMs: ttlSeconds * 1000 }],
+            ['setAdd', 'userLoginTokens', username, tokenHash],
+            ['expire', 'userLoginTokens', username, ttlSeconds * 1000]
+        ]);
     }
 
-    getLoginTokenOwner(tokenHash, callback) {
-        this.db.getValue('loginToken', tokenHash, callback);
+    getLoginTokenOwner(tokenHash) {
+        return this.db.getValue('loginToken', tokenHash);
     }
 
-    refreshLoginToken(username, tokenHash, ttlSeconds, callback) {
-        this.db.batch(
-            [
-                ['expire', 'loginToken', tokenHash, ttlSeconds * 1000],
-                ['expire', 'userLoginTokens', username, ttlSeconds * 1000]
-            ],
-            () => callback()
-        );
+    refreshLoginToken(username, tokenHash, ttlSeconds) {
+        return this.db.batch([
+            ['expire', 'loginToken', tokenHash, ttlSeconds * 1000],
+            ['expire', 'userLoginTokens', username, ttlSeconds * 1000]
+        ]);
     }
 
-    listLoginTokens(username, callback) {
-        this.db.setMembers('userLoginTokens', username, callback);
+    listLoginTokens(username) {
+        return this.db.setMembers('userLoginTokens', username);
     }
 
-    deleteLoginTokens(username, tokenHashes, callback) {
-        this.db.batch(
-            [
-                ...tokenHashes.map((h) => ['remove', 'loginToken', h]),
-                ['remove', 'userLoginTokens', username]
-            ],
-            () => callback()
-        );
+    deleteLoginTokens(username, tokenHashes) {
+        return this.db.batch([
+            ...tokenHashes.map((h) => ['remove', 'loginToken', h]),
+            ['remove', 'userLoginTokens', username]
+        ]);
     }
 
     // --- invites: "invite" records (expire), each account's "inviteLog" of
     // send times (the rate limit), and fields on the account.
-    // fields: { inviter, ... }. callback(ok).
-    saveInvite(code, fields, ttlSeconds, callback) {
-        this.db.batch(
-            [
-                ['setFields', 'invite', code, fields],
-                ['expire', 'invite', code, ttlSeconds * 1000]
-            ],
-            (err) => callback(!err)
-        );
+    // fields: { inviter, ... }.
+    saveInvite(code, fields, ttlSeconds) {
+        return this.db.batch([
+            ['setFields', 'invite', code, fields],
+            ['expire', 'invite', code, ttlSeconds * 1000]
+        ]);
     }
 
-    // Reads and deletes the invite together, so it can only be used once.
-    // callback(fields as stored, or null).
-    takeInviteRecord(code, callback) {
-        this.db.takeRecord('invite', code, (err, data) => {
-            callback(err ? null : data);
-        });
+    // Reads and deletes the invite together, so it can only be used once: its
+    // fields as stored, or null.
+    takeInviteRecord(code) {
+        return this.db.takeRecord('invite', code);
     }
 
     // The inviter's details for the invite checks (invites.js):
-    // callback({ username, ipAddresses, guest }) or callback(null).
-    loadInviterInfo(username, callback) {
-        this.db.getFields('user', username, ['username', 'ipAddresses', 'guest'], (err, reply) => {
-            if (err || !Array.isArray(reply) || !reply[0]) {
-                callback(null);
-                return;
-            }
-            callback({
-                username: String(reply[0]),
-                ipAddresses: ipListCodec.toArray(reply[1]),
-                guest: String(reply[2]) === '1'
-            });
-        });
+    // { username, ipAddresses, guest }, or null if there is no such account.
+    async loadInviterInfo(username) {
+        const [name, ipAddresses, guest] = await this.db.getFields('user', username, [
+            'username', 'ipAddresses', 'guest'
+        ]);
+        if (!name) return null;
+        return {
+            username: String(name),
+            ipAddresses: ipListCodec.toArray(ipAddresses),
+            guest: String(guest) === '1'
+        };
     }
 
     addInviteJoined(username) {
-        this.db.incrementField('user', username, 'invites_joined', 1);
+        return this.db.incrementField('user', username, 'invites_joined', 1);
     }
 
-    // Takes (reads and clears) who invited this account: callback(inviter or
-    // null). Cleared, so the reward is only given once.
-    takeInviteReward(username, callback) {
-        this.db.takeField('user', username, 'invitedBy', (err, inviter) => {
-            if (err) {
-                console.warn('takeInviteReward: ' + JSON.stringify(err));
-                callback(null);
-                return;
-            }
-            callback(inviter ? String(inviter) : null);
-        });
+    // Takes (reads and clears) who invited this account: the inviter or null.
+    // Cleared, so the reward is only given once.
+    async takeInviteReward(username) {
+        const inviter = await this.db.takeField('user', username, 'invitedBy');
+        return inviter ? String(inviter) : null;
     }
 
     // The account's sends after dropping those at or before olderThan:
-    // callback(err, [[code, time], ...]) oldest first.
-    readInviteLog(username, olderThan, callback) {
-        this.db.batch(
-            [
-                ['sortedRemoveUpTo', 'inviteLog', username, olderThan],
-                ['sortedRange', 'inviteLog', username]
-            ],
-            (err, results) => {
-                if (err) return callback(err);
-                callback(null, results[1]);
-            }
-        );
+    // [[code, time], ...] oldest first.
+    async readInviteLog(username, olderThan) {
+        const results = await this.db.batch([
+            ['sortedRemoveUpTo', 'inviteLog', username, olderThan],
+            ['sortedRange', 'inviteLog', username]
+        ]);
+        return results[1];
     }
 
-    addToInviteLog(username, member, time, ttlMs, callback) {
-        this.db.batch(
-            [
-                ['sortedAdd', 'inviteLog', username, time, member],
-                ['expire', 'inviteLog', username, ttlMs]
-            ],
-            (err) => callback(err)
-        );
+    addToInviteLog(username, member, time, ttlMs) {
+        return this.db.batch([
+            ['sortedAdd', 'inviteLog', username, time, member],
+            ['expire', 'inviteLog', username, ttlMs]
+        ]);
     }
 
-    removeFromInviteLog(username, member, callback) {
-        this.db.sortedRemove('inviteLog', username, member, callback);
+    removeFromInviteLog(username, member) {
+        return this.db.sortedRemove('inviteLog', username, member);
     }
 }

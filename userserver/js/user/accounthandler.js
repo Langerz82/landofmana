@@ -24,13 +24,14 @@ import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { Types, Utils } from '../core/common.js';
 import { MainConfig, DBLogic, worldHandlers, users } from '../core/context.js';
+import { inBackground } from '../core/background.js';
+import { NEW_ACCOUNT_GEMS } from '../database/limits.js';
 import { mailConfigured, sendMail } from '../services/mailer.js';
 import { createInvite, redeemInvite } from '../services/invites.js';
-import {
-    decryptPassword,
-    makeTempPassword,
-    BCRYPT_SALT_ROUNDS
-} from './security.js';
+import { funnelNewAccount, funnelGuestSaved } from '../services/funnel.js';
+import { cleanUsername, unwrapPassword } from './credentials.js';
+import { decryptPassword, makeTempPassword, BCRYPT_SALT_ROUNDS } from './security.js';
+import { SessionState } from './sessionstate.js';
 import {
     loginFailures,
     resetByName,
@@ -45,100 +46,109 @@ import {
     releaseAccountPlace
 } from './limits.js';
 
+const DEFAULT_USERNAME_ATTEMPTS = 5;
+const DEFAULT_RESET_COOLDOWN_MINUTES = 15;
+const DEFAULT_RESET_EXPIRY_HOURS = 24;
+const PASSWORD_CHANGE_MS = 5000;
+
+// An optional text field of a packet: '' when missing (older clients).
+const optionalText = (raw) => (typeof raw === 'string' ? raw.trim() : '');
+
 class AccountHandler {
-    handleCreateUser(message) {
-        const self = this;
+    // [username, password, email, invite code]; the last two may be missing.
+    async handleCreateUser(message) {
         if (!this.canStartAuth()) return;
-        let name = Utils.sanitize(message[0]);
-        let hash = Utils.sanitize(message[1]);
-        hash = Utils.btoa(hash);
-        // Optional 3rd field (format.js allows it to be missing, for older
-        // clients, or blank). Checked against Utils.checkInputEmail before
-        // anything else so a bad address is answered with 'invalidemail' and
-        // the player can fix it -- nothing is reserved or hashed for it.
-        const email =
-            typeof message[2] === 'string'
-                ? message[2].trim()
-                : '';
+        this.name = cleanUsername(message[0]);
+        console.info('New account: ' + this.name);
 
-        console.info('Starting Client/Server Handshake');
-
-        self.name = name.substr(0, 16).trim().toLowerCase();
-        console.info('self.user.name=' + self.name);
-
+        const email = optionalText(message[2]);
         if (email !== '' && !Utils.checkInputEmail(email)) {
-            self.connection.send([
-                Types.UserMessages.UC_ERROR,
-                'invalidemail'
-            ]);
+            this.sendError('invalidemail');
             return;
         }
-        self.email = email;
-        // (a PLAY AS GUEST or CrazyGames attempt on this connection that failed)
-        self.isGuest = false;
-        self.crazyGamesId = null;
-        // Optional 4th field: an invite code (invites.js). Redeemed by
-        // DBLogic.createUser once the account exists; a bad code is ignored.
-        self.inviteCode = typeof message[3] === 'string' ? message[3] : '';
-
-        const decrypt = decryptPassword(hash, this.hashChallenge);
-
-        try {
-            if (decrypt === null) {
-                self.connection.send([
-                    Types.UserMessages.UC_ERROR,
-                    'servererror'
-                ]);
-                return;
-            }
-            if (!Utils.checkInputName(self.name)) {
-                self.connection.send([
-                    Types.UserMessages.UC_ERROR,
-                    'invalidusername'
-                ]);
-                return;
-            }
-
-            self.accountPlace = takeAccountPlace(self.remoteIp());
-            if (!self.accountPlace) {
-                console.info('handleCreateUser: account limit reached for ' + self.remoteIp());
-                self.connection.send([Types.UserMessages.UC_ERROR, 'accountlimit']);
-                return;
-            }
-
-            // FIX: new accounts are now hashed with bcrypt instead of a single
-            // round of sha1(password + salt) -- see BCRYPT_SALT_ROUNDS above for
-            // why. bcrypt embeds its own per-hash salt in the resulting string, so
-            // the separate `salt` field is no longer needed here (left blank;
-            // checkUser() still reads it for legacy accounts). Using the async
-            // bcrypt.hash (not hashSync) since bcrypt is deliberately slow and
-            // this server is single-process -- a sync call would stall every
-            // other connection on this server for the duration of the hash.
-            self.authPending = true;
-            bcrypt.hash(decrypt, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
-                if (err) {
-                    console.error(
-                        'handleCreateUser - bcrypt.hash failed: ' + err.message
-                    );
-                    self.endAuthAttempt();
-                    self.releaseAccountPlace();
-                    self.connection.send([
-                        Types.UserMessages.UC_ERROR,
-                        'servererror'
-                    ]);
-                    return;
-                }
-
-                self.hash = bcryptHash;
-                self.salt = '';
-                self.loggedInDate = Date.now();
-
-                DBLogic.createUser(self);
-            });
-        } catch (e) {
-            console.info('message=' + e.message);
-            console.info('stack=' + e.stack);
+        const password = decryptPassword(unwrapPassword(message[1]), this.hashChallenge);
+        if (password === null) {
+            this.sendError('servererror');
+            return;
         }
+        if (!Utils.checkInputName(this.name)) {
+            this.sendError('invalidusername');
+            return;
+        }
+        this.accountPlace = takeAccountPlace(this.remoteIp());
+        if (!this.accountPlace) {
+            console.info('handleCreateUser: account limit reached for ' + this.remoteIp());
+            this.sendError('accountlimit');
+            return;
+        }
+        await this.register(password, { email, inviteCode: message[3] });
+    }
+
+    // PLAY AS GUEST: [guestUsername, password]. Creates an account flagged as a
+    // guest (no e-mail, and no free gems until it's saved). The client made up
+    // the name and a random password and keeps both on the device, so it logs
+    // back in to this account with an ordinary CU_LOGIN_USER next time.
+    // A taken name (astronomically unlikely) is answered with 'userexists' like
+    // a registration, and the client retries with another name.
+    async handleCreateGuest(message) {
+        if (!this.canStartAuth()) return;
+        const name = cleanUsername(message[0]);
+        if (!GUEST_NAME_RE.test(name)) {
+            this.sendError('invalidusername');
+            return;
+        }
+        if (!allowGuestFrom(this.remoteIp())) {
+            console.info('handleCreateGuest: guest limit reached for ' + this.remoteIp());
+            this.sendError('guestlimit');
+            return;
+        }
+        const password = decryptPassword(unwrapPassword(message[1]), this.hashChallenge);
+        if (password === null) {
+            this.sendError('servererror');
+            return;
+        }
+        this.name = name;
+        console.info('Guest account: ' + name);
+        await this.register(password, { isGuest: true });
+    }
+
+    // Makes the account this.name and logs it in. crazyGamesId: the CrazyGames
+    // user it belongs to (crazygames.js).
+    async register(password, { email = '', isGuest = false, inviteCode = '', crazyGamesId = null }) {
+        this.moveTo(SessionState.AUTHENTICATING);
+        try {
+            // (async: bcrypt is slow on purpose, and this server is one process)
+            const hash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+            this.loggedInDate = Date.now();
+            const created = await DBLogic.createAccount({
+                name: this.name, hash, email, isGuest, ip: this.remoteIp()
+            });
+            if (!created) {
+                this.handleUsernameTaken();
+                return;
+            }
+        } catch (err) {
+            this.releaseAccountPlace();
+            this.failAuthAttempt('register', err);
+            return;
+        }
+        funnelNewAccount(this.name, isGuest); // drop-off counters
+        if (crazyGamesId) inBackground(this.linkNewAccount(crazyGamesId), 'linkNewAccount');
+        // (a guest's invite counts when the account is saved: handleUpgradeGuest())
+        if (inviteCode && !isGuest) redeemInvite(this.name, inviteCode, this.remoteIp());
+
+        // The client may have gone meanwhile: the account is made, but logging it
+        // in would lock it until a restart.
+        if (this.connection.isClosed) {
+            this.endAuthAttempt();
+            return;
+        }
+        this.authMethod = crazyGamesId ? 'crazygames' : 'password';
+        this.email = email;
+        this.isGuest = isGuest;
+        this.gems = isGuest ? 0 : NEW_ACCOUNT_GEMS;
+        this.enterSession();
+        await this.showCharacters();
     }
 
     // The account wasn't made: don't count it (limits.js).
@@ -147,131 +157,85 @@ class AccountHandler {
         this.accountPlace = null;
     }
 
-    // PLAY AS GUEST: [guestUsername, hash]. Creates an account like
-    // handleCreateUser() does, flagged as a guest (no e-mail, and no free gems
-    // until it's saved -- see DatabaseLogic.createUserValues). The client made
-    // up the name and a random password and keeps both on the device, so it
-    // logs back in to this account with an ordinary CU_LOGIN_USER next time.
-    // A taken name (astronomically unlikely) is answered with 'userexists' like
-    // a registration, and the client retries with another name.
-    handleCreateGuest(message) {
-        if (!this.canStartAuth()) return;
-
-        const name = Utils.sanitize(message[0]).trim().toLowerCase();
-        if (!GUEST_NAME_RE.test(name)) {
-            this.connection.send([Types.UserMessages.UC_ERROR, 'invalidusername']);
-            return;
-        }
-        const sock = this.connection._connection;
-        const ip = sock && sock.remoteAddress ? sock.remoteAddress : '';
-        if (!allowGuestFrom(ip)) {
-            console.info('handleCreateGuest: guest limit reached for ' + ip);
-            this.connection.send([Types.UserMessages.UC_ERROR, 'guestlimit']);
-            return;
-        }
-
-        const decrypt = decryptPassword(
-            Utils.btoa(Utils.sanitize(message[1])),
-            this.hashChallenge
-        );
-        if (decrypt === null) {
-            this.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
-            return;
-        }
-
-        this.name = name;
-        this.email = '';
-        this.isGuest = true;
-        this.crazyGamesId = null;
-        this.authPending = true;
-        bcrypt.hash(decrypt, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
-            if (err) {
-                console.error('handleCreateGuest - bcrypt.hash failed: ' + err.message);
-                this.endAuthAttempt();
-                this.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
-                return;
-            }
-            this.hash = bcryptHash;
-            this.salt = '';
-            this.loggedInDate = Date.now();
-            console.info('Guest account: ' + this.name);
-            DBLogic.createUser(this);
-        });
+    // A new account's name, or the one chosen for a guest account, is taken: says
+    // how many more can be tried; none left closes the connection
+    // ("max_username_attempts" in config.json; 0 is a real value).
+    handleUsernameTaken() {
+        this.endAuthAttempt();
+        this.releaseAccountPlace();
+        const configured = MainConfig?.max_username_attempts;
+        const maxAttempts = typeof configured === 'number' ? configured : DEFAULT_USERNAME_ATTEMPTS;
+        const triesRemaining = Math.max(0, maxAttempts - ++this.usernameTries);
+        this.sendError('userexists', triesRemaining);
+        if (triesRemaining === 0)
+            this.connection.close('Username not available: ' + this.name + ' (max attempts reached)');
     }
 
-    // SAVE ACCOUNT, once logged in to a guest account: [username, hash, email].
-    // Renames the account to the chosen username and gives it the new password
-    // (hashed by the client with the new username, like a registration) and
-    // e-mail -- see DatabaseLogic.upgradeGuest. Its characters, gems, bank and
-    // looks all stay. Answers 'guestupgraded' with the new username, or
-    // 'userexists' / 'invalidusername' / 'invalidemail' / 'upgradefail'.
-    handleUpgradeGuest(message) {
-        const send = (...data) =>
-            this.connection.send([Types.UserMessages.UC_ERROR, ...data]);
-        if (!this.isGuest || !this.name) {
-            send('upgradefail');
-            return;
-        }
-        // Same reason as handleRemoveUser: a character of this account that is
-        // in game would keep saving to the old account name.
-        const inGame = worldHandlers.some(
-            (wh) => wh.loggedInUsers && wh.loggedInUsers.has(this.name)
-        );
-        if (inGame || this.isEnteringWorld()) {
-            send('upgradefail');
-            return;
-        }
+    // In a world, or lost from one and not out of it yet.
+    isInAnyWorld() {
+        return worldHandlers.some((wh) => wh.loggedInUsers.has(this.name));
+    }
 
-        const newName = Utils.sanitize(message[0]).substr(0, 16).trim().toLowerCase();
-        const email = typeof message[2] === 'string' ? message[2].trim() : '';
-        // Optional 4th field: the invite code this guest arrived with -- the
-        // inviter is only rewarded now, once it's a real account (invites.js).
-        const inviteCode = typeof message[3] === 'string' ? message[3] : '';
+    // SAVE ACCOUNT, once logged in to a guest account: [username, password, email,
+    // invite code]. Renames the account to the chosen username and gives it the
+    // new password (hashed by the client with the new username, like a
+    // registration) and e-mail. Its characters, gems, bank and looks all stay.
+    // Answers 'guestupgraded' with the new username, or 'userexists' /
+    // 'invalidusername' / 'invalidemail' / 'upgradefail'.
+    async handleUpgradeGuest(message) {
+        // A character of this account that is in game, or on its way there, would
+        // keep saving to the old account name.
+        if (!this.isGuest || this.isInAnyWorld() || this.isEnteringWorld()) {
+            this.sendError('upgradefail');
+            return;
+        }
+        const newName = cleanUsername(message[0]);
+        const email = optionalText(message[2]);
         if (!Utils.checkInputName(newName) || GUEST_NAME_RE.test(newName)) {
-            send('invalidusername');
+            this.sendError('invalidusername');
             return;
         }
         if (email !== '' && !Utils.checkInputEmail(email)) {
-            send('invalidemail');
+            this.sendError('invalidemail');
             return;
         }
-        const decrypt = decryptPassword(
-            Utils.btoa(Utils.sanitize(message[1])),
-            this.hashChallenge
-        );
-        if (decrypt === null) {
-            send('upgradefail');
+        const password = decryptPassword(unwrapPassword(message[1]), this.hashChallenge);
+        if (password === null) {
+            this.sendError('upgradefail');
             return;
         }
-        // One upgrade at a time (bcrypt + a rename in Redis).
-        if (this.upgradingGuest) return;
-        this.upgradingGuest = true;
 
-        bcrypt.hash(decrypt, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
-            if (err) {
-                this.upgradingGuest = false;
-                console.error('handleUpgradeGuest - bcrypt.hash failed: ' + err.message);
-                send('upgradefail');
-                return;
-            }
-            const oldName = this.name;
-            DBLogic.upgradeGuest(this, newName, bcryptHash, email, (code) => {
-                this.upgradingGuest = false;
-                if (code) {
-                    send(code);
-                    return;
-                }
-                if (users.get(oldName) === this) users.delete(oldName);
-                // (unless the client has gone: see checkUser())
-                if (!this.connection.isClosed) users.set(newName, this);
-                this.name = newName;
-                this.email = email;
-                this.isGuest = false;
-                console.info('Guest account saved: ' + oldName + ' -> ' + newName);
-                send('guestupgraded', newName);
-                if (inviteCode) redeemInvite(newName, inviteCode, this.remoteIp());
-            });
-        });
+        const oldName = this.name;
+        let saved = false;
+        this.moveTo(SessionState.UPGRADING);
+        try {
+            const hash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+            saved = await DBLogic.upgradeGuest(oldName, newName, hash, email);
+        } catch (err) {
+            console.error('handleUpgradeGuest ' + oldName + ' -> ' + newName + ': ' + err);
+            this.sendError('upgradefail');
+            return;
+        } finally {
+            this.moveTo(SessionState.CHOOSING);
+        }
+        if (!saved) {
+            this.handleUsernameTaken();
+            return;
+        }
+        if (users.get(oldName) === this) users.delete(oldName);
+        // (unless the client has gone: see admit())
+        if (!this.connection.isClosed) users.set(newName, this);
+        this.name = newName;
+        this.email = email;
+        this.isGuest = false;
+        this.gems += NEW_ACCOUNT_GEMS;
+        this.authMethod = 'password'; // it has one now, also if CrazyGames made it
+        funnelGuestSaved(oldName, newName); // drop-off counters
+        console.info('Guest account saved: ' + oldName + ' -> ' + newName);
+        this.sendError('guestupgraded', newName);
+        // The invite code this guest arrived with: the inviter is only rewarded
+        // for a real account.
+        if (message[3]) redeemInvite(newName, message[3], this.remoteIp());
     }
 
     // Invite window (both clients, once logged in): [friend's e-mail], '' for
@@ -284,329 +248,220 @@ class AccountHandler {
     // 'invitelimit' [minutes until the next one], 'inviteguest' (guest
     // accounts must SAVE ACCOUNT first), 'inviteself', 'invalidemail',
     // 'invitefail'.
-    handleSendInvite(message) {
-        const send = (...data) =>
-            this.connection.send([Types.UserMessages.UC_ERROR, ...data]);
+    async handleSendInvite(message) {
         if (this.isGuest) {
-            send('inviteguest');
+            this.sendError('inviteguest');
             return;
         }
         if (this.invitePending) return; // one at a time per connection
-        const email = typeof message[0] === 'string' ? message[0].trim() : '';
+        const email = optionalText(message[0]);
         if (email !== '' && !Utils.checkInputEmail(email)) {
-            send('invalidemail');
+            this.sendError('invalidemail');
             return;
         }
-        if (email !== '' && this.email && email.toLowerCase() === this.email.toLowerCase()) {
-            send('inviteself');
+        if (email !== '' && email.toLowerCase() === this.email.toLowerCase()) {
+            this.sendError('inviteself');
             return;
         }
         this.invitePending = true;
-        createInvite(this.name, email, (err, result) => {
+        try {
+            const invite = await createInvite(this.name, email);
+            if (invite.limited) this.sendError('invitelimit', invite.minutes);
+            else this.sendError('invitesent', invite.code, invite.link, invite.left, invite.mailed ? 1 : 0);
+        } catch (err) {
+            console.warn('handleSendInvite: ' + err);
+            this.sendError('invitefail');
+        } finally {
             this.invitePending = false;
-            if (err === 'invitelimit') {
-                send('invitelimit', result.minutes);
-                return;
-            }
-            if (err) {
-                send('invitefail');
-                return;
-            }
-            send('invitesent', result.code, result.link, result.left, result.mailed ? 1 : 0);
-        });
-    }
-
-    // Records a failed "username already taken" registration attempt (called from
-    // DatabaseHandler.createUser in redis.js) and enforces the configurable
-    // MainConfig.max_username_attempts lockout (defaults to 5 if unset/non-numeric - `0` is
-    // honored as an explicit "lock out immediately" value). Mirrors checkUser()'s
-    // passwordTries handling below, just for registration instead of login. Sends the
-    // UC_ERROR itself (with however many attempts remain as the 3rd element) and only closes
-    // the connection once attempts are exhausted.
-    handleUsernameTaken() {
-        this.endAuthAttempt();
-        this.releaseAccountPlace();
-        // FIX: DBLogic.upgradeGuest() answers a taken name through here and
-        // never calls handleUpgradeGuest()'s callback, so this stayed set and
-        // every later SAVE ACCOUNT on the connection was silently ignored.
-        this.upgradingGuest = false;
-        const configuredMaxUsernameAttempts =
-            typeof MainConfig !== 'undefined' && MainConfig
-                ? MainConfig.max_username_attempts
-                : undefined;
-        const maxAttempts =
-            typeof configuredMaxUsernameAttempts === 'number'
-                ? configuredMaxUsernameAttempts
-                : 5;
-        const triesRemaining = maxAttempts - ++this.usernameTries;
-
-        if (triesRemaining <= 0) {
-            this.connection.send([
-                Types.UserMessages.UC_ERROR,
-                'userexists',
-                0
-            ]);
-            this.connection.close(
-                'Username not available: ' +
-                    this.name +
-                    ' (max attempts reached)'
-            );
-        } else {
-            this.connection.send([
-                Types.UserMessages.UC_ERROR,
-                'userexists',
-                triesRemaining
-            ]);
         }
     }
 
     // Change-password window (both clients, on the character-select screen):
-    // [newHash], the new password wrapped like a login's. Only reaches here once this
-    // connection has logged in (see the listener: it's dispatched after the
-    // `loadedUser` check), so the account is this.name and the old password isn't
-    // asked for again. Answers 'passwordChanged' or 'passwordfail'.
-    handleChangePassword(message) {
+    // [new password], wrapped like a login's. The old one isn't asked for again.
+    // Answers 'passwordChanged' or 'passwordfail'.
+    async handleChangePassword(message) {
         if (!this.requirePasswordSession('change your password', 'passwordfail')) return;
         // SECURITY: one change at a time, at most one every few seconds --
         // each is a bcrypt hash on libuv's small thread pool (which zlib and
         // file I/O share) plus several Redis writes.
         const now = Date.now();
-        if (this.changingPassword || now - (this.lastPasswordChange || 0) < 5000) return;
-        const newHash = Utils.btoa(Utils.sanitize(message[0]));
-        const newPassword = decryptPassword(newHash, this.hashChallenge);
-        if (newPassword === null || !this.name) {
-            this.connection.send([Types.UserMessages.UC_ERROR, 'passwordfail']);
+        if (this.changingPassword || now - this.lastPasswordChange < PASSWORD_CHANGE_MS) return;
+        const password = decryptPassword(unwrapPassword(message[0]), this.hashChallenge);
+        if (password === null) {
+            this.sendError('passwordfail');
             return;
         }
         this.changingPassword = true;
         this.lastPasswordChange = now;
-        bcrypt.hash(newPassword, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
-            this.changingPassword = false;
-            if (err) {
-                console.error(
-                    'handleChangePassword - bcrypt.hash failed: ' + err.message
-                );
-                this.connection.send([
-                    Types.UserMessages.UC_ERROR,
-                    'passwordfail'
-                ]);
-                return;
-            }
-            DBLogic.savePassword(this.name, bcryptHash, '');
-            // a pending forgot-password reset no longer applies
-            DBLogic.clearUserFields(this.name, ['resetHash', 'resetExpires']);
-            DBLogic.revokeLoginTokens(this.name); // remembered devices must log in again
+        try {
+            const hash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+            await DBLogic.changePassword(this.name, hash);
             this.madeLoginToken = false; // this device may ask for a new one
             console.info('Password changed: ' + this.name);
-            this.connection.send([
-                Types.UserMessages.UC_ERROR,
-                'passwordChanged'
-            ]);
-        });
+            this.sendError('passwordChanged');
+        } catch (err) {
+            console.error('handleChangePassword ' + this.name + ': ' + err);
+            this.sendError('passwordfail');
+        } finally {
+            this.changingPassword = false;
+        }
     }
 
     // Forgot-password window (both clients' login screen): [username, email]. If the
-    // username exists and the e-mail matches the one saved on the account (from the
-    // create-account window), a random 8-character temporary password is e-mailed to
-    // it and becomes the account's password -- saved only once the e-mail has been
-    // sent, so a mail failure never locks anyone out. The player logs in with it and
-    // changes it with the PASSWORD button on the character-select screen.
+    // username exists and the e-mail matches the one saved on the account, a random
+    // 8-character temporary password is e-mailed to it. It becomes the account's
+    // password when it is used to log in (credentials.js): until then the real one
+    // keeps working, so nobody can lock a player out by asking for a reset.
     //
     // The client always gets the same 'passwordreset' answer whether or not anything
     // matched, so this can't be used to find out which usernames or e-mails exist.
     // Other answers: 'invalidusername' / 'invalidemail' (bad input), 'mailunavailable'
     // (no SMTP set up in config.json), 'resetwait' (more than RESET_IP_LIMIT requests
     // per hour from this address, matched or not).
-    //
-    // Once a temporary password has been sent, that username gets no further e-mails
-    // for password_reset_cooldown_minutes (default 15) -- later requests in that time
-    // still get 'passwordreset' and are skipped quietly (a different answer would
-    // reveal that the username and e-mail matched). The cooldown only starts on an
-    // actual send, so a player who mistyped the e-mail can retry straight away.
-    handleForgotPassword(message) {
-        if (this.loadedUser || this.hasLoggedIn) return;
-
-        const name = Utils.sanitize(message[0]).substr(0, 16).trim().toLowerCase();
-        const email = typeof message[1] === 'string' ? message[1].trim() : '';
-        const send = (code) =>
-            this.connection.send([Types.UserMessages.UC_ERROR, code]);
-
+    async handleForgotPassword(message) {
+        if (this.isLoggedIn) return;
+        const name = cleanUsername(message[0]);
+        const email = optionalText(message[1]);
         if (!Utils.checkInputName(name)) {
-            send('invalidusername');
+            this.sendError('invalidusername');
             return;
         }
         if (!Utils.checkInputEmail(email)) {
-            send('invalidemail');
+            this.sendError('invalidemail');
             return;
         }
         if (!mailConfigured()) {
-            send('mailunavailable');
+            this.sendError('mailunavailable');
             return;
         }
-
         const now = Date.now();
-        const configuredCooldown =
-            typeof MainConfig !== 'undefined' && MainConfig
-                ? MainConfig.password_reset_cooldown_minutes
-                : undefined;
-        const cooldownMs =
-            (typeof configuredCooldown === 'number' ? configuredCooldown : 15) *
-            60 * 1000;
-        const sock = this.connection && this.connection._connection;
-        const ip = sock && sock.remoteAddress ? sock.remoteAddress : '';
-        const ipTimes = (resetByIp.get(ip) || []).filter(
-            (t) => now - t < RESET_IP_WINDOW_MS
-        );
+        const ip = this.remoteIp();
+        const ipTimes = (resetByIp.get(ip) || []).filter((t) => now - t < RESET_IP_WINDOW_MS);
         if (ipTimes.length >= RESET_IP_LIMIT) {
-            send('resetwait');
+            this.sendError('resetwait');
             return;
         }
-        ipTimes.push(now);
-        resetByIp.set(ip, ipTimes);
+        resetByIp.set(ip, [...ipTimes, now]);
 
         // Same answer whatever happens next (see above).
-        send('passwordreset');
+        this.sendError('passwordreset');
 
-        const last = resetByName.get(name);
-        if (last !== undefined && now - last < cooldownMs) {
+        // Once a temporary password has been sent, that username gets no further
+        // e-mails for a while. The cooldown only starts on an actual send, so a
+        // player who mistyped the e-mail can retry straight away.
+        const configured = MainConfig?.password_reset_cooldown_minutes;
+        const cooldownMs = (typeof configured === 'number' ? configured : DEFAULT_RESET_COOLDOWN_MINUTES) * 60 * 1000;
+        if (now - (resetByName.get(name) ?? -Infinity) < cooldownMs) {
             console.info('Forgot password: ' + name + ' is in its cooldown');
             return;
         }
-        // FIX: the cooldown starts once the e-mail has gone, so requests sent
-        // together each got one, and only the last password worked.
         if (resetInProgress.has(name)) return;
         resetInProgress.add(name);
-
-        DBLogic.getUserEmail(name, (stored) => {
-            if (!stored || stored.toLowerCase() !== email.toLowerCase()) {
-                resetInProgress.delete(name);
-                console.info('Forgot password: no match for ' + name);
-                return;
-            }
-            const tempPassword = makeTempPassword();
-            // Stored the way a login sends it: the clients hash sha1(username +
-            // password) (hex) before encrypting it, and that's what gets bcrypted.
-            const loginValue = crypto
-                .createHash('sha1')
-                .update(name + tempPassword)
-                .digest('hex');
-            bcrypt.hash(loginValue, BCRYPT_SALT_ROUNDS, (err, bcryptHash) => {
-                if (err) {
-                    resetInProgress.delete(name);
-                    console.error(
-                        'handleForgotPassword - bcrypt.hash failed: ' + err.message
-                    );
-                    return;
-                }
-                // How long the e-mailed temporary password can confirm the
-                // reset: config.json "password_reset_expiry_hours", default 24.
-                const configuredResetHours =
-                    typeof MainConfig !== 'undefined' && MainConfig
-                        ? MainConfig.password_reset_expiry_hours
-                        : undefined;
-                const resetHours =
-                    typeof configuredResetHours === 'number' && configuredResetHours > 0
-                        ? configuredResetHours
-                        : 24;
-                const serverName =
-                    (typeof MainConfig !== 'undefined' &&
-                        MainConfig &&
-                        MainConfig.server_name) ||
-                    'Land of Mana';
-                const text =
-                    'Hello ' + name + ',\n\n' +
-                    'A new password was requested for your ' + serverName +
-                    ' account.\n\n' +
-                    'Your temporary password is: ' + tempPassword + '\n\n' +
-                    'To confirm the reset, log in with it within ' + resetHours +
-                    ' hours, then choose a new password with the PASSWORD button ' +
-                    'on the character screen. Your current password keeps working ' +
-                    'until you do.\n\n' +
-                    'If you did not ask for this, you can ignore this e-mail: nothing ' +
-                    'changes, and logging in with your current password cancels it.\n';
-                sendMail(
-                    stored,
-                    serverName + ' - your temporary password',
-                    text,
-                    (ok) => {
-                        resetInProgress.delete(name);
-                        if (!ok) return; // nothing stored, nothing changes
-                        resetByName.set(name, Date.now());
-                        // SECURITY: the reset used to replace the password (and
-                        // log out remembered devices) right here, so anyone who
-                        // knew a player's username and e-mail could lock them out
-                        // of their account. Now the temporary password is only
-                        // kept as a pending reset; it replaces the real one when
-                        // it's used to log in (the e-mail is the confirmation),
-                        // see checkUser() in loginhandler.js.
-                        DBLogic.setUserFields(name, {
-                            resetHash: bcryptHash,
-                            resetExpires: String(Date.now() + resetHours * 3600 * 1000)
-                        });
-                        loginFailures.delete(loginKey({ connection: this.connection, name }));
-                        console.info('Forgot password: temporary password sent for ' + name);
-                    }
-                );
-            });
-        });
+        try {
+            await this.sendTemporaryPassword(name, email);
+        } finally {
+            resetInProgress.delete(name);
+        }
     }
 
-    // Settings window (both clients, once logged in -- dispatched after the
-    // `loadedUser` check): [email], '' to remove it. Answers 'emailupdated', or
-    // 'invalidemail' / 'emailfail'. The e-mail is what the forgot-password window
-    // checks against.
-    handleUpdateEmail(message) {
-        if (!this.requirePasswordSession('change your e-mail', 'emailfail')) return;
-        const email = typeof message[0] === 'string' ? message[0].trim() : '';
-        if (email !== '' && !Utils.checkInputEmail(email)) {
-            this.connection.send([Types.UserMessages.UC_ERROR, 'invalidemail']);
+    async sendTemporaryPassword(name, email) {
+        const stored = await DBLogic.getUserEmail(name);
+        if (!stored || stored.toLowerCase() !== email.toLowerCase()) {
+            console.info('Forgot password: no match for ' + name);
             return;
         }
-        DBLogic.saveUserEmail(this.name, email, (ok) => {
-            if (!ok) {
-                this.connection.send([Types.UserMessages.UC_ERROR, 'emailfail']);
-                return;
-            }
-            this.email = email;
-            console.info('E-mail updated: ' + this.name);
-            this.connection.send([Types.UserMessages.UC_ERROR, 'emailupdated']);
+        const tempPassword = makeTempPassword();
+        // Stored the way a login sends it: the clients hash sha1(username +
+        // password) (hex) before encrypting it, and that's what gets bcrypted.
+        const loginValue = crypto.createHash('sha1').update(name + tempPassword).digest('hex');
+        const resetHash = await bcrypt.hash(loginValue, BCRYPT_SALT_ROUNDS);
+        // How long it can confirm the reset.
+        const configured = MainConfig?.password_reset_expiry_hours;
+        const resetHours = typeof configured === 'number' && configured > 0 ? configured : DEFAULT_RESET_EXPIRY_HOURS;
+        const serverName = MainConfig?.server_name || 'Land of Mana';
+        const text =
+            'Hello ' + name + ',\n\n' +
+            'A new password was requested for your ' + serverName +
+            ' account.\n\n' +
+            'Your temporary password is: ' + tempPassword + '\n\n' +
+            'To confirm the reset, log in with it within ' + resetHours +
+            ' hours, then choose a new password with the PASSWORD button ' +
+            'on the character screen. Your current password keeps working ' +
+            'until you do.\n\n' +
+            'If you did not ask for this, you can ignore this e-mail: nothing ' +
+            'changes, and logging in with your current password cancels it.\n';
+        // (not sent: nothing stored, nothing changes)
+        if (!(await sendMail(stored, serverName + ' - your temporary password', text))) return;
+        resetByName.set(name, Date.now());
+        loginFailures.delete(loginKey({ connection: this.connection, name }));
+        await DBLogic.setUserFields(name, {
+            resetHash,
+            resetExpires: String(Date.now() + resetHours * 3600 * 1000)
         });
+        console.info('Forgot password: temporary password sent for ' + name);
     }
 
-    handleRemoveUser(message) {
-        const self = this;
-        let hash = Utils.sanitize(message[1]);
-        hash = Utils.btoa(hash);
-
-        console.info('self.name=' + self.name);
-        try {
-            // FIX: deleting an account that is in game right now let the
-            // gameserver's next save recreate part of it (savePlayerUserInfo
-            // re-adds the username and user record).
-            const inGame = worldHandlers.some(
-                (wh) => wh.loggedInUsers && wh.loggedInUsers.has(self.name)
-            );
-            if (inGame || self.isEnteringWorld()) {
-                self.connection.send([
-                    Types.UserMessages.UC_ERROR,
-                    'removed_user_fail'
-                ]);
-                return;
-            }
-
-            self.hash = hash;
-            // SECURITY: the password sent with the request is always checked,
-            // even after a remembered login (checkUser used to skip it). Not
-            // for a CrazyGames login: those accounts have no password their
-            // player knows, and the CrazyGames sign-in is fresh proof.
-            self.forcePasswordCheck = self.authMethod !== 'crazygames';
-
-            self.removingUser = true; // the connection closes afterwards
-            DBLogic.removeUser(self);
-        } catch (e) {
-            console.info('message=' + e.message);
-            console.info('stack=' + e.stack);
+    // Settings window (both clients, once logged in): [email], '' to remove it.
+    // Answers 'emailupdated', or 'invalidemail' / 'emailfail'. The e-mail is what
+    // the forgot-password window checks against.
+    async handleUpdateEmail(message) {
+        if (!this.requirePasswordSession('change your e-mail', 'emailfail')) return;
+        const email = optionalText(message[0]);
+        if (email !== '' && !Utils.checkInputEmail(email)) {
+            this.sendError('invalidemail');
+            return;
         }
+        try {
+            await DBLogic.setUserEmail(this.name, email);
+        } catch (err) {
+            console.error('handleUpdateEmail ' + this.name + ': ' + err);
+            this.sendError('emailfail');
+            return;
+        }
+        this.email = email;
+        console.info('E-mail updated: ' + this.name);
+        this.sendError('emailupdated');
+    }
+
+    // [username, password]: deletes this account. The connection closes afterwards.
+    async handleRemoveUser(message) {
+        // The next save of a character in game would bring part of it back.
+        if (this.isInAnyWorld() || this.isEnteringWorld()) {
+            this.sendError('removed_user_fail');
+            return;
+        }
+        this.moveTo(SessionState.REMOVING);
+        let answer = 'servererror';
+        try {
+            answer = await this.removeAccount(unwrapPassword(message[1]));
+        } catch (err) {
+            console.error('handleRemoveUser ' + this.name + ': ' + ((err && err.stack) || err));
+        }
+        this.sendError(answer);
+        this.connection.close();
+    }
+
+    // SECURITY: the password is checked, even after a remembered login. Not after
+    // a CrazyGames login: those accounts have no password their player knows, and
+    // the CrazyGames sign-in is fresh proof.
+    async removeAccount(hash) {
+        const account = await DBLogic.loadUserInfo(this.name);
+        if (!account) return 'servererror';
+        const credential =
+            this.authMethod === 'crazygames' ? { method: 'crazygames' } : { method: 'password', hash, legacyHashes: null };
+        const { hash: storedHash, salt } = account;
+        if (!(await this.checkCredential({ hash: storedHash, salt }, credential))) return 'removed_user_fail';
+
+        const playerNames = (account.players || []).filter(Boolean);
+        await DBLogic.deleteAccount(this.name, playerNames);
+        console.info('Account deleted: ' + this.name);
+        // Free the deleted characters' guild places (and any leadership)
+        // straight away on every online world.
+        if (playerNames.length > 0) {
+            for (const wh of worldHandlers)
+                if (wh.world && wh.game_server) wh.send([Types.UserMessages.UW_PLAYERS_DELETED, playerNames]);
+        }
+        return 'removed_user_ok';
     }
 }
 

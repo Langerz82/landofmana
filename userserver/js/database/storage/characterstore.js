@@ -36,259 +36,188 @@ import {
 const readPlayerField = (field, raw) => PLAYER_FIELD_CODECS[field].read(raw);
 const writePlayerField = (field, value) => PLAYER_FIELD_CODECS[field].write(value);
 
+const RANK_STATS_BATCH = 500;
+
 export default class CharacterStore {
     // --- names: the "playerNames" set of every character.
-    hasPlayerName(name, callback) {
-        this.db.setHas('playerNames', null, name, callback);
+    hasPlayerName(name) {
+        return this.db.setHas('playerNames', null, name);
     }
 
-    listPlayerNames(callback) {
-        this.db.setMembers('playerNames', null, callback);
+    listPlayerNames() {
+        return this.db.setMembers('playerNames', null);
     }
 
     // Short-lived claim on a new character name while it is being created
-    // (case-insensitive). callback(name, ok, err).
-    reservePlayerNameLock(name, ttlSeconds, callback) {
-        this.db.setValue(
-            'playerNameLock',
-            name.toLowerCase(),
-            '1',
-            { onlyIfNew: true, ttlMs: ttlSeconds * 1000 },
-            (err, stored) => {
-                if (callback) callback(name, !err && !!stored, err);
-            }
-        );
+    // (case-insensitive): false if somebody else has it.
+    reservePlayerNameLock(name, ttlSeconds) {
+        return this.db.setValue('playerNameLock', name.toLowerCase(), '1', {
+            onlyIfNew: true,
+            ttlMs: ttlSeconds * 1000
+        });
     }
 
     releasePlayerNameLock(name) {
-        this.db.remove('playerNameLock', name.toLowerCase());
+        return this.db.remove('playerNameLock', name.toLowerCase());
     }
 
     // --- character records ("player")
-    deletePlayerRecord(playerName, callback) {
-        this.db.batch(
-            [
-                ['remove', 'player', playerName],
-                ['setRemove', 'playerNames', null, playerName]
-            ],
-            (err) => {
-                if (callback) callback(playerName, !err, err);
-            }
-        );
+    deletePlayerRecord(playerName) {
+        return this.db.batch([
+            ['remove', 'player', playerName],
+            ['setRemove', 'playerNames', null, playerName]
+        ]);
     }
 
-    // The character-select summary: callback(playerName, err, [name, map,
-    // exps, colors, sprites]) -- all but the name decoded.
-    getPlayerSummaryFields(playerName, callback) {
-        const fields = ['name', 'map', 'exps', 'colors', 'sprites'];
-        this.db.getFields('player', playerName, fields, (err, reply) => {
-            if (Array.isArray(reply)) {
-                reply = reply.map((v, i) => (i === 0 ? v : readPlayerField(fields[i], v)));
-            }
-            if (callback) callback(playerName, err, reply);
-        });
+    // For the character-select summary: { name, map, exps, colors, sprites },
+    // or null when there is no such character.
+    async getPlayerSummaryFields(playerName) {
+        const fields = ['map', 'exps', 'colors', 'sprites'];
+        const [name, ...raw] = await this.db.getFields('player', playerName, ['name', ...fields]);
+        if (!name) return null;
+        return { name, ...Object.fromEntries(fields.map((f, i) => [f, readPlayerField(f, raw[i])])) };
     }
 
     // The character record for a gameserver load, decoded, with the staged
     // "goldoffline" credit taken out (cleared) and the account's bank gold.
-    // callback(playerName, data) or callback(playerName, null) on an error.
-    readPlayerInfo(username, playerName, callback) {
-        this.db.deleteFields('player', playerName, ['skillSlots']);
-
-        this.db.batch(
-            [
-                ['getFields', 'player', playerName, ['name', 'map', 'stats', 'exps', 'gold_0']],
-                ['getField', 'user', username, 'bank_gold'],
-                ['takeField', 'player', playerName, 'goldoffline'],
-                ['getFields', 'player', playerName, ['skills', 'pStats', 'sprites', 'colors', 'shortcuts', 'completeQuests', 'daily']]
-            ],
-            (err, raw) => {
-                if (err || !Array.isArray(raw)) {
-                    console.error('readPlayerInfo ' + playerName + ': ' + err);
-                    if (callback) callback(playerName, null);
-                    return;
-                }
-                const [[name, map, stats, exps, gold0], bankGold, goldOffline, [skills, pStats, sprites, colors, shortcuts, completeQuests, daily]] = raw;
-                const result = {
-                    name,
-                    map: readPlayerField('map', map),
-                    stats: readPlayerField('stats', stats),
-                    exps: readPlayerField('exps', exps),
-                    gold: gold0,
-                    bankGold: bankGold,
-                    skills: readPlayerField('skills', skills),
-                    pStats: readPlayerField('pStats', pStats),
-                    sprites: readPlayerField('sprites', sprites),
-                    colors: readPlayerField('colors', colors),
-                    shortcuts: shortcutsCodec.read(shortcuts),
-                    completeQuests: completeQuestsCodec.read(completeQuests),
-                    // null: none saved -- the gameserver starts a new day
-                    daily: dailyCodec.read(daily),
-                    goldOffline
-                };
-                if (callback) callback(playerName, result);
-            }
-        );
+    async readPlayerInfo(username, playerName) {
+        const [, [name, map, stats, exps, gold], bankGold, goldOffline, rest] = await this.db.batch([
+            ['deleteFields', 'player', playerName, ['skillSlots']], // no longer used
+            ['getFields', 'player', playerName, ['name', 'map', 'stats', 'exps', 'gold_0']],
+            ['getField', 'user', username, 'bank_gold'],
+            ['takeField', 'player', playerName, 'goldoffline'],
+            ['getFields', 'player', playerName, ['skills', 'pStats', 'sprites', 'colors', 'shortcuts', 'completeQuests', 'daily']]
+        ]);
+        const [skills, pStats, sprites, colors, shortcuts, completeQuests, daily] = rest;
+        return {
+            name,
+            map: readPlayerField('map', map),
+            stats: readPlayerField('stats', stats),
+            exps: readPlayerField('exps', exps),
+            gold,
+            bankGold,
+            skills: readPlayerField('skills', skills),
+            pStats: readPlayerField('pStats', pStats),
+            sprites: readPlayerField('sprites', sprites),
+            colors: readPlayerField('colors', colors),
+            shortcuts: shortcutsCodec.read(shortcuts),
+            completeQuests: completeQuestsCodec.read(completeQuests),
+            // null: none saved -- the gameserver starts a new day
+            daily: dailyCodec.read(daily),
+            goldOffline
+        };
     }
 
     // A whole character save, in one batch (logic/characterlogic.js savePlayer()).
     // sharedBank: the bank goes to the account rather than the character.
-    // callback(err).
-    writePlayerSave(username, playerName, data, sharedBank, callback) {
+    async writePlayerSave(username, playerName, data, sharedBank) {
         const [account, info, quests, achievements, inventory, bank, equipment] = data;
         const [gems, looks, bankGold] = account;
         const bankText = itemsCodec.write(bank);
-        this.db.batch(
-            [
-                ['setAdd', 'usernames', null, username],
-                ['setFields', 'user', username, {
-                    gems,
-                    [appearancesField]: appearancesCodec.encode(looks),
-                    bank_gold: bankGold,
-                    ...(sharedBank ? { bank: bankText } : {})
-                }],
-                ['deleteFields', 'user', username, [legacyLooksField]],
-                ['setAdd', 'playerNames', null, info.name],
-                ['setFields', 'player', playerName, {
-                    name: info.name,
-                    map: writePlayerField('map', info.map),
-                    stats: writePlayerField('stats', info.stats),
-                    exps: writePlayerField('exps', info.exps),
-                    gold_0: info.gold,
-                    skills: writePlayerField('skills', info.skills),
-                    pStats: writePlayerField('pStats', info.pStats),
-                    sprites: writePlayerField('sprites', info.sprites),
-                    colors: writePlayerField('colors', info.colors),
-                    shortcuts: shortcutsCodec.write(info.shortcuts),
-                    completeQuests: completeQuestsCodec.write(info.completeQuests),
-                    // Daily tasks (gameserver world/dailytasks.js); an older
-                    // gameserver sends none -- keep what is stored then.
-                    ...(info.daily ? { daily: dailyCodec.write(info.daily) } : {}),
-                    newquests: writePlayerField('newquests', quests),
-                    achievements: writePlayerField('achievements', achievements),
-                    inventory: writePlayerField('inventory', inventory),
-                    equipment: writePlayerField('equipment', equipment),
-                    ...(sharedBank ? {} : { bank: bankText })
-                }]
-            ],
-            (err) => callback(err || null)
-        );
+        await this.db.batch([
+            ['setAdd', 'usernames', null, username],
+            ['setFields', 'user', username, {
+                gems,
+                [appearancesField]: appearancesCodec.encode(looks),
+                bank_gold: bankGold,
+                ...(sharedBank ? { bank: bankText } : {})
+            }],
+            ['deleteFields', 'user', username, [legacyLooksField]],
+            ['setAdd', 'playerNames', null, info.name],
+            ['setFields', 'player', playerName, {
+                name: info.name,
+                map: writePlayerField('map', info.map),
+                stats: writePlayerField('stats', info.stats),
+                exps: writePlayerField('exps', info.exps),
+                gold_0: info.gold,
+                skills: writePlayerField('skills', info.skills),
+                pStats: writePlayerField('pStats', info.pStats),
+                sprites: writePlayerField('sprites', info.sprites),
+                colors: writePlayerField('colors', info.colors),
+                shortcuts: shortcutsCodec.write(info.shortcuts),
+                completeQuests: completeQuestsCodec.write(info.completeQuests),
+                // Daily tasks (gameserver world/dailytasks.js); an older
+                // gameserver sends none -- keep what is stored then.
+                ...(info.daily ? { daily: dailyCodec.write(info.daily) } : {}),
+                newquests: writePlayerField('newquests', quests),
+                achievements: writePlayerField('achievements', achievements),
+                inventory: writePlayerField('inventory', inventory),
+                equipment: writePlayerField('equipment', equipment),
+                ...(sharedBank ? {} : { bank: bankText })
+            }]
+        ]);
     }
 
-    readPlayerGold(playerName, type, callback) {
-        this.db.getField('player', playerName, 'gold_' + type, callback);
+    readPlayerGold(playerName, type) {
+        return this.db.getField('player', playerName, 'gold_' + type);
     }
 
-    writePlayerGold(playerName, type, value, callback) {
-        this.db.setFields('player', playerName, { ['gold_' + type]: value }, callback);
+    writePlayerGold(playerName, type, value) {
+        return this.db.setFields('player', playerName, { ['gold_' + type]: value });
     }
 
     // Staged gold credit (an auction sale while the seller was away), folded
     // into gold_0 at the next load (loadPlayerInfo()): one atomic increment
     // of "goldoffline", left unclamped -- it's a delta, not a balance.
-    addPlayerGoldOffline(playerName, goldAmount) {
+    async addPlayerGoldOffline(playerName, goldAmount) {
         console.info('addPlayerGoldOffline: ' + playerName + ' ' + goldAmount);
-        // FIX: for a character deleted meanwhile this made a new record, and the
-        // next character of that name got the gold.
-        this.db.exists('player', playerName, (err, exists) => {
-            if (!err && !exists) {
-                console.warn('addPlayerGoldOffline: no character ' + playerName + ' (deleted?)');
-                return;
-            }
-            this.db.incrementField('player', playerName, 'goldoffline', goldAmount, (err2) => {
-                if (err2) console.warn('addPlayerGoldOffline: save error, ' + JSON.stringify(err2));
-            });
-        });
+        // Not for a character deleted meanwhile: it would make a new record, and
+        // the next character of that name would get the gold. (If that can't be
+        // checked, the credit is still tried.)
+        const exists = await this.db.exists('player', playerName).catch(() => true);
+        if (!exists) {
+            console.warn('addPlayerGoldOffline: no character ' + playerName + ' (deleted?)');
+            return;
+        }
+        await this.db.incrementField('player', playerName, 'goldoffline', goldAmount);
     }
 
-    // Inventory (storeType "inventory") or equipment ("equipment").
-    // callback(playerName, items), or null on an error (an empty list would
-    // be saved back over the real items).
-    loadItems(playerName, type, storeType, callback) {
-        this.db.getField('player', playerName, storeType, (err, data) => {
-            if (err) {
-                console.error('loadItems p:' + playerName + ' ' + storeType + ': ' + err);
-                if (callback) callback(playerName, null);
-                return;
-            }
-            if (!data || data === '') data = '[]';
-            if (callback) callback(playerName, readPlayerField(storeType, data));
-        });
+    // The items in `field`: "inventory" or "equipment".
+    async loadItems(playerName, field) {
+        return readPlayerField(field, (await this.db.getField('player', playerName, field)) || '[]');
     }
 
-    // callback(playerName, quests), or null on an error.
-    loadQuests(playerName, callback) {
-        this.db.getField('player', playerName, 'newquests', (err, data) => {
-            if (err) {
-                console.error('loadQuests p:' + playerName + ': ' + err);
-                if (callback) callback(playerName, null);
-                return;
-            }
-            if (!data || data === '') data = '[]';
-            if (callback) callback(playerName, readPlayerField('newquests', data));
-        });
+    async loadQuests(playerName) {
+        return readPlayerField('newquests', (await this.db.getField('player', playerName, 'newquests')) || '[]');
     }
 
-    // callback(playerName, achievements), or null on an error.
-    loadAchievements(playerName, callback) {
-        this.db.getField('player', playerName, 'achievements', (err, data) => {
-            if (err) {
-                console.error('loadAchievements p:' + playerName + ': ' + err);
-                if (callback) callback(playerName, null);
-                return;
-            }
-            if (callback) callback(playerName, readPlayerField('achievements', data));
-        });
+    async loadAchievements(playerName) {
+        return readPlayerField('achievements', await this.db.getField('player', playerName, 'achievements'));
     }
 
-    // callback(err, items) -- [] when the character has none.
-    readCharacterBank(playerName, callback) {
-        this.db.getField('player', playerName, 'bank', (err, data) => {
-            if (err) return callback(err);
-            callback(null, itemsCodec.read(data));
-        });
+    // [] when the character has none.
+    async readCharacterBank(playerName) {
+        return itemsCodec.read(await this.db.getField('player', playerName, 'bank'));
     }
 
-    // --- ranking stats: callback(err, [[name, exps list, pStats list,
-    // achievements ([{ index, total }])], ...])
-    // for every character with a record. Read in batches of 500 so one huge
-    // batch doesn't hold the database for the whole player base at once.
-    readPlayerRankStats(callback) {
-        const BATCH = 500;
-        this.db.setMembers('playerNames', null, (err, names) => {
-            if (err || !Array.isArray(names)) return callback(err || new Error('no character list'));
-            const entries = [];
-            const next = (start) => {
-                if (start >= names.length) return callback(null, entries);
-                const batch = names.slice(start, start + BATCH);
-                const calls = [];
-                for (const name of batch) {
-                    calls.push(['getField', 'player', name, 'exps']);
-                    calls.push(['getField', 'player', name, 'pStats']);
-                    calls.push(['getField', 'player', name, 'achievements']);
+    // --- ranking stats: [[name, exps list, pStats list, achievements
+    // ([{ index, total }])], ...] for every character with a record. Read in
+    // batches so one huge batch doesn't hold the database for the whole player
+    // base at once.
+    async readPlayerRankStats() {
+        const names = await this.db.setMembers('playerNames', null);
+        const entries = [];
+        for (let start = 0; start < names.length; start += RANK_STATS_BATCH) {
+            const batch = names.slice(start, start + RANK_STATS_BATCH);
+            const records = await this.db.batch(
+                batch.map((name) => ['getFields', 'player', name, ['exps', 'pStats', 'achievements']])
+            );
+            records.forEach(([exps, pStats, rawAchievements], i) => {
+                if (exps === null || exps === undefined) return; // no record
+                let achievements = [];
+                try {
+                    achievements = readPlayerField('achievements', rawAchievements);
+                } catch (e) {
+                    achievements = []; // unreadable: no achievement rankings for this one
                 }
-                this.db.batch(calls, (err2, replies) => {
-                    if (err2 || !Array.isArray(replies)) return callback(err2 || new Error('no replies'));
-                    for (let i = 0; i < batch.length; ++i) {
-                        const exps = replies[i * 3];
-                        if (exps === null || typeof exps === 'undefined') continue; // no record
-                        let achievements = [];
-                        try {
-                            achievements = readPlayerField('achievements', replies[i * 3 + 2]);
-                        } catch (e) {
-                            achievements = []; // unreadable: no achievement rankings for this one
-                        }
-                        entries.push([
-                            batch[i],
-                            expsCodec.toArray(exps) || [],
-                            pStatsCodec.toArray(replies[i * 3 + 1]) || [],
-                            achievements
-                        ]);
-                    }
-                    next(start + BATCH);
-                });
-            };
-            next(0);
-        });
+                entries.push([
+                    batch[i],
+                    expsCodec.toArray(exps) || [],
+                    pStatsCodec.toArray(pStats) || [],
+                    achievements
+                ]);
+            });
+        }
+        return entries;
     }
 }

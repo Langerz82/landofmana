@@ -46,7 +46,7 @@ import { catchCallbackErrors, keepCallbackErrors } from '../redisclient.js';
 // password is bcrypt(sha1(username + password)) -- computed by the client
 // with the OLD name -- so the old name is kept in the account's
 // "legacy_name" field: the first login after the rename proves the password
-// against it and re-saves it for the new name (user/loginhandler.js checkUser).
+// against it and re-saves it for the new name (user/credentials.js checkRenamed).
 //
 // PLAYER NAMES: p:<old> moves to p:<new>, plus the "player" set, the
 // owner's u:<username> "players" list and the seller name of any auction

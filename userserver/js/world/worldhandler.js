@@ -27,6 +27,7 @@
 
 import { Types } from '../core/common.js';
 import { MainConfig, worldHandlers, removeWorldHandler } from '../core/context.js';
+import { inBackground } from '../core/background.js';
 import { mixin } from '../core/mixin.js';
 import worldUserProtocol from '../net/protocol.js';
 import { checkWithReason, logRejectedPacket } from '../net/rejectlog.js';
@@ -66,45 +67,25 @@ class WorldHandler {
         this.connection = connection;
         this.world = null;
 
-        this.SAVED_AUCTIONS = false;
-        this.SAVED_LOOKS = false;
-        this.SAVED_BANS = false;
-        this.SAVED_GUILDS = true;
+        // --- saving (worldsaving.js)
+        // Database writes not finished yet: { what }, one each (trackWrite()).
+        this.pendingWrites = new Set();
         // Set when the gameserver sends WU_WORLD_SAVE_DONE after the saves
         // answering our last UW_WORLD_SAVE; cleared by sendWorldSave().
         this.saveDoneReceived = false;
-        // Character saves received but not yet written (playersaving.js).
-        this.playerSavesInFlight = 0;
         // Something the last UW_WORLD_SAVE asked for could not be written.
         this.saveFailed = false;
         // Characters with a save this session whose last one, sent at logout,
         // has not been written yet.
-        this.playerSaveData = {};
-        this.playerLoadData = {};
-        this.playerCreateData = {};
+        this.savingPlayers = new Set();
+
         this.loggedInUsers = new Map();
         // username -> character still in that world after its connection was
         // lost; its player may come back to it (playerloading.js rejoinPlayer()).
         this.lostPlayers = new Map();
 
-        // FIX: this WorldHandler instance is a singleton shared by every
-        // player logging into this world (one instance per connected
-        // gameserver -- see core/context.js's `worldHandlers`), not one per
-        // player. sendPlayerToWorld()/createPlayerToWorld() used to stash
-        // the player's `user` object on the shared `this.user` field while
-        // several async DB calls (DBH.loadPlayerUserInfo, etc.) were still
-        // in flight. If a second player logged in before the first
-        // player's DB calls resolved, `this.user` got overwritten with the
-        // second player's `user` -- so the first player's load-data
-        // package (and the eventual WorldReady reply routed via
-        // sendClient()) got stamped with the WRONG user's hash/connection.
-        // The gameserver then failed to find that (mismatched) hash in its
-        // `hashes` map and disconnected the client -- exactly the
-        // "second player logs in, another connection closes" symptom.
-        // `playerLoadData`/`playerCreateData` above already avoid this by
-        // being keyed per-playername; `pendingLogins` does the same for
-        // the `user` object itself, so concurrent logins can no longer
-        // clobber each other.
+        // character -> the User whose login into this world is under way. Per
+        // character: this object is shared by everyone logging in to the world.
         this.pendingLogins = new Map();
         // username -> fallback timer, while a logged-out player's last save
         // is still being written (see handlePlayerLoggedIn).
@@ -168,7 +149,15 @@ class WorldHandler {
         if (!this.game_server) return;
 
         const handler = HANDLERS.get(action);
-        if (handler) this[handler](message);
+        if (!handler) return;
+        // One message that goes wrong must not take the link, and every player
+        // on it, down.
+        try {
+            const work = this[handler](message);
+            if (work) inBackground(work, handler);
+        } catch (err) {
+            console.error('worldHandler: ' + handler + ': ' + ((err && err.stack) || err));
+        }
     }
 
     // Everything sent to the gameserver goes through here and is checked
@@ -180,11 +169,6 @@ class WorldHandler {
         this.connection.send(message);
     }
 
-    // FIX: used to read the shared `this.user` singleton instead of taking
-    // the target user explicitly -- see the `pendingLogins` comment in the
-    // constructor. That meant a reply could get routed to whichever
-    // player's login happened to be the most recent, not necessarily the
-    // player the message was actually about.
     sendClient(user, message) {
         if (user) user.connection.send(message.serialize());
         else {
@@ -227,19 +211,13 @@ class WorldHandler {
         for (const tmp of this.loggedInUsers) {
             console.info('releasing user: ' + tmp);
         }
-        // FIX: these used to be `delete`d, but User objects can still hold
-        // this handler (user.worldHandler) -- their onClose then called
-        // abandonPendingLogin(), and `.has` on the deleted map threw.
-        // Clearing keeps every later call safe.
+        // (cleared, not deleted: User objects can still hold this handler)
         this.loggedInUsers.clear();
         this.lostPlayers.clear();
         // Tell anyone still waiting to get in.
         for (const [name, user] of [...this.pendingLogins])
             this.failPendingLogin(user, name, 'gameserver link closed');
         this.pendingLogins.clear();
-        // FIX: `delete this;` is a no-op -- delete only removes properties
-        // from an object via a property reference; `this` itself isn't a
-        // deletable binding, so this line never did anything. Removed.
     }
 
     handleGameServerInfo(msg) {
@@ -314,10 +292,7 @@ class WorldHandler {
         if (!worldHandlers.includes(this)) worldHandlers.push(this);
         console.info('World "' + world.name + '" registered as world id ' + this.worldId);
 
-        this.sendAuctionsToWorld();
-        this.sendLooksToWorld();
-        this.sendBansToWorld();
-        this.sendGuildsToWorld();
+        this.sendWorldData();
         Leaderboard.sendToWorld(this);
     }
 

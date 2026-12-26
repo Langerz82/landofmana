@@ -23,6 +23,8 @@ import { Types } from '../../js/core/common.js';
 import { setDatabase, setMainConfig, users } from '../../js/core/context.js';
 import DatabaseLogic from '../../js/database/databaselogic.js';
 import User from '../../js/user/user.js';
+import { SessionState } from '../../js/user/sessionstate.js';
+import { memoryDb } from '../helpers/memorydb.js';
 
 const UM = Types.UserMessages;
 const CHALLENGE = 'challenge';
@@ -36,21 +38,13 @@ const password = () =>
 function setup(t) {
     for (const level of ['info', 'warn', 'error']) t.mock.method(console, level, () => {});
     setMainConfig({ max_username_attempts: 5 });
-    const logic = new DatabaseLogic({
-        setHas: (c, id, name, cb) => setImmediate(cb, null, name === 'taken'),
-        setMembers: (c, id, cb) => setImmediate(cb, null, ['taken']),
-        setAdd: (c, id, name, cb) => setImmediate(cb, null, 1),
-        setRemove: (c, id, name, cb) => setImmediate(cb, null, 1),
-        rename: (c, from, to, cb) => setImmediate(cb, null, true),
-        batch: (calls, cb) => cb && setImmediate(cb, null, []),
-        getField: (c, id, field, cb) => setImmediate(cb, null, null),
-        getFields: (c, id, fields, cb) => setImmediate(cb, null, fields.map(() => null)),
-        setFields: (c, id, values, cb) => cb && setImmediate(cb, null, 0)
-    });
-    setDatabase(logic);
+    const db = memoryDb();
+    db.ops.setAdd('usernames', null, ['taken', 'guestabcd1234']);
+    db.ops.setFields('user', 'guestabcd1234', { username: 'guestabcd1234', guest: 1 });
+    setDatabase(new DatabaseLogic(db));
     let got;
     const user = new User({ hash: CHALLENGE, listen() {}, close() {}, send: (m) => got(m) });
-    Object.assign(user, { name: 'guestabcd1234', isGuest: true, loadedUser: true, hasLoggedIn: true });
+    Object.assign(user, { name: 'guestabcd1234', isGuest: true, state: SessionState.CHOOSING });
     users.set(user.name, user);
     t.after(() => users.clear());
     const upgrade = (name) =>

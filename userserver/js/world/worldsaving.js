@@ -29,23 +29,32 @@ const SAVE_CONFIRM_TIMEOUT_MS = 50 * 1000;
 const SAVE_CONFIRM_POLL_MS = 250;
 
 export default class WorldSaving {
+    // Counts a database write as pending until it has finished; one that fails is
+    // logged and makes the world's save a failed one. `what` names it in the log.
+    // Resolves to whether it was written, never rejects.
+    async trackWrite(what, writing) {
+        const write = { what };
+        this.pendingWrites.add(write);
+        try {
+            await writing;
+            return true;
+        } catch (err) {
+            this.saveFailed = true;
+            console.error('worldHandler: ' + what + ' not saved: ' + ((err && err.stack) || err));
+            return false;
+        } finally {
+            this.pendingWrites.delete(write);
+        }
+    }
+
     // closing: this userserver is shutting down, so this is the last save.
     sendWorldSave(closing = false) {
         console.info('worldHandler - UW_WORLD_SAVE.');
-        // FIX: the SAVED_* flags used to keep whatever the last autosave left
-        // them at -- usually all true -- so on shutdown savedWorldState()
-        // could say "saved" before this save had even reached us, and the
-        // gameserver was told to close while its data was still on the way.
-        // Now each SAVE handler marks its flag false when its database write
-        // starts and true when it finishes, and nothing counts as saved
-        // until the gameserver's WU_WORLD_SAVE_DONE (sent after all its save
-        // messages) has arrived.
+        // Nothing counts as saved until the gameserver's WU_WORLD_SAVE_DONE (sent
+        // after all its save messages) has arrived. Writes still running from
+        // before this save stay in pendingWrites, and are waited for as well.
         this.saveDoneReceived = false;
         this.saveFailed = false;
-        this.SAVED_AUCTIONS = true;
-        this.SAVED_LOOKS = true;
-        this.SAVED_BANS = true;
-        this.SAVED_GUILDS = true;
         this.send(closing ? [Types.UserMessages.UW_WORLD_SAVE, 1] : [Types.UserMessages.UW_WORLD_SAVE]);
     }
 
@@ -63,15 +72,13 @@ export default class WorldSaving {
         this.sendWorldSave();
         const deadline = Date.now() + SAVE_CONFIRM_TIMEOUT_MS;
         this.saveConfirmTimer = setInterval(() => {
-            // FIX: "saved" used to be answered whether or not the database had
-            // taken the writes.
             const finished = this.isWorldSaved();
             const saved = finished && !this.saveFailed;
             if (!finished && Date.now() < deadline) return;
             clearInterval(this.saveConfirmTimer);
             this.saveConfirmTimer = null;
             if (!saved) {
-                this.savedWorldState(); // logs which part is still missing
+                this.logSaveState(); // which part is still missing
                 console.error(
                     'worldHandler: save requested by the gameserver ' +
                         (finished
@@ -93,25 +100,23 @@ export default class WorldSaving {
         this.saveDoneReceived = true;
     }
 
+    // Everything the last UW_WORLD_SAVE asked for has reached the database (or
+    // failed to: saveFailed).
     isWorldSaved() {
-        return (
-            this.saveDoneReceived &&
-            this.SAVED_GUILDS &&
-            this.playerSavesInFlight === 0 &&
-            this.SAVED_LOOKS &&
-            this.SAVED_AUCTIONS &&
-            this.SAVED_BANS
+        return this.saveDoneReceived && this.pendingWrites.size === 0;
+    }
+
+    logSaveState() {
+        console.info(
+            'world save: the gameserver has ' + (this.saveDoneReceived ? '' : 'NOT ') + 'sent everything; ' +
+                this.pendingWrites.size + ' write(s) pending' +
+                [...this.pendingWrites].map((w, i) => (i === 0 ? ': ' : ', ') + w.what).join('')
         );
     }
 
+    // For the shutdown, which polls it (app/lifecycle.js).
     savedWorldState() {
-        console.info('WorldHandler, savedWorldState');
-        console.info('player saves still being written: ' + this.playerSavesInFlight);
-        console.info('SAVED_LOOKS: ' + this.SAVED_LOOKS);
-        console.info('SAVED_AUCTIONS: ' + this.SAVED_AUCTIONS);
-        console.info('SAVED_BANS: ' + this.SAVED_BANS);
-        console.info('SAVED_GUILDS: ' + this.SAVED_GUILDS);
-        console.info('saveDoneReceived: ' + this.saveDoneReceived);
+        this.logSaveState();
         return this.isWorldSaved();
     }
 }

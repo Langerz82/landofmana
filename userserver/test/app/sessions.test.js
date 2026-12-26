@@ -21,101 +21,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
-import bcrypt from 'bcrypt';
-import CryptoJS from 'crypto-js';
-import { Types } from '../../js/core/common.js';
-import {
-    DBLogic, setDatabase, setMainConfig, worldHandlers, removeWorldHandler, users
-} from '../../js/core/context.js';
-import DatabaseLogic from '../../js/database/databaselogic.js';
-import { attachPlayerListener } from '../../js/app/connections.js';
-import WorldHandler from '../../js/world/worldhandler.js';
+import { DBLogic, setMainConfig, removeWorldHandler, users } from '../../js/core/context.js';
 import { findReservation, clearReservation } from '../../js/world/reservations.js';
 import { runCommand } from '../../js/console/commands.js';
-import { memoryDb } from '../helpers/memorydb.js';
-
-const UM = Types.UserMessages;
-const PASSWORD = 'x'.repeat(20);
-const sha1 = (s) => crypto.createHash('sha1').update(s).digest('hex');
-
-async function until(what, condition) {
-    for (let i = 0; i < 400; i++) {
-        if (condition()) return;
-        await new Promise((r) => setTimeout(r, 5));
-    }
-    assert.fail('timed out waiting for: ' + what);
-}
-const settle = (ms = 60) => new Promise((r) => setTimeout(r, ms));
-
-let nextIp = 1;
-function setup(t) {
-    for (const level of ['log', 'info', 'warn', 'error']) t.mock.method(console, level, () => {});
-    setMainConfig({ version: 1, user_password: PASSWORD, max_accounts_per_ip_per_hour: 5 });
-    const db = memoryDb();
-    setDatabase(new DatabaseLogic(db));
-    let connect;
-    attachPlayerListener(
-        { onConnect: (f) => (connect = f), onDisconnect() {}, onError() {}, onRequestStatus() {} },
-        { version: 1 },
-        { isRunning: true }
-    );
-    const names = [];
-    t.after(() => {
-        for (const wh of worldHandlers.slice()) removeWorldHandler(wh);
-        users.clear();
-        for (const name of names) clearReservation(name);
-    });
-
-    const addAccount = async (name, fields = {}) => {
-        names.push(name);
-        db.ops.setAdd('usernames', null, name);
-        db.ops.setFields('user', name, {
-            username: name, hash: await bcrypt.hash(sha1(name + 'pw'), 4), salt: '', gems: 100,
-            players: '["Hero"]', ipAddresses: '[]', bank: '[]', bank_gold: 0, ...fields
-        });
-        db.ops.setAdd('playerNames', null, 'Hero');
-        db.ops.setFields('player', 'Hero', { name: 'Hero', gold_0: 5, inventory: '[]', equipment: '[]' });
-    };
-    const addWorld = (key, port = 1342) => {
-        const sent = [];
-        const conn = { listen(f) { this.deliver = f; }, send: (m) => sent.push(m), disconnect: () => sent.push('disconnect') };
-        const wh = new WorldHandler(conn);
-        conn.deliver([UM.WU_GAMESERVER_INFO, 'World', 0, 100, '127.0.0.1', port, PASSWORD, key]);
-        return { wh, sent, deliver: (m) => conn.deliver(m), loads: () => sent.filter((m) => m[0] === UM.UW_LOAD_PLAYER_DATA) };
-    };
-    const connectClient = (ip = '10.0.0.' + nextIp++, greet = true) => {
-        const conn = {
-            sent: [], isClosed: false, _connection: { remoteAddress: ip },
-            listen(f) { this.deliver = f; },
-            onClose(f) { this.closeHandler = f; },
-            send(m) { this.sent.push(m); },
-            sendUTF8() {},
-            close() { this.closing = true; }
-        };
-        connect(conn);
-        if (greet) conn.deliver([UM.CU_CONNECT_USER]);
-        conn.hangUp = () => {
-            conn.isClosed = true;
-            conn.closeHandler(conn);
-        };
-        conn.errors = () => conn.sent.filter((m) => m[0] === UM.UC_ERROR).map((m) => m[1]);
-        conn.password = (name, pw = 'pw') =>
-            Buffer.from(
-                CryptoJS.AES.encrypt(JSON.stringify(sha1(name + pw)), conn.hash).toString()
-            ).toString('base64');
-        conn.loggedIn = () => conn.sent.some((m) => m[0] === UM.UC_PLAYER_SUM);
-        return conn;
-    };
-    const login = async (name, pw) => {
-        const c = connectClient();
-        c.deliver([UM.CU_LOGIN_USER, name, c.password(name, pw)]);
-        await until(name + ' answered', () => c.loggedIn() || c.errors().length > 0);
-        return c;
-    };
-    return { db, addAccount, addWorld, connectClient, login };
-}
+import { UM, PASSWORD, until, settle, setup } from '../helpers/sessions.js';
 
 test('disconnecting during the password check does not lock the account', async (t) => {
     const { addAccount, addWorld, connectClient, login } = setup(t);
@@ -348,7 +258,7 @@ test('a character that left while its player was choosing loads after its last s
         // hold the write back
         const real = DBLogic.savePlayer;
         let write;
-        DBLogic.savePlayer = (u, n, d, done) => (write = done);
+        DBLogic.savePlayer = () => new Promise((resolve) => (write = resolve));
         if (late) c.deliver([UM.CU_LOGIN_PLAYER, 0, 0]); // asked, then refused
         save();
         world.deliver([UM.WU_PLAYER_LOGGED_IN, 0, 'alice', 'Hero']);
@@ -357,7 +267,7 @@ test('a character that left while its player was choosing loads after its last s
         const before = world.loads().length;
         await settle(250);
         assert.equal(world.loads().length, before);
-        write(null);
+        write();
         DBLogic.savePlayer = real;
         await until('the load', () => world.loads().length === before + 1);
         assert.deepEqual(c.errors(), []);
@@ -480,48 +390,65 @@ test('a save the database refuses is tried again, and the account waits for it',
     await addAccount('alice');
     world.deliver([UM.WU_PLAYER_LOGGED_IN, 1, 'alice', 'Hero']);
     const saves = [];
-    t.mock.method(DBLogic, 'savePlayer', (u, n, d, done) => saves.push(done));
+    const tick = async () => {
+        for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
+    };
+    // saves[i](err): answers the i-th write
+    t.mock.method(DBLogic, 'savePlayer', () => new Promise((resolve, reject) => {
+        saves.push(async (err) => {
+            if (err) reject(err);
+            else resolve();
+            await new Promise((r) => setImmediate(r));
+        });
+    }));
     t.mock.timers.enable({ apis: ['setTimeout'] });
     world.wh.handleSavePlayerData(SAVE());
     world.deliver([UM.WU_PLAYER_LOGGED_IN, 0, 'alice', 'Hero']);
-    saves[0](new Error('MISCONF'));
+    await saves[0](new Error('MISCONF'));
     t.mock.timers.tick(5000);
+    await tick();
     assert.equal(saves.length, 2);
     assert.equal(world.wh.loggedInUsers.has('alice'), true);
-    assert.equal(world.wh.playerSavesInFlight, 1);
-    saves[1](null);
+    assert.equal(world.wh.pendingWrites.size, 1);
+    await saves[1](null);
+    await tick();
     assert.equal(world.wh.loggedInUsers.has('alice'), false);
-    assert.equal(world.wh.playerSavesInFlight, 0);
+    assert.equal(world.wh.pendingWrites.size, 0);
     // a newer save makes the old one pointless
     world.wh.handleSavePlayerData(SAVE());
-    saves[2](new Error('MISCONF'));
+    await saves[2](new Error('MISCONF'));
     world.wh.handleSavePlayerData(SAVE());
-    saves[3](null);
+    await saves[3](null);
     t.mock.timers.tick(60 * 1000);
+    await tick();
     assert.equal(saves.length, 4);
-    assert.equal(world.wh.playerSavesInFlight, 0);
+    assert.equal(world.wh.pendingWrites.size, 0);
     // and it isn't tried for ever
     world.wh.handleSavePlayerData(SAVE());
     for (let i = 4; i < saves.length; i++) {
-        saves[i](new Error('MISCONF'));
+        await saves[i](new Error('MISCONF'));
         t.mock.timers.tick(5000);
+        await tick();
     }
     assert.equal(saves.length, 9);
-    assert.equal(world.wh.playerSavesInFlight, 0);
+    assert.equal(world.wh.pendingWrites.size, 0);
     t.mock.timers.reset();
     assert.ok((await login('alice')).loggedIn());
 });
 
-test('a gameserver closing down hears when its data was not saved', (t) => {
+test('a gameserver closing down hears when its data was not saved', async (t) => {
     const { addWorld } = setup(t);
     const world = addWorld('w1', 1342);
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
     const answer = () => world.sent.filter((m) => m[0] === UM.UW_WORLD_SAVED).at(-1);
     for (const err of [new Error('OOM'), null]) {
-        t.mock.method(DBLogic, 'saveGuilds', (key, json, done) => done(key, !err, err));
+        t.mock.method(DBLogic, 'saveGuilds', async () => {
+            if (err) throw err;
+        });
         world.deliver([UM.WU_WORLD_SAVE_REQUEST]);
         world.deliver([UM.WU_SAVE_GUILDS, '[]']);
         world.deliver([UM.WU_WORLD_SAVE_DONE]);
+        await new Promise((r) => setImmediate(r));
         t.mock.timers.tick(300);
         assert.deepEqual(answer(), [UM.UW_WORLD_SAVED, err ? 0 : 1]);
     }

@@ -48,7 +48,7 @@ import { client, forEachLimit } from './deps.js';
 // purgeStaleNewQuests()), and is safe to run repeatedly: any user that
 // already has a "looks_b64" field -- migrated on a previous startup, or
 // created fresh straight into it (database/databaselogic.js's
-// createUserValues() seeds new accounts directly with
+// createAccount() seeds new accounts directly with
 // Utils.BinArrayToBase64()) -- is left untouched. An account with neither
 // field (no character/appearance saved yet) is left alone too: there's
 // nothing to convert, and DatabaseLogic.loadPlayerUserInfo()
@@ -209,7 +209,7 @@ export function migrateLooksToBase64(callback) {
 // clear out both legacy fields wherever they're found, not cherry-pick which
 // one to trust. An account that has either field and no "looks_b64" yet is
 // seeded with the same beginner-default appearance
-// database/databaselogic.js's createUserValues() gives a brand-new account
+// database/databaselogic.js's createAccount() gives a brand-new account
 // (item indices 0/50/77/151 "on", everything else "off"), encoded through
 // the current Utils.BinArrayToBase64() codec, so it ends up in exactly the
 // shape a fresh registration would have. An account that already has

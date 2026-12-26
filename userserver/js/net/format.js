@@ -128,7 +128,7 @@ class FormatChecker {
         // [username, hash, legacyHashes?] -- legacyHashes: the same password
         // hashed with the account's old name(s), sent only after the server
         // answered 'legacyname' (an account renamed by the name cleanup, see
-        // user/loginhandler.js checkUser).
+        // user/credentials.js checkRenamed).
         this.formats[Types.UserMessages.CU_LOGIN_USER] = tupleField([
             stringField(usernameLenMin, usernameLenMax),
             stringField(userHashLenMin, userHashLenMax),

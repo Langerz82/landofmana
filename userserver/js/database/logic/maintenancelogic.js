@@ -16,66 +16,72 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// The console's data maintenance commands for DatabaseLogic: each passes
-// straight through to the database handler. Mixed into
-// DatabaseLogic.prototype by ../databaselogic.js.
+// The console's data maintenance commands (console/commands.js) for
+// DatabaseLogic: each runs one of the migrations in database/redis/migrations/.
+// Mixed into DatabaseLogic.prototype by ../databaselogic.js.
+
+// The migrations take a callback(err, result); everything above the database
+// handler uses promises.
+const promised = (run) =>
+    new Promise((resolve, reject) => {
+        run((err, result) => (err ? reject(err) : resolve(result)));
+    });
 
 export default class MaintenanceLogic {
-    // Data maintenance from the userserver console (console/commands.js);
-    // the migrations themselves are in database/redis/migrations/.
-    resetLegacyLooksToDefault(callback) {
-        this.db.resetLegacyLooksToDefault(callback);
+    resetLegacyLooksToDefault() {
+        return promised((done) => this.db.resetLegacyLooksToDefault(done));
     }
 
-    wipeAllNewQuests(callback) {
-        this.db.wipeAllNewQuests(callback);
+    wipeAllNewQuests() {
+        return promised((done) => this.db.wipeAllNewQuests(done));
     }
 
-    wipeAllQuests(callback) {
-        this.db.wipeAllQuests(callback);
+    wipeAllQuests() {
+        return promised((done) => this.db.wipeAllQuests(done));
     }
 
-    migrateXpLevels(mode, isOnline, callback) {
-        this.db.migrateXpLevels(mode, isOnline, callback);
+    migrateXpLevels(mode, isOnline) {
+        return promised((done) => this.db.migrateXpLevels(mode, isOnline, done));
     }
 
-    undoXpLevels(isOnline, callback) {
-        this.db.undoXpLevels(isOnline, callback);
+    undoXpLevels(isOnline) {
+        return promised((done) => this.db.undoXpLevels(isOnline, done));
     }
 
-    clearXpLevelsBackup(callback) {
-        this.db.clearXpLevelsBackup(callback);
+    clearXpLevelsBackup() {
+        return promised((done) => this.db.clearXpLevelsBackup(done));
     }
 
-    getXpLevelsStartup(callback) {
-        this.db.getXpLevelsStartup(callback);
+    // The raw key: null, 'true' or 'false'.
+    getXpLevelsStartup() {
+        return promised((done) => this.db.getXpLevelsStartup(done));
     }
 
-    setXpLevelsStartup(enabled, callback) {
-        this.db.setXpLevelsStartup(enabled, callback);
+    setXpLevelsStartup(enabled) {
+        return promised((done) => this.db.setXpLevelsStartup(enabled, done));
     }
 
-    storageFormatStatus(callback) {
-        this.db.storageFormatStatus(callback);
+    storageFormatStatus() {
+        return promised((done) => this.db.storageFormatStatus(done));
     }
 
-    migrateToReadableFormat(callback) {
-        this.db.migrateToReadableFormat(callback);
+    migrateToReadableFormat() {
+        return promised((done) => this.db.migrateToReadableFormat(done));
     }
 
-    migrateToLegacyFormat(callback) {
-        this.db.migrateToLegacyFormat(callback);
+    migrateToLegacyFormat() {
+        return promised((done) => this.db.migrateToLegacyFormat(done));
     }
 
     // Rollback only: saved achievements from running totals back to rank +
     // count (database/redis/migrations/achievementtotals.js).
-    achievementTotalsDown(callback) {
-        this.db.achievementTotalsDown(callback);
+    achievementTotalsDown() {
+        return promised((done) => this.db.achievementTotalsDown(done));
     }
 
     // After changing achievements.json: the XP given for every achievement set
     // to what the new rules pay, with no XP given (migrations/achievementtotals.js).
-    achievementXpRebase(callback) {
-        this.db.achievementXpRebase(callback);
+    achievementXpRebase() {
+        return promised((done) => this.db.achievementXpRebase(done));
     }
 }

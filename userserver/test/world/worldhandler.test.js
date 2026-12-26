@@ -24,6 +24,7 @@ import WorldHandler from '../../js/world/worldhandler.js';
 
 const UM = Types.UserMessages;
 const PASSWORD = 'x'.repeat(20);
+const settle = () => new Promise((r) => setImmediate(r));
 
 // A WorldHandler on a stand-in connection. The stand-in database holds every
 // character load until the test releases it.
@@ -31,32 +32,35 @@ function setup(t) {
     for (const level of ['info', 'warn', 'error']) t.mock.method(console, level, () => {});
     setMainConfig({ user_password: PASSWORD });
     const waiting = [];
-    const later = (value) => (...args) => {
-        const callback = args.pop();
-        waiting.push((fail) => callback(args[0].name || args[0], fail ? null : structuredClone(value)));
-    };
+    const later = (value) => () =>
+        new Promise((resolve, reject) => {
+            waiting.push((fail) => (fail ? reject(new Error('no database')) : resolve(structuredClone(value))));
+        });
     const golds = [];
     setDatabase({
         loadPlayerUserInfo: later([100, '', 0]),
         loadPlayerInfo: later({ from: 'info' }),
         loadQuests: later(['quests']),
         loadAchievements: later(['achievements']),
-        loadItems: (name, type, store, callback) => later([store])(name, callback),
+        loadItems: (name, field) => later([field])(),
         loadUserBank: later(['bank']),
-        addPlayerGoldOffline: (...args) => golds.push(args)
+        addPlayerGoldOffline: async (...args) => void golds.push(args)
     });
     const sent = [];
     const connection = { listen() {}, send: (m) => sent.push(m), disconnect: () => sent.push('disconnect') };
     const wh = new WorldHandler(connection);
     t.after(() => removeWorldHandler(wh));
-    const makeUser = (name) => ({ name, got: [], connection: { send(m) { this.user.got.push(m); } } });
+    const makeUser = (name) => ({ name, got: [], backToChoosing() {}, connection: { send(m) { this.user.got.push(m); } } });
     const user = (name) => {
         const u = makeUser(name);
         u.connection.user = u;
         return u;
     };
-    const release = (fail) => {
-        while (waiting.length > 0) waiting.shift()(fail);
+    const release = async (fail) => {
+        while (waiting.length > 0) {
+            waiting.shift()(fail);
+            await settle();
+        }
     };
     return { wh, sent, golds, user, release };
 }
@@ -77,13 +81,13 @@ test('a wrong password is refused and never listed as a world', (t) => {
     assert.ok(!worldHandlers.includes(wh));
 });
 
-test('two characters loading at once each keep their own data and key', (t) => {
+test('two characters loading at once each keep their own data and key', async (t) => {
     const { wh, sent, user, release } = setup(t);
     const a = user('alice');
     const b = user('bob');
     wh.sendPlayerToWorld(a, 'alice', 'AliceP');
     wh.sendPlayerToWorld(b, 'bob', 'BobP');
-    release();
+    await release();
     assert.deepEqual(sent.map((m) => m[1]), ['AliceP', 'BobP']);
     const [name, key] = sent[0][2][0];
     assert.equal(name, 'alice');
@@ -97,10 +101,10 @@ test('two characters loading at once each keep their own data and key', (t) => {
     assert.equal(b.got[0][0], UM.UC_WORLD_READY);
 });
 
-test('a new character gets the account bank and starter items', (t) => {
+test('a new character gets the account bank and starter items', async (t) => {
     const { wh, sent, user, release } = setup(t);
     wh.createPlayerToWorld(user('alice'), 'alice', 'AliceP');
-    release();
+    await release();
     const data = sent[0][2];
     assert.equal(data.length, 7);
     assert.equal(data[1].created, 1);
@@ -108,35 +112,35 @@ test('a new character gets the account bank and starter items', (t) => {
     assert.deepEqual(data[5], ['bank']);
 });
 
-test('a database error abandons the load and tells the player', (t) => {
+test('a database error abandons the load and tells the player', async (t) => {
     const { wh, sent, user, release } = setup(t);
     const a = user('alice');
     wh.sendPlayerToWorld(a, 'alice', 'AliceP');
-    release(true);
+    await release(true);
     assert.deepEqual(sent, []);
     assert.deepEqual(a.got, [[UM.UC_ERROR, 'servererror']]);
     assert.equal(wh.pendingLogins.size, 0);
 });
 
-test('a player who disconnects mid-load leaves nothing behind', (t) => {
+test('a player who disconnects mid-load leaves nothing behind', async (t) => {
     const { wh, sent, user, release } = setup(t);
     wh.sendPlayerToWorld(user('alice'), 'alice', 'AliceP');
     wh.abandonPendingLogin('AliceP');
-    release();
+    await release();
     assert.deepEqual(sent, []);
-    assert.deepEqual([wh.playerLoadData, wh.playerSaveData], [{}, {}]);
+    assert.deepEqual([wh.pendingLogins.size, wh.savingPlayers.size], [0, 0]);
 });
 
-test('a shutdown waits for every save being written, and only for those', (t) => {
+test('a shutdown waits for every save being written, and only for those', async (t) => {
     const { wh, sent, user, release } = setup(t);
     const writing = [];
-    DBLogic.savePlayer = (username, name, data, callback) => writing.push(callback);
-    DBLogic.createPlayerNameInUser = () => {};
+    DBLogic.savePlayer = () => new Promise((resolve) => writing.push(resolve));
+    DBLogic.createPlayerNameInUser = async () => {};
     const save = (name) => wh.handleSavePlayerData([name, [[name.toLowerCase(), null], {}, [], [], [], [], []], 0]);
 
     // loaded, but its client never enters the world
     wh.sendPlayerToWorld(user('alice'), 'alice', 'AliceP');
-    release();
+    await release();
     wh.handlePlayerLoaded(['AliceP', 'http', 'host', 1]);
 
     sent.length = 0;
@@ -144,10 +148,29 @@ test('a shutdown waits for every save being written, and only for those', (t) =>
     assert.deepEqual(sent, [[UM.UW_WORLD_SAVE, 1]]);
     wh.handleSavePlayersList([['Bob', 'Carol']]);
     save('Bob');
-    writing.shift()(null); // written before the next one arrives
+    writing.shift()(); // written before the next one arrives
+    await settle();
     save('Carol');
     wh.handleWorldSaveDone();
     assert.equal(wh.isWorldSaved(), false);
-    writing.shift()(null);
+    writing.shift()();
+    await settle();
+    assert.equal(wh.isWorldSaved(), true);
+});
+
+test('a save still being written when the next one starts is waited for', async (t) => {
+    const { wh } = setup(t);
+    wh.world = { key: 'w1' };
+    const writing = [];
+    DBLogic.saveAuctions = () => new Promise((resolve) => writing.push(resolve));
+    wh.handleSavePlayerAuctions([]); // an autosave, slow to write
+    wh.sendWorldSave(true);
+    wh.handleSavePlayerAuctions([]); // the last one
+    wh.handleWorldSaveDone();
+    writing[0]();
+    await settle();
+    assert.equal(wh.isWorldSaved(), false); // the last one is still on its way
+    writing[1]();
+    await settle();
     assert.equal(wh.isWorldSaved(), true);
 });

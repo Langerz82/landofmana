@@ -19,7 +19,6 @@
 // An in-memory stand-in for database/redis/redis.js: the same calls, answered
 // on a later turn of the event loop like the real one.
 
-const noop = () => {};
 const list = (v) => (Array.isArray(v) ? v : [v]);
 
 export function memoryDb() {
@@ -65,7 +64,7 @@ export function memoryDb() {
             store.delete(key(c, from));
             return true;
         },
-        expire: noop,
+        expire: () => {},
         getValue: (c, id) => record(c, id) ?? null,
         setValue: (c, id, value, options = {}) => {
             if (options.onlyIfNew && store.has(key(c, id))) return false;
@@ -82,21 +81,38 @@ export function memoryDb() {
             for (const m of list(members)) record(c, id)?.delete(m);
         },
         setHas: (c, id, member) => !!record(c, id)?.has(member),
-        setMembers: (c, id) => [...(record(c, id) || [])]
+        setMembers: (c, id) => [...(record(c, id) || [])],
+        takeRecord: (c, id) => {
+            const value = record(c, id) ? { ...record(c, id) } : null;
+            store.delete(key(c, id));
+            return value;
+        },
+        // sorted sets: member -> score
+        sortedAdd: (c, id, score, member) => void make(c, id, new Map()).set(member, Number(score)),
+        sortedRemove: (c, id, member) => void record(c, id)?.delete(member),
+        sortedRemoveUpTo: (c, id, max) => {
+            for (const [m, score] of record(c, id) || []) if (score <= max) record(c, id).delete(m);
+        },
+        sortedRange: (c, id) => [...(record(c, id) || [])].sort((a, b) => a[1] - b[1])
     };
+    // The call is refused when db.fail(name, args) says so.
+    const answer = (name, args, run) =>
+        new Promise((resolve, reject) => {
+            const failed = db.fail(name, args);
+            setImmediate(() => {
+                if (failed) reject(new Error('refused: ' + name));
+                else resolve(run());
+            });
+        });
     const db = {
         ops,
+        fail: () => false,
         batches: [], // the calls of every batch()
-        batch(calls, callback = noop) {
+        batch(calls) {
             db.batches.push(calls);
-            setImmediate(() => callback(null, calls.map(([name, ...args]) => ops[name](...args))));
+            return answer('batch', calls, () => calls.map(([name, ...args]) => ops[name](...args)));
         }
     };
-    for (const name of Object.keys(ops)) {
-        db[name] = (...args) => {
-            const callback = typeof args.at(-1) === 'function' ? args.pop() : noop;
-            setImmediate(() => callback(null, ops[name](...args)));
-        };
-    }
+    for (const name of Object.keys(ops)) db[name] = (...args) => answer(name, args, () => ops[name](...args));
     return db;
 }

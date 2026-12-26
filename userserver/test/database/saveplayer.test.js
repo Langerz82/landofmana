@@ -37,10 +37,7 @@ async function save(t, sharedBank) {
     for (const level of ['info', 'warn', 'error']) t.mock.method(console, level, () => {});
     const db = memoryDb();
     if (sharedBank) db.ops.setFields('user', 'alice', { bank: '[]' });
-    const err = await new Promise((resolve) =>
-        new DatabaseLogic(db).savePlayer('alice', 'Hero', structuredClone(DATA), resolve)
-    );
-    assert.equal(err, null);
+    await new DatabaseLogic(db).savePlayer('alice', 'Hero', structuredClone(DATA));
     return db;
 }
 

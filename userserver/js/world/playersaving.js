@@ -22,6 +22,7 @@
 
 import { Types } from '../core/common.js';
 import { MainConfig, DBLogic, users, worldHandlers } from '../core/context.js';
+import { inBackground } from '../core/background.js';
 import { clearReservation } from './reservations.js';
 import { rewardInviteIfDue } from '../services/invites.js';
 import { funnelEnterWorld, funnelSave } from '../services/funnel.js';
@@ -39,105 +40,85 @@ export default class PlayerSaving {
         console.info('handleSavePlayersList: ' + JSON.stringify(msg));
     }
 
-    // TODO FIX - Add playername in packet.
-
+    // [playerName, data, update]: update 0 is the save made at logout. The front
+    // of data's first part is the username and session hash.
     handleSavePlayerData(msg) {
         if (MainConfig && MainConfig.debug)
             console.info('handleSavePlayerData: ' + JSON.stringify(msg));
         else console.info('handleSavePlayerData: ' + msg[0]);
 
-        // Counted until it is written: a shutdown waits for all of them
-        // (worldsaving.js isWorldSaved()). FIX: it used to wait for
-        // playerSaveData to be empty, which also listed characters that were
-        // loaded but never entered the world -- one of those was enough to
-        // hold every shutdown until it timed out.
-        this.playerSavesInFlight++;
-        let finished = false;
-        const finish = () => {
-            if (finished) return;
-            finished = true;
-            this.playerSavesInFlight--;
-        };
+        const [playerName, data] = msg;
+        const [username, , ...account] = data[0];
+        const isLogout = parseInt(msg[2]) !== 1;
 
-        // NOTE: this whole handler runs synchronously inside this connection's
-        // socket.io 'message' dispatch. Previously nothing here was guarded, so
-        // any exception (e.g. malformed msg/data shape) would go uncaught,
-        // propagate up through socket.io's internal dispatch for this specific
-        // gameserver connection, and could tear the connection down instead of
-        // just failing this one save. Wrapping in try/catch turns that into a
-        // logged error instead of a dropped connection, and the logged stack
-        // pinpoints exactly what's malformed if this is in fact firing.
+        // The account is in game on another world: this one is left over from
+        // before its link dropped (handlePlayerLoggedIn has it disconnected),
+        // and its data is the older of the two.
+        const elsewhere = this.otherWorldWith(username);
+        if (elsewhere) {
+            console.error(
+                'handleSavePlayerData: ' + playerName + ' refused -- ' + username +
+                    ' is in game on world ' + elsewhere.worldId + '.'
+            );
+            this.savingPlayers.delete(playerName);
+            return;
+        }
+
+        const info = data[1] || {};
+        const level = Types.getLevel(Number(info.exps && info.exps.base) || 0);
+        rewardInviteIfDue(username, level);
+        // Drop-off counters (funnel.js): first kill, level 2.
+        funnelSave(username, level, data[3]);
+
+        this.savingPlayers.add(playerName);
+        // Pending until it is written: a shutdown waits for all of them.
+        const written = this.trackWrite(
+            'character ' + playerName,
+            this.writePlayer(username, playerName, [account, ...data.slice(1)])
+        );
+        inBackground(
+            written.then((ok) => {
+                if (ok) this.trackWrite('character list of ' + username, DBLogic.createPlayerNameInUser(username, playerName));
+                if (isLogout) this.finishLogout(username, playerName);
+            }),
+            'handleSavePlayerData ' + playerName
+        );
+    }
+
+    // Writes a character save. One the database refuses is tried again -- at
+    // logout, giving up would lose everything since the last one, and free the
+    // account to load the old data -- but not once a newer save has come: it has
+    // it all.
+    async writePlayer(username, playerName, data) {
+        const save = {};
+        latestSaves.set(playerName, save);
+        const isLatest = () => latestSaves.get(playerName) === save;
         try {
-            const playerName = msg[0];
-
-            const data = msg[1];
-
-            const update = parseInt(msg[2]) === 1;
-
-            // The account is in game on another world: this one is left over from
-            // before its link dropped (handlePlayerLoggedIn has it disconnected),
-            // and its data is the older of the two.
-            const elsewhere = this.otherWorldWith(data[0][0]);
-            if (elsewhere) {
-                console.error(
-                    'handleSavePlayerData: ' + playerName + ' refused -- ' + data[0][0] +
-                        ' is in game on world ' + elsewhere.worldId + '.'
-                );
-                delete this.playerSaveData[playerName];
-                finish();
-                return;
-            }
-
-            this.playerSaveData[playerName] = 0;
-
-            // Take the username and session hash off the front of the data.
-            const username = data[0].shift();
-            data[0].shift();
-
-            const info = data[1] || {};
-            const baseExp = Number(info.exps && info.exps.base) || 0;
-            rewardInviteIfDue(username, Types.getLevel(baseExp));
-            // Drop-off counters (funnel.js): first kill, level 2.
-            funnelSave(username, Types.getLevel(baseExp), data[3]);
-
-            const save = {};
-            latestSaves.set(playerName, save);
-            const written = (err) => {
-                if (latestSaves.get(playerName) === save) latestSaves.delete(playerName);
-                if (err) this.saveFailed = true;
-                finish();
-                if (!err) DBLogic.createPlayerNameInUser(username, playerName);
-                if (!update) {
-                    delete this.playerSaveData[playerName];
-                    // (not a new login that is waiting at the character list)
-                    const user = users.get(username);
-                    if (!user || !user.connection || user.connection.isClosed) users.delete(username);
-                    if (this.pendingLogouts.has(username)) {
-                        this.clearPendingLogout(username);
-                        this.loggedInUsers.delete(username);
-                    }
+            for (let retries = SAVE_RETRIES; ; retries--) {
+                try {
+                    await DBLogic.savePlayer(username, playerName, data);
+                    return;
+                } catch (err) {
+                    if (retries === 0 || !isLatest()) throw err;
+                    console.error('handleSavePlayerData: ' + playerName + ' not saved, trying again: ' + err);
                 }
-            };
-            // FIX: a save the database refused was given up on. At logout that
-            // lost everything since the last one, and freed the account to load
-            // the old data. Not once a newer save has come: it has it all.
-            const write = (retries) => {
-                DBLogic.savePlayer(username, playerName, data, (err) => {
-                    if (!err || retries === 0 || latestSaves.get(playerName) !== save) {
-                        written(err);
-                        return;
-                    }
-                    console.error('handleSavePlayerData: ' + playerName + ' not saved, trying again.');
-                    setTimeout(() => {
-                        if (latestSaves.get(playerName) === save) write(retries - 1);
-                        else written(null);
-                    }, SAVE_RETRY_MS);
-                });
-            };
-            write(SAVE_RETRIES);
-        } catch (err) {
-            finish();
-            console.error('handleSavePlayerData failed: ' + err.stack);
+                await new Promise((resolve) => setTimeout(resolve, SAVE_RETRY_MS));
+                if (!isLatest()) return;
+            }
+        } finally {
+            if (isLatest()) latestSaves.delete(playerName);
+        }
+    }
+
+    // The save made at logout is done with: the account is free.
+    finishLogout(username, playerName) {
+        this.savingPlayers.delete(playerName);
+        // (not a new login that is waiting at the character list)
+        const user = users.get(username);
+        if (!user || !user.connection || user.connection.isClosed) users.delete(username);
+        if (this.pendingLogouts.has(username)) {
+            this.clearPendingLogout(username);
+            this.loggedInUsers.delete(username);
         }
     }
 
@@ -165,14 +146,13 @@ export default class PlayerSaving {
             this.clearPendingLogout(username);
             this.loggedInUsers.set(username, users.get(username));
             funnelEnterWorld(username); // drop-off counters (funnel.js)
-        } else if (Object.hasOwn(this.playerSaveData, playerName)) {
-            // FIX: the gameserver sends the logout save and then this logout
-            // notice. Freeing the account here, while that save's writes were
-            // still going to Redis (the bank write waits for a read first),
-            // let a very quick re-login load the old data -- anything traded
-            // or dropped just before logging out came back. Keep the account
-            // marked as in game until the save finishes (handleSavePlayerData
-            // frees it), with a time limit in case the save never arrives.
+        } else if (this.savingPlayers.has(playerName)) {
+            // The gameserver sends the logout save and then this logout
+            // notice. Freeing the account here, while that save is still being
+            // written, would let a very quick re-login load the old data --
+            // anything traded or dropped just before logging out would come back.
+            // Keep the account marked as in game until the save finishes
+            // (finishLogout() frees it), with a time limit in case it never does.
             this.clearPendingLogout(username);
             const timer = setTimeout(() => {
                 this.pendingLogouts.delete(username);
@@ -182,7 +162,7 @@ export default class PlayerSaving {
                 );
                 this.loggedInUsers.delete(username);
             }, LOGOUT_SAVE_WAIT_MS);
-            if (timer.unref) timer.unref();
+            timer.unref?.();
             this.pendingLogouts.set(username, timer);
         } else {
             this.loggedInUsers.delete(username);
@@ -205,33 +185,12 @@ export default class PlayerSaving {
         this.pendingLogouts.delete(username);
     }
 
-    // NOTE: this only ever arrives for a player the gameserver's own
-    // shophandler.js already couldn't find locally (an auction settling for
-    // a seller who isn't logged into that world -- see its
-    // getPlayerByName()/sendPlayerGold() call site). If the seller *is*
-    // found locally, shophandler.js credits player.items.gold in memory
-    // directly and this message is never sent at all -- see that call site.
-    //
-    // REFACTOR: this used to re-check `playerSaveData` here and branch --
-    // stage via addPlayerGoldOffline() if the player turned out to still
-    // have an active session on this world, otherwise write gold_0 directly
-    // via modifyGold(). That branch only existed to avoid a direct gold_0
-    // write getting clobbered by a live session's next autosave. Simpler
-    // fix: always stage through addPlayerGoldOffline() (redis.js), which
-    // just HINCRBYs the amount into this player's "goldoffline" field, no
-    // online check needed at all. That field gets read, atomically cleared,
-    // and folded into gold_0 the next time this player's data is loaded
-    // (DatabaseLogic.loadPlayerInfo(), database/databaselogic.js), which happens
-    // before the gameserver ever takes gold_0 as this session's in-memory
-    // starting value, so there's no live session left to clobber it. If the
-    // player happens to be online on some *other* world right now, the
-    // credit simply waits in "goldoffline" until their next login, same as
-    // if they were fully offline -- no reverse playerName -> username/world
-    // lookup needed either.
+    // [playerName, gold]: a sale to a seller who isn't on that world (one who is
+    // gets the gold there, in the gameserver's memory). Always staged in
+    // "goldoffline", which is added to the character's gold the next time it is
+    // loaded (DatabaseLogic.loadPlayerInfo()) -- never written to the gold itself:
+    // the next save of a session in game, on another world say, would undo it.
     handleAddPlayerGold(msg) {
-        const playerName = msg[0];
-        const goldAmount = parseInt(msg[1]);
-
-        DBLogic.addPlayerGoldOffline(playerName, goldAmount);
+        inBackground(DBLogic.addPlayerGoldOffline(msg[0], parseInt(msg[1])), 'addPlayerGoldOffline ' + msg[0]);
     }
 }

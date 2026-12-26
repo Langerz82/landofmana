@@ -22,7 +22,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import CryptoJS from 'crypto-js';
 
-// FIX: added for checkUser()'s password-hash comparison below -- plain
+// For comparing password hashes and the like (credentials.js) -- plain
 // `!==` on a hash string short-circuits on the first mismatched character,
 // a timing side channel against a real auth boundary. Not added to the
 // shared Utils (shared/js/utils.js) since that file is also bundled into
@@ -48,11 +48,7 @@ export function legacyNameCandidates(legacyName) {
     return decoded === name ? [name] : [name, decoded];
 }
 
-// FIX: handleCreateUser() and checkUser() used to run AES-decrypt +
-// JSON.parse on the client-supplied password blob outside any try -- a
-// garbage blob threw ("Malformed UTF-8 data" / "Unexpected end of JSON
-// input") and the client was left hanging with no reply. Returns the
-// password string, or null if it can't be decoded.
+// The password in the blob a client sends, or null if it can't be decoded.
 export function decryptPassword(hash, challenge) {
     try {
         const bytes = CryptoJS.AES.decrypt(hash, challenge);
@@ -74,20 +70,14 @@ export function makeTempPassword() {
     return pw;
 }
 
-// FIX: bcrypt was already imported into this file but never actually
-// called anywhere -- passwords were hashed with a single round of salted
-// SHA-1, a fast general-purpose hash with no configurable work factor and
-// trivially brute-forceable at billions of guesses/sec on commodity GPU
-// hardware if a DB dump ever leaked. New accounts (handleCreateUser below)
-// and password resets (console/commands.js's changePassword) now hash with bcrypt
-// instead, and checkUser() transparently upgrades existing legacy accounts
-// to bcrypt on their next successful login. 10 rounds is bcrypt's own
-// documented reasonable-default cost factor as of this writing.
+// New passwords are hashed with bcrypt, whose cost factor makes guessing them
+// from a leaked database slow; accounts still on the old salted sha1 move to it
+// at their next login (credentials.js). 10 rounds is bcrypt's own default.
 export const BCRYPT_SALT_ROUNDS = 10;
 
 // A bcrypt hash of a random secret nobody knows, made once at start-up. A
-// login for a username that doesn't exist is checked against it (see
-// DBLogic.loadUser), so it takes as long, and is answered the same way, as a
+// login for a username that doesn't exist is checked against it (credentials.js
+// NO_ACCOUNT), so it takes as long, and is answered the same way, as a
 // wrong password for a real account.
 export const DUMMY_BCRYPT_HASH = bcrypt.hashSync(
     crypto.randomBytes(32).toString('hex'),

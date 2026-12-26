@@ -28,3 +28,7 @@ export const PLAYER_GOLD_MAX = 999999999;
 // Gems cap. No client message submits a raw gems value; gems only move by
 // server-side increments (modifyGems()), each clamped into [0, GEMS_MAX].
 export const GEMS_MAX = 999999999;
+
+// Free gems a new account starts with. Guest accounts get them when they're
+// saved as a real account instead (accountlogic.js upgradeGuest()).
+export const NEW_ACCOUNT_GEMS = 2000;

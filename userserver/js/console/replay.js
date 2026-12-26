@@ -41,7 +41,7 @@
 // that keeps this in sync with the real routing for free, and means the
 // ONLY thing bypassed is "is a gameserver actually connected". Verified
 // this actually reaches the database: a hand-built WU_SAVE_PLAYER_DATA run
-// through this path calls all the way through to DBLogic.savePlayerInfo()
+// through this path calls all the way through to DBLogic.savePlayer()
 // and friends with no live gameserver connection at all, while the same
 // packet through an unmodified WorldHandler (game_server left unset) is
 // correctly dropped before dispatch -- confirming the gate is real and

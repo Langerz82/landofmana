@@ -26,70 +26,40 @@
 // because a userserver is the only thing that writes to its Redis (the
 // gameservers go through it) -- never point a second userserver at the
 // same Redis database, and don't change balances with redis-cli while it is
-// running. (Before, the same steps were Lua scripts run inside Redis.)
+// running.
 //
-// withLock(key, (release) => { ...; release(); }) -- call release() exactly
-// once, when the last write has finished (also on an error path).
+// await withLock(key, async () => { ... }): runs the function once every
+// earlier holder of the key is done, and resolves (or rejects) with its
+// outcome. The lock is released either way. A free lock is taken at once, so
+// the function's first database call goes out before withLock() returns.
+//
+// Not re-entrant: never take a key's lock inside a function already holding it.
 
-import { keepCallbackErrors, catchCallbackErrors, currentCallbackErrors } from './redis/redisclient.js';
-
-// A lock held this long is probably stuck (a path that never called
-// release()); it is logged, not broken.
+// A lock held this long is probably stuck (a database call that never
+// answers); it is logged, not broken.
 const STUCK_WARNING_MS = 30 * 1000;
 
-// key -> queue of waiting functions; queue[0] holds the lock.
-const queues = new Map();
+// key -> settles when the last one in line is done.
+const lines = new Map();
 
-export function withLock(key, fn) {
-    // The waiter runs with the error handler in force here, not that of
-    // whoever releases the lock before it (see catchCallbackErrors()).
-    const run = keepCallbackErrors();
-    let queue = queues.get(key);
-    if (!queue) {
-        queue = [];
-        queues.set(key, queue);
-    }
-    queue.push((release) =>
-        run(() => {
-            // FIX: an exception thrown anywhere down the holder's callback
-            // chain (a database callback, an encoder...) used to leave the
-            // lock held for good -- app/lifecycle.js logs uncaught exceptions and
-            // carries on -- so every later change to that account or
-            // character waited forever. It now releases the lock, then
-            // goes on exactly as before: to the caller's own handler if
-            // there is one, else it is thrown (uncaught, logged).
-            const outer = currentCallbackErrors();
-            catchCallbackErrors(
-                (err) => {
-                    release();
-                    if (outer) outer(err);
-                    else throw err;
-                },
-                () => fn(release)
-            );
-        })
-    );
-    if (queue.length === 1) start(key, queue);
-}
+export async function withLock(key, fn) {
+    const before = lines.get(key);
+    let release;
+    const mine = new Promise((resolve) => {
+        release = resolve;
+    });
+    lines.set(key, mine);
+    if (before) await before;
 
-function start(key, queue) {
-    let released = false;
     const stuck = setTimeout(() => {
         console.warn('keylock: ' + key + ' has been held for ' + STUCK_WARNING_MS / 1000 + 's');
     }, STUCK_WARNING_MS);
-    if (stuck.unref) stuck.unref();
-    const release = () => {
-        if (released) return;
-        released = true;
-        clearTimeout(stuck);
-        queue.shift();
-        if (queue.length > 0) process.nextTick(start, key, queue);
-        else queues.delete(key);
-    };
+    stuck.unref?.();
     try {
-        queue[0](release);
-    } catch (err) {
+        return await fn();
+    } finally {
+        clearTimeout(stuck);
+        if (lines.get(key) === mine) lines.delete(key);
         release();
-        throw err;
     }
 }

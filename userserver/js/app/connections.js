@@ -74,7 +74,7 @@ function handlePlayerConnect(conn, config, lifecycle) {
     // there's nothing this connection could ever do, so reject it
     // immediately with a dedicated UC_ERROR code instead of the normal
     // handshake, matching the existing send-error-then-close pattern
-    // used for e.g. bans (see User.checkUser in user/loginhandler.js).
+    // used for e.g. bans (see admit() in user/loginhandler.js).
     const hasActiveWorld = worldHandlers.some((wh) => wh.world);
     if (!hasActiveWorld) {
         console.warn(
@@ -117,24 +117,21 @@ function handlePlayerConnect(conn, config, lifecycle) {
     conn.send(reply);
 
     const user = new User(conn);
-    user.hashChallenge = conn.hash;
-    closeUnless(conn, LOGIN_TIMEOUT_MS, () => user.loadedUser || user.authPending, 'No login.');
+    closeUnless(conn, LOGIN_TIMEOUT_MS, () => !user.canStartAuth(), 'No login.');
 
-    conn.onClose((conn) => {
-        if (user?.hasLoggedIn && users.get(user.name) === user) {
-            users.delete(user.name);
-        }
+    conn.onClose(() => {
+        if (users.get(user.name) === user) users.delete(user.name);
 
         // FIX: if this client disconnected while a player login was still
         // mid-load (requested a world via sendPlayerToWorld/
         // createPlayerToWorld but never got the WU_PLAYER_LOADED
         // confirmation back), that world's WorldHandler would otherwise keep
-        // this player's pendingLogins/playerLoadData/playerCreateData
-        // entries around forever -- see abandonPendingLogin() in
+        // this player's pendingLogins entry around forever -- see
+        // abandonPendingLogin() in
         // world/playerloading.js. `user.worldHandler`/`user.playerName` are only
         // set once a load has actually started, so this is a no-op for
         // connections that never got that far.
-        if (user?.worldHandler && user.playerName) {
+        if (user.worldHandler && user.playerName) {
             user.worldHandler.abandonPendingLogin(user.playerName, user);
         }
     });

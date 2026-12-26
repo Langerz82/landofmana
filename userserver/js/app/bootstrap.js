@@ -20,6 +20,7 @@
 // (players and gameservers), the database, and the jobs that run on it.
 
 import { setMainConfig, setDatabase, DBLogic } from '../core/context.js';
+import { inBackground } from '../core/background.js';
 import { isLoopback, warnIfNoTls } from '../../shared/server/tlswarning.js';
 import ws from '../ws/ws.js';
 import DatabaseSelector from '../database/databaseselector.js';
@@ -115,7 +116,7 @@ export async function startUserServer(config, lifecycle) {
     Leaderboard.start();
     // E-mail the new username to accounts renamed by the startup name
     // cleanup (database/redis/migrations/names.js sanitizeNames).
-    sendRenameEmails();
+    inBackground(sendRenameEmails(), 'sendRenameEmails');
 
     // The gameserver port only opens now, with the data migrated: a gameserver
     // keeps retrying a closed port, but would wait forever on an open one that

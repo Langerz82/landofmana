@@ -29,18 +29,9 @@ export const clamp = (v, max) => Math.max(0, Math.min(v, max));
 // "Is this name taken": an exact match first (one cheap set lookup -- the
 // usual case), then, only if that misses, every name compared
 // case-insensitively, so "Bob" can't be registered next to "bob" (or a
-// differently-cased old record). has(name, cb(err, found)) and
-// list(cb(err, names)) are the DatabaseHandler set reads.
-export function nameTaken(has, list, name, callback) {
+// differently-cased old record). has(name) and list() are the storage reads.
+export async function nameTaken(has, list, name) {
+    if (await has(name)) return true;
     const nameLower = name.toLowerCase();
-    has(name, (err, exact) => {
-        if (!err && exact) {
-            if (callback) callback(name, true);
-            return;
-        }
-        list((err2, names) => {
-            const lower = (names || []).map((n) => n.toLowerCase());
-            if (callback) callback(name, lower.includes(nameLower));
-        });
-    });
+    return (await list()).some((n) => n.toLowerCase() === nameLower);
 }

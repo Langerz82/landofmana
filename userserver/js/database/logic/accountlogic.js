@@ -16,22 +16,17 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Account rules for DatabaseLogic: registering, logging in, saving a guest
-// account, deleting an account, and an account's gems and notices. Mixed into
+// Account rules for DatabaseLogic: registering, saving a guest account,
+// deleting an account, passwords, and an account's gems and notices. Mixed into
 // DatabaseLogic.prototype by ../databaselogic.js.
+//
+// Nothing here knows about connections: what the client is told, and who is
+// logged in, is up to user/*.js.
 
-import { Types } from '../../core/common.js';
-import { worldHandlers, users } from '../../core/context.js';
-import { redeemInvite } from '../../services/invites.js';
-import { funnelNewAccount, funnelGuestSaved } from '../../services/funnel.js';
-import { DUMMY_BCRYPT_HASH } from '../../user/security.js';
-import { GEMS_MAX } from '../limits.js';
+import { GEMS_MAX, NEW_ACCOUNT_GEMS } from '../limits.js';
+import { inBackground } from '../../core/background.js';
 import { lockUser } from './locks.js';
 import { storedInt, clamp, nameTaken } from './values.js';
-
-// Free gems a new account starts with. Guest accounts get them when they're
-// saved as a real account instead (upgradeGuest below).
-const NEW_ACCOUNT_GEMS = 2000;
 
 // An account's stored notices text -> the list (anything unreadable counts
 // as no notices).
@@ -45,547 +40,207 @@ const readNoticeList = (raw) => {
 };
 
 export default class AccountLogic {
-    // FIX: this whole method was check-then-act -- ExistsUsername() (an
-    // async smembers scan) had to come back false before anything below
-    // ran, but nothing stopped two concurrent registrations for the same
-    // username from both passing that check before either had written
-    // anything. Whichever one's saveUserInfo() below landed second would
-    // silently overwrite the first's hash/salt, letting the last request
-    // "win" the account out from under the first registrant. SADD is
-    // atomic in Redis -- it returns 0 if the member was already present --
-    // so reserveUsername() (redis.js) uses it as the actual reservation
-    // against the same "usr" set saveUserInfo() already adds to, rather
-    // than only checking it first. Whichever request's SADD lands first
-    // reserves the name; the loser sees added === false and bails before
-    // writing anything else. (The ExistsUsername scan above is
-    // case-insensitive and stays in front of this as a defense-in-depth
-    // check for any differently-cased legacy data -- SADD itself is
-    // case-sensitive, but usernames are expected to already be lowercased
-    // by the caller, user/accounthandler.js's handleCreateUser.)
-    createUser(user) {
-        this.ExistsUsername(user.name, (name, res) => {
-            if (res) {
-                // FIX: was closing the connection on the very first "username taken" hit, so a
-                // player who fat-fingered or picked an already-registered name got booted back to a
-                // dead connection with one shot at registration. The attempt-counting/lockout logic
-                // now lives on User (handleUsernameTaken() in user/accounthandler.js, next to the equivalent
-                // passwordTries handling in checkUser()) rather than here, since it's User's own
-                // state (usernameTries/connection) being managed, not anything DB-specific.
-                user.handleUsernameTaken();
-                return;
-            }
-
-            this.reserveUsername(user.name, (name, added, err) => {
-                if (err) {
-                    console.error(
-                        'DatabaseLogic.createUser - usr SADD failed: ' +
-                            JSON.stringify(err)
-                    );
-                    user.handleUsernameTaken();
-                    return;
-                }
-                if (!added) {
-                    // Lost the race: another request reserved this exact username
-                    // between the ExistsUsername check above and this SADD.
-                    user.handleUsernameTaken();
-                    return;
-                }
-
-                const data = this.createUserValues(user);
-
-                this.saveUserInfo(user.name, data, (username, data, err) => {
-                    // The account record didn't save: undo the half-made
-                    // account (so the name isn't left taken) and tell the client.
-                    if (err) {
-                        this.deleteUserRecord(user.name);
-                        this.unreserveUsername(user.name);
-                        user.endAuthAttempt();
-                        user.releaseAccountPlace();
-                        user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
-                        return;
-                    }
-                    funnelNewAccount(user.name, user.isGuest); // drop-off counters (funnel.js)
-                    // The client may have gone meanwhile: the account is made, but
-                    // marking it logged in would lock it until a restart.
-                    if (!user.connection.isClosed) {
-                        user.hasLoggedIn = true;
-                        users.set(user.name, user);
-                    }
-
-                    // Made by a CrazyGames login (user/crazygames.js): link it.
-                    if (user.crazyGamesId) {
-                        this.linkCrazyGames(user.crazyGamesId, user.name, (ok) => {
-                            if (!ok) console.warn('createUser: could not link ' + user.name + ' to its CrazyGames user');
-                        });
-                    }
-
-                    this.sendPlayers(user);
-
-                    // Created with an invite code: reward the inviter. Guest
-                    // accounts never send one here -- theirs comes with SAVE
-                    // ACCOUNT (user/accounthandler.js handleUpgradeGuest).
-                    if (!user.isGuest && user.inviteCode) {
-                        redeemInvite(user.name, user.inviteCode, user.remoteIp());
-                    }
-                });
-            });
-        });
+    // Whether an account name is taken, whatever its case.
+    ExistsUsername(name) {
+        return nameTaken((n) => this.hasUsername(n), () => this.listUsernames(), name);
     }
 
-    createUserValues(user) {
-        // No looks yet: the gameserver gives every account the starter looks.
-        user.looks = '';
-
-        // Guest accounts (PLAY AS GUEST) start without the free gems: they get
-        // them when the account is saved (upgradeGuest below), so clicking
-        // PLAY AS GUEST over and over can't be used to farm gems.
-        user.gems = user.isGuest ? 0 : NEW_ACCOUNT_GEMS;
-
-        const curTime = new Date().getTime();
-        const data = [
-            user.hash,
-            user.salt,
-            0,
-            '',
-            curTime,
-            0,
-            [], // players
-            user.gems,
-            user.looks,
-            [user.connection._connection.remoteAddress], // ipAddresses
-            0,
-            [], // bank
-
-            // Optional e-mail from the create-account window ('' if none) --
-            // saved as the u:<username> "email" field (redis.js saveUserInfo).
-            user.email || '',
-            // Guest account flag -- the u:<username> "guest" field.
-            user.isGuest ? 1 : 0
-        ];
-
-        return data;
-    }
-
-    // SAVE ACCOUNT on a guest account (user/accounthandler.js handleUpgradeGuest): renames the
-    // account from user.name to newName and gives it the new password hash and
-    // e-mail, clears the guest flag, and adds the new-account gems the guest
-    // account didn't get. Everything the account owns (its characters, bank,
-    // gems, looks) lives in the u:<username> hash, so renaming that one key
-    // moves it all.
+    // Registers { name, hash (bcrypt), email, isGuest, ip }: false if the name
+    // is taken. If the record can't be saved, the name is freed again.
     //
-    // newName is reserved in the "usr" set first (atomic SADD, the same
-    // reservation createUser() uses), so two players can't both take it.
-    // done(code): null on success, otherwise an error code for the client.
-    // A taken name is answered by user.handleUsernameTaken() itself (with the
-    // attempts left), and done is not called.
-    upgradeGuest(user, newName, hash, email, done) {
-        const oldName = user.name;
-        this.ExistsUsername(newName, (name, exists) => {
-            if (exists) {
-                user.handleUsernameTaken();
-                return;
-            }
-            this.reserveUsername(newName, (name, added, err) => {
-                if (err || !added) {
-                    user.handleUsernameTaken();
-                    return;
-                }
-                this.renameUserRecord(oldName, newName, (renamed, err2) => {
-                    if (!renamed) {
-                        console.error(
-                            'DatabaseLogic.upgradeGuest - rename ' + oldName +
-                                ' -> ' + newName + ' failed: ' + JSON.stringify(err2)
-                        );
-                        this.unreserveUsername(newName);
-                        done('upgradefail');
-                        return;
-                    }
-                    this.unreserveUsername(oldName);
-                    this.relinkCrazyGames(newName);
-                    this.setUserFields(
-                        newName,
-                        {
-                            username: newName,
-                            hash: hash,
-                            salt: '',
-                            email: email || '',
-                            guest: 0
-                        },
-                        (ok, err3) => {
-                            if (!ok) {
-                                console.error(
-                                    'DatabaseLogic.upgradeGuest - saving ' + newName +
-                                        ' failed: ' + JSON.stringify(err3)
-                                );
-                                done('upgradefail');
-                                return;
-                            }
-                            this.modifyGems(newName, NEW_ACCOUNT_GEMS);
-                            user.gems = Math.min(user.gems + NEW_ACCOUNT_GEMS, GEMS_MAX);
-                            funnelGuestSaved(oldName, newName); // drop-off counters (funnel.js)
-                            done(null);
-                        }
-                    );
-                });
-            });
-        });
-    }
-
-    // Forgot-password window (user/accounthandler.js handleForgotPassword): callback(email) with the
-    // account's stored e-mail ('' if it has none), or callback(null) if there is no
-    // such account.
-    getUserEmail(username, callback) {
-        this.ExistsUsername(username, (name, res) => {
-            if (!res) {
-                callback(null);
-                return;
-            }
-            this.loadUserEmailAndNotices(username, (email) => {
-                callback(email ? String(email) : '');
-            });
-        });
-    }
-
-    // Settings window (user/accounthandler.js handleUpdateEmail): callback(ok).
-    saveUserEmail(username, email, callback) {
-        this.setUserEmail(username, email, (name, ok) => callback(ok));
-    }
-
-    removeUser(user) {
-        this.loadUserInfo(user.name, (username, data) => {
-            if (data === null) {
-                user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
-                user.connection.close();
-                return;
-            }
-            const db_user = {
-                hash: data.hash,
-                salt: data.salt
-            };
-
-            // (The password hash and salt are no longer logged.)
-            console.info('removeUser: checking the password for ' + user.name);
-            // FIX: checkUser() can no longer synchronously return true/false now
-            // that it may need to bcrypt.compare() (inherently async) -- see the
-            // FIX comment on checkUser() in user/loginhandler.js. Pass a callback instead.
-            user.checkUser(db_user, true, (matched) => {
-                if (matched) {
-                    console.error('USER CHECK USER SUCCESS');
-                    // FIX: threw for an account with no characters
-                    // (`players` unset).
-                    const playerNames = (data.players || []).filter(Boolean);
-                    for (let i = 0; i < playerNames.length; ++i) {
-                        this.deletePlayerRecord(playerNames[i]);
-                    }
-                    this.unlinkCrazyGames(user.name);
-                    // SECURITY: remembered devices' tokens used to outlive
-                    // the account (they only expire after 60 days), so a
-                    // deleted -- or deleted and re-registered -- name still
-                    // passed handleLoginToken().
-                    this.revokeLoginTokens(user.name);
-                    this.deleteUserRecord(user.name);
-                    this.unreserveUsername(user.name);
-                    // Free the deleted characters' guild places (and any
-                    // leadership) straight away on every online world.
-                    if (playerNames.length > 0) {
-                        for (const wh of worldHandlers) {
-                            if (wh.world && wh.game_server)
-                                wh.send([Types.UserMessages.UW_PLAYERS_DELETED, playerNames]);
-                        }
-                    }
-                    user.connection.send([
-                        Types.UserMessages.UC_ERROR,
-                        'removed_user_ok'
-                    ]);
-                    user.connection.close();
-                    return;
-                }
-                user.connection.send([
-                    Types.UserMessages.UC_ERROR,
-                    'removed_user_fail'
-                ]);
-                user.connection.close();
-            });
-        });
-    }
-
-    // TODO load created Player summaries too.
-    loadUser(user) {
-        this.ExistsUsername(user.name, (name, res) => {
-            if (!res) {
-                // SECURITY: an unknown username used to be answered with a
-                // bare 'invalidlogin' straight away, while a wrong password
-                // for a real account got 'invalidlogin' + the tries left, and
-                // only after a bcrypt check -- so the reply (and its timing)
-                // told anyone which usernames exist. Run the same check
-                // against a hash nobody can match: same reply, same timing,
-                // same lockout counting. No token login can pass it.
-                user.tokenVerifiedFor = null;
-                user.checkUser(
-                    { hash: DUMMY_BCRYPT_HASH, salt: '', ipAddresses: [] },
-                    false,
-                    () => {}
-                );
-                return;
-            }
-
-            this.loadUserInfo(user.name, (username, data) => {
-                // Database error (or the record vanished): answer the client
-                // instead of leaving the login waiting.
-                if (data === null) {
-                    user.endAuthAttempt();
-                    user.connection.send([Types.UserMessages.UC_ERROR, 'servererror']);
-                    return;
-                }
-                /*const db_user = {
-          "hash": data.hash,
-          "salt": data.salt,
-          "banTime": data.banTime,
-          "banDuration": data.banDuration,
-          "lastLoginTime": data.lastLoginTime,
-          "membership": data.membership,
-          "players": data.players,
-          "ipAddresses": data.ipAddresses,
-          "gems": data.gems,
-          // FIX: was `"looks": data.looks2`. User.prototype.loadUser() in
-          // user/user.js reads this field as `db_user.looks2` (to decode the
-          // saved base64 appearance data) -- naming it "looks" here meant
-          // that check was always undefined/falsy, so the decode branch
-          // never ran and every login silently reset the player's saved
-          // look to the all-zero/beginner default instead of loading what
-          // they actually had saved.
-          "looks2": data.looks2
-        };*/
-
-                // FIX: checkUser() can no longer synchronously return true/false now
-                // that it may need to bcrypt.compare() (inherently async) -- see the
-                // FIX comment on checkUser() in user/loginhandler.js. Pass a callback instead
-                // (this function's own return value was already discarded by the
-                // enclosing loadUserInfo callback either way).
-                user.checkUser(data, false, (matched) => {
-                    if (!matched) {
-                        return;
-                    }
-                    // FIX: this used to run before the check. After a wrong
-                    // password, an account made on the same connection was given
-                    // the other account's guest flag and shown its notices.
-                    this.loadUserData(user, data);
-                    const ipAddress = user.connection._connection.remoteAddress;
-                    // Was reading "ipAddesses" (typo) which never matched the stored
-                    // "ipAddresses" field, so this always fell into the first branch and
-                    // overwrote the IP history with just the current IP on every login.
-                    // Also `toString(...)` was called as a bare function rather than
-                    // String(data.ipAddresses)/data.ipAddresses.toString().
-                    // data.ipAddresses is an array (redis.js loadUserInfo()).
-                    const known = data.ipAddresses || [];
-                    if (!known.includes(ipAddress)) {
-                        this.setUserIpAddresses(user.name, known.concat(ipAddress));
-                    }
-                    this.setUserLastLoginTime(
-                        user.name,
-                        new Date().getTime()
-                    );
-
-                    this.sendPlayers(user);
-                });
-            });
-        });
-    }
-
-    loadUserData(user, data) {
-        // Shown in the settings window (User.sendPlayers sends it as UC_USER_INFO).
-        user.email = data.email ? String(data.email) : '';
-        // One-time notices (e.g. a rename by the name cleanup, see
-        // database/redis/migrations/names.js sanitizeNames), shown after this login
-        // and then cleared -- user/loginhandler.js sendNotices().
-        user.notices = [];
+    // reserveUsername() is what decides between two registrations of the same
+    // name at once (one atomic step); ExistsUsername() before it also finds
+    // names that differ only in case.
+    async createAccount({ name, hash, email, isGuest, ip }) {
+        if (await this.ExistsUsername(name)) return false;
+        if (!(await this.reserveUsername(name))) return false;
+        const account = {
+            hash,
+            email: email || '',
+            isGuest,
+            lastLoginTime: Date.now(),
+            // Guests get the free gems when the account is saved (upgradeGuest()),
+            // so clicking PLAY AS GUEST over and over can't farm them.
+            gems: isGuest ? 0 : NEW_ACCOUNT_GEMS,
+            looks: '', // the gameserver gives every account the starter looks
+            ipAddresses: [ip]
+        };
         try {
-            const notices = data.notices ? JSON.parse(data.notices) : [];
-            if (Array.isArray(notices)) user.notices = notices.map(String);
-        } catch (e) {
-            user.notices = [];
+            // (locked: it writes gems)
+            await lockUser(name, () => this.writeNewUser(name, account));
+        } catch (err) {
+            await Promise.allSettled([this.deleteUserRecord(name), this.unreserveUsername(name)]);
+            throw err;
         }
-        // Not limited by a world's player cap (playerhandler.js canEnterWorld).
-        user.isAdmin = String(data.admin) === '1';
-        // Guest account (PLAY AS GUEST) -- the clients show SAVE ACCOUNT for it.
-        user.isGuest = String(data.guest) === '1';
-        if (!data.gems) {
-            data.gems = 2000;
-        } else {
-            data.gems = parseInt(data.gems, 10) || 0;
-        }
-
-        // ("gemsoffline" credits are added when a character is loaded:
-        // loadPlayerUserInfo().)
-        data.gems = Math.max(0, Math.min(data.gems, GEMS_MAX));
-
-        // REFACTOR: reads "looks_b64" now, not "looks2" -- redis.js's
-        // loadUserInfo() (this method's caller, via loadUser() above) HGETALLs
-        // u:<username>, whose appearance field database/redis/migrations/'s
-        // migrateLooksToBase64() has already converted to "looks_b64" (the new
-        // bit-packed-then-base64 Utils.BinArrayToBase64()/Base64ToBinArray()
-        // format, shared/js/utils.js) for every account by the time this can
-        // run -- app/bootstrap.js awaits DBLogic.migrationReady before accepting
-        // connections.
-        // Passed to the gameserver as stored (a base64 bit string); the
-        // gameserver adds the starter looks.
-        data.looks = data.looks_b64 || '';
-
-        // FIX: this logged the whole account record on every login --
-        // e-mail, IP addresses, bank, appearance. Only the name now.
-        console.info('loadUserData: ' + user.name);
-
-        // FIX: was `user.looks = ...` / `user.gems = ...` -- `user` isn't
-        // defined anywhere in this method's scope (no such parameter or local),
-        // so this threw ReferenceError: user is not defined on every login.
-        // Should be `this`, same as the equivalent assignments in
-        // createDefaultValues() above.
-        user.looks = data.looks;
-        user.gems = data.gems;
-
-        return data;
+        return true;
     }
 
-    // The account's part of a character load: callback(username, [gems, looks,
-    // admin 0/1]), or callback(username, null) on an error.
+    // SAVE ACCOUNT on a guest account: renames it from oldName to newName, gives
+    // it the new password hash and e-mail, clears the guest flag, and adds the
+    // gems a guest account doesn't start with. Everything the account owns (its
+    // characters, bank, gems, looks) lives in the one record that is renamed.
+    // False if newName is taken; the names are claimed as in createAccount().
+    async upgradeGuest(oldName, newName, hash, email) {
+        if (await this.ExistsUsername(newName)) return false;
+        if (!(await this.reserveUsername(newName))) return false;
+        let renamed = false;
+        try {
+            renamed = await this.renameUserRecord(oldName, newName);
+        } finally {
+            if (!renamed) inBackground(this.unreserveUsername(newName), 'upgradeGuest - unreserve ' + newName);
+        }
+        if (!renamed) throw new Error('could not rename ' + oldName + ' to ' + newName);
+        inBackground(this.unreserveUsername(oldName), 'upgradeGuest - unreserve ' + oldName);
+        inBackground(this.relinkCrazyGames(newName), 'upgradeGuest - CrazyGames link of ' + newName);
+        await this.setUserFields(newName, {
+            username: newName,
+            hash,
+            salt: '',
+            email: email || '',
+            guest: 0
+        });
+        inBackground(this.modifyGems(newName, NEW_ACCOUNT_GEMS), 'upgradeGuest - gems of ' + newName);
+        return true;
+    }
+
+    // The account's record for a login, or null if there is no such account.
+    async loadAccount(username) {
+        if (!(await this.ExistsUsername(username))) return null;
+        const account = await this.loadUserInfo(username);
+        if (account === null) throw new Error('no record for the account ' + username);
+        return account;
+    }
+
+    // What a login needs to know of a loaded account record.
+    profileOf(account) {
+        return {
+            // Shown in the settings window.
+            email: account.email ? String(account.email) : '',
+            // One-time notices (e.g. a rename by the name cleanup, see
+            // redis/migrations/names.js), shown after this login, then cleared.
+            notices: readNoticeList(account.notices).map(String),
+            // Not limited by a world's player cap.
+            isAdmin: String(account.admin) === '1',
+            // PLAY AS GUEST -- the clients show SAVE ACCOUNT for it.
+            isGuest: String(account.guest) === '1',
+            // ("gemsoffline" credits are added when a character is loaded:
+            // loadPlayerUserInfo().)
+            gems: account.gems ? clamp(parseInt(account.gems, 10) || 0, GEMS_MAX) : NEW_ACCOUNT_GEMS,
+            // As stored: a base64 bit string. The gameserver adds the starter looks.
+            looks: account.looks_b64 || ''
+        };
+    }
+
+    // knownIps: the addresses already on the account's record.
+    async recordLogin(username, ip, knownIps) {
+        const writes = [this.setUserLastLoginTime(username, Date.now())];
+        if (!knownIps.includes(ip)) writes.push(this.setUserIpAddresses(username, knownIps.concat(ip)));
+        await Promise.all(writes);
+    }
+
+    // Deletes the account and its characters. All of it is sent to the database
+    // at once, in this order, so a login that comes in meanwhile can't find half
+    // an account. The remember-me tokens go too: they would outlive it, and let
+    // a remembered device into the next account of that name.
+    async deleteAccount(username, playerNames) {
+        const results = await Promise.allSettled([
+            ...playerNames.map((name) => this.deletePlayerRecord(name)),
+            this.unlinkCrazyGames(username),
+            this.revokeLoginTokens(username),
+            this.deleteUserRecord(username),
+            this.unreserveUsername(username)
+        ]);
+        const failed = results.find((r) => r.status === 'rejected');
+        if (failed) throw failed.reason;
+    }
+
+    // A new password: a pending forgot-password reset no longer applies, and
+    // remembered devices must log in again. alsoClear: more fields to drop.
+    async changePassword(username, hash, alsoClear = []) {
+        await Promise.all([
+            this.savePassword(username, hash),
+            this.clearUserFields(username, ['resetHash', 'resetExpires', ...alsoClear]),
+            this.revokeLoginTokens(username)
+        ]);
+    }
+
+    // The account's stored e-mail ('' if it has none), or null if there is no
+    // such account.
+    async getUserEmail(username) {
+        if (!(await this.ExistsUsername(username))) return null;
+        return (await this.loadUserEmailAndNotices(username)).email;
+    }
+
+    // The account's part of a character load: [gems, looks, admin 0/1].
+    // fallback: { gems, looks } for an old account that has none stored.
     //
     // Gems credited while the account was away ("gemsoffline": invite rewards,
-    // admin credits) are added first. FIX: that used to happen on every login
-    // attempt, even one with a wrong password. If the player was in game at the
-    // time, their next save wrote the old balance back and the gems were lost;
-    // a character is only loaded for an account that isn't in game.
-    loadPlayerUserInfo(user, callback) {
-        this.addOfflineGems(user.name, () => {
-            this.readPlayerUserInfo(user.name, (username, data) => {
-                if (data === null) {
-                    if (callback) callback(username, null);
-                    return;
-                }
-                // An old account with no gems stored: what loadUserData() gave it.
-                // SECURITY: null went to the gameserver as "not a number", and
-                // every save of the character was then refused.
-                if (storedInt(data[0]) === null || data[0] === null) data[0] = user.gems || 0;
-                if (data[1] === null) data[1] = user.looks || '';
-                // ADMIN: normalize the raw "admin" field (null / "0" / "1") to a
-                // plain 0/1 so the gameserver never has to guess.
-                data[2] = data[2] === '1' || data[2] === 1 ? 1 : 0;
-
-                if (callback) callback(username, data);
-            });
-        });
+    // admin credits) are added first -- here and not at login, because only a
+    // character load is sure that the account isn't in game, where the next save
+    // would write the old balance back.
+    async loadPlayerUserInfo(username, fallback) {
+        await this.addOfflineGems(username);
+        const [gems, looks, admin] = await this.readPlayerUserInfo(username);
+        // SECURITY: a number, always: the gameserver sends it back with every
+        // save, and one without a number is refused.
+        const hasGems = gems !== null && storedInt(gems) !== null;
+        return [
+            hasGems ? gems : fallback.gems || 0,
+            looks === null ? fallback.looks || '' : looks,
+            // null / "0" / "1" -> a plain 0/1, so the gameserver never has to guess.
+            String(admin) === '1' ? 1 : 0
+        ];
     }
 
-    // Moves the account's "gemsoffline" credit into its gems. callback() once done.
-    addOfflineGems(username, callback) {
-        this.takeUserGemsOffline(username, (err, stored) => {
-            const gems = parseInt(stored, 10) || 0;
-            if (err || gems === 0) callback();
-            else this.modifyGems(username, gems, callback);
-        });
-    }
-
-    // A new account's whole record, under the account's lock (it writes
-    // gems). callback(username, data, err).
-    saveUserInfo(username, data, callback) {
-        lockUser(username, (release) => {
-            this.writeUserInfo(username, data, (...args) => {
-                release();
-                if (callback) callback(...args);
-            });
-        });
-    }
-
-    // Whether an account / character name is taken, whatever its case:
-    // callback(name, taken).
-    ExistsUsername(name, callback) {
-        nameTaken(
-            (n, cb) => this.hasUsername(n, cb),
-            (cb) => this.listUsernames(cb),
-            name,
-            callback
-        );
+    // Moves the account's "gemsoffline" credit into its gems. An error is only
+    // logged: it must not keep the character from loading.
+    async addOfflineGems(username) {
+        try {
+            const gems = parseInt(await this.takeUserGemsOffline(username), 10) || 0;
+            if (gems !== 0) await this.modifyGems(username, gems);
+        } catch (err) {
+            console.warn('addOfflineGems ' + username + ': ' + err);
+        }
     }
 
     // ADMIN: sets (flag truthy) or clears (flag falsy) the account's admin
-    // flag. Only for an account that already exists, so a typo'd username
-    // can't create a stray account record holding nothing but the flag.
-    // callback(username, ok, err).
-    setUserAdmin(username, flag, callback) {
-        this.userExists(username, (err, exists) => {
-            if (err || !exists) {
-                if (callback) callback(username, false, err);
-                return;
-            }
-            this.setUserAdminFlag(username, flag, (err2) => {
-                if (callback) callback(username, !err2, err2);
-            });
-        });
+    // flag. False if there is no such account, so a typo'd username can't
+    // create a stray record holding nothing but the flag.
+    async setUserAdmin(username, flag) {
+        if (!(await this.userExists(username))) return false;
+        await this.setUserAdminFlag(username, flag);
+        return true;
     }
 
     // Adds diff to the account's gems, kept within [0, GEMS_MAX] -- read, add
-    // and write back under the account's lock. callback() either way.
-    modifyGems(username, diff, callback) {
-        diff = parseInt(diff, 10) || 0;
-
-        lockUser(username, (release) => {
-            const fail = (err) => {
-                release();
-                console.warn('modifyGems: save error ' + err);
-                if (callback) callback();
-            };
-            this.readUserGems(username, (err, stored) => {
-                if (err) return fail(err);
-                const current = storedInt(stored);
-                if (current === null) return fail('gems is not a whole number');
-                this.writeUserGems(username, clamp(current + diff, GEMS_MAX), (err2) => {
-                    if (err2) return fail(err2);
-                    release();
-                    if (callback) callback();
-                });
-            });
+    // and write back under the account's lock.
+    async modifyGems(username, diff) {
+        await lockUser(username, async () => {
+            const current = storedInt(await this.readUserGems(username));
+            if (current === null) throw new Error('modifyGems: gems of ' + username + ' is not a whole number');
+            await this.writeUserGems(username, clamp(current + (parseInt(diff, 10) || 0), GEMS_MAX));
         });
     }
 
     // Under the account's lock: it can clear "notices" (see addUserNotice()).
-    clearUserFields(username, fields, callback) {
-        lockUser(username, (release) => {
-            this.deleteUserFields(username, fields, (...args) => {
-                release();
-                if (callback) callback(...args);
-            });
-        });
+    async clearUserFields(username, fields) {
+        await lockUser(username, () => this.deleteUserFields(username, fields));
     }
 
-    // callback(email, notices): the account's e-mail ('' if none) and its
-    // pending notices (array of strings).
-    loadUserEmailAndNotices(username, callback) {
-        this.readUserEmailAndNotices(username, (err, reply) => {
-            if (err || !Array.isArray(reply)) {
-                callback('', []);
-                return;
-            }
-            callback(reply[0] ? String(reply[0]) : '', readNoticeList(reply[1]).map(String));
-        });
+    // { email, notices }: the account's e-mail ('' if none) and its pending
+    // notices (array of strings).
+    async loadUserEmailAndNotices(username) {
+        const [email, notices] = await this.readUserEmailAndNotices(username);
+        return { email: email ? String(email) : '', notices: readNoticeList(notices).map(String) };
     }
 
     // Appends one line to the account's notices (shown once at the next
     // login -- user/loginhandler.js sendNotices), under the account's lock so
     // a notice added at the same moment by something else isn't lost.
-    addUserNotice(username, text) {
-        lockUser(username, (release) => {
-            this.readNotices(username, (err, raw) => {
-                if (err) {
-                    release();
-                    console.warn('addUserNotice: ' + err);
-                    return;
-                }
-                const notices = readNoticeList(raw);
-                notices.push(text);
-                this.writeNotices(username, notices, (err2) => {
-                    release();
-                    if (err2) console.warn('addUserNotice: ' + err2);
-                });
-            });
+    async addUserNotice(username, text) {
+        await lockUser(username, async () => {
+            const notices = readNoticeList(await this.readNotices(username));
+            await this.writeNotices(username, [...notices, text]);
         });
     }
 }

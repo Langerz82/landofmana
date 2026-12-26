@@ -19,9 +19,8 @@
 // Per-key locks (../keylock.js) for DatabaseLogic's read-then-write steps.
 // Every write to a locked value goes through its lock: an account's gems and
 // notices ("user:"), a character's gold ("player:"), an account's invite
-// rate limit ("invites:") and its remember-me tokens ("tokens:"). Release
-// the lock before calling the caller back, so a callback can take the same
-// lock again.
+// rate limit ("invites:") and its remember-me tokens ("tokens:").
+// A character save takes two, always the account's before the character's.
 
 import { withLock } from '../keylock.js';
 

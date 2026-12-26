@@ -56,16 +56,18 @@ function sendTo(wh) {
     wh.sendMessage(new UserMessages.Leaderboard(rows));
 }
 
-function refresh() {
+async function refresh() {
     if (building || !DBLogic) return;
     building = true;
-    DBLogic.loadLeaderboardData((result) => {
-        building = false;
-        if (!Array.isArray(result)) return; // keep the previous copy
-        rows = result;
+    try {
+        rows = await DBLogic.loadLeaderboardData();
         for (const wh of worldHandlers) sendTo(wh);
-        writePublicFile(result);
-    });
+        writePublicFile(rows);
+    } catch (err) {
+        console.warn('leaderboard: not refreshed: ' + err); // the previous copy stays
+    } finally {
+        building = false;
+    }
 }
 
 function writePublicFile(result) {

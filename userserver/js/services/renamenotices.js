@@ -46,42 +46,35 @@ function body(username, notices) {
     );
 }
 
-export function sendRenameEmails() {
-    DBLogic.loadRenameEmailQueue((names) => {
-        if (names.length === 0) return;
-        const canSend = mailConfigured();
-        if (!canSend)
-            console.warn(
-                'renamenotices: ' + names.length +
-                    ' renamed account(s) waiting for an e-mail, but e-mail is not set up -- will retry at the next start.'
-            );
+export async function sendRenameEmails() {
+    const names = await DBLogic.loadRenameEmailQueue();
+    if (names.length === 0) return;
+    const canSend = mailConfigured();
+    if (!canSend)
+        console.warn(
+            'renamenotices: ' + names.length +
+                ' renamed account(s) waiting for an e-mail, but e-mail is not set up -- will retry at the next start.'
+        );
 
-        const next = (i) => {
-            if (i >= names.length) return;
-            const username = names[i];
-            DBLogic.loadUserEmailAndNotices(username, (email, notices) => {
-                if (!email) {
-                    // Nothing to send to: the login notice will have to do.
-                    DBLogic.removeFromRenameEmailQueue(username, () => next(i + 1));
-                    return;
-                }
-                if (!canSend) {
-                    next(i + 1);
-                    return;
-                }
-                const lines = notices.length > 0 ? notices : ['Your username is now "' + username + '".'];
-                sendMail(email, SUBJECT, body(username, lines), (ok) => {
-                    if (ok) {
-                        console.info('renamenotices: e-mailed the new username to ' + username);
-                        DBLogic.removeFromRenameEmailQueue(username, () => next(i + 1));
-                    } else {
-                        next(i + 1); // stays queued
-                    }
-                });
-            });
-        };
-        next(0);
-    });
+    // One at a time; an account whose e-mail fails stays queued.
+    for (const username of names) {
+        try {
+            const { email, notices } = await DBLogic.loadUserEmailAndNotices(username);
+            if (!email) {
+                // Nothing to send to: the login notice will have to do.
+                await DBLogic.removeFromRenameEmailQueue(username);
+                continue;
+            }
+            if (!canSend) continue;
+            const lines = notices.length > 0 ? notices : ['Your username is now "' + username + '".'];
+            if (await sendMail(email, SUBJECT, body(username, lines))) {
+                console.info('renamenotices: e-mailed the new username to ' + username);
+                await DBLogic.removeFromRenameEmailQueue(username);
+            }
+        } catch (err) {
+            console.error('renamenotices: ' + username + ': ' + err);
+        }
+    }
 }
 
 export default { sendRenameEmails };

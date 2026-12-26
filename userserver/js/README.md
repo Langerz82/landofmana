@@ -9,10 +9,10 @@ that talks to the database. The folders follow the gameserver's (`gameserver/js`
 | `main.js` | Entry point: `node ./js/main [config file]`. |
 | `app/` | `config.js` loads the settings, `bootstrap.js` starts the server, `connections.js` handles whatever connects, `lifecycle.js` saves and shuts down. |
 | `console/` | The admin console: `prompt.js` reads lines, `commands.js` runs them, `replay.js` re-runs a rejected packet. |
-| `core/` | Used everywhere: `context.js` (config, database, connected worlds, logged-in users), `common.js`, `utils.js`, `mixin.js`. |
+| `core/` | Used everywhere: `context.js` (config, database, connected worlds, logged-in users), `background.js` (work nobody waits for), `common.js`, `utils.js`, `mixin.js`. |
 | `net/` | Messages: `format.js` (checks what arrives), `protocol.js`, `usermessage.js` (messages sent), `rejectlog.js` (reject.log). |
 | `ws/` | The socket.io transport, set up for this server. |
-| `user/` | One player connection (`user.js`) and its handlers: accounts, logins, characters, CrazyGames; plus passwords and rate limits. |
+| `user/` | One player connection (`user.js`) and its handlers: accounts, logins, characters, CrazyGames; plus `sessionstate.js` (what a connection may do when), `credentials.js` (is this password right?) and rate limits. |
 | `world/` | One gameserver connection (`worldhandler.js`) and its handlers: loading and saving characters, world data, whole-world saves; plus the leaderboard. |
 | `services/` | Features used from several places: invites, e-mail, rename notices, drop-off counters, metrics. |
 | `database/` | See below. |
@@ -29,6 +29,26 @@ object written across several files:
   migrations run at startup.
 
 `logic/` calls `storage/`, `storage/` calls the handler, never the other way.
+None of them knows about connections or packets: they return results, and
+`user/` and `world/` decide what to tell a client or gameserver.
+
+Every call returns a promise, rejected on a database error. "Not found",
+"taken" and "refused" are return values. Only the migrations still take
+callbacks (`logic/maintenancelogic.js` wraps the ones the console runs).
+
+## Logging in
+
+`User.state` holds one `SessionState`; `moveTo()` refuses a move that
+`user/sessionstate.js` doesn't list. A login goes through `login()`
+(loads the account), `checkCredential()` (is the password or token right?),
+`admit()` (may the account log in now: bans, already in game) and
+`showCharacters()`.
+
+## Saving a world
+
+Every database write goes through `trackWrite()` (`world/worldsaving.js`), which
+keeps it in `pendingWrites` until it has finished. A shutdown waits until that
+is empty.
 
 ## Large classes
 

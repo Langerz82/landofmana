@@ -20,17 +20,18 @@
 // character-select screens): its state, the packet check and dispatch, and
 // sending. The handlers it dispatches to live beside it:
 //   accounthandler.js  create account/guest, invites, password, e-mail, delete
-//   loginhandler.js    password and token logins
-//   playerhandler.js   character list, create character, enter a gameserver
+//   loginhandler.js    password and token logins, the character list
+//   playerhandler.js   create a character, enter a gameserver
 //   crazygames.js      CrazyGames account login / linking
 // and are copied onto User.prototype at the bottom of this file, so they're
-// called as this.handleX() exactly as before.
+// called as this.handleX(). What may happen when is in sessionstate.js.
 
 import { checkWithReason, logRejectedPacket } from '../net/rejectlog.js';
 import { Types } from '../core/common.js';
 import { MainConfig, users } from '../core/context.js';
 import { mixin } from '../core/mixin.js';
 import { findReservation } from '../world/reservations.js';
+import { SessionState, canMove, isLoggedIn, takesAccountActions } from './sessionstate.js';
 import AccountHandler from './accounthandler.js';
 import LoginHandler from './loginhandler.js';
 import PlayerHandler from './playerhandler.js';
@@ -41,177 +42,195 @@ const isDebug = () => !!(MainConfig && MainConfig.debug);
 const USER_RATE_SOFT = 10;
 const USER_RATE_HARD = 50;
 
+const UM = Types.UserMessages;
+
+// Accepted from anyone; each of them checks for itself that it isn't too late.
+const LOGIN_HANDLERS = new Map([
+    [UM.CU_CREATE_USER, 'handleCreateUser'],
+    [UM.CU_LOGIN_USER, 'handleLoginUser'],
+    [UM.CU_FORGOT_PASSWORD, 'handleForgotPassword'],
+    [UM.CU_CREATE_GUEST, 'handleCreateGuest'],
+    [UM.CU_LOGIN_TOKEN, 'handleLoginToken'],
+    [UM.CU_LOGIN_CRAZYGAMES, 'handleLoginCrazyGames']
+]);
+
+// Accepted once logged in (takesAccountActions()).
+const ACCOUNT_HANDLERS = new Map([
+    [UM.CU_CREATE_PLAYER, 'handleCreatePlayer'],
+    [UM.CU_LOGIN_PLAYER, 'handleLoginPlayer'],
+    [UM.CU_REMOVE_USER, 'handleRemoveUser'],
+    [UM.CU_CHANGE_PASSWORD, 'handleChangePassword'],
+    [UM.CU_UPDATE_EMAIL, 'handleUpdateEmail'],
+    [UM.CU_UPGRADE_GUEST, 'handleUpgradeGuest'],
+    [UM.CU_SEND_INVITE, 'handleSendInvite'],
+    [UM.CU_MAKE_LOGIN_TOKEN, 'handleMakeLoginToken'],
+    [UM.CU_LINK_CRAZYGAMES, 'handleLinkCrazyGames']
+]);
+
 class User {
     constructor(connection) {
-        const self = this;
-
         this.connection = connection;
+        // The key the client encrypts its password with.
         this.hashChallenge = connection.hash;
         connection.user = this;
 
-        this.worldConnection = null;
+        this.state = SessionState.LOGIN_SCREEN;
 
-        this.currentPlayer = null;
-        this.players = [];
-
-        this.loadedUser = false;
-        this.loadedPlayer = false;
-        this.player_loggedin = false;
-
-        // Initialize Looks Array.
-        // The account's looks: a base64 bit string, one bit per appearance
-        // item, owned by the gameserver; passed through unread. '' = none
-        // yet (the gameserver adds the starter looks).
+        // --- the account. Set from the packet as an attempt starts; it is only
+        // this connection's account once logged in.
+        this.name = '';
+        // How it logged in: 'password', 'token' or 'crazygames'. See
+        // requirePasswordSession().
+        this.authMethod = null;
+        this.loggedInDate = 0;
+        this.email = '';
+        this.isGuest = false; // PLAY AS GUEST, not saved yet
+        this.isAdmin = false;
+        this.notices = []; // shown once, after login
+        this.gems = 0;
+        // A base64 bit string, one bit per appearance item, owned by the
+        // gameserver; passed through unread. '' = none yet.
         this.looks = '';
 
-        this.gems = 0;
+        // --- its characters: PlayerSummary objects, as listed to the client.
+        this.players = [];
+        // The character on its way into a world (world/playerloading.js).
+        this.playerName = null;
+        this.worldHandler = null;
+        this.sessionHash = null;
+        this.loginAttempt = null;
+        this.createdPlayer = null; // a new one, until the gameserver has it
 
-        // Optional account e-mail, set by handleCreateUser() from the
-        // create-account window ('' = none given) and stored in the u:<name>
-        // key's "email" field by DBLogic.createUser().
-        this.email = '';
-
-        // True for a guest account (PLAY AS GUEST) -- set by handleCreateGuest()
-        // for a new one, or DBLogic.loadUserData() on login. Sent to the client
-        // in UC_USER_INFO; handleUpgradeGuest() only works while it's set.
-        this.isGuest = false;
-
-        // Must start at 0 -- checkUser() does `++this.passwordTries`, and
-        // incrementing an undefined value produces NaN forever, which made
-        // `NaN > 3` always false and disabled the lockout-after-3-tries check.
+        // --- attempts left (max_password_attempts, max_username_attempts)
         this.passwordTries = 0;
-
-        // Same reasoning as passwordTries above - must start at 0. Counts
-        // "username already taken" hits during registration (see
-        // DatabaseHandler.createUser in redis.js), which now allows a
-        // configurable number of retries (MainConfig.max_username_attempts)
-        // before actually closing the connection, instead of disconnecting on
-        // the very first taken name.
         this.usernameTries = 0;
+        this.accountPlace = null; // limits.js takeAccountPlace()
 
-        this.lastPacketTime = Date.now();
-        // SECURITY: true while a login / account-create attempt is waiting on
-        // bcrypt or Redis. See canStartAuth().
-        this.authPending = false;
+        // --- one at a time / once per connection
+        this.changingPassword = false;
+        this.lastPasswordChange = 0;
+        this.invitePending = false;
+        this.linkingCrazyGames = false;
+        this.madeLoginToken = false;
 
         this._rateWindowStart = 0;
         this._rateCount = 0;
 
-        this.listener = function (message) {
-            // Gone, or its place taken by a newer login (giveWay()).
-            if (self.connection.isClosed) return;
-            if (isDebug()) console.info('recv[0]=' + message);
-            // SECURITY: the gameserver limits packets per connection
-            // (packethandler.js _checkRate) but the userserver didn't, and
-            // several packets here start a bcrypt hash or a Redis write.
-            if (!self._checkRate()) return;
-            const action = parseInt(message[0]);
-            if (!action) return;
-
-            const formatResult = checkWithReason(message);
-            if (!formatResult.ok) {
-                // Full detail (the format error and the packet itself, as a
-                // ready `replay <packet>` command) goes to reject.log, not
-                // here -- see rejectlog.js. `message` is still the full
-                // array, type/action at [0] -- exactly what
-                // formatChecker.check() takes, so JSON.stringify(message)
-                // round-trips losslessly (unlike the close() reason below,
-                // which coerces the array to a string via '+' and mangles
-                // any object-valued field to "[object Object]").
-                logRejectedPacket(
-                    'source=user action=' + action + ' reason: ' + formatResult.reason,
-                    JSON.stringify(message)
-                );
-                console.info('user: rejected ' + action + ' packet -- see reject.log');
-                // The packet itself is in reject.log; don't copy up to 1 MB
-                // of it into console.log as well.
-                self.connection.close('Invalid value ' + action + ' packet format');
-                return;
-            }
-            message.shift();
-
-            switch (action) {
-                case Types.UserMessages.CU_CREATE_USER:
-                    self.handleCreateUser(message);
-                    return;
-                case Types.UserMessages.CU_LOGIN_USER:
-                    self.handleLoginUser(message);
-                    return;
-                case Types.UserMessages.CU_FORGOT_PASSWORD:
-                    self.handleForgotPassword(message);
-                    return;
-                case Types.UserMessages.CU_CREATE_GUEST:
-                    self.handleCreateGuest(message);
-                    return;
-                case Types.UserMessages.CU_LOGIN_TOKEN:
-                    self.handleLoginToken(message);
-                    return;
-                case Types.UserMessages.CU_LOGIN_CRAZYGAMES:
-                    self.handleLoginCrazyGames(message);
-                    return;
-            }
-
-            // The account is being renamed (SAVE ACCOUNT) or deleted: nothing else
-            // may start on it until that is done.
-            if (self.upgradingGuest || self.removingUser) return;
-
-            if (!self.loadedUser) {
-                console.info('Cannot Login User: ' + message);
-                return;
-            }
-
-            switch (action) {
-                case Types.UserMessages.CU_CREATE_PLAYER:
-                    self.handleCreatePlayer(message);
-                    return;
-                case Types.UserMessages.CU_LOGIN_PLAYER:
-                    self.handleLoginPlayer(message);
-                    return;
-                case Types.UserMessages.CU_REMOVE_USER:
-                    self.handleRemoveUser(message);
-                    return;
-                case Types.UserMessages.CU_CHANGE_PASSWORD:
-                    self.handleChangePassword(message);
-                    return;
-                case Types.UserMessages.CU_UPDATE_EMAIL:
-                    self.handleUpdateEmail(message);
-                    return;
-                case Types.UserMessages.CU_UPGRADE_GUEST:
-                    self.handleUpgradeGuest(message);
-                    return;
-                case Types.UserMessages.CU_SEND_INVITE:
-                    self.handleSendInvite(message);
-                    return;
-                case Types.UserMessages.CU_MAKE_LOGIN_TOKEN:
-                    self.handleMakeLoginToken();
-                    return;
-                case Types.UserMessages.CU_LINK_CRAZYGAMES:
-                    self.handleLinkCrazyGames(message);
-                    return;
-            }
-
-            if (!self.loadedPlayer) {
-                console.info('Cannot Login: ' + message);
-                return;
-            }
-        };
-
+        this.listener = (message) => this._onMessage(message);
         this.connection.listen(this.listener);
     }
 
-    // SECURITY: the login / create handlers set this.name from the packet
-    // straight away, and every account action (change password, update
-    // e-mail, make login token, create player...) trusts this.name once
-    // loadedUser is set. Without this guard a logged-in client could send
-    // CU_LOGIN_USER or CU_CREATE_USER again with someone else's name (wrong
-    // password, or a name that is taken) -- the attempt failed, but this.name
-    // stayed switched while loadedUser stayed true, so the next
-    // CU_CHANGE_PASSWORD / CU_MAKE_LOGIN_TOKEN acted on the other account.
-    // Two quick login packets (right password for one account, any password
-    // for another) had the same effect through the async callbacks. Allow
-    // one attempt at a time, and none once this connection is logged in.
+    _onMessage(message) {
+        // Gone, or its place taken by a newer login (giveWay()).
+        if (this.connection.isClosed) return;
+        if (isDebug()) console.info('recv[0]=' + message);
+        // SECURITY: several packets here start a bcrypt hash or a Redis write.
+        if (!this._checkRate()) return;
+        const action = parseInt(message[0]);
+        if (!action) return;
+
+        const formatResult = checkWithReason(message);
+        if (!formatResult.ok) {
+            // Full detail (the format error and the packet itself, as a
+            // ready `replay <packet>` command) goes to reject.log, not
+            // here -- see rejectlog.js. `message` is still the full
+            // array, type/action at [0].
+            logRejectedPacket(
+                'source=user action=' + action + ' reason: ' + formatResult.reason,
+                JSON.stringify(message)
+            );
+            console.info('user: rejected ' + action + ' packet -- see reject.log');
+            this.connection.close('Invalid value ' + action + ' packet format');
+            return;
+        }
+        message.shift();
+
+        const login = LOGIN_HANDLERS.get(action);
+        if (login) {
+            this._run(login, message);
+            return;
+        }
+        if (!takesAccountActions(this.state)) {
+            console.info('user: ' + action + ' packet ignored while ' + this.state);
+            return;
+        }
+        const handler = ACCOUNT_HANDLERS.get(action);
+        if (handler) this._run(handler, message);
+    }
+
+    // The handlers answer the errors they expect; this is for the rest.
+    async _run(handler, message) {
+        try {
+            await this[handler](message);
+        } catch (err) {
+            console.error('user: ' + handler + ': ' + ((err && err.stack) || err));
+        }
+    }
+
+    // --- state (sessionstate.js)
+    moveTo(state) {
+        if (state === this.state) return;
+        if (!canMove(this.state, state))
+            throw new Error('user ' + this.name + ': cannot go from "' + this.state + '" to "' + state + '"');
+        this.state = state;
+    }
+
+    get isLoggedIn() {
+        return isLoggedIn(this.state);
+    }
+
+    // SECURITY: one login or new account at a time, and none once logged in:
+    // they set this.name from the packet straight away, and every account action
+    // trusts it.
     canStartAuth() {
-        return !this.loadedUser && !this.hasLoggedIn && !this.authPending;
+        return this.state === SessionState.LOGIN_SCREEN;
+    }
+
+    // A login or new account that came to nothing.
+    endAuthAttempt() {
+        if (this.state === SessionState.AUTHENTICATING) this.moveTo(SessionState.LOGIN_SCREEN);
+    }
+
+    // A character didn't get into the world: another can be tried. (May come
+    // late, when the client has already moved on to something else.)
+    backToChoosing() {
+        if (this.state === SessionState.CREATING || this.state === SessionState.ENTERING)
+            this.moveTo(SessionState.CHOOSING);
+    }
+
+    // True while a character of this account is on its way into a world, or may
+    // still enter one, with data loaded under the current account name -- the
+    // account can't be renamed or deleted then: its bank would end up both on
+    // the renamed account and with the character in game.
+    isEnteringWorld() {
+        return (
+            this.state === SessionState.CREATING ||
+            this.state === SessionState.ENTERING ||
+            !!findReservation(this.name)
+        );
+    }
+
+    // The same account logs in again, with its password or token checked, while
+    // this connection sits at the character list: the new one takes its place
+    // (its network may have dropped, which can take 45 seconds to notice).
+    // Returns false while something that must not be cut short is running.
+    giveWay() {
+        if (
+            this.state === SessionState.UPGRADING ||
+            this.state === SessionState.REMOVING ||
+            this.state === SessionState.CREATING
+        )
+            return false;
+        if (this.connection.isClosed) return true;
+        this.sendError('loggedin');
+        this.connection.close('logged in again: ' + this.name);
+        // Everything still running for this connection stops here, as when its
+        // client leaves; the real close comes later and finds nothing to do.
+        this.connection.isClosed = true;
+        if (users.get(this.name) === this) users.delete(this.name);
+        if (this.worldHandler && this.playerName)
+            this.worldHandler.abandonPendingLogin(this.playerName, this);
+        return true;
     }
 
     // At most USER_RATE_SOFT packets a second are handled; USER_RATE_HARD
@@ -230,51 +249,20 @@ class User {
         return this._rateCount <= USER_RATE_SOFT;
     }
 
-    // True while a character of this account is on its way into a world, or may
-    // still enter one, with data loaded under the current account name -- the
-    // account can't be renamed or deleted then. SECURITY: saving a guest account
-    // while its character was loading left the bank both on the renamed account
-    // and with the character in game.
-    isEnteringWorld() {
-        return !!(this.enteringWorld || this.createPlayerPending || findReservation(this.name));
-    }
-
-    endAuthAttempt() {
-        this.authPending = false;
-        // SECURITY: a token / CrazyGames verification only counts for the
-        // login it was made for. If that login didn't complete, forget it so
-        // a later password login on this connection can't inherit it.
-        if (!this.hasLoggedIn && !this.loadedUser) {
-            this.tokenVerifiedFor = null;
-            this.authMethod = null;
-        }
-    }
-
-    // The same account logs in again, with its password or token checked, while
-    // this connection sits at the character list: the new one takes its place.
-    // FIX: a player whose network dropped there was "already logged in" until
-    // the dead connection was noticed, up to 45 seconds later. Returns false
-    // while something that must not be cut short is running.
-    giveWay() {
-        if (this.upgradingGuest || this.removingUser || this.createPlayerPending) return false;
-        if (this.connection.isClosed) return true;
-        this.connection.send([Types.UserMessages.UC_ERROR, 'loggedin']);
-        this.connection.close('logged in again: ' + this.name);
-        // Everything still running for this connection stops here, as when its
-        // client leaves; the real close comes later and finds nothing to do.
-        this.connection.isClosed = true;
-        if (users.get(this.name) === this) users.delete(this.name);
-        if (this.worldHandler && this.playerName)
-            this.worldHandler.abandonPendingLogin(this.playerName, this);
-        return true;
-    }
-
+    // --- sending
     send(message) {
         this.connection.send(message);
     }
 
-    sendWorld(message) {
-        this.worldConnection.send(message);
+    // UC_ERROR: an error code, or (despite the name) the answer to a request
+    // that worked, such as 'passwordChanged'; then whatever goes with it.
+    sendError(code, ...details) {
+        this.connection.send([UM.UC_ERROR, code, ...details]);
+    }
+
+    // UC_NOTICE: lines both clients show in a dialog.
+    sendNotice(...lines) {
+        this.connection.send([UM.UC_NOTICE, ...lines]);
     }
 
     // This connection's IP address ('' if unknown).

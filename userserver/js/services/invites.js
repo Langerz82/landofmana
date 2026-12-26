@@ -53,6 +53,7 @@
 import crypto from 'crypto';
 import { mailConfigured, sendMail } from './mailer.js';
 import { DBLogic, MainConfig } from '../core/context.js';
+import { inBackground } from '../core/background.js';
 
 const DEFAULT_INVITE_URL = 'https://www.landofmana.com/play/index.html';
 const INVITE_WINDOW_MS = 60 * 60 * 1000;
@@ -116,48 +117,30 @@ function inviteEmailText(inviter, code) {
 
 // Creates an invite for `inviter` (a logged-in, non-guest account).
 // email: '' for a link only, or an already-validated address to e-mail it to.
-// done(err, result):
-//   err 'invitelimit' -> result { minutes } until the next invite is allowed
-//   err 'invitefail'  -> the invite couldn't be saved
-//   null              -> result { code, link, left, mailed }
-export function createInvite(inviter, email, done) {
+// { code, link, left, mailed }, or { limited: true, minutes } until the next
+// invite is allowed. Rejects if the invite couldn't be saved.
+export async function createInvite(inviter, email) {
     const code = makeCode();
     const limit = invitesPerHour();
     const now = Date.now();
-    DBLogic.reserveInviteSlot(inviter, now, INVITE_WINDOW_MS, limit, code, (allowed, count, oldest) => {
-        if (count < 0) {
-            done('invitefail');
-            return;
-        }
-        if (!allowed) {
-            const waitMs = oldest > 0 ? oldest + INVITE_WINDOW_MS - now : INVITE_WINDOW_MS;
-            done('invitelimit', { minutes: Math.max(1, Math.ceil(waitMs / 60000)) });
-            return;
-        }
+    const slot = await DBLogic.reserveInviteSlot(inviter, now, INVITE_WINDOW_MS, limit, code);
+    if (!slot.allowed) {
+        const waitMs = slot.oldest > 0 ? slot.oldest + INVITE_WINDOW_MS - now : INVITE_WINDOW_MS;
+        return { limited: true, minutes: Math.max(1, Math.ceil(waitMs / 60000)) };
+    }
+    try {
         const fields = { inviter, email: email || '', created: now };
-        DBLogic.saveInvite(code, fields, inviteExpireDays() * 24 * 60 * 60, (ok) => {
-            if (!ok) {
-                DBLogic.releaseInviteSlot(inviter, code);
-                done('invitefail');
-                return;
-            }
-            const result = { code, link: inviteLink(code), left: Math.max(0, limit - count), mailed: false };
-            console.info('Invite ' + code + ' created by ' + inviter + (email ? ' (e-mailed)' : ' (link)'));
-            if (!email || !mailConfigured()) {
-                done(null, result);
-                return;
-            }
-            sendMail(
-                email,
-                inviter + ' invited you to ' + serverName(),
-                inviteEmailText(inviter, code),
-                (sent) => {
-                    result.mailed = sent;
-                    done(null, result);
-                }
-            );
-        });
-    });
+        await DBLogic.saveInvite(code, fields, inviteExpireDays() * 24 * 60 * 60);
+    } catch (err) {
+        inBackground(DBLogic.releaseInviteSlot(inviter, code), 'releaseInviteSlot');
+        throw err;
+    }
+    console.info('Invite ' + code + ' created by ' + inviter + (email ? ' (e-mailed)' : ' (link)'));
+    const mailed =
+        !!email &&
+        mailConfigured() &&
+        (await sendMail(email, inviter + ' invited you to ' + serverName(), inviteEmailText(inviter, code)));
+    return { code, link: inviteLink(code), left: Math.max(0, limit - slot.count), mailed };
 }
 
 // A new real (non-guest) account `newName` was just created -- or a guest
@@ -166,82 +149,81 @@ export function createInvite(inviter, email, done) {
 // signup: anything wrong with the code is only logged.
 export function redeemInvite(newName, rawCode, ip) {
     const code = normalizeInviteCode(rawCode);
-    if (!code) return;
-    DBLogic.takeInvite(code, (invite) => {
-        if (!invite) {
-            console.info('Invite ' + code + ' (used by ' + newName + '): unknown, used or expired');
-            return;
-        }
-        const inviter = String(invite.inviter);
-        if (inviter === newName) return;
-        DBLogic.loadInviterInfo(inviter, (info) => {
-            if (!info || info.guest) {
-                console.info('Invite ' + code + ': inviter ' + inviter + ' no longer exists');
-                return;
-            }
-            const knownIps = info.ipAddresses.map((s) => s.trim()).filter(Boolean);
-            if (ip && knownIps.includes(ip)) {
-                console.info('Invite ' + code + ': ' + newName + ' joined from inviter ' + inviter + "'s own IP - no reward");
-                DBLogic.addUserNotice(
-                    inviter,
-                    newName + ' joined from your invite, but from the same internet connection as your account, so no gems were given.'
-                );
-                return;
-            }
-            // FIX: the gems used to be paid the moment the account was
-            // created, so throwaway accounts made from other connections
-            // (a VPN, mobile data) farmed them. Remember who invited this
-            // account; rewardInviteIfDue() pays once one of its characters
-            // reaches inviteRewardLevel().
-            DBLogic.setUserFields(newName, { invitedBy: inviter }, (ok) => {
-                if (!ok) {
-                    console.warn('Invite ' + code + ': could not record ' + inviter + ' as inviter of ' + newName);
-                    return;
-                }
-                inviteChecked.delete(newName);
-                const gems = inviteRewardGems();
-                DBLogic.addUserNotice(
-                    inviter,
-                    'Your friend ' + newName + ' joined from your invite! You will get ' + gems +
-                        ' gems when their character reaches level ' + inviteRewardLevel() + '.'
-                );
-                console.info('Invite ' + code + ': ' + newName + ' joined, reward to ' + inviter + ' waits for level ' + inviteRewardLevel());
-            });
-        });
-    });
+    if (code) inBackground(redeem(newName, code, ip), 'Invite ' + code);
+}
+
+async function redeem(newName, code, ip) {
+    const invite = await DBLogic.takeInvite(code);
+    if (!invite) {
+        console.info('Invite ' + code + ' (used by ' + newName + '): unknown, used or expired');
+        return;
+    }
+    const inviter = String(invite.inviter);
+    if (inviter === newName) return;
+    const info = await DBLogic.loadInviterInfo(inviter);
+    if (!info || info.guest) {
+        console.info('Invite ' + code + ': inviter ' + inviter + ' no longer exists');
+        return;
+    }
+    const knownIps = info.ipAddresses.map((s) => s.trim()).filter(Boolean);
+    if (ip && knownIps.includes(ip)) {
+        console.info('Invite ' + code + ': ' + newName + ' joined from inviter ' + inviter + "'s own IP - no reward");
+        await DBLogic.addUserNotice(
+            inviter,
+            newName + ' joined from your invite, but from the same internet connection as your account, so no gems were given.'
+        );
+        return;
+    }
+    // Not paid yet, or throwaway accounts made from other connections (a VPN,
+    // mobile data) would farm the gems: remember who invited this account, and
+    // rewardInviteIfDue() pays once one of its characters reaches
+    // inviteRewardLevel().
+    await DBLogic.setUserFields(newName, { invitedBy: inviter });
+    inviteChecked.delete(newName);
+    console.info('Invite ' + code + ': ' + newName + ' joined, reward to ' + inviter + ' waits for level ' + inviteRewardLevel());
+    await DBLogic.addUserNotice(
+        inviter,
+        'Your friend ' + newName + ' joined from your invite! You will get ' + inviteRewardGems() +
+            ' gems when their character reaches level ' + inviteRewardLevel() + '.'
+    );
 }
 
 // Accounts already looked at since this server started, at or above the
 // reward level -- so a high-level player's every save doesn't ask Redis.
 const inviteChecked = new Set();
 
-// Called with each saved character's level (worldhandler.js
-// handleSavePlayerData). Pays the inviter once, when a character on an
-// invited account first reaches the reward level.
+// Called with each saved character's level (world/playersaving.js). Pays the
+// inviter once, when a character on an invited account first reaches the reward
+// level.
 export function rewardInviteIfDue(username, level) {
     if (!username || !(level >= inviteRewardLevel())) return;
     if (inviteChecked.has(username)) return;
     inviteChecked.add(username);
-    DBLogic.takeInviteReward(username, (inviter) => {
-        if (!inviter) return;
-        // FIX: an inviter who had deleted their account got a new, empty record
-        // here, and the next account of that name got the gems.
-        DBLogic.userExists(inviter, (err, exists) => {
-            if (!err && !exists) {
-                console.info('Invite reward: ' + inviter + ' no longer exists');
-                return;
-            }
-            const gems = inviteRewardGems();
-            if (gems > 0) DBLogic.addUserGemsOffline(inviter, gems);
-            DBLogic.addInviteJoined(inviter);
-            DBLogic.addUserNotice(
-                inviter,
-                'Your friend ' + username + ' reached level ' + inviteRewardLevel() + '! ' + gems +
-                    ' gems have been added to your account.'
-            );
-            console.info('Invite reward: ' + username + ' reached the level, ' + inviter + ' credited ' + gems + ' gems');
-        });
-    });
+    inBackground(reward(username), 'Invite reward for ' + username);
+}
+
+async function reward(username) {
+    const inviter = await DBLogic.takeInviteReward(username);
+    if (!inviter) return;
+    // Not to a deleted account: it would make a new, empty record, and the next
+    // account of that name would get the gems. (If that can't be checked, the
+    // reward, which can't be taken again, is still tried.)
+    const exists = await DBLogic.userExists(inviter).catch(() => true);
+    if (!exists) {
+        console.info('Invite reward: ' + inviter + ' no longer exists');
+        return;
+    }
+    const gems = inviteRewardGems();
+    await Promise.all([
+        gems > 0 ? DBLogic.addUserGemsOffline(inviter, gems) : null,
+        DBLogic.addInviteJoined(inviter),
+        DBLogic.addUserNotice(
+            inviter,
+            'Your friend ' + username + ' reached level ' + inviteRewardLevel() + '! ' + gems +
+                ' gems have been added to your account.'
+        )
+    ]);
+    console.info('Invite reward: ' + username + ' reached the level, ' + inviter + ' credited ' + gems + ' gems');
 }
 
 export default { createInvite, redeemInvite, rewardInviteIfDue, normalizeInviteCode, inviteLink };

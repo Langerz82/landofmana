@@ -18,8 +18,8 @@
 
 // The one place that talks to the "redis" package (node-redis 6). Everything
 // else in database/ uses the RedisClient below, which keeps the replies the
-// old node-redis 3 client gave -- and its callback style, so the data code
-// reads as it did before the upgrade:
+// old node-redis 3 client gave -- and its callback style, which the data
+// migrations still use (redis.js awaits):
 //
 //   client.hget(key, field, (err, reply) => { ... });
 //   client.multi().hget(k, 'a').hdel(k, 'b').exec((err, replies) => { ... });

@@ -23,7 +23,7 @@
 //
 //   logic/    the game rules on stored data -- registration and login, caps,
 //             bans, invites, locks
-//     accountlogic.js      registering, logging in, gems, notices
+//     accountlogic.js      registering, passwords, gems, notices
 //     characterlogic.js    character list, creating a character, gold, bank
 //     worldlogic.js        auctions, prices, guilds, bans, ranking stats
 //     accesslogic.js       remember-me tokens and invite codes
@@ -37,6 +37,12 @@
 // the generic calls of the database handler (redis/redis.js: records, values,
 // sets, sorted sets, batches), which knows nothing about the game. Another
 // database would replace that handler and leave the rest alone.
+//
+// Every call that reaches the database returns a promise, rejected on a
+// database error -- so "not found", "taken" and "refused" are return values,
+// and an error is never mistaken for one of them. It knows nothing of
+// connections or packets: user/ and world/ decide what a client or gameserver
+// is told. Work nobody waits for goes through core/background.js.
 //
 // Collections: user, player, invite, worldLooks, bans, funnelDay,
 // funnelAccount (records); worldAuctions, worldGuilds, loginToken,

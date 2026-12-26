@@ -39,11 +39,9 @@
 //   already linked), 'cginvalid'.
 
 import crypto from 'crypto';
-import bcrypt from 'bcrypt';
-import { Types } from '../core/common.js';
 import { MainConfig, DBLogic } from '../core/context.js';
-import { BCRYPT_SALT_ROUNDS } from './security.js';
-import { GUEST_NAME_RE, allowGuestFrom } from './limits.js';
+import { allowGuestFrom } from './limits.js';
+import { SessionState } from './sessionstate.js';
 
 const PUBLIC_KEY_URL = 'https://sdk.crazygames.com/publicKey.json';
 // CrazyGames may change their key: a cached key is used for a while, and a
@@ -137,6 +135,7 @@ export async function verifyCrazyGamesToken(token) {
     };
 }
 
+// (as limits.js GUEST_NAME_RE)
 function randomGuestName() {
     let name = 'guest';
     for (let i = 0; i < 8; i++) name += NAME_CHARS[crypto.randomInt(NAME_CHARS.length)];
@@ -144,107 +143,77 @@ function randomGuestName() {
 }
 
 class CrazyGamesHandler {
-    handleLoginCrazyGames(message) {
+    async handleLoginCrazyGames(message) {
         if (!this.canStartAuth()) return;
-        const token = String(message[0]);
         const create = message[1] === 1;
-        const send = (...data) => this.connection.send([Types.UserMessages.UC_ERROR, ...data]);
-        const fail = (code) => {
+        const refuse = (code) => {
             this.endAuthAttempt();
-            send(code);
+            this.sendError(code);
         };
-        this.authPending = true;
-        verifyCrazyGamesToken(token)
-            .then((cg) => {
-                if (!cg) {
-                    fail('cginvalid');
-                    return;
-                }
-                DBLogic.getCrazyGamesAccount(cg.userId, (name, err) => {
-                    if (err) {
-                        fail('servererror');
-                        return;
-                    }
-                    if (name) {
-                        // Signed in by CrazyGames: checkUser() skips the password
-                        // (bans and "already logged in" still apply), as for a
-                        // remember-me token.
-                        this.name = name;
-                        this.tokenVerifiedFor = name; // see handleLoginToken
-                        this.authMethod = 'crazygames';
-                        this.hash = '';
-                        this.legacyHashes = null;
-                        this.crazyGamesId = cg.userId;
-                        this.loggedInDate = Date.now();
-                        console.info('CrazyGames login: ' + name);
-                        send('cgaccount', name);
-                        DBLogic.loadUser(this);
-                        return;
-                    }
-                    if (!create) {
-                        fail('cgnotlinked');
-                        return;
-                    }
-                    if (!allowGuestFrom(this.remoteIp())) {
-                        fail('guestlimit');
-                        return;
-                    }
-                    const newName = randomGuestName();
-                    if (!GUEST_NAME_RE.test(newName)) {
-                        fail('servererror');
-                        return;
-                    }
-                    bcrypt.hash(crypto.randomBytes(32).toString('hex'), BCRYPT_SALT_ROUNDS, (err2, hash) => {
-                        if (err2) {
-                            fail('servererror');
-                            return;
-                        }
-                        this.name = newName;
-                        this.email = '';
-                        this.isGuest = true;
-                        this.hash = hash;
-                        this.salt = '';
-                        this.crazyGamesId = cg.userId; // linked by DBLogic.createUser
-                        this.loggedInDate = Date.now();
-                        console.info('CrazyGames account: ' + newName);
-                        send('cgaccount', newName);
-                        DBLogic.createUser(this);
-                    });
-                });
-            })
-            .catch((e) => {
-                console.error('handleLoginCrazyGames: ' + (e && e.stack ? e.stack : e));
-                fail('servererror');
-            });
+        this.moveTo(SessionState.AUTHENTICATING);
+        let cg;
+        let linkedName;
+        try {
+            cg = await verifyCrazyGamesToken(message[0]);
+            linkedName = cg && (await DBLogic.getCrazyGamesAccount(cg.userId));
+        } catch (err) {
+            this.failAuthAttempt('handleLoginCrazyGames', err);
+            return;
+        }
+        if (!cg) {
+            refuse('cginvalid');
+            return;
+        }
+        if (linkedName) {
+            this.name = linkedName;
+            console.info('CrazyGames login: ' + linkedName);
+            this.sendError('cgaccount', linkedName);
+            await this.login({ method: 'crazygames' });
+            return;
+        }
+        if (!create) {
+            refuse('cgnotlinked');
+            return;
+        }
+        if (!allowGuestFrom(this.remoteIp())) {
+            refuse('guestlimit');
+            return;
+        }
+        this.name = randomGuestName();
+        console.info('CrazyGames account: ' + this.name);
+        this.sendError('cgaccount', this.name);
+        await this.register(crypto.randomBytes(32).toString('hex'), { isGuest: true, crazyGamesId: cg.userId });
     }
 
-    handleLinkCrazyGames(message) {
-        if (!this.loadedUser || this.linkingCrazyGames) return;
+    // An account just made by a CrazyGames login.
+    async linkNewAccount(crazyGamesId) {
+        const name = this.name;
+        if (!(await DBLogic.linkCrazyGames(crazyGamesId, name)))
+            console.warn('linkNewAccount: could not link ' + name + ' to its CrazyGames user');
+    }
+
+    async handleLinkCrazyGames(message) {
+        if (this.linkingCrazyGames) return;
         // A copied remember-me token must not be able to tie the account to
         // someone else's CrazyGames login (a permanent way back in).
         if (!this.requirePasswordSession('link a CrazyGames account', 'cglinkfail')) return;
         this.linkingCrazyGames = true;
-        const send = (code) => this.connection.send([Types.UserMessages.UC_ERROR, code]);
         const name = this.name;
-        verifyCrazyGamesToken(String(message[0]))
-            .then((cg) => {
-                if (!cg) {
-                    this.linkingCrazyGames = false;
-                    send('cginvalid');
-                    return;
-                }
-                DBLogic.linkCrazyGames(cg.userId, name, (ok) => {
-                    this.linkingCrazyGames = false;
-                    if (ok) this.crazyGamesId = cg.userId;
-                    console.info('CrazyGames link ' + name + ': ' + (ok ? 'done' : 'refused'));
-                    send(ok ? 'cglinked' : 'cglinkfail');
-                });
-            })
-            .catch((e) => {
-                this.linkingCrazyGames = false;
-                console.error('handleLinkCrazyGames: ' + (e && e.stack ? e.stack : e));
-                send('cglinkfail');
-            });
+        try {
+            const cg = await verifyCrazyGamesToken(message[0]);
+            if (!cg) {
+                this.sendError('cginvalid');
+                return;
+            }
+            const linked = await DBLogic.linkCrazyGames(cg.userId, name);
+            console.info('CrazyGames link ' + name + ': ' + (linked ? 'done' : 'refused'));
+            this.sendError(linked ? 'cglinked' : 'cglinkfail');
+        } catch (err) {
+            console.error('handleLinkCrazyGames: ' + ((err && err.stack) || err));
+            this.sendError('cglinkfail');
+        } finally {
+            this.linkingCrazyGames = false;
+        }
     }
 }
 
