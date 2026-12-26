@@ -53,6 +53,7 @@
 // ../keylock.js), so no other process may write to this database.
 
 import { RedisClient, to } from './redisclient.js';
+import RedisSaveLog from './redissavelog.js';
 import { PLAYER_GOLD_MAX } from '../limits.js';
 import { auctionsKey, legacyAuctionsKey } from '../storageformat.js';
 
@@ -234,6 +235,35 @@ const OPS = {
     })
 };
 
+// Calls only for the log of failed saves: what the data layer does by reading first, as one
+// command that can be run at any time.
+const SCRIPT_OPS = {
+    // sets the field in the first record if that has it, else in the second
+    setFieldWhereItIs: ([c1, id1], [c2, id2], field, value) => ({
+        commands: [[
+            'eval',
+            'local k=KEYS[2] if redis.call("HEXISTS",KEYS[1],ARGV[1])==1 then k=KEYS[1] end ' +
+                'return redis.call("HSET",k,ARGV[1],ARGV[2])',
+            2, keyOf(c1, id1), keyOf(c2, id2), field, value
+        ]]
+    }),
+    // adds a name to a record's JSON list, unless it is there or there is no record
+    addToListField: (c, id, field, name) => ({
+        commands: [[
+            'eval',
+            'if redis.call("EXISTS",KEYS[1])==0 then return 0 end ' +
+                'local l=cjson.decode(redis.call("HGET",KEYS[1],ARGV[1]) or "[]") ' +
+                'for _,v in ipairs(l) do if v==ARGV[2] then return 0 end end ' +
+                'l[#l+1]=ARGV[2] return redis.call("HSET",KEYS[1],ARGV[1],cjson.encode(l))',
+            1, keyOf(c, id), field, name
+        ]]
+    })
+};
+
+// The Redis commands of the calls batch() takes: [[name, ...args], ...].
+const commandsOf = (calls) =>
+    calls.flatMap(([name, ...args]) => (OPS[name] || SCRIPT_OPS[name])(...args).commands);
+
 // The reply to commands already sent; throws on an error (to() keeps the
 // client from logging it as well).
 async function replyTo(promise) {
@@ -291,6 +321,11 @@ class DatabaseHandler {
         const replies = commands.length > 0 ? await sendTogether(commands) : [];
         let next = 0;
         return ops.map((op) => op.result(replies.slice(next, (next += op.commands.length))));
+    }
+
+    // The log of failed saves in this database's own commands (../failedsaves.js).
+    static saveLog(file, config) {
+        return new RedisSaveLog(file, config, commandsOf);
     }
 }
 

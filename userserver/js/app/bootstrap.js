@@ -19,16 +19,22 @@
 // Builds and starts the userserver from a loaded config: the two listeners
 // (players and gameservers), the database, and the jobs that run on it.
 
+import { fileURLToPath } from 'url';
 import { setMainConfig, setDatabase, DBLogic } from '../core/context.js';
 import { inBackground } from '../core/background.js';
 import { isLoopback, warnIfNoTls } from '../../shared/server/tlswarning.js';
 import ws from '../ws/ws.js';
 import DatabaseSelector from '../database/databaseselector.js';
 import DatabaseLogic from '../database/databaselogic.js';
+import { openFailedSaves } from '../database/failedsaves.js';
+import SaveLog from '../database/savelog.js';
 import Leaderboard from '../world/leaderboard.js';
 import Metrics from '../services/metrics.js';
 import { sendRenameEmails } from '../services/renamenotices.js';
 import { attachPlayerListener, attachWorldListener } from './connections.js';
+
+// In the userserver folder, next to console.log.
+const logFile = (name) => fileURLToPath(new URL('../../' + name, import.meta.url));
 
 function warnAboutTls(config) {
     warnIfNoTls('The player listener (port ' + config.port + ')', config.protocol, !isLoopback(config.ip));
@@ -82,6 +88,10 @@ function createWorldListener(config) {
 async function connectDatabase(config) {
     try {
         const DatabaseHandler = await DatabaseSelector(config);
+        openFailedSaves(
+            new SaveLog(logFile('failed_saves.log')),
+            DatabaseHandler.saveLog(logFile('failed_saves_redis.log'), config)
+        );
         setDatabase(new DatabaseLogic(new DatabaseHandler(config)));
         console.info('Running startup data migrations (ending with the readable storage format)...');
         await DBLogic.migrationReady;

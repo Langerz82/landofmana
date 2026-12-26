@@ -88,7 +88,7 @@ const COMMANDS = [
 // as-is, Dates and everything else (numbers, booleans) as a string. Throws a
 // TypeError, as node-redis 3 refused the command, for undefined, null or any
 // other object -- including inside a spread array.
-function flattenArgs(name, args) {
+export function flattenArgs(name, args) {
     const out = [];
     const push = (v) => {
         if (typeof v === 'string') out.push(v);

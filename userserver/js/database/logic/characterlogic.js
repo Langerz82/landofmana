@@ -23,6 +23,7 @@
 import { PLAYER_GOLD_MAX } from '../limits.js';
 import { SPRITE_FIELDS } from '../storageformat.js';
 import { lockUser, lockPlayer } from './locks.js';
+import { keepIfLost } from '../failedsaves.js';
 import protocol from '../../net/protocol.js';
 import { storedInt, clamp, nameTaken } from './values.js';
 
@@ -118,9 +119,9 @@ export default class CharacterLogic {
     //
     // Everything is written in one batch, so a save is stored completely or not
     // at all. Under both the account's and the character's lock, since it writes
-    // gems and gold.
+    // gems and gold. One that fails is kept (../failedsaves.js).
     async savePlayer(username, playerName, data) {
-        await lockUser(username, () =>
+        const write = () => lockUser(username, () =>
             lockPlayer(playerName, async () => {
                 // The shared bank if the account has one, else this character's
                 // own (see loadUserBank()). Not known: write nothing, rather than
@@ -129,6 +130,7 @@ export default class CharacterLogic {
                 await this.writePlayerSave(username, playerName, data, sharedBank !== null);
             })
         );
+        await keepIfLost([this.playerSaveToKeep(username, playerName, data)], write);
     }
 
     // Adds golddiff (a number or numeric string) to the player's gold of

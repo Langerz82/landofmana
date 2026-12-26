@@ -19,7 +19,7 @@
 // The userserver's console admin commands (typed at the "Command:" prompt
 // prompt.js shows): setpass, setadmin, fixlegacylooks, wipenewquests,
 // wipequests, xplevels, storageformat, achievementtotals, achievementxp, replay,
-// funnel, save, exit/quit, forcequit.
+// funnel, failedsaves, save, exit/quit, forcequit.
 
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
@@ -27,6 +27,7 @@ import { DBLogic, worldHandlers } from '../core/context.js';
 import { inBackground } from '../core/background.js';
 import { BCRYPT_SALT_ROUNDS } from '../user/security.js';
 import { replayPacket } from './replay.js';
+import { failedSaves } from './failedsaves.js';
 import { funnelReport } from '../services/funnel.js';
 
 // `setpass <username> <new password>`
@@ -357,6 +358,9 @@ export function runCommand(cmd, server) {
             }
             break;
         }
+        case 'failedsaves':
+            start(failedSaves(args));
+            break;
         case 'achievementtotals':
             // "achievementtotals down confirm": saved achievements back to
             // rank + count, for rolling back to a build from before running

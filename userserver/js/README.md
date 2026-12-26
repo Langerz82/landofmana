@@ -8,7 +8,7 @@ that talks to the database. The folders follow the gameserver's (`gameserver/js`
 |---|---|
 | `main.js` | Entry point: `node ./js/main [config file]`. |
 | `app/` | `config.js` lists the settings and their defaults, `bootstrap.js` starts the server, `connections.js` handles whatever connects, `lifecycle.js` saves and shuts down. |
-| `console/` | The admin console: `prompt.js` reads lines, `commands.js` runs them, `replay.js` re-runs a rejected packet. |
+| `console/` | The admin console: `prompt.js` reads lines, `commands.js` runs them, `replay.js` re-runs a rejected packet, `failedsaves.js` stores saves the database refused. |
 | `core/` | Used everywhere: `context.js` (config, database, connected worlds, logged-in users), `background.js` (work nobody waits for), `common.js`, `sanitize.js`. |
 | `net/` | Messages: `format.js` (checks what arrives), `protocol.js`, `usermessage.js` (messages sent), `rejectlog.js` (reject.log). |
 | `ws/` | The socket.io transport, set up for this server. |
@@ -35,6 +35,17 @@ None of them knows about connections or packets: they return results, and
 Every call returns a promise, rejected on a database error. "Not found",
 "taken" and "refused" are return values. Only the migrations still take
 callbacks (`logic/maintenancelogic.js` wraps the ones the console runs).
+
+A save the database doesn't take is kept in two log files in the userserver
+folder (`failedsaves.js`):
+
+- `failed_saves.log`: the `DatabaseLogic` calls and their data, whatever the
+  database (`savelog.js`). The console's `failedsaves` command stores them.
+- `failed_saves_redis.log`: the same as redis-cli commands to run by hand
+  (`redis/redissavelog.js`). Another database would extend `SaveLog` the same way.
+
+A new write that would lose game data if it failed should go through
+`keepIfLost()`.
 
 ## Settings
 

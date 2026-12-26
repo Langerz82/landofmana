@@ -26,6 +26,7 @@
 import { GEMS_MAX, NEW_ACCOUNT_GEMS } from '../limits.js';
 import { inBackground } from '../../core/background.js';
 import { lockUser } from './locks.js';
+import { dropFailedSaves } from '../failedsaves.js';
 import { storedInt, clamp, nameTaken } from './values.js';
 
 // An account's stored notices text -> the list (anything unreadable counts
@@ -38,6 +39,13 @@ const readNoticeList = (raw) => {
         return [];
     }
 };
+
+// What failed_saves.log can hold for an account and its characters.
+const failedSavesOf = (username, playerNames = []) => [
+    'account ' + username,
+    'gems for ' + username,
+    ...playerNames.flatMap((name) => ['character ' + name, 'gold for ' + name])
+];
 
 export default class AccountLogic {
     // Whether an account name is taken, whatever its case.
@@ -90,6 +98,7 @@ export default class AccountLogic {
             if (!renamed) inBackground(this.unreserveUsername(newName), 'upgradeGuest - unreserve ' + newName);
         }
         if (!renamed) throw new Error('could not rename ' + oldName + ' to ' + newName);
+        dropFailedSaves(failedSavesOf(oldName), 'the account is called ' + newName + ' now.');
         inBackground(this.unreserveUsername(oldName), 'upgradeGuest - unreserve ' + oldName);
         inBackground(this.relinkCrazyGames(newName), 'upgradeGuest - CrazyGames link of ' + newName);
         await this.setUserFields(newName, {
@@ -99,7 +108,10 @@ export default class AccountLogic {
             email: email || '',
             guest: 0
         });
-        inBackground(this.modifyGems(newName, NEW_ACCOUNT_GEMS), 'upgradeGuest - gems of ' + newName);
+        inBackground(
+            this.keepGemsIfLost(newName, NEW_ACCOUNT_GEMS, () => this.modifyGems(newName, NEW_ACCOUNT_GEMS)),
+            'upgradeGuest - gems of ' + newName
+        );
         return true;
     }
 
@@ -152,6 +164,7 @@ export default class AccountLogic {
         ]);
         const failed = results.find((r) => r.status === 'rejected');
         if (failed) throw failed.reason;
+        dropFailedSaves(failedSavesOf(username, playerNames), 'deleted.');
     }
 
     // A new password: a pending forgot-password reset no longer applies, and

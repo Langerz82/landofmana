@@ -24,6 +24,13 @@ import { DBLogic, worldHandlers } from '../core/context.js';
 import { inBackground } from '../core/background.js';
 import UserMessages from '../net/usermessage.js';
 
+// The current ban list, to every attached gameserver.
+export async function sendBansToWorlds() {
+    const bans = await DBLogic.loadBans();
+    for (const wh of worldHandlers)
+        if (wh.world && wh.game_server) wh.sendMessage(new UserMessages.LoadUserBans(bans));
+}
+
 export default class WorldData {
     // --- saved by the gameserver (trackWrite(): worldsaving.js)
 
@@ -56,9 +63,7 @@ export default class WorldData {
         // Not saved: a list without them would lift them on that gameserver, which
         // sends every ban it has again with its next save.
         if (!(await this.trackWrite('bans', DBLogic.saveBans(msg[0])))) return;
-        const bans = await DBLogic.loadBans();
-        for (const wh of worldHandlers)
-            if (wh.world && wh.game_server) wh.sendMessage(new UserMessages.LoadUserBans(bans));
+        await sendBansToWorlds();
     }
 
     hasWorld(what) {

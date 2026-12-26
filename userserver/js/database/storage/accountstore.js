@@ -30,6 +30,7 @@ import {
     userLooksFromStored,
     userRecordFromStored
 } from '../storageformat.js';
+import { keepIfLost } from '../failedsaves.js';
 
 export default class AccountStore {
     // --- names: the "usernames" set of every account.
@@ -183,7 +184,21 @@ export default class AccountStore {
     // delta, not a balance.
     addUserGemsOffline(username, amount) {
         console.info('addUserGemsOffline: ' + username + ' ' + amount);
-        return this.db.incrementField('user', username, 'gemsoffline', amount);
+        return this.keepGemsIfLost(username, amount, () =>
+            this.db.incrementField('user', username, 'gemsoffline', amount)
+        );
+    }
+
+    // Runs give(), which gives the account gems; if it fails, they can still be
+    // staged by hand (failedsaves.js).
+    keepGemsIfLost(username, amount, give) {
+        const stored = () => [['incrementField', 'user', username, 'gemsoffline', amount]];
+        const save = {
+            logic: () => [['addUserGemsOffline', username, amount]],
+            parts: [{ name: 'gems for ' + username, stored }],
+            once: true
+        };
+        return keepIfLost([save], give);
     }
 
     // --- banks: the account's shared bank, or (accounts the bank merge

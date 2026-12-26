@@ -31,6 +31,7 @@ import {
     pStatsCodec,
     shortcutsCodec
 } from '../storageformat.js';
+import { keepIfLost } from '../failedsaves.js';
 
 // One stored character field, decoded / encoded (storageformat.js).
 const readPlayerField = (field, raw) => PLAYER_FIELD_CODECS[field].read(raw);
@@ -111,18 +112,56 @@ export default class CharacterStore {
     // A whole character save, in one batch (logic/characterlogic.js savePlayer()).
     // sharedBank: the bank goes to the account rather than the character.
     async writePlayerSave(username, playerName, data, sharedBank) {
-        const [account, info, quests, achievements, inventory, bank, equipment] = data;
-        const [gems, looks, bankGold] = account;
-        const bankText = itemsCodec.write(bank);
+        const bank = { bank: itemsCodec.write(data[5]) };
         await this.db.batch([
+            ...this._accountSaveCalls(username, data),
+            ...this._characterSaveCalls(playerName, data),
+            sharedBank ? ['setFields', 'user', username, bank] : ['setFields', 'player', playerName, bank]
+        ]);
+    }
+
+    // The same save, for keepIfLost(). Which bank is in use, and whether the
+    // character is on the account's list yet, is seen when it is run: with the
+    // database out of reach nobody knows.
+    playerSaveToKeep(username, playerName, data) {
+        return {
+            logic: () => [
+                ['savePlayer', username, playerName, data],
+                ['createPlayerNameInUser', username, playerName]
+            ],
+            parts: [
+                {
+                    name: 'account ' + username,
+                    stored: () => [
+                        ...this._accountSaveCalls(username, data),
+                        ['setFieldWhereItIs', ['user', username], ['player', playerName], 'bank', itemsCodec.write(data[5])]
+                    ]
+                },
+                {
+                    name: 'character ' + playerName,
+                    stored: () => [
+                        ...this._characterSaveCalls(playerName, data),
+                        ['addToListField', 'user', username, 'players', playerName]
+                    ]
+                }
+            ]
+        };
+    }
+
+    _accountSaveCalls(username, [[gems, looks, bankGold]]) {
+        return [
             ['setAdd', 'usernames', null, username],
             ['setFields', 'user', username, {
                 gems,
                 [appearancesField]: appearancesCodec.encode(looks),
-                bank_gold: bankGold,
-                ...(sharedBank ? { bank: bankText } : {})
+                bank_gold: bankGold
             }],
-            ['deleteFields', 'user', username, [legacyLooksField]],
+            ['deleteFields', 'user', username, [legacyLooksField]]
+        ];
+    }
+
+    _characterSaveCalls(playerName, [, info, quests, achievements, inventory, , equipment]) {
+        return [
             ['setAdd', 'playerNames', null, info.name],
             ['setFields', 'player', playerName, {
                 name: info.name,
@@ -142,10 +181,9 @@ export default class CharacterStore {
                 newquests: writePlayerField('newquests', quests),
                 achievements: writePlayerField('achievements', achievements),
                 inventory: writePlayerField('inventory', inventory),
-                equipment: writePlayerField('equipment', equipment),
-                ...(sharedBank ? {} : { bank: bankText })
+                equipment: writePlayerField('equipment', equipment)
             }]
-        ]);
+        ];
     }
 
     readPlayerGold(playerName, type) {
@@ -159,17 +197,29 @@ export default class CharacterStore {
     // Staged gold credit (an auction sale while the seller was away), folded
     // into gold_0 at the next load (loadPlayerInfo()): one atomic increment
     // of "goldoffline", left unclamped -- it's a delta, not a balance.
+    // False if there is no such character.
     async addPlayerGoldOffline(playerName, goldAmount) {
         console.info('addPlayerGoldOffline: ' + playerName + ' ' + goldAmount);
+        const stored = () => [['incrementField', 'player', playerName, 'goldoffline', goldAmount]];
+        const save = {
+            logic: () => [['addPlayerGoldOffline', playerName, goldAmount]],
+            parts: [{ name: 'gold for ' + playerName, stored }],
+            once: true
+        };
+        return keepIfLost([save], () => this._stagePlayerGold(playerName, goldAmount));
+    }
+
+    async _stagePlayerGold(playerName, goldAmount) {
         // Not for a character deleted meanwhile: it would make a new record, and
         // the next character of that name would get the gold. (If that can't be
         // checked, the credit is still tried.)
         const exists = await this.db.exists('player', playerName).catch(() => true);
         if (!exists) {
             console.warn('addPlayerGoldOffline: no character ' + playerName + ' (deleted?)');
-            return;
+            return false;
         }
         await this.db.incrementField('player', playerName, 'goldoffline', goldAmount);
+        return true;
     }
 
     // The items in `field`: "inventory" or "equipment".
