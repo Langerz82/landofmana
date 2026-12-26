@@ -22,19 +22,9 @@ class NpcMoveCallback {
     constructor() {}
 
     setCallbacks(entity) {
-        // NOTE: a fully correct fix would clear the entity's *previous*
-        // grid cell and mark its *new* one, but tracing this further found
-        // a separate, pre-existing issue: entity.x/entity.y are never
-        // reassigned while an entity walks a path via
-        // followPath()/nextStep() -- only the initial jump in
-        // entitymoving.js's movePath() and the instant repositioning in
-        // mob.js's chase logic call setPosition(). So there is currently no
-        // reliable "previous cell" to clear here. entitygrid also has no
-        // remaining readers today (isCharacterAt(), its only consumer, is
-        // commented out at every call site), so this just marks the
-        // entity's current cell and skips the previous-cell clear. Revisit
-        // together with NPC path-position tracking if entitygrid/
-        // isCharacterAt is ever brought back into real use.
+        // Marks the cell the entity is on now. The one it left is not cleared,
+        // as nothing records which that was; nothing reads entitygrid today, so
+        // sort that out before anything does.
         entity.onStep(function () {
             const grid = this.map.entities.entitygrid;
             if (grid[this.y]) {

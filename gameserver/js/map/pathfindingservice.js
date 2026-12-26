@@ -18,20 +18,11 @@
 
 import Pathfinder from './pathfinder.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 
-// Split out of map/mapentities.js -- findPath() alone was ~150 lines, the
-// single biggest method in that file, and (unlike the entity-registry/
-// proximity-query methods left behind there) it never touches the entity
-// Maps -- only this.pathfinder/this.map/this.entitygrid. Those three stay
-// as real, directly-writable properties on the owning MapEntities (`this.me`
-// below) rather than being privately owned here, because external code
-// reaches `map.entities.pathfinder.X()` and `map.entities.entitygrid`
-// directly in several places (callbacks/playercallback.js,
-// callbacks/npcmovecallback.js, entity/player.js) -- hiding them inside
-// this class would have broken those call sites. MapEntities keeps its
-// existing initPathFinder/initPathingGrid/findPath method names as one-line
-// delegates, so nothing outside mapentities.js needs to change.
+// Finding paths on a map. The pathfinder and its grids are fields of the
+// MapEntities (`this.me`), as callbacks and entities use them directly
+// (map.entities.pathfinder, map.entities.entitygrid).
 class MapPathfindingService {
     constructor(mapEntities) {
         this.me = mapEntities;
@@ -115,7 +106,7 @@ class MapPathfindingService {
             const spS = shortGrid.substart;
             const spE = shortGrid.subend;
             // Exact (decimal) grid positions for A*, which handles sub-tile
-            // start/end points itself. findDirectPath() below still works on
+            // start/end points itself. findDirectPath() below works on
             // the tile-snapped spS/spE.
             const gpS = [pS[0] / ts, pS[1] / ts];
             const gpE = [pE[0] / ts, pE[1] / ts];

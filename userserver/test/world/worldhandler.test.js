@@ -20,6 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Types } from '../../js/core/common.js';
 import { DBLogic, setDatabase, setMainConfig, worldHandlers, removeWorldHandler } from '../../js/core/context.js';
+import { withDefaults } from '../../js/app/config.js';
 import WorldHandler from '../../js/world/worldhandler.js';
 
 const UM = Types.UserMessages;
@@ -30,7 +31,7 @@ const settle = () => new Promise((r) => setImmediate(r));
 // character load until the test releases it.
 function setup(t) {
     for (const level of ['info', 'warn', 'error']) t.mock.method(console, level, () => {});
-    setMainConfig({ user_password: PASSWORD });
+    setMainConfig(withDefaults({ user_password: PASSWORD }));
     const waiting = [];
     const later = (value) => () =>
         new Promise((resolve, reject) => {

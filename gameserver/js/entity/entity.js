@@ -18,7 +18,7 @@
 
 import { mapBaseIndex } from '../map/mapgroup.js';
 import Messages from '../net/message.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { G_TILESIZE } from '../core/constants.js';
 import { log } from '../core/context.js';
 

@@ -23,24 +23,7 @@
 import { client } from './deps.js';
 import { migrateLegacyBans } from './bans.js';
 
-// FIX: `let j` was redeclared to 0 at the top of every outer-loop
-// iteration, so `keys[j++]` inside the async hget() callback always
-// resolved to `keys[0]` -- whichever player's callback happened to
-// fire, this reset keys[0]'s "skills" field, not the current key's.
-// Redis reply callbacks don't necessarily fire back in the same order
-// the requests were issued, so this wasn't even consistently "reset
-// the first player" -- it was reset-whoever's-callback-won-the-race,
-// every time, for every matching key. Using the already-captured
-// `key` (this iteration's own closure variable, not a shared/reset
-// counter re-deriving an index into `keys`) fixes that -- each
-// callback now always resets the same key it was looked up from.
-// Also restored the `count !== 7` guard (previously commented out,
-// and shadowing the outer loop's own `len` under the same name):
-// without it this unconditionally wipes every matching player's
-// skills back to zero on every run, not just the malformed ones this
-// migration exists to repair. Still unused (see the commented-out
-// call site in the constructor above) -- left disabled; this just
-// corrects the bug for whenever it's actually needed again.
+// Sets malformed skills (any count but 7) back to zero. Not called by anything.
 export function replaceSkills() {
     client.scanKeys('p:*', (err, keys) => {
         if (err) return console.log(err);
@@ -66,11 +49,8 @@ export function removeOldValues() {
     client.del('s:auction');
     client.del('l:looks');
 
-    // FIX: the old per-world ban sets (b:bans-*) used to be deleted here,
-    // at startup -- but they're only moved into us:userbans by
-    // migrateLegacyBans(), which otherwise first runs when a gameserver
-    // loads bans, so those bans were lost. Move them now instead;
-    // migrateLegacyBans() deletes each set once its bans are saved.
+    // Moved into us:userbans, not deleted: migrateLegacyBans() deletes each
+    // per-world set (b:bans-*) once its bans are saved.
     migrateLegacyBans(() => {});
 
     client.scanKeys('s:auction-*', (err, keys) => {
@@ -95,10 +75,8 @@ export function removeOldValues() {
         for (let i = 0, len = keys2.length; i < len; i++) {
             const key = keys2[i];
             console.info(key);
-            // FIX: this also deleted "completeQuests" -- a live field (every
-            // player's completed quests, saved by savePlayerInfo()), so every
-            // startup with remove_old_values on wiped them. Only the old
-            // "completeQuests2" field goes now.
+            // ("completeQuests" itself is live data: only "completeQuests2"
+            // goes)
             if (key.startsWith('p:')) {
                 client.hdel(key, 'completeQuests2');
             }

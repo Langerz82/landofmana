@@ -229,8 +229,8 @@ export default class PlayerLoading {
         this.dropCreatedPlayer(pending, playername);
     }
 
-    // A new character that never got into the world. FIX: its name stayed taken
-    // for several minutes, also for the player who had just chosen it.
+    // A new character that never got into the world: frees its name, also for
+    // the player who just chose it.
     dropCreatedPlayer(user, playername) {
         if (user.createdPlayer !== playername) return;
         user.createdPlayer = null;

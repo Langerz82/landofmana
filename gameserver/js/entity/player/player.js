@@ -29,7 +29,7 @@ import PlayerCombat from './playercombat.js';
 import PlayerProgression from './playerprogression.js';
 import DailyTasks from '../../world/dailytasks.js';
 import Timer from '../../../shared/server/timer.js';
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import { Types, ItemTypes } from '../../core/common.js';
 import {
     G_TILESIZE,
@@ -67,8 +67,7 @@ class Player extends Character {
 
         this.map = map;
         // Not on a map until the world places them there (handlePlayerEnter,
-        // setPosition). Entity's constructor lists every entity on its map, and
-        // a loaded player then stayed listed on map 0 for good.
+        // setPosition): Entity's constructor lists every entity on its map.
         map.entities.removeSpatial(this);
 
         this.mapStatus = 0;
@@ -113,11 +112,9 @@ class Player extends Character {
         // Last time this player did something themselves (moved, attacked,
         // chatted, used an item, ...). Updated by PacketHandler for every
         // player-initiated packet -- NOT for the client's automatic background
-        // traffic (who-requests, time sync, camera config), which keeps
-        // flowing while the player is AFK. WorldServer's idle check
-        // disconnects the player once this is older than
-        // config.idle_timeout_minutes. Replaces the old `idleTimer`, which
-        // was restarted on movement but never actually checked anywhere.
+        // traffic (who-requests, time sync, camera config), which keeps flowing
+        // while the player is AFK. WorldServer's idle check disconnects the
+        // player once this is older than config.idle_timeout_minutes.
         this.lastActivityTime = Date.now();
 
         this.chatCooldown = new Timer(500);
@@ -152,7 +149,7 @@ class Player extends Character {
     }
 
     // The game client's connection. Called by the login code
-    // (user/worldhandler.js) before it builds this player's PacketHandler.
+    // (user/playerconnection.js) before it builds this player's PacketHandler.
     setConnection(connection) {
         this.connection = connection;
         this.id = connection.id;
@@ -243,9 +240,8 @@ class Player extends Character {
     }
 
     onDamage(attacker, hpMod, epMod, crit, effects, isAttack) {
-        // EXPLOIT FIX: damage to an already-dead player re-ran die() (and its
-        // gold/item death drops) on every hit. See combathandler.js's
-        // canAttackTarget() for the full story.
+        // SECURITY: the dead can't die again (and drop gold and items again).
+        // See combathandler.js canAttackTarget().
         if (this.isDead) return;
         // ADMIN: mobs can't hurt an admin (this also covers mob skills and
         // AoE, which don't go through MobAI.handleHurt()).
@@ -261,9 +257,8 @@ class Player extends Character {
 
         if (attacker instanceof Player && attacker !== this) this.lastPvpHit = Date.now();
 
-        // Only mobs keep count of the damage they deal. Calling this on a
-        // player threw on every PvP hit, before the death check below, so
-        // players could never kill each other.
+        // Only mobs keep count of the damage they deal: players don't have
+        // onHitEntity.
         if (attacker && attacker.onHitEntity) attacker.onHitEntity(this, hpDiff);
 
         if (this.stats.hp <= 0) {
@@ -302,10 +297,9 @@ class Player extends Character {
     // clicking an NPC selects it for /addquest. Sent at login (when on) and
     // whenever /setadmin switches it (packets/admincommands.js). The server
     // still checks isAdmin on every admin command.
-    // Sent straight down this player's connection, not through
-    // sendPlayer(): that queues on the player's map (mapbroadcaster.js), and
-    // at login the player isn't on a map yet, so the message was dropped and
-    // the client never knew it was in admin mode.
+    //
+    // Sent straight down this player's connection: sendPlayer() queues on the
+    // player's map (mapbroadcaster.js), and at login they aren't on one yet.
     sendAdminMode() {
         if (!this.packetHandler) return;
         this.packetHandler.send(
@@ -314,11 +308,9 @@ class Player extends Character {
     }
 
     // If this player's stats were reset on load (playerpersistence.js
-    // loadStats(): saved under the old stat point rules, or not matching
-    // their level), tells them in the chat log how many free points they now
-    // have to assign. Sent a few seconds after entering the world, through
-    // the map like tutorial.js's tips, so the client is ready to show it
-    // rather than it arriving with the login burst.
+    // loadStats()), tells them in the chat log how many free points they now
+    // have to assign. Sent a few seconds after entering the world, through the
+    // map like tutorial.js's tips, so the client is ready to show it.
     sendStatsResetNotice() {
         if (!this.statsResetNotice) return;
         this.statsResetNotice = false;
@@ -337,12 +329,11 @@ class Player extends Character {
         );
     }
 
-    // BALANCE: Health/Energy points are the main source, with level
-    // worth less per point (40 vs 20) so HP still keeps pace with
-    // mob damage (MobCombat.baseDamage) for players who skip Health.
-    // Was 300 + health*100, which made Health points ~3x more valuable
-    // than any other stat (a health/defense build was near-unkillable).
-    // Even spread: ~300 HP at lv1, ~2050 at lv25, ~3550 at lv50.
+    // BALANCE: Health/Energy points are the main source, with level worth less
+    // per point (40 vs 20) so HP still keeps pace with mob damage
+    // (MobCombat.baseDamage) for players who skip Health. Worth much more per
+    // point, a health/defense build is near-unkillable. Even spread: ~300 HP at
+    // lv1, ~2050 at lv25, ~3550 at lv50.
     getHpMax() {
         return 200 + this.level * 20 + this.stats.health * 40;
     }
@@ -355,11 +346,11 @@ class Player extends Character {
     save(update) {
         console.info('Player - save, name:' + this.name);
 
-        if (this.connection.worldHandler)
-            this.connection.worldHandler.savePlayer(this, update);
+        if (this.connection.playerConnection)
+            this.connection.playerConnection.savePlayer(this, update);
         else {
             console.warn(
-                'Player, save called without worldHandler being set. '
+                'Player, save called without playerConnection being set. '
             );
         }
     }
@@ -414,8 +405,7 @@ class Player extends Character {
     }
 
     // Leaving the map (or dying) puts a carried block down where the player
-    // stands. EXPLOIT FIX: it stayed in their hands, so walking on another map
-    // dragged it around the old one -- into walls, or out of reach for good.
+    // stands: they can't drag it around from another map.
     dropBlock() {
         const block = this.holdingBlock;
         if (!block) return;
@@ -426,8 +416,8 @@ class Player extends Character {
         block.map.entities.sendNeighbours(this, new Messages.BlockModify(block, this.id, 1));
     }
 
-    // Dying wears equipment. Applied on respawn, or on logout if the player
-    // leaves while dead (packethandler.js onClose), which used to avoid it.
+    // Dying wears equipment. Applied on respawn, or on leaving the game while
+    // dead, so that leaving is no way out of it (packethandler.js exitWorld()).
     applyDeathWear() {
         if (!this.isDead) return;
         const equipment = this.items.equipment;
@@ -444,9 +434,9 @@ class Player extends Character {
     }
 
     // Too busy fighting to regain health (world/worldserver.js regenTick()): a
-    // monster is after them, or a player hit them a moment ago. FIX: another
-    // player stayed listed as attacking them for as long as they were the last
-    // one that player had targeted, so health never came back after PvP.
+    // monster is after them, or a player hit them a moment ago. (Players can't
+    // be judged by `attackers`: one stays listed for as long as they target
+    // nobody else.)
     isInCombat() {
         if (Date.now() - (this.lastPvpHit || 0) < PVP_REGEN_DELAY_MS) return true;
         for (const attacker of this.attackers.values())
@@ -523,9 +513,7 @@ class Player extends Character {
         this.map.entities.sendToPlayer(this, msg);
     }
 
-    // FIX: through the other player's own map. It went through the sender's,
-    // which dropped whispers, party invites and the like for anyone on another
-    // map, while telling the sender they were sent.
+    // Through the other player's own map, as they may be on another one.
     sendToPlayer(player, msg) {
         player.map.entities.sendToPlayer(player, msg);
     }
@@ -572,12 +560,7 @@ class Player extends Character {
         return msg;
     }
 
-    // NOTE: kept here rather than in components/playercombat.js -- it's built
-    // directly from modHp/modEp above (same reasoning: not really a combat
-    // concept), and its actual callers (respawn() below, progression.js's
-    // levelUp(), playerpersistence.js's loadInfo()) are lifecycle/
-    // progression/load, not combat. Mob has its own separate resetBars()
-    // (mob.js), so this isn't shared Character behavior either.
+    // Refills the bars, on respawn, level-up and load. (Mob has its own.)
     resetBars() {
         const hp = this.stats.hp;
         const ep = this.stats.ep;

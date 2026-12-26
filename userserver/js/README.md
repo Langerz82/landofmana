@@ -7,9 +7,9 @@ that talks to the database. The folders follow the gameserver's (`gameserver/js`
 | Folder | What is in it |
 |---|---|
 | `main.js` | Entry point: `node ./js/main [config file]`. |
-| `app/` | `config.js` loads the settings, `bootstrap.js` starts the server, `connections.js` handles whatever connects, `lifecycle.js` saves and shuts down. |
+| `app/` | `config.js` lists the settings and their defaults, `bootstrap.js` starts the server, `connections.js` handles whatever connects, `lifecycle.js` saves and shuts down. |
 | `console/` | The admin console: `prompt.js` reads lines, `commands.js` runs them, `replay.js` re-runs a rejected packet. |
-| `core/` | Used everywhere: `context.js` (config, database, connected worlds, logged-in users), `background.js` (work nobody waits for), `common.js`, `utils.js`, `mixin.js`. |
+| `core/` | Used everywhere: `context.js` (config, database, connected worlds, logged-in users), `background.js` (work nobody waits for), `common.js`, `sanitize.js`. |
 | `net/` | Messages: `format.js` (checks what arrives), `protocol.js`, `usermessage.js` (messages sent), `rejectlog.js` (reject.log). |
 | `ws/` | The socket.io transport, set up for this server. |
 | `user/` | One player connection (`user.js`) and its handlers: accounts, logins, characters, CrazyGames; plus `sessionstate.js` (what a connection may do when), `credentials.js` (is this password right?) and rate limits. |
@@ -36,6 +36,13 @@ Every call returns a promise, rejected on a database error. "Not found",
 "taken" and "refused" are return values. Only the migrations still take
 callbacks (`logic/maintenancelogic.js` wraps the ones the console runs).
 
+## Settings
+
+`app/config.js` lists every setting: what it must be, and its default. They are
+checked and completed once, at startup (`shared/server/config.js`); after that the
+code reads `MainConfig.x` as it is. Give a new setting its default there, not
+where it is used.
+
 ## Logging in
 
 `User.state` holds one `SessionState`; `moveTo()` refuses a move that
@@ -53,7 +60,7 @@ is empty.
 ## Large classes
 
 `User`, `WorldHandler` and `DatabaseLogic` are each split into files whose
-methods `core/mixin.js` copies onto one class, so they share `this`. To add a
+methods `shared/server/mixin.js` copies onto one class, so they share `this`. To add a
 method, put it in the file for its subject; two methods with the same name
 stop the server at startup with an error naming both.
 

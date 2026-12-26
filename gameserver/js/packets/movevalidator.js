@@ -19,42 +19,37 @@
 
 import { G_FRAME_INTERVAL, G_MAX_LATENCY } from '../core/constants.js';
 
-// Server-authoritative validation for player movement packets
-// (CW_MOVE / CW_MOVEPATH).
+// Server-authoritative validation for player movement packets (CW_MOVE /
+// CW_MOVEPATH).
 //
-// Replaces the old spread of checks -- checkStartMove/checkPathInterrupt/
-// correctMove (playercallback.js), isValidGridPath(path, time)/
-// hasMoveThrottled (player.js) and isDistanceTooFast (pathfinder.js) --
-// with one rule: a reported position is accepted only if the player could
-// have legally walked there from the last position the server accepted, in
-// the server time that has passed since then.
+// One rule: a reported position is accepted only if the player could have
+// legally walked there from the last position the server accepted, in the
+// server time that has passed since then.
 //
 //   Route:  the target must be walkable, and either on a straight,
 //           collision-free, axis-aligned line from the last accepted
 //           position (key movement), or on the click-to-move path the
 //           server last accepted.
 //   Timing: measured with the server's own clock only. The client's `time`
-//           field is never used for validation (it is client-controlled,
-//           so an old timestamp used to make the speed check always pass).
+//           field is never used for validation (it is client-controlled).
 //
 // Timing uses a per-player movement clock (p.moveClock): the server time by
-// which all distance accepted so far "should" have been walked. Each
-// accepted move pushes it forward by how long that distance takes at the
-// player's speed, and a move is rejected if that would put the clock more
-// than G_MAX_LATENCY ahead of now. The clock is never allowed to lag
-// more than G_MAX_LATENCY behind the previous accepted packet, so
-// slack can't be banked or re-earned by spamming packets: sustained speed
-// is capped at the real move speed, with a one-off burst of at most about
-// twice the slack to absorb network jitter.
+// which all distance accepted so far "should" have been walked. Each accepted
+// move pushes it forward by how long that distance takes at the player's speed,
+// and a move is rejected if that would put the clock more than G_MAX_LATENCY
+// ahead of now. The clock is never allowed to lag more than G_MAX_LATENCY
+// behind the previous accepted packet, so slack can't be banked or re-earned by
+// spamming packets: sustained speed is capped at the real move speed, with a
+// one-off burst of at most about twice the slack to absorb network jitter.
 
 // The latency slack is G_MAX_LATENCY (constants.js): config.json's
-// "max_latency" in ms, default 100.
+// "max_latency" in ms.
 
-// EXPLOIT FIX: how far (ms of walking) a reported position may be from where
-// the server has walked the player to since the anchor. There was no limit, so
-// a client could let the server walk it somewhere, loot or attack there, and
-// then report never having left -- back where it started in an instant. An
-// honest client is behind the server only by the time its stop took to arrive.
+// SECURITY: how far (ms of walking) a reported position may be from where the
+// server has walked the player to since the anchor. Without a limit a client
+// could let the server walk it somewhere, loot or attack there, and then report
+// never having left -- back where it started in an instant. An honest client is
+// behind the server only by the time its stop took to arrive.
 const MAX_REWIND_MS = 1000;
 
 // Pixels between the server's position and (x,y), not counting being further
@@ -131,8 +126,8 @@ export function tryStartPath(p, path, now = Date.now()) {
     const pathfinder = p.map.entities.pathfinder;
     if (!pathfinder.isValidPath(path)) return false;
     // SECURITY: whole pixels only. The server walks a path one pixel at a time
-    // until it is exactly on each waypoint, so it never arrived at one like
-    // 178.5 and kept walking, through walls and off the map.
+    // until it is exactly on each waypoint: it would never arrive at one like
+    // 178.5, and keep walking, through walls and off the map.
     if (!path.every((node) => node.every(Number.isInteger))) return false;
     if (!pathfinder.isValidGridPath(p.map.grid, path, true)) return false;
     if (!tryMoveTo(p, path[0][0], path[0][1], now)) return false;

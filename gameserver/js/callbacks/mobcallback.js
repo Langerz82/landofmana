@@ -63,9 +63,9 @@ class MobCallback {
         });
 
         entity.onStopPathing(function (x, y) {
-            // TEMP-DEBUG: see the matching note in mob.js returnToSpawn()/
-            // returnedToSpawn(). This fires on every clean path completion,
-            // not just RETURNING ones -- filter the log for this mob's id.
+            // For the "mob permanently stuck" bug, see mobrespawn.js
+            // returnToSpawn(). This fires on every path walked to its end, not
+            // just RETURNING ones -- filter the log for the mob's id.
             if (G_DEBUG)
                 console.info(
                     'RETURNING-DEBUG onStopPathing id=' +
@@ -100,10 +100,9 @@ class MobCallback {
             );
             this.map.entities.sendNeighbours(this, msg);
 
-            // TEMP-DEBUG: see the matching note in mob.js returnToSpawn()/
-            // returnedToSpawn(). If this ever logs with aiState RETURNING,
-            // that's proof case 4 (interrupted return path) is actually
-            // reachable in live play, not just in theory.
+            // For the "mob permanently stuck" bug, see mobrespawn.js
+            // returnToSpawn(). aiState RETURNING here means a mob's way home
+            // was interrupted.
             if (G_DEBUG)
                 console.info(
                     'RETURNING-DEBUG onAbortPathing id=' +

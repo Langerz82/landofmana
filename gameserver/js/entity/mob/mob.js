@@ -21,7 +21,7 @@ import MobCombat from './mobcombat.js';
 import MobAggro from './mobaggro.js';
 import MobRespawn from './mobrespawn.js';
 import MobAIState from './mobaistate.js';
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import { Types } from '../../core/common.js';
 import MobData from '../../data/mobdata.js';
 import { mobState, G_TILESIZE } from '../../core/constants.js';
@@ -51,9 +51,8 @@ class Mob extends Character {
         if (this.data.level > 0) this.level = this.data.level;
         else {
             if (mobArea)
-                // Weighted by mobArea.weight when the area defines one
-                // (see MobArea.getRandomLevel); otherwise uniform, same as
-                // before.
+                // Weighted by mobArea.weight when the area defines one (see
+                // MobArea.getRandomLevel); otherwise uniform.
                 this.level = mobArea.getRandomLevel(
                     Math.max(this.data.minLevel, mobArea.minLevel),
                     Math.min(this.data.maxLevel, mobArea.maxLevel)
@@ -152,12 +151,10 @@ class Mob extends Character {
         this.resetEp();
     }
 
-    // BALANCE: overrides Character's (charactercombat.js), which just
-    // returns stats.hpMax. Computed from data + level so resetHp() and
-    // setLevel() always agree. Was hp(=150*hpMod)*level - 40 (~7500 for a
-    // standard lv50 mob vs ~6000 player HP); now hpMod*(40 + 65*level),
-    // which with MobCombat/PlayerCombat damage gives ~4-8 hits to kill a
-    // same-level mob. creatureMulti is the boss multiplier (createBoss).
+    // BALANCE: overrides Character's (charactercombat.js), which just returns
+    // stats.hpMax. Computed from data + level so resetHp() and setLevel()
+    // always agree. With MobCombat/PlayerCombat damage it takes ~4-8 hits to
+    // kill a same-level mob. creatureMulti is the boss multiplier (createBoss).
     getHpMax() {
         const multi = this.creatureMulti || 1;
         const hp = this.data.hpMod * (40 + 65 * this.level) * multi;
@@ -179,8 +176,8 @@ class Mob extends Character {
     }
 
     onDamage(attacker, hpMod, epMod, crit, effects, isAttack) {
-        // EXPLOIT FIX: a dead mob waits for respawn at full HP; damaging it
-        // used to kill it again and pay out XP/gold/quest credit again.
+        // SECURITY: a dead mob waits for its respawn at full HP; damaging it
+        // must not kill it again, with XP, gold and quest credit each time.
         if (this.isDead) return;
 
         let hpDiff = this.stats.hp;
@@ -279,9 +276,9 @@ class Mob extends Character {
     }
 
     // Everyone credited for this mob's death (damage, XP): its current
-    // attackers, plus the players who damaged it but are no longer on that
-    // list -- a player who changes target is taken off it, and used to lose
-    // all their credit. Not the dead, or those who left the map or the game.
+    // attackers, plus the players who damaged it but have since changed target,
+    // which takes them off that list. Not the dead, or those who left the map
+    // or the game.
     getKillers() {
         const killers = new Set(this.attackers.values());
         for (const id of Object.keys(this.damageCount)) {

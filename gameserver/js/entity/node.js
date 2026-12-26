@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Entity from './entity.js';
-//import Utils from '../core/utils.js';
+//import Utils from '../../shared/server/serverutils.js';
 import Messages from '../net/message.js';
 import { Types } from '../core/common.js';
 import Area from '../area/area.js';
@@ -79,9 +79,8 @@ class Node extends Entity {
             for (const itemKind in data.drops)
                 this.drops[itemKind] = data.drops[itemKind];
         }
-        // Merged in from the old standalone Chest entity: drop table scales
-        // with level (rounded up to the nearest 10) and favors
-        // equipment/craft items whose modifier sits near that level band.
+        // A chest's drops scale with level (rounded up to the nearest 10) and
+        // favor equipment/craft items whose modifier sits near that level band.
         else if (this.kind === Node.CHEST_KIND) {
             const dropLevel = Math.ceil(this.level / 10) * 10;
 

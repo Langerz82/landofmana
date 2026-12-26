@@ -32,6 +32,7 @@
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { Utils } from '../core/common.js';
+import { sanitize } from '../core/sanitize.js';
 import { BCRYPT_SALT_ROUNDS, DUMMY_BCRYPT_HASH, decryptPassword, legacyNameCandidates, safeCompare } from './security.js';
 
 // Stands in for the record of an account that doesn't exist: nobody can match
@@ -39,16 +40,16 @@ import { BCRYPT_SALT_ROUNDS, DUMMY_BCRYPT_HASH, decryptPassword, legacyNameCandi
 // its timing tells which usernames exist.
 export const NO_ACCOUNT = Object.freeze({ hash: DUMMY_BCRYPT_HASH, salt: '', ipAddresses: [] });
 
-export const cleanUsername = (raw) => Utils.sanitize(raw).substr(0, 16).trim().toLowerCase();
+export const cleanUsername = (raw) => sanitize(raw).substr(0, 16).trim().toLowerCase();
 
 // A password field of a packet, ready for decryptPassword().
-export const unwrapPassword = (raw) => Utils.btoa(Utils.sanitize(raw));
+export const unwrapPassword = (raw) => Utils.btoa(sanitize(raw));
 
 // bcrypt hashes start with "$2a$"/"$2b$"/"$2y$", which a hex sha1 never does.
 const isBcrypt = (hash) => typeof hash === 'string' && /^\$2[aby]\$/.test(hash);
 
-// The stored hash is bcrypt, or on an account not used since then the old
-// sha1(password + salt).
+// The stored hash is bcrypt, or, on an account not used for long, sha1(password
+// + salt).
 async function matchesStored(password, { hash, salt }) {
     if (isBcrypt(hash)) return bcrypt.compare(password, hash);
     const sha1 = crypto.createHash('sha1').update(password + (salt || '')).digest('hex');
@@ -94,8 +95,8 @@ export async function verifyCredential(account, credential, challenge) {
 async function checkPassword(account, password) {
     if (!(await matchesStored(password, account))) return WRONG;
     if (isBcrypt(account.hash)) return right(account);
-    // An old sha1 hash: replace it, now that the password is at hand. If that
-    // fails, the next login tries again.
+    // A sha1 hash: replace it, now that the password is at hand. If that fails,
+    // the next login tries again.
     const newHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS).catch((err) => {
         console.error('checkPassword - bcrypt upgrade failed: ' + err.message);
         return null;

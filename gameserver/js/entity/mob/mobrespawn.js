@@ -22,7 +22,7 @@ import ItemData from '../../data/itemdata.js';
 import ItemLootData from '../../data/itemlootdata.js';
 import { ItemTypes } from '../../core/common.js';
 import { mobState, G_DEBUG, G_TILESIZE } from '../../core/constants.js';
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 
 // Starter gear (equipment needing a level below STARTER_GEAR_MAX_LEVEL, e.g.
 // the Cloth Cap and Squire's Sword the Intro quests give out) drops from mobs
@@ -142,9 +142,9 @@ class MobRespawn {
         entity.aggro.forgetEveryone();
         entity.invincible = true;
         entity.freeze = false;
-        // TEMP-DEBUG: tracking the "mob permanently stuck/unattackable" bug
-        // report -- grep server logs for "RETURNING-DEBUG" to see the full
-        // lifecycle of every RETURNING transition. Remove once root-caused.
+        // TEMP-DEBUG: for the "mob permanently stuck/unattackable" bug report.
+        // grep the server log for "RETURNING-DEBUG" to see the full lifecycle
+        // of every RETURNING transition. Remove once the cause is found.
         if (G_DEBUG)
             console.info(
                 'RETURNING-DEBUG enter id=' +

@@ -28,7 +28,7 @@ import {
     achievementXpOwed
 } from '../../shared/js/achievementtotals.js';
 import { Types } from '../core/common.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 
 // An achievement: { index, total, xpPaid, data } -- total is the running total
 // (everything counted towards it, ever), xpPaid the XP given for it so far,
@@ -50,8 +50,8 @@ export function getAchievementObject(arr) {
             obj.data.objectCount[p.rank]
         ];
     };
-    // The client still gets [index, type, rank, objectType, objectKind,
-    // count in that rank, that rank's objectCount], as before totals.
+    // For the client: [index, type, rank, objectType, objectKind, count in that
+    // rank, that rank's objectCount].
     self.toClient = function (obj, view) {
         return obj.toArray(obj, view);
     };
@@ -217,16 +217,16 @@ class TaskHandler {
 
     // Adds this event to the achievement's running total. For every rank that
     // completes: the completion message (the client's "Achievement Completed")
-    // and the chat line, as before totals.
+    // and the chat line.
     //
     // XP: the achievement is owed the XP of all its completed ranks under the
     // current rules (achievementXpOwed: objectCount x xpMultiplier from
     // achievements.json); it gets what it is owed minus what it was already
-    // given (xpPaid), never less than nothing. Normally that is exactly the
-    // XP of the ranks just completed. After the thresholds or the XP change:
-    // ranks that were already paid for are not paid again (the completion
-    // still shows, without XP), and anything more it is now owed is paid as a
-    // top-up on its next event. XP is never taken back.
+    // given (xpPaid), never less than nothing. Normally that is exactly the XP
+    // of the ranks just completed. After the thresholds or the XP change: ranks
+    // that were already paid for are not paid again (the completion still
+    // shows, without XP), and anything more it is now owed is paid as a top-up
+    // on its next event. XP is never taken back.
     //
     // Counting carries on past the last rank (the leaderboard score).
     processAchievement(player, event, achievement, ti, condition) {

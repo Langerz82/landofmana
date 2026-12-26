@@ -18,7 +18,7 @@
 
 import GameTypes from '../../shared/js/gametypes.js';
 import ItemTypes from '../../shared/js/itemtypes.js';
-import Utils from './utils.js';
+import Utils from '../../shared/server/serverutils.js';
 
 const Types = GameTypes;
 

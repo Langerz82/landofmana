@@ -16,9 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Caps on stored balances, used by databaselogic.js (and, for the gold
-// migrations, redis.js). One place for them -- they used to be duplicated
-// in both files.
+// Caps on stored balances, for the database logic and the gold migrations.
 
 // Gold cap -- the same bound WU_SAVE_PLAYER_DATA enforces on every
 // gold_0/gold_1 save (shared/server/protocol/worlduser.js playerGoldMax).

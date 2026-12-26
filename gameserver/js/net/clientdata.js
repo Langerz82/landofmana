@@ -61,12 +61,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 // CW_CLIENTDATA packets one connection may send (a hello, then the files it
 // needs one by one); anything past this is ignored.
 const MAX_REQUESTS = 200;
-// SECURITY: the full push (a ~1 MB zip, JSON-encoded and gzipped again on
-// every send) used to be answered for every hello -- 200 per connection,
-// before login, from any number of connections. A few bytes in, ~220 MB and
-// a lot of CPU out per connection. Now: one full push per connection, and at
-// most FULL_PUSHES_PER_IP per address in FULL_PUSH_WINDOW_MS (enough for
-// reconnects and a few devices behind one router).
+// SECURITY: the full push is a ~1 MB zip, JSON-encoded and gzipped again on
+// every send, that anyone can ask for with a few bytes before logging in. So:
+// one per connection, and at most FULL_PUSHES_PER_IP per address in
+// FULL_PUSH_WINDOW_MS (enough for reconnects and a few devices behind one
+// router).
 const FULL_PUSHES_PER_IP = 10;
 const FULL_PUSH_WINDOW_MS = 10 * 60 * 1000;
 const fullPushesByIp = new Map(); // ip -> [push times]
@@ -97,8 +96,7 @@ function connIp(conn) {
 
 class ClientData {
     constructor(config) {
-        const cd = (config && config.client_data) || {};
-        this.sharedDir = path.resolve(ROOT, cd.shared_dir || 'shared');
+        this.sharedDir = path.resolve(ROOT, config.client_data.shared_dir);
 
         this.files = new Map(); // "data/lang.json" -> { path, data, mtime, sha1 }
         this.hashes = {}; // path -> sha1
@@ -187,7 +185,7 @@ class ClientData {
 
 let instance = null;
 
-// Created once at start-up (main.js); null if it couldn't be set up.
+// Created once at start-up (app/bootstrap.js); null if it couldn't be set up.
 export function initClientData(config) {
     try {
         instance = new ClientData(config);

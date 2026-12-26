@@ -20,15 +20,7 @@ import Messages from '../net/message.js';
 import { GOLD_MAX } from '../entity/player/playeritems.js';
 import { isNearServiceNpc } from './servicenpc.js';
 
-// Split out of itemactionhandler.js -- handleGold and handleStatAdd don't
-// actually manipulate an item entity or an inventory slot the way
-// handleItemSlot/handleLoot/handleAppearanceUnlock/handleLookUpdate do; gold
-// is currency (player.items.gold, but conceptually a resource pool, not an
-// item) and stat points are the player's own attributes (player.stats).
-// Grouping them here as "packets that spend/allocate a player resource"
-// instead of leaving them under "item actions" keeps that file's name
-// honest. Same constructor(packetHandler) convention as the other
-// split-out handlers.
+// A player's gold (to and from the bank) and stat points.
 class PlayerHandler {
     constructor(packetHandler) {
         this.ph = packetHandler;
@@ -111,9 +103,9 @@ class PlayerHandler {
         p.stats.free -= points;
 
         if (alterBars) {
-            // EXPLOIT FIX: setHpMax() / setEpMax() also refill the bars, so
-            // every Health point was an instant full heal, even in a fight.
-            // Only a player already at full health stays full.
+            // SECURITY: setHpMax() / setEpMax() also refill the bars, and a
+            // Health point must not be an instant heal in a fight. Only a
+            // player already at full health stays full.
             const { hp } = p.stats;
             const wasFull = p.hasFullHealth();
             p.setHpMax();

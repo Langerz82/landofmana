@@ -25,7 +25,7 @@ import SpatialIndex from './spatialindex.js';
 import MapPathfindingService from './pathfindingservice.js';
 import MapBroadcaster from './mapbroadcaster.js';
 import TileClaims from './tileclaims.js';
-import { mixin } from '../core/mixin.js';
+import { mixin } from '../../shared/server/mixin.js';
 import MapEntityFactory from './mapentityfactory.js';
 import MapEntityQueries from './mapentityqueries.js';
 
@@ -296,10 +296,7 @@ class MapEntities {
         this.removeEntity(item);
     }
 
-    // NOTE: chests are now just Node entities (Node.CHEST_KIND) spawned into
-    // a regular EntityArea in mapmanager.js, so they respawn/despawn through
-    // the same generic Node/EntityArea machinery as ore & tree nodes -- no
-    // chest-specific bookkeeping is needed on this class anymore.
+    // (Chests are nodes, Node.CHEST_KIND, and come and go as ore and trees do.)
 
     findPath(character, x, y, ignoreList) {
         return this.pathfindingService.findPath(character, x, y, ignoreList);

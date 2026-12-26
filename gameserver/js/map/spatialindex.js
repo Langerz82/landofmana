@@ -16,21 +16,12 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { G_TILESIZE } from '../core/constants.js';
 
-// Split out of map/mapentities.js -- the bucket-grid mechanics behind every
-// proximity query in the game (see the G_SPATIAL_SIZE comment in
-// constants.js for how the cell size was chosen). This piece only ever
-// touches its own grid/cell-size and the map's dimensions -- it has no
-// dependency on MapEntities' entity registry (the players/mobs/items/...
-// Maps), so unlike mapbroadcaster.js/pathfindingservice.js it doesn't need
-// a back-reference to the owning MapEntities at all. Nothing outside
-// mapentities.js reaches this class directly (confirmed: no external
-// `entities.spatial`/`entities.spatialSize` access anywhere in the
-// codebase) -- MapEntities keeps its existing getSpatialEntities/
-// addSpatial/removeSpatial/updateSpatial method names as one-line
-// delegates, so no external call site changes.
+// The bucket grid behind every proximity query in the game
+// (map.entities.getSpatialEntities()). How its cell size was chosen:
+// G_SPATIAL_SIZE, core/constants.js.
 class SpatialIndex {
     constructor(map, size) {
         this.map = map;

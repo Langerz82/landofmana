@@ -18,7 +18,8 @@
 
 import { Types } from '../core/common.js';
 import { z } from 'zod';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
+import { itemSlots } from '../../shared/server/protocol/worlduser.js';
 import protocol from './protocol.js';
 import { ENTITY_ID_MAX } from '../../shared/server/ids.js';
 
@@ -39,8 +40,8 @@ const {
     playerLooksTotal
 } = LIMITS;
 
-const itemInventoryMax = 30;
-const itemBankMax = 96;
+const itemInventoryMax = itemSlots(0);
+const itemBankMax = itemSlots(1);
 const itemStoreTypeMax = 2;
 
 const craftIdMax = 99;
@@ -70,16 +71,9 @@ const serverDateMin = 1730000000000;
 
 const maxChatLength = 256;
 
-// ----------------------------------------------------------------------------
-// Field builders. Each one is a direct replacement for an old DSL tag; the
-// tag it replaces is noted alongside every use below so the mapping from the
-// old format.js to this one is easy to check.
-// ----------------------------------------------------------------------------
+// Field builders. The letters are the tags used in the comments below.
 
-// 'n': a real number in [min,max]. z.number() rejects non-numbers (including
-// NaN) outright -- unlike the old `_.isNumber(Number(msg))` check, which was
-// always true no matter what was sent (see migration note above). This is
-// the first time these fields are genuinely validated.
+// 'n': a real number in [min,max] (z.number() rejects non-numbers and NaN).
 const numberField = (min, max) => z.number().min(min).max(max);
 
 // A client-supplied timestamp field (BI_SYNCTIME's arg, and the leading
@@ -118,20 +112,14 @@ const numberOrStringField = (numMin, numMax, strMin, strMax) =>
 // and the array itself must have between min and max items.
 const arrayField = (element, min, max) => z.array(element).min(min).max(max);
 
-// 'array' (fixed-shape tuple), e.g. a CW_CONFIG entry ["screenWidth", 1920]
-// or a CW_MOVEPATH waypoint [x,y]. z.tuple() enforces the exact length
-// itself -- there's no need to separately track a min/max count the way the
-// old DSL had to, and no need for the "is fmt[3] one descriptor applied to
-// every element, or several positional ones" guesswork that the old
-// checkFormatData had to do.
+// 'array' (fixed-shape tuple), e.g. a CW_CONFIG entry ["screenWidth", 1920] or
+// a CW_MOVEPATH waypoint [x,y]. z.tuple() enforces the exact length itself.
 const tupleField = (schemas) => z.tuple(schemas);
 
 // Turns a list of Zod issue objects into a readable "which field, and why"
-// string, e.g. "arr[0][1]: Expected string, received number" for a
-// CW_CONFIG entry whose value was in the wrong position. `issue.path` is the
-// exact location within the message (array indices / object keys) that
-// failed -- without this, every format failure just logs a bare `false` and
-// you're left guessing which of a message's fields was actually bad.
+// string, e.g. "arr[0][1]: Expected string, received number" for a CW_CONFIG
+// entry whose value was in the wrong position. `issue.path` is the exact
+// location within the message (array indices / object keys) that failed.
 const describeIssues = (issues) =>
     issues
         .map(
@@ -152,26 +140,9 @@ class FormatChecker {
             serverDateField()
         ]);
 
-        // USER LOGIN PACKETS
-        // NOTE: the four entries below key off `Types.Messages.CW_CREATE_USER` /
-        // `CW_LOGIN_USER` / `CW_REMOVE_USER` / `CW_CREATE_PLAYER` -- none of
-        // which exist under `Types.Messages` (shared/js/gametypes.js). The real
-        // constants for these four (CU_CREATE_USER, CU_LOGIN_USER, CU_REMOVE_USER,
-        // CU_CREATE_PLAYER) live under the separate `Types.UserMessages`
-        // namespace, i.e. the client<->(login/user server) channel, not
-        // client<->world -- packethandler.js/worldhandler.js (this world
-        // server's only two packet dispatchers) never switch on any of these
-        // four, only on the fifth, CW_LOGIN_PLAYER (a real, correctly-referenced
-        // constant, used by worldhandler.js's handleLoginPlayer). So all four
-        // silently evaluate to the same `this.formats[undefined]` key -- each
-        // overwriting the last, with only CW_CREATE_PLAYER's schema surviving --
-        // and are never actually looked up, since a real incoming packet's type
-        // is never `undefined`. Harmless as dead weight, but worth flagging
-        // rather than silently leaving in case it's meant to indicate this world
-        // server should be validating a login flow it currently isn't (that
-        // would need routing to the actual login/user server's own format
-        // checker, not this file, if account creation/login truly lives
-        // elsewhere in this project).
+        // LOGIN. Accounts, passwords and characters are the userserver's
+        // business (userserver/js/net/format.js): the only login packet here is
+        // the one that brings its key.
         this.formats[Types.Messages.CW_LOGIN_PLAYER] = tupleField([
             stringField(playerNameLenMin, playerNameLenMax),
             stringField(0, playerHashLenMax)
@@ -382,7 +353,7 @@ class FormatChecker {
     }
 
     check(msg) {
-        // Never mutate the caller's array -- packethandler.js/worldhandler.js
+        // Never mutate the caller's array -- packethandler.js/playerconnection.js
         // both still need the untouched `message` (including its leading type)
         // after this returns, so they can shift the type off themselves once
         // validation passes.

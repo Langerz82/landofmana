@@ -21,6 +21,7 @@ import assert from 'node:assert/strict';
 import CryptoJS from 'crypto-js';
 import { Types } from '../../js/core/common.js';
 import { setDatabase, setMainConfig, users } from '../../js/core/context.js';
+import { withDefaults } from '../../js/app/config.js';
 import DatabaseLogic from '../../js/database/databaselogic.js';
 import User from '../../js/user/user.js';
 import { SessionState } from '../../js/user/sessionstate.js';
@@ -37,7 +38,7 @@ const password = () =>
 // Returns the user and next(), which resolves with the next message sent.
 function setup(t) {
     for (const level of ['info', 'warn', 'error']) t.mock.method(console, level, () => {});
-    setMainConfig({ max_username_attempts: 5 });
+    setMainConfig(withDefaults({ max_username_attempts: 5 }));
     const db = memoryDb();
     db.ops.setAdd('usernames', null, ['taken', 'guestabcd1234']);
     db.ops.setFields('user', 'guestabcd1234', { username: 'guestabcd1234', guest: 1 });

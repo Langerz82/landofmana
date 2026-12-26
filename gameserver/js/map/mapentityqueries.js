@@ -20,7 +20,7 @@
 // entity, and keeping new entities spaced apart. Mixed into MapEntities
 // (map/mapentities.js).
 
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import Character from '../entity/character/character.js';
 import Mob from '../entity/mob/mob.js';
 import Player from '../entity/player/player.js';

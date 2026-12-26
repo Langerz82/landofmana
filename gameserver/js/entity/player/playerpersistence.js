@@ -28,7 +28,7 @@
 // Loading fills in what records from before a field existed don't have.
 
 import { fromSavedPosition, toSavedPosition } from '../../map/mapgroup.js';
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import { Types } from '../../core/common.js';
 import AppearanceData from '../../data/appearancedata.js';
 import QuestData from '../../data/questdata.js';
@@ -262,11 +262,11 @@ function loadItems(saved) {
 
 function loadStores(player, inventory, bank, equipment) {
     const items = player.items;
-    items.inventory = new Inventory(player, 30, loadItems(inventory));
+    items.inventory = new Inventory(player, loadItems(inventory));
     items.itemStore[0] = items.inventory;
-    items.bank = new Bank(player, 96, loadItems(bank));
+    items.bank = new Bank(player, loadItems(bank));
     items.itemStore[1] = items.bank;
-    const worn = new Equipment(player, 5, loadItems(equipment));
+    const worn = new Equipment(player, loadItems(equipment));
     // The weapon decides how far the player can reach.
     worn.setItem = function (index, item) {
         const res = worn._setItem(index, item);
@@ -320,7 +320,7 @@ function loadInfo(player, info) {
     // level they are sized for.
     player.daily.load(info.daily || null);
     // Set by the userserver only for a character that was just created
-    // (worldhandler.js handleCreatePlayerInfo); never saved back.
+    // (its handleCreatePlayerInfo()); never saved back.
     player.isNewCharacter = info.created === 1;
 }
 

@@ -23,7 +23,7 @@
 import { CONNECTION_ID_MIN } from '../../shared/server/ids.js';
 import NpcStatic from '../entity/npcstatic.js';
 import NpcMove from '../entity/npcmove.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { ItemTypes } from '../core/common.js';
 import Block from '../entity/block.js';
 import Mob from '../entity/mob/mob.js';

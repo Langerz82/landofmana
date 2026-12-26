@@ -16,14 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { Types } from '../core/common.js';
 import { logChat } from '../core/chatlog.js';
 import { censor } from '../../shared/server/profanity.js';
 
-// CW_GUILD: [action, text|null, number|null] -- see the comment on CW_GUILD
-// in shared/js/gametypes.js. Same constructor(packetHandler) convention as
-// partyhandler.js; the rules themselves live in world/guildmanager.js.
+// CW_GUILD: [action, text|null, number|null] -- see the comment on CW_GUILD in
+// shared/js/gametypes.js. The rules themselves live in world/guildmanager.js.
 class GuildHandler {
     constructor(packetHandler) {
         this.ph = packetHandler;

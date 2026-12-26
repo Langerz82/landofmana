@@ -19,7 +19,7 @@
 // EntityMoving's surroundings: free spots around a destination, what stands
 // where, the next tile. Mixed into EntityMoving (entitymoving.js).
 
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import { G_TILESIZE } from '../../core/constants.js';
 
 /* global game */
@@ -57,10 +57,8 @@ class EntityMovingSpatial {
             deg = 0;
         for (let i = 0; i < iterations; ++i) {
             deg += sec;
-            // Math.round instead of ~~ (truncate-toward-zero). ~~ always rounds
-            // down for positive coords, which biased every candidate point
-            // toward one corner of the tile instead of landing symmetrically
-            // around dest's exact position.
+            // `~~` rounds towards zero, so the points sit evenly around dest
+            // whichever side they are on.
             x = x2 + ~~(Math.cos(deg) * d);
             y = y2 + ~~(Math.sin(deg) * d);
             points.push([x, y]);
@@ -244,11 +242,8 @@ class EntityMovingSpatial {
         return next;
     }
 
-    // NOTE: no caller anywhere in the client or server codebase currently (grepped
-    // for isWithinPath()) -- dead code. Left as-is rather than guess-fixed, since
-    // the original "probably broken with new path code" TODO gives no reproduction
-    // and there's no live call site to verify a fix against. Treat as
-    // unverified/unsafe to call until it has a real caller and a test.
+    // Nothing calls this, and it has no test: check that it works with today's
+    // paths before using it.
     isWithinPath(coords) {
         let tCoords = null;
         if (typeof coords === 'object' && coords.x > 0 && coords.y > 0) {

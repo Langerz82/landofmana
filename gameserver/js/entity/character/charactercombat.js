@@ -22,7 +22,7 @@
 
 import Messages from '../../net/message.js';
 import Timer from '../../../shared/server/timer.js';
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import Scheduler from '../../core/scheduler.js';
 
 class CharacterCombat {
@@ -139,8 +139,8 @@ class CharacterCombat {
             effects,
             isAttack
         ]);
-        // FIX: around the one who was hit. It was sent around the attacker, so
-        // the victim of a poison whose caster had left saw no damage at all.
+        // Around the one who was hit, not the attacker, who may have left (a
+        // poison's caster, say).
         this.map.entities.sendNeighbours(this, msg);
     }
 
@@ -165,8 +165,7 @@ class CharacterCombat {
 
     stopHurting() {
         this.sprite = this.normalSprite;
-        // Scheduler.cancel() is a safe no-op for an already-fired/never-set
-        // token, exactly like clearTimeout() was -- see scheduler.js.
+        // (a safe no-op for a token that has fired or was never set)
         Scheduler.cancel(this.hurting);
         this.hurting = null;
     }

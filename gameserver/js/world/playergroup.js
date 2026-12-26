@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 
 class PlayerGroup {
     constructor(leader, group, allowOnce) {
@@ -102,7 +102,7 @@ class PlayerGroup {
                 const player = this.getPlayer(playerName);
                 if (player) {
                     player[this.group] = null;
-                    // They are in no group now (they kept seeing the old list).
+                    // They are in no group now.
                     if (this.memberMessage) player.sendPlayer(new this.memberMessage([]));
                 }
                 Utils.removeFromArray(this.players, playerName);
@@ -118,7 +118,7 @@ class PlayerGroup {
 
     sendMembersName() {
         if (this.memberMessage)
-            // FIX: the leader too -- they never got the list of their own party.
+            // (the leader too)
             this.sendPlayers(new this.memberMessage(this.players));
     }
 }

@@ -32,7 +32,7 @@ import { logRejectedPacket } from '../net/rejectlog.js';
 
 configureWs({
     IoServer: Server,
-    isDebug: () => !!(MainConfig && MainConfig.debug),
+    isDebug: () => !!MainConfig.debug,
     // Full detail (the parse error and the raw text, as a ready
     // `replay <raw>` command) goes to reject.log -- see rejectlog.js and
     // replay.js, which re-decodes a pasted packet the same way.

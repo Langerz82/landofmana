@@ -27,39 +27,13 @@ import {
 import { Utils } from '../../../core/common.js';
 import { client, forEachLimit } from './deps.js';
 
-// One-time (idempotent, re-run-safe) migration: converts every user's
-// account-level appearance data from the old u:<username> "looks2" field to
-// the new "looks_b64" field. Pure re-encode, no value changes: the old
-// field held Utils.LegacyBinArrayToBase64()'s comma-joined-32-bit-decimal-
-// chunk format (shared/js/utils.js), and every stored string is decoded
-// with Utils.LegacyBase64ToBinArray() -- the exact function (bugs and all)
-// that has actually been reading this field in production, kept verbatim
-// specifically so this migration reproduces it faithfully rather than
-// "fixing" it and changing what a player sees (see the comment on
-// Utils.LegacyBase64ToBinArray() itself, shared/js/utils.js, for why it's
-// deliberately not corrected) -- then immediately re-encoded with
-// Utils.BinArrayToBase64(), the new bit-packed-then-base64 codec, and
-// written to "looks_b64". Whatever appearance a player currently sees is
-// exactly what they'll still see after this runs; only the storage format
-// underneath changes (roughly half the string length for the same data).
+// Converts every account's appearances from "looks2" (comma-joined 32-bit
+// decimal chunks) to "looks_b64" (packed bits, base64). Runs at every startup;
+// an account that already has "looks_b64", or has neither, is left untouched.
 //
-// Runs automatically at every startup (see migrationReady in the
-// constructor, alongside migrateGoldFields()/migrateBankToUser()/
-// purgeStaleNewQuests()), and is safe to run repeatedly: any user that
-// already has a "looks_b64" field -- migrated on a previous startup, or
-// created fresh straight into it (database/databaselogic.js's
-// createAccount() seeds new accounts directly with
-// Utils.BinArrayToBase64()) -- is left untouched. An account with neither
-// field (no character/appearance saved yet) is left alone too: there's
-// nothing to convert, and DatabaseLogic.loadPlayerUserInfo()
-// (database/databaselogic.js) already fills that gap from the in-memory
-// user.looks default the moment such an account's player next saves.
-//
-// Same scanKeys('u:*', ...) shape as renameGold1ToBankGold()/
-// migrateGold1ToUser()/migrateBankToUser() above, and independent of all
-// three (a different field entirely) -- see the looksMigration Promise in
-// the constructor (redis.js) for how it's chained alongside them rather
-// than after any of them.
+// Reads with Utils.LegacyBase64ToBinArray(), quirks and all
+// (shared/js/utils.js): it is what has always read this field, so players keep
+// exactly the looks they see. Don't correct it.
 //
 // `callback(err)` fires once every user has been checked (err is null on
 // success).
@@ -181,50 +155,14 @@ export function migrateLooksToBase64(callback) {
     });
 }
 
-// ONE-TIME, MANUAL, ADMIN-TRIGGERED -- unlike every migration above, this is
-// NOT wired into migrationReady (redis.js's constructor) and does not run on
-// its own at startup. It's invoked explicitly, once, via the userserver
-// admin console's "fixlegacylooks" command (see console/commands.js) whenever an
-// operator confirms it's actually needed -- same "defined here, deliberately
-// not auto-run" shape as replaceSkills() above (which is also mixed into
-// migrationMethods but only ever called manually).
+// Run by hand, with the "fixlegacylooks" console command (console/commands.js):
+// for accounts with a "looks" field, whose format nothing can read, or a
+// "looks2" that migrateLooksToBase64() left behind.
 //
-// Handles accounts stuck on an appearance-data scheme older than
-// "looks_b64": a plain u:<username> "looks" field (predating "looks2" too,
-// and of unknown/undocumented format -- nothing in this codebase today
-// reads or writes it) and/or a "looks2" field (the known
-// comma-joined-32-bit-decimal-chunk format migrateLooksToBase64() above
-// normally converts). In practice, by the time an operator can reach this
-// through the admin console (console/commands.js's "fixlegacylooks" command),
-// migrateLooksToBase64() has already run at startup and converted every
-// "looks2" it found -- so this exists for the accounts that fall through
-// that anyway: ones a prior, narrower version of this function skipped
-// because they had "looks2" as well as "looks" (see git history), or any
-// other straggler that still has "looks" and/or "looks2" sitting around by
-// the time this runs.
-//
-// Unlike migrateLooksToBase64(), this does NOT try to decode and preserve
-// whatever's in "looks"/"looks2" -- "looks" isn't in a format any current
-// code understands, and by design this function's job is to unconditionally
-// clear out both legacy fields wherever they're found, not cherry-pick which
-// one to trust. An account that has either field and no "looks_b64" yet is
-// seeded with the same beginner-default appearance
-// database/databaselogic.js's createAccount() gives a brand-new account
-// (item indices 0/50/77/151 "on", everything else "off"), encoded through
-// the current Utils.BinArrayToBase64() codec, so it ends up in exactly the
-// shape a fresh registration would have. An account that already has
-// "looks_b64" (so it's already on the current scheme) keeps that value
-// untouched -- only the stray "looks"/"looks2" leftovers are deleted from
-// it.
-//
-// Every account with either legacy field, regardless of what else it has,
-// gets both "looks" and "looks2" deleted (hdel on a field that isn't
-// present is a harmless no-op, so this doesn't need to branch on which of
-// the two actually exists).
-//
-// Safe to run repeatedly: an account with neither legacy field is skipped
-// entirely (nothing to clean up), though it's expected to only ever need
-// running once.
+// Deletes both fields. An account without "looks_b64" gets the appearances of a
+// new account (createAccount(), database/databaselogic.js); one that has it
+// keeps it. Accounts with neither old field are skipped, so it is safe to
+// re-run.
 //
 // `callback(err)` fires once every user has been checked (err is null on
 // success).

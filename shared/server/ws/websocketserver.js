@@ -142,7 +142,7 @@ export default class WebsocketServer extends sServer {
             ...(allowRequest ? { allowRequest } : {}),
             // socket.io's own per-message size limit (default 1 MB). The
             // userserver's internal gameserver listener raises it (see its
-            // main.js) since it carries full player saves.
+            // app/bootstrap.js) since it carries full player saves.
             maxHttpBufferSize: config.max_http_buffer_size || 1e6,
             ...(config.pingInterval ? { pingInterval: config.pingInterval } : {}),
             ...(config.pingTimeout ? { pingTimeout: config.pingTimeout } : {})
@@ -159,10 +159,9 @@ export default class WebsocketServer extends sServer {
     }
 
     _createId() {
-        // FIX: this only ever counted up, and a player's entity id is their
-        // connection's id -- after 50,000 connections every new player was
-        // above the packet checks' limit and was kicked on their first move.
-        // Go round the range again, skipping ids still in use.
+        // Goes round the range again, skipping ids still in use: a player's
+        // entity id is their connection's id, and the packet checks have a
+        // limit for it.
         const size = ENTITY_ID_MAX - CONNECTION_ID_MIN + 1;
         for (let i = 0; i < size; i++) {
             const id = CONNECTION_ID_MIN + this._counter;

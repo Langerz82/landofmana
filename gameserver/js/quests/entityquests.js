@@ -19,7 +19,7 @@
 import Quest, { getQuestObject } from './quest.js';
 import Messages from '../net/message.js';
 import { Types, ItemTypes } from '../core/common.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import MobData from '../data/mobdata.js';
 import ItemData from '../data/itemdata.js';
 import ItemLootData from '../data/itemlootdata.js';
@@ -198,11 +198,6 @@ class EntityQuests {
                 return false;
             }
 
-            // NOTE: `msg` is reused/reassigned inside the reward loop below
-            // (each rewarded item sends its own "ITEM_ADDED" notify through
-            // the same binding), so it stays `let`; the loop's own
-            // `var msg = ...` is now a plain reassignment instead of a second
-            // declaration.
             let msg = new Messages.Speech(this.entity, 'QUESTS_REWARD', [
                 this.entity.name
             ]);

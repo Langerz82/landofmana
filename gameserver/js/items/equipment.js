@@ -20,6 +20,7 @@ import BaseItemRoomStore from './baseitemroomstore.js';
 import Messages from '../net/message.js';
 import ItemData from '../data/itemdata.js';
 import { ItemTypes } from '../core/common.js';
+import { itemSlots } from '../../shared/server/protocol/worlduser.js';
 
 // Equipment extends BaseItemRoomStore for the owner-agnostic slot
 // bookkeeping (rooms/_occupiedCount, hasItem*/hasRoom*, getEmptyIndex,
@@ -29,11 +30,8 @@ import { ItemTypes } from '../core/common.js';
 // wiring (itemroomstore.js) -- equipment's fixed 5-slot layout doesn't
 // stack/combine, and has its own equip-validation and notification needs.
 class Equipment extends BaseItemRoomStore {
-    constructor(owner, number, items) {
-        // Equipment always has exactly 5 slots regardless of what's passed
-        // in -- matches the pre-refactor behavior, which hardcoded
-        // `this.maxNumber = 5` here and ignored `number` entirely.
-        super(5, items);
+    constructor(owner, items) {
+        super(itemSlots(2), items);
         this.owner = owner;
         this.weaponSlot = 4;
     }
@@ -171,15 +169,8 @@ class Equipment extends BaseItemRoomStore {
         return this.rooms[1];
     }
 
-    // Iterates every equipped armor slot (everything except weaponSlot),
-    // skipping empty slots before invoking the callback -- every current
-    // caller (playercombat.js's baseCritDef/baseDamageDef, player.js's
-    // armor-degrade loop) starts with an `if (item)`/`if (!item) return`
-    // guard anyway, so filtering here just avoids a wasted callback call
-    // per empty slot instead of changing what runs. `id` is the real array
-    // index (rooms is a fixed-length array -- see BaseItemRoomStore's
-    // constructor comment), not a lookup, so it's always correct even when
-    // multiple slots are empty.
+    // Every armor slot (all but weaponSlot) that has something in it, with its
+    // slot index.
     forEachArmor(callback) {
         for (let id = 0; id < this.rooms.length; ++id) {
             const item = this.rooms[id];
@@ -189,11 +180,7 @@ class Equipment extends BaseItemRoomStore {
         }
     }
 
-    // NOTE: a death penalty should hit the whole loadout (unlike
-    // forEachArmor() above, which deliberately excludes the weapon slot for
-    // the defense/armor-degrade paths it backs). BaseItemRoomStore already
-    // provides exactly that as forEachItem() (same iteration, no
-    // weaponSlot exclusion), so it's inherited rather than redefined here.
+    // (forEachItem(), inherited, includes the weapon: a death wears all of it)
 }
 
 export default Equipment;

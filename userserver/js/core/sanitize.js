@@ -16,14 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Server-side Utils: the shared/js/utils.js object plus the server-only
-// helpers from shared/server/serverutils.js (sanitize, cleanText,
-// captureStack).
-
 import sanitizer from 'sanitizer';
-import Utils from '../../shared/js/utils.js';
-import { addServerUtils } from '../../shared/server/serverutils.js';
 
-addServerUtils(Utils, sanitizer);
-
-export default Utils;
+// Text from a client with unsafe tags stripped and the rest escaped as html
+// entities. Existing usernames and password hashes were made from its result,
+// so it must keep giving the same one.
+export const sanitize = (text) => sanitizer.escape(sanitizer.sanitize(text));

@@ -395,7 +395,7 @@ export function createWorldUserProtocol(z) {
     // WU: gameserver -> userserver
     // ------------------------------------------------------------------
     const WU = {
-        // Sent first on a new link; the userserver's main.js only checks the
+        // Sent first on a new link; the userserver only checks the
         // type before handing the link to a WorldHandler.
         [UM.WU_CONNECT_WORLD]: tupleField([]),
         // [] -- end of the saves answering a UW_WORLD_SAVE.
@@ -467,7 +467,7 @@ export function createWorldUserProtocol(z) {
 
         // [playerName, [userInfo, player, quests, achievements, inventory,
         //  bank, equipment], update (0/1)] -- gameserver
-        // user/worldhandler.js savePlayer().
+        // user/playerconnection.js savePlayer().
         [UM.WU_SAVE_PLAYER_DATA]: (m) => {
             if (m[0]) {
                 const r = fail(
@@ -628,12 +628,12 @@ export function createWorldUserProtocol(z) {
         return false;
     }
 
-    // SECURITY: a save with one bad field used to be refused whole, so the
-    // player's stored data stayed as it was at login -- give items away, get a
-    // save refused, log back in and still have them. The gameserver runs this on
-    // a save that fails check(): numbers go to their limits, and a list entry
-    // that still doesn't fit is left out, so everything else is saved. `data` is
-    // message[2] of WU_SAVE_PLAYER_DATA as plain JSON, changed in place.
+    // SECURITY: the gameserver runs this on a save that fails check(). A save
+    // refused whole would leave the player's stored data as it was at login --
+    // give items away, get a save refused, log back in and still have them. So
+    // numbers go to their limits, and a list entry that still doesn't fit is
+    // left out, so everything else is saved. `data` is message[2] of
+    // WU_SAVE_PLAYER_DATA as plain JSON, changed in place.
     function repairPlayerSave(data) {
         const keepValid = (list, schema, max) =>
             (Array.isArray(list) ? list : []).filter((v) => clampTo(schema, v)).slice(0, max);
@@ -659,11 +659,9 @@ export function createWorldUserProtocol(z) {
     // it too, but this line names the side that has to change.
     function checkOutgoing(message, from) {
         let res = check(message);
-        // FIX: the receiver gets the message after JSON encoding, which
-        // turns undefined into null (e.g. the gameserver's unset user.hash
-        // in WU_SAVE_PLAYER_DATA), so it passes there. Check that form too
-        // (only when the direct check fails) before warning -- every player
-        // save logged a false "does not match" error.
+        // The receiver gets the message after JSON encoding, which turns
+        // undefined into null, so it may pass there. Check that form too (only
+        // when the direct check fails) before warning.
         if (!res.ok) {
             try {
                 res = check(JSON.parse(JSON.stringify(message)));

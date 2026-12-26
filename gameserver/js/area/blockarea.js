@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import EntityArea from './entityarea.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { G_TILESIZE } from '../core/constants.js';
 
 class BlockArea extends EntityArea {

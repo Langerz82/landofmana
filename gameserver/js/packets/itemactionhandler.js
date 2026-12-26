@@ -25,15 +25,8 @@ import { G_DEBUG } from '../core/constants.js';
 import { isNearServiceNpc } from './servicenpc.js';
 import protocol from '../net/protocol.js';
 
-// Split out of packethandler.js -- the item/inventory packets: slot
-// manipulation (eat/equip/move/drop), world loot pickup, and cosmetic
-// appearance purchases/equips (still an "item" in the sense that
-// AppearanceData/looks are catalog-purchased, ownable cosmetics, just not
-// stored in player.items). Gold transfers and stat-point allocation used to
-// live here too, but neither actually touches an item entity or inventory
-// slot -- they moved to playerhandler.js. (Store/craft/auction traffic
-// already lived in its own shophandler.js before this split.) Same
-// constructor(packetHandler) convention as the other split-out handlers.
+// Items: moving them between slots (eat/equip/move/drop), picking up loot, and
+// unlocking and wearing appearances.
 class ItemActionHandler {
     constructor(packetHandler) {
         this.ph = packetHandler;
@@ -88,8 +81,8 @@ class ItemActionHandler {
                 return;
             if (slot[0] === slot2[0] && slot[1] === slot2[1]) return;
         }
-        // EXPLOIT FIX: anything touching the bank (slot type 1) needs a Bank
-        // NPC nearby -- see servicenpc.js.
+        // SECURITY: anything touching the bank (slot type 1) needs a Bank NPC
+        // nearby -- see servicenpc.js.
         if (
             (slot[0] === 1 || (slot2 && slot2[0] === 1)) &&
             !isNearServiceNpc(this.player, 'Bank')
@@ -213,24 +206,9 @@ class ItemActionHandler {
             return;
 
         const appearance = this.player.user.looks[id];
-        // NOTE: `type` is validated as 0 or 1 above, but only `type === 0`
-        // has ever had a matching action here -- `type === 1` falls through
-        // to broadcastSprites() with no sprite actually changed. This isn't
-        // "fixed" to also call p.setSprite(1, id): player.js's setSprite()
-        // documents its own `type` param as 0=Armor/1=Weapon, but this
-        // whole handler is already gated (a few lines above) to only ever
-        // process armor-type appearance data (itemData.type ===
-        // 'armorarcher'/'armor') -- there's no weapon-appearance case this
-        // packet is meant to reach, so blindly wiring type===1 to
-        // setSprite(1, id) would apply an *armor* unlock's id as a *weapon*
-        // sprite, which is almost certainly wrong. Also worth knowing: no
-        // client code anywhere calls sendLookUpdate()/sends CW_LOOKUPDATE
-        // today (grepped client/js -- only the constant/handler definitions
-        // exist, no live sender), so this branch is currently unreachable
-        // in practice either way. Flagging rather than guessing at intended
-        // behavior with nothing to verify it against; if/when a client
-        // sender for `type === 1` is added, resolve what it's actually
-        // meant to represent at that point instead of here.
+        // Type 1 (weapon) changes nothing: only armor appearances get this far
+        // (checked above), and an armor's id is no weapon sprite. No client
+        // sends CW_LOOKUPDATE today; decide what type 1 means when one does.
         if (appearance === 1) {
             if (type === 0) {
                 p.setSprite(0, id);

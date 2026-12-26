@@ -25,7 +25,7 @@
 //
 // A local shutdown only exits once the userserver confirms the save reached
 // the database: closeServer() sends WU_WORLD_SAVE_REQUEST, the userserver
-// answers with its normal UW_WORLD_SAVE (UserHandler.handleWorldSave ->
+// answers with its normal UW_WORLD_SAVE (UserServerLink.handleWorldSave ->
 // saveServer()), waits for its database writes, then sends UW_WORLD_SAVED
 // (handleWorldSaved()).
 
@@ -43,8 +43,8 @@ const SAVE_TIMEOUT_MS = 60 * 1000;
 // The same when the userserver is the one shutting down: past the longest it
 // can take itself (userserver app/lifecycle.js FORCE_EXIT_MS).
 const REMOTE_CLOSE_TIMEOUT_MS = 90 * 1000;
-// If the userserver hasn't started the requested save by then, it is too old
-// to know WU_WORLD_SAVE_REQUEST: save unconfirmed, as before.
+// If the userserver hasn't started the requested save by then, it is too old to
+// know WU_WORLD_SAVE_REQUEST: save unconfirmed.
 const SAVE_REQUEST_FALLBACK_MS = 5 * 1000;
 // Unconfirmed fallback: time for the save messages to go out before exiting.
 const UNCONFIRMED_SAVE_WAIT_MS = 500;
@@ -58,7 +58,7 @@ export default class Lifecycle {
         this.state = State.RUNNING;
         this.server = null;
         this.world = null;
-        this.userHandler = null;
+        this.userServer = null;
         this._shutdownHooks = [];
         this._saveStarted = false;
     }
@@ -67,14 +67,14 @@ export default class Lifecycle {
         return this.state === State.RUNNING;
     }
 
-    attach(server, world, userHandler) {
+    attach(server, world, userServer) {
         this.server = server;
         this.world = world;
-        this.userHandler = userHandler;
+        this.userServer = userServer;
     }
 
     _userServerUp() {
-        return !!this.userHandler && this.userHandler.isConnected();
+        return !!this.userServer && this.userServer.isConnected();
     }
 
     // Runs when a local shutdown starts (e.g. closing the console).
@@ -105,11 +105,11 @@ export default class Lifecycle {
         return false;
     }
 
-    // SECURITY: players used to be able to carry on until the process exited,
-    // after the shutdown's save. Drop an item, let a friend pick it up and log
-    // out, and both saves had it. From here on the world takes no more packets
-    // or logins (packets/packethandler.js, user/worldhandler.js), and nothing
-    // is saved after the shutdown's own save.
+    // SECURITY: from here on the world takes no more packets or logins
+    // (packets/packethandler.js, user/playerconnection.js), and nothing is
+    // saved after the shutdown's own save. Anyone still playing could otherwise
+    // drop an item, let a friend pick it up and log out, and have it in both
+    // saves.
     _stopPlay() {
         if (this.world) this.world.closing = true;
     }
@@ -153,7 +153,7 @@ export default class Lifecycle {
         }
         console.info('Lifecycle - closeServer: asking the userserver for a confirmed save...');
         this._saveStarted = false;
-        this.userHandler.requestConfirmedSave();
+        this.userServer.requestConfirmedSave();
         setTimeout(() => {
             if (this._saveStarted || this.state !== State.SAVING) return;
             console.warn(

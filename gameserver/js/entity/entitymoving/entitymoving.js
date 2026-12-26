@@ -23,8 +23,8 @@
 import Entity from '../entity.js';
 import Scheduler from '../../core/scheduler.js';
 import Transition from './transition.js';
-import Utils from '../../core/utils.js';
-import { mixin } from '../../core/mixin.js';
+import Utils from '../../../shared/server/serverutils.js';
+import { mixin } from '../../../shared/server/mixin.js';
 import EntityMovingPath from './entitymovingpath.js';
 import EntityMovingSpatial from './entitymovingspatial.js';
 import EntityMovingOrientation from './entitymovingorientation.js';

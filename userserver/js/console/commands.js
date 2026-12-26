@@ -41,9 +41,8 @@ async function changePassword(args) {
         console.error('setpass: database not ready yet.');
         return;
     }
-    // FIX: this hashed the bare password, which no login can match: the clients
-    // send sha1(username + password), and that is what gets bcrypted (the same
-    // as user/accounthandler.js handleForgotPassword).
+    // The clients send sha1(username + password), and that is what gets
+    // bcrypted (the same as user/accounthandler.js handleForgotPassword).
     const loginValue = crypto.createHash('sha1').update(username + password).digest('hex');
     try {
         if (!(await DBLogic.userExists(username))) {
@@ -58,20 +57,10 @@ async function changePassword(args) {
     }
 }
 
-// One-time, admin-triggered console command -- run this manually if/when
-// there turn out to be accounts left over from before "looks_b64" existed,
-// still holding a plain u:<username> "looks" field (a format nothing in
-// this codebase understands any more) and/or a "looks2" field that somehow
-// didn't get picked up by the automatic migrateLooksToBase64() startup
-// migration. See database/redis/migrations/looks.js's resetLegacyLooksToDefault() for the full
-// rationale: rather than try to decode either legacy field, it just seeds
-// affected accounts with the same beginner-default appearance a brand-new
-// account gets and deletes both stale fields wherever it finds them,
-// landing every account it touches on "looks_b64" like everyone else. Safe
-// to run more than once (an account with neither legacy field left is
-// skipped), but there's no reason to -- it's expected to only ever need
-// running once, hence no automatic wiring into migrationReady (redis.js)
-// the way the real "looks2" -> "looks_b64" migration has.
+// `fixlegacylooks`: for accounts whose appearances are still in a format from
+// before "looks_b64" that the startup migration doesn't convert. They get the
+// appearance of a new account. Safe to run more than once. See
+// database/redis/migrations/looks.js resetLegacyLooksToDefault().
 async function fixLegacyLooks() {
     if (!DBLogic) {
         console.error('fixlegacylooks: database not ready yet.');
@@ -86,17 +75,10 @@ async function fixLegacyLooks() {
     }
 }
 
-// One-off, admin-triggered console command -- unconditionally clears every
-// player's in-progress quest list ('newquests'/'newquests2'), every single
-// time it's run. Unlike fixLegacyLooks() above (which repairs stragglers
-// left over from one specific historical migration and is safe to leave
-// running repeatedly since it's a no-op once an account is clean), this has
-// no "already handled" flag and no notion of stale-vs-current data -- it
-// wipes whatever's currently saved, full stop. Run it deliberately, e.g.
-// right after a quest-content change that would otherwise leave players
-// stuck holding quest progress that no longer lines up with the new
-// quest/NPC data. See database/redis/migrations/quests.js's wipeAllNewQuests() for the full
-// rationale.
+// `wipenewquests`: clears every player's in-progress quests
+// ('newquests'/'newquests2'), every time it is run. For after a quest-content
+// change that would leave players holding quest progress that no longer matches
+// any quest or NPC. See database/redis/migrations/quests.js wipeAllNewQuests().
 async function wipeNewQuests() {
     if (!DBLogic) {
         console.error('wipenewquests: database not ready yet.');
@@ -408,8 +390,6 @@ export function runCommand(cmd, server) {
         case 'x':
             server.closeServer();
             break;
-        // FIX: 's'/'save' used to fall through to closeServer() above, so
-        // typing "save" shut the whole server down.
         case 's':
         case 'save':
             server.saveServer();

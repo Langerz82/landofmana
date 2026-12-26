@@ -20,7 +20,7 @@
 // link, built on socket.io-client and the shared Connection base class.
 import io_client from 'socket.io-client';
 import { Connection } from '../../shared/server/ws/index.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import protocol from '../net/protocol.js';
 
 export default class UserConnection extends Connection {
@@ -38,12 +38,6 @@ export default class UserConnection extends Connection {
         // Encoded messages that were on their way out when the link dropped.
         this._unsent = [];
 
-        // NOTE: the userserver's socketioConnection.send() (userserver/js/ws.js)
-        // used to prefix large/compressed messages with 'z|'; it now always
-        // uses the same '2' prefix this class's own send() (shared
-        // Connection.send()) uses, so both ends of this link agree on one
-        // format. The shared decoder (wsbase.js's _decodeAndDispatch) no
-        // longer accepts a 'z|' variant at all.
         this.fnOnMessage = function (msg) {
             self._decodeAndDispatch(msg);
         };
@@ -96,13 +90,13 @@ export default class UserConnection extends Connection {
 
         const fnDisconnect = function (reason) {
             console.info('USER CONNECTION CLOSED. reason=' + reason);
-            // FIX: socket.io sends what it still holds before it reports the
-            // new connection, so ahead of WU_CONNECT_WORLD: the userserver
-            // dropped those messages (a player's last save, say) and closed
+            // socket.io sends what it still holds before it reports the new
+            // connection, so ahead of WU_CONNECT_WORLD, and the userserver
+            // would drop those messages (a player's last save, say) and close
             // the link again. Keep them for sendUnsent().
             for (const packet of self._connection.sendBuffer) self._unsent.push(packet.data[1]);
             self._connection.sendBuffer = [];
-            // The reason tells main.js whether this was our own disconnect()
+            // The reason tells app/bootstrap.js whether this was our own disconnect()
             // ("io client disconnect") or the userserver going away.
             for (const fn of self._closeListeners) fn.call(self, reason);
             // After a dropped link socket.io keeps trying to reconnect by itself

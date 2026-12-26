@@ -20,16 +20,14 @@ import Messages from '../net/message.js';
 import { Types } from '../core/common.js';
 import Block from '../entity/block.js';
 import Node from '../entity/node.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
 import { logChat } from '../core/chatlog.js';
 import AdminCommands from './admincommands.js';
 import { censor } from '../../shared/server/profanity.js';
 
-// Split out of packethandler.js -- the remaining world-interaction packets
-// that don't fit combat/movement/skills/items: chat, quest accept/reject,
-// NPC dialogue, placeable blocks, and harvesting nodes. Same
-// constructor(packetHandler) convention as the other split-out handlers.
+// What players do with the world around them: chat, quests, talking to NPCs,
+// blocks, and harvesting.
 class WorldActionHandler {
     constructor(packetHandler) {
         this.ph = packetHandler;
@@ -88,19 +86,10 @@ class WorldActionHandler {
         }
     }
 
-    // "/w <name> <message>" -- private message to a single online player.
-    // Previously this branch just sent back a CHATMUTED notify no matter
-    // what, i.e. /w was wired up to look like a command but never actually
-    // did anything. `msg` is the whole raw chat string as handleChat()
-    // received it (e.g. "/w Bob hello there") -- all parsing (stripping the
-    // "/w", pulling the target name, and whatever's left as the message
-    // body) happens here rather than in handleChat(). Resolves the target
-    // the same way partyhandler.js's getPlayer() does (World.getPlayerByName(),
-    // which lowercases internally), then sends the chat message only to the
-    // two participants via sendToPlayer/sendPlayer -- NOT world.sendWorld(),
-    // so nobody else on the map receives the packet. The sender gets their
-    // own copy echoed back the same way a world-chat broadcast already
-    // includes the sender (sendBroadcast() with no ignoredPlayer).
+    // "/w <name> <message>" -- private message to a single online player. `msg`
+    // is the whole raw chat string as handleChat() received it (e.g. "/w Bob
+    // hello there"). It goes to the two of them only; the sender gets a copy,
+    // as with world chat.
     handleWhisper(msg) {
         // Strip the "/w" command word itself.
         const cmdEnd = msg.indexOf(' ');
@@ -136,13 +125,9 @@ class WorldActionHandler {
             return;
         }
 
-        // NOTE: the client's chat display (client/js/clientcallback/
-        // clientcallbackssocial.js's onChatMessage) doesn't currently look at
-        // the `group` field at all -- it just renders "<sender>: <text>" the
-        // same for every group. Tagging the body text itself is what makes a
-        // whisper actually read as private instead of looking identical to
-        // world chat; the two copies get different tags since one reads from
-        // the sender's side and one from the target's.
+        // The client shows "<sender>: <text>" for every group (client/js/
+        // clientcallback/clientcallbackssocial.js onChatMessage), so the text
+        // itself has to say that it is a whisper.
         this.player.sendToPlayer(
             target,
             new Messages.Chat(this.player, 'whisper', '(whisper) ' + body)
@@ -159,9 +144,8 @@ class WorldActionHandler {
 
     handleQuest(msg) {
         if (G_DEBUG) console.info('handleQuest');
-        // msg[1] (quest id) is unused: WC_SPEECH no longer tells the client
-        // which quest is on offer, so clients send 0 and the server uses the
-        // offer it has pending for this NPC.
+        // msg[1] (quest id) is unused: the server uses the offer it has pending
+        // for this NPC.
         const npcId = parseInt(msg[0]);
         const status = parseInt(msg[2]);
 
@@ -271,8 +255,8 @@ class WorldActionHandler {
             return;
         }
 
-        // The tile's centre: a click sends the exact point clicked, and one on
-        // the far side of the tile was refused as out of reach.
+        // The tile's centre: a click sends the exact point clicked, which may
+        // be on the far side of the tile and look out of reach.
         const tile = Utils.fixGridPosition(G_TILESIZE, x, y);
         p.harvest.onHarvest(tile.x, tile.y);
     }

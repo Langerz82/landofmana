@@ -29,15 +29,13 @@
 import { checkWithReason, logRejectedPacket } from '../net/rejectlog.js';
 import { Types } from '../core/common.js';
 import { MainConfig, users } from '../core/context.js';
-import { mixin } from '../core/mixin.js';
+import { mixin } from '../../shared/server/mixin.js';
 import { findReservation } from '../world/reservations.js';
 import { SessionState, canMove, isLoggedIn, takesAccountActions } from './sessionstate.js';
 import AccountHandler from './accounthandler.js';
 import LoginHandler from './loginhandler.js';
 import PlayerHandler from './playerhandler.js';
 import CrazyGamesHandler from './crazygames.js';
-
-const isDebug = () => !!(MainConfig && MainConfig.debug);
 
 const USER_RATE_SOFT = 10;
 const USER_RATE_HARD = 50;
@@ -123,7 +121,7 @@ class User {
     _onMessage(message) {
         // Gone, or its place taken by a newer login (giveWay()).
         if (this.connection.isClosed) return;
-        if (isDebug()) console.info('recv[0]=' + message);
+        if (MainConfig.debug) console.info('recv[0]=' + message);
         // SECURITY: several packets here start a bcrypt hash or a Redis write.
         if (!this._checkRate()) return;
         const action = parseInt(message[0]);

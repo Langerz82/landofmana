@@ -38,35 +38,37 @@ import { CONNECTION_ID_MIN } from '../../shared/server/ids.js';
 // (map/mapgroup.js GroupEntityFile), so re-splitting the map changes nothing
 // here. Ids are unique in the whole file.
 //
-// as a plain JSON array of records:
+// It is a plain JSON array of records:
 //
 //     { "type": "mob", "kind": 5, "x": 16333, "y": 16390,
 //       "name": "Rat King", "level": 12, "orientation": "left" }
 //     { "type": "npcstatic", "kind": 5, "x": 16333, "y": 16390,
 //       "name": "Bob" }
+//     { "type": "mob", "kind": 8, "x": 1000, "y": 2000, "level": 20,
+//       "boss": 3, "aggro": 1, "name": "Ogre Chief" }
+//     { "type": "node", "kind": 99, "x": 96, "y": 848, "level": 8,
+//       "spawnDelay": 960 }
 //
 // x/y are the full-map (pixel) centre of the tile the admin stood on when
 // they ran /spawn; entities are always snapped to tile centres when spawned
 // (mapentities.js), so hand-edited values off-centre get centred too.
-// Everything after x/y is
-// optional: `name`, `level`, `orientation` (up/down/left/right or u/d/l/r;
-// default down), `spawnDelay` (seconds until it comes back after being
-// killed / harvested / opened; default: the entity's own, e.g. a chest's 300),
-// and for a mob `boss` (a boss multiplier above 1: its HP, respawn time and
-// equipment drop rates are multiplied by it -- MobRespawn.createBoss; an
-// explicit spawnDelay still wins over the boosted respawn time), and
-// `aggro` (1: the mob attacks players on sight, whatever its kind's
-// isAggressive in mobs.json says).
-//     { "type": "mob", "kind": 8, "x": 1000, "y": 2000, "level": 20,
-//       "boss": 3, "aggro": 1, "name": "Ogre Chief" }
-//     { "type": "node", "kind": 99, "x": 96, "y": 848, "level": 8,
-//       "spawnDelay": 960 } An NPC's quests aren't listed here: they're the quests
-// whose ids name its map's base index and entity id (questid.js), added with the
-// admin /addquest command. The file is safe to
-// hand-edit while the server is stopped; it is re-read and every record
-// respawned each time the map
-// loads (MapManager calls load() last in each map's ready callback, after
-// the procedural spawns, so it never shifts the ids those get).
+// Everything after x/y is optional:
+//   name, level
+//   orientation  up/down/left/right or u/d/l/r; default down
+//   spawnDelay   seconds until it comes back after being killed / harvested /
+//                opened; default: the entity's own, e.g. a chest's 300
+//   boss         mobs: a boss multiplier above 1 for its HP, respawn time and
+//                equipment drop rates (MobRespawn.createBoss); an explicit
+//                spawnDelay still wins over the boosted respawn time
+//   aggro        mobs: 1 = attacks players on sight, whatever its kind's
+//                isAggressive in mobs.json says
+//
+// An NPC's quests aren't listed here: they're the quests whose ids name its
+// map's base index and entity id (questid.js), added with the admin /addquest
+// command.
+//
+// The file is safe to hand-edit while the server is stopped; every record is
+// respawned from it each time the map loads (mapmanager.js setUpMap()).
 
 // Chat-command type name -> Types.EntityTypes value. Aliases point at the
 // same canonical name, which is what gets written to entity.json.

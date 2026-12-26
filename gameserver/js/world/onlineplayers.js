@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // The players in the world, the one list of them (world.players): from the
-// login that lets them in (user/worldhandler.js) until they are removed from
+// login that lets them in (user/playerconnection.js) until they are removed from
 // the world, which is a while after their connection is lost (net/linger.js).
 // An account has at most one player here, and character names are unique.
 //

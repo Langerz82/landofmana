@@ -117,7 +117,8 @@ export default class AreaCommands {
             if (opts.count === undefined || opts.include === undefined || opts.include === '')
                 return this.reply('count=N and include= (mob kind ids, e.g. include=1,5) are required. ' + ADDAREA_USAGE);
             const count = int(opts.count);
-            // level=10 or level=10-12 (like a map's mob area "level"), or the older min= / max=
+            // level=10 or level=10-12 (like a map's mob area "level"), or min=
+            // / max=
             let min = opts.min !== undefined ? int(opts.min) : 1;
             let max = opts.max !== undefined ? int(opts.max) : min;
             if (opts.level !== undefined && opts.level !== '') {

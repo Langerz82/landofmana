@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from effecthandler.js: SkillEffect, the per-cast instance of an
-// EffectType's owning skill (one created per cast, see
-// SkillEffectHandler.cast() in skilleffecthandler.js). Behavior unchanged.
+// SkillEffect: one cast of a skill, made by SkillEffectHandler.cast()
+// (skilleffecthandler.js).
 import SkillData from '../data/skilldata.js';
 import { G_DEBUG } from '../core/constants.js';
 import Scheduler from '../core/scheduler.js';
@@ -206,13 +205,8 @@ export class SkillEffect {
         this.intervalToken = null;
     }
 
-    // Invoked ~2000ms after the last startIntervalTicking()/_tickInterval()
-    // call, for as long as this effect keeps rescheduling itself. Identical
-    // body/cadence to the old per-instance setInterval callback -- the only
-    // difference is _tickInterval() now has to explicitly reschedule the
-    // next tick itself (startIntervalTicking() again) instead of an interval
-    // firing forever on its own; ending (the `if` branch) simply stops
-    // rescheduling.
+    // Runs about 2000ms after the last startIntervalTicking(), and asks for the
+    // next tick itself; when the effect ends it just doesn't.
     _tickInterval() {
         const elapsed = this.nextTickDelay;
         this.activeTimer += elapsed;

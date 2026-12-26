@@ -18,7 +18,7 @@
 
 import Messages from '../../net/message.js';
 import { Types } from '../../core/common.js';
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import Tutorial from '../../quests/tutorial.js';
 import { PlayerEvent } from '../../world/taskhandler.js';
 
@@ -148,8 +148,7 @@ class PlayerProgression {
         let bonus = 1;
         if (entity.party) {
             entity.party.forEachPlayer(function (player) {
-                // On the same map: positions are per map, so members on other maps
-                // used to count as being nearby.
+                // On the same map: positions are per map.
                 if (player.map === self.map && self.isInScreen([player.x, player.y])) {
                     bonus += 0.15;
                 }
@@ -162,10 +161,8 @@ class PlayerProgression {
         const entity = this.entity;
         // Below Types.STAT_POINTS_LEVEL the stats are assigned automatically;
         // from it on, each level gives free points for the player to assign
-        // (gametypes.js). Loops over the level REACHED, so the totals match
-        // playerpersistence.js's check -- it used to loop over the level
-        // left, which auto-assigned 10 points on reaching level 10 where the
-        // check expected 5 free, so level-10 characters got reset on login.
+        // (gametypes.js). Loops over the levels REACHED, so that the totals
+        // match the check in playerpersistence.js loadStats().
         for (let lvl = prevLevel + 1; lvl <= entity.level; ++lvl) {
             if (lvl < Types.STAT_POINTS_LEVEL) {
                 entity.stats.attack += 2;

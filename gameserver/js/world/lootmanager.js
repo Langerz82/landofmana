@@ -19,7 +19,7 @@
 import Item from '../entity/item.js';
 import Mob from '../entity/mob/mob.js';
 import Player from '../entity/player/player.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import ItemRoom from '../items/itemroom.js';
 import Messages from '../net/message.js';
 import ItemData from '../data/itemdata.js';
@@ -35,7 +35,7 @@ class LootManager {
         const itemLoot = this.getLootItem(attacker, entity, 0);
         if (itemLoot && itemLoot instanceof Item) {
             console.info('LOOT ITEM SENT!');
-            // FIX: a kill that dropped a quest item gave no gold.
+            // (as well as the quest item)
             this.getGoldDrop(attacker, entity, 0);
             const pos = Utils.fixGridPosition(G_TILESIZE, entity.x, entity.y);
             itemLoot.x = pos.x;
@@ -68,17 +68,15 @@ class LootManager {
         }
     }
 
-    // Picks one entry from a `{id: chance}` drops object, where each chance
-    // is out of 1000 (getDrop() and getLootItem() below). Rolls 1-1000, then
-    // walks the drops from rarest (smallest chance) to most common,
-    // subtracting each one's chance from the roll; the first that takes it
-    // to 0 or below is the drop. So every item keeps its full chance out of
-    // 1000 -- the rarest first -- and when the chances add up to more than
-    // 1000 (e.g. a mob area's bonusDrop multiplier), only the most common
-    // items lose out, never the rare ones. (It used to walk the entries in
-    // key order, so whatever happened to come last -- e.g. the crystal --
-    // got cut.) Ties go by item id, so the order is always the same.
-    // Returns the id (a string, as object keys are) or null for no drop.
+    // Picks one entry from a `{id: chance}` drops object, where each chance is
+    // out of 1000 (getDrop() and getLootItem() below). Rolls 1-1000, then walks
+    // the drops from rarest (smallest chance) to most common, subtracting each
+    // one's chance from the roll; the first that takes it to 0 or below is the
+    // drop. So every item keeps its full chance out of 1000 -- the rarest first
+    // -- and when the chances add up to more than 1000 (e.g. a mob area's
+    // bonusDrop multiplier), only the most common items lose out, never the
+    // rare ones. Ties go by item id, so the order is always the same. Returns
+    // the id (a string, as object keys are) or null for no drop.
     _pickWeighted(drops) {
         const entries = Object.keys(drops)
             .filter((id) => drops[id] > 0)
@@ -130,8 +128,7 @@ class LootManager {
             count = Math.floor((Math.random() * target.level + 2) / 2);
             if (count > item.itemNumber) count = item.itemNumber;
         } else if (ItemTypes.isEquippable(item.itemKind)) {
-            // On equipment itemNumber is the enchant level, not a count: a +20
-            // sword used to drop as +1.
+            // On equipment itemNumber is the enchant level, not a count.
             count = item.itemNumber;
         }
         let item2;
@@ -204,12 +201,10 @@ class LootManager {
     getGoldDrop(source, target, stolen) {
         // No item drop gold.
         let count = target.dropGold();
-        // EXPLOIT FIX: the level-difference bonus (up to x1.9) used to apply
-        // to PvP kills too. A player's dropGold() takes the gold out of the
-        // victim, so the killer received up to 90% more than the victim lost
-        // -- killing an alt over and over minted gold from nothing. The
-        // bonus now only applies to mob kills; PvP moves exactly what the
-        // victim lost.
+        // SECURITY: the level-difference bonus (up to x1.9) is for mob kills
+        // only. A player's dropGold() takes the gold out of the victim: PvP
+        // moves exactly what the victim lost, or killing an alt over and over
+        // would mint gold from nothing.
         if (source instanceof Player && !(target instanceof Player)) {
             let targetLevel = 0;
             targetLevel = target.level;

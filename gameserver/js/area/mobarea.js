@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import EntityArea from './entityarea.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import MobData from '../data/mobdata.js';
 import { G_TILESIZE } from '../core/constants.js';
 

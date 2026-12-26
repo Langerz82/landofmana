@@ -16,19 +16,16 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Console/log-file setup shared by both servers (was copied into each
-// server's main.js).
+// Console/log-file setup shared by both servers.
 //
 // teeConsoleToFile(): every console.log/info/warn/error line is redacted
 // (redact.js) and written to the given file, and ALSO passed through to the
-// real console method -- calling through (rather than replacing it) keeps
-// output visible in the terminal/tmux pane and in a debugger attached with
-// --inspect, which only sees lines that go through the real console methods.
-// When nothing was redacted the original args are passed through untouched,
-// so the inspector still gets real objects.
+// real console method, which keeps output visible in the terminal/tmux pane and
+// in a debugger attached with --inspect. When nothing was redacted the original
+// args are passed through untouched, so the inspector still gets real objects.
 //
-// Only this process writes the file: the launch scripts must not also
-// redirect stdout into it (two writers on one file garble it).
+// Only this process writes the file: the launch scripts must not also redirect
+// stdout into it (two writers on one file garble it).
 
 import fs from 'fs';
 import util from 'util';
@@ -69,9 +66,7 @@ export function teeConsoleToFile(filePath) {
 
 // The `log` object used across the servers (log.info(...) etc.). Each method
 // formats one value, prefixes it, and writes it through console (so it is
-// teed/redacted like everything else). Replaces the npm "log" package
-// instance both servers used to create and then overwrite these four
-// methods on -- nothing else from that package was ever used.
+// teed/redacted like everything else).
 export function createLog() {
     const line = (prefix, d) => prefix + ': ' + util.format(d) + '\n';
     return {

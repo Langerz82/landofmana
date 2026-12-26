@@ -18,7 +18,7 @@
 
 import PlayerGroup from './playergroup.js';
 import Message from '../net/message.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 
 class PartyManager {
     constructor(world) {

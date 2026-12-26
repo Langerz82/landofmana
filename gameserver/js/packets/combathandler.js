@@ -25,15 +25,8 @@ import { ATTACK_INTERVAL, mobState, G_DEBUG, G_TILESIZE } from '../core/constant
 // The only map where players can attack each other.
 const PVP_MAP = 'map3';
 
-// Split out of packethandler.js (see that file's dispatch table) as part of
-// breaking up a single ~1300-line class -- this is the melee/skill-damage
-// combat path: CW_ATTACK handling, the queued-attack-while-moving flow, and
-// damage calculation. Follows the same constructor(packetHandler) convention
-// already used by partyhandler.js/shophandler.js: cache the owning
-// PacketHandler plus the couple of properties (player, world) every method
-// here actually needs, and reach back through `this.ph` for anything that
-// belongs to the core packet-handling surface (send/sendPlayer) or to
-// another split-out handler (skillActionHandler).
+// Fighting: CW_ATTACK, attacks held or queued until they can run, who may
+// attack whom, and damage.
 class CombatHandler {
     constructor(packetHandler) {
         this.ph = packetHandler;
@@ -52,13 +45,10 @@ class CombatHandler {
         // Attacking cancels a harvest right away.
         p.harvest.cancel();
 
-        // Attack rate: one attack every ATTACK_INTERVAL (1000ms), timed
-        // against when the next attack is due rather than the gap since the
-        // last packet. This used to drop any attack arriving less than
-        // ATTACK_INTERVAL - 50ms after the previous *hit was processed* --
-        // so ordinary network jitter (or a hit processed late because the
-        // player was still moving) silently threw away attacks the client
-        // had already shown. Now:
+        // Attack rate: one attack every ATTACK_INTERVAL (1000ms), timed against
+        // when the next attack is due rather than the gap since the last
+        // packet, so that network jitter doesn't lose attacks the client has
+        // already shown:
         // - an attack that arrives early is held and runs when it's due;
         //   while one is held, any further attack is dropped (the client
         //   only sends one per 1000ms, so a second one this early is a
@@ -67,8 +57,8 @@ class CombatHandler {
         //   it was due, so a steady stream of attacks lands exactly every
         //   1000ms however the packets bunch up; one that arrives late
         //   starts the next interval from now.
-        // Held with its own setTimeout (at most one per player) rather than
-        // the shared Scheduler, whose ~48ms tick would make it land late.
+        // Held with its own setTimeout (at most one per player) rather than the
+        // shared Scheduler, whose ~48ms tick would make it land late.
         if (p.pendingAttack && heldUntil === undefined) {
             if (G_DEBUG) console.warn('attack dropped: one is already held');
             return;
@@ -209,9 +199,10 @@ class CombatHandler {
                     const damageObjAOE = this.calcDamageAOE(sEntity, null, 0);
                     for (const target of skillEffect.targets) {
                         if (target === tEntity) continue;
-                        // EXPLOIT FIX: the targets are picked when the skill is
-                        // cast, but it goes off with the next hit -- which could
-                        // be anywhere on the map. Only those near that hit count.
+                        // SECURITY: the targets are picked when the skill is
+                        // cast, but it goes off with the next hit -- which
+                        // could be anywhere on the map. Only those near that
+                        // hit count.
                         if (
                             !target ||
                             target.isDead ||
@@ -233,22 +224,18 @@ class CombatHandler {
     }
 
     // Target rules shared by plain attacks (handleHitEntity) and skills
-    // (skillactionhandler.js) -- skills used to skip all of these.
+    // (skillactionhandler.js).
     canAttackTarget(sEntity, tEntity, quiet) {
         // ADMIN: admins can't attack anything (mobs or players). Also
         // covers targeted skills, which call this same check.
         if (sEntity.isAdmin) return false;
-        // EXPLOIT FIX: dead targets were never rejected. A dead mob stays on
-        // the server (invisible, at full HP, at its spawn point) until it
-        // respawns, so a modified client could keep "killing" it for XP,
-        // gold and quest progress with no respawn wait and no risk. A dead
-        // player could also keep being hit, re-running the death penalty
-        // (gold + item drop) on every hit.
+        // SECURITY: a dead mob stays on the server (invisible, at full HP, at
+        // its spawn point) until it respawns, and could otherwise be "killed"
+        // over and over for XP, gold and quest progress. A dead player would
+        // pay the death penalty (gold + item drop) on every hit.
         if (tEntity.isDead) return false;
-        // EXPLOIT FIX: only mobs and players can be fought. Moving NPCs are
-        // Characters too but have no `combat`, so attacking one threw (and
-        // logged a stack trace) on every swing, and targeted skills could
-        // apply their effects to NPCs.
+        // SECURITY: only mobs and players can be fought. Moving NPCs are
+        // Characters too but have no `combat`.
         if (!(tEntity instanceof Mob || tEntity instanceof Player)) return false;
         // PvP is only allowed on map3 (any split part of it -- groupName
         // strips the "/part" suffix). Everywhere else players can't

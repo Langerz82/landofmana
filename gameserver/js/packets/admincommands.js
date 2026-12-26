@@ -19,7 +19,7 @@ import Messages from '../net/message.js';
 import MapEntityStore from '../map/mapentitystore.js';
 import { G_TILESIZE } from '../core/constants.js';
 import { logChat } from '../core/chatlog.js';
-import { mixin } from '../core/mixin.js';
+import { mixin } from '../../shared/server/mixin.js';
 import SpawnCommands from './admin/spawncommands.js';
 import QuestCommands from './admin/questcommands.js';
 import AreaCommands from './admin/areacommands.js';

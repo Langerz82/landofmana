@@ -7,10 +7,10 @@ process never talks to the database.
 | Folder | What is in it |
 |---|---|
 | `main.js` | Entry point: `node ./js/main [config file]`. |
-| `app/` | `config.js` loads the settings, `bootstrap.js` starts the server, `lifecycle.js` saves and shuts down. |
-| `core/` | Used everywhere: `context.js` (config, login keys), `gameloop.js`, `scheduler.js`, `mixin.js`, constants. |
+| `app/` | `config.js` lists the settings and their defaults, `bootstrap.js` starts the server, `lifecycle.js` saves and shuts down. |
+| `core/` | Used everywhere: `context.js` (config, login keys), `gameloop.js`, `scheduler.js`, constants. |
 | `net/`, `ws/` | Messages, their checks, and the connections. |
-| `user/` | The userserver link (`userhandler.js`) and a client's login and saves (`worldhandler.js`). |
+| `user/` | The link to the userserver (`userserverlink.js`, `world.userServer`) and one client's connection, its login and saves (`playerconnection.js`). |
 | `packets/` | What a client can ask for, one handler per subject. |
 | `world/` | The world and what is shared by all maps: online players, parties, guilds, auctions, loot. |
 | `map/`, `area/` | One map, its entities, pathfinding, and spawn areas. |
@@ -26,6 +26,13 @@ process never talks to the database.
   back. A new saved field goes in both halves, and in the shared protocol
   (`shared/server/protocol/worlduser.js`).
 
+## Settings
+
+`app/config.js` lists every setting: what it must be, and its default. They are
+checked and completed once, at startup (`shared/server/config.js`); after that the
+code reads `MainConfig.x` as it is. Give a new setting its default there, not
+where it is used.
+
 ## Building classes
 
 There are two ways, and no others:
@@ -36,7 +43,7 @@ There are two ways, and no others:
   only passes the call on. The exceptions are the few that are called without
   knowing whether it is a player or a mob (`getState`, `getXP`, `dropGold`,
   `onKillEntity`).
-- **`mixin()`** (`core/mixin.js`), for one class too long for one file, whose
+- **`mixin()`** (`shared/server/mixin.js`), for one class too long for one file, whose
   methods all work on the same fields (`Character`, `EntityMoving`,
   `MapEntities`). Two methods with the same name stop the server at startup.
 

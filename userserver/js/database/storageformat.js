@@ -21,12 +21,12 @@ import { toAchievementTotal, toAchievementRankCount } from '../../shared/js/achi
 // JSON STORAGE FORMAT (storage format 2).
 //
 // Game data is JSON end to end: the gameserver sends named objects (see
-// gameserver/js/user/worldhandler.js), the userserver stores each one in
-// Redis with JSON.stringify(), and loads hand back JSON.parse() of it. This
-// file holds the shapes, and the readers for data saved before this change
-// (comma-joined text, arrays of arrays, a base64 bit set), so old records
-// still load and migrations/readableformat.js can convert them -- and convert them
-// back for a rollback.
+// gameserver/js/entity/player/playerpersistence.js), the userserver stores each
+// one in Redis with JSON.stringify(), and loads hand back JSON.parse() of it.
+// This file holds the shapes, and the readers for data still in format 1
+// (comma-joined text, arrays of arrays, a base64 bit set), so such records
+// still load and migrations/readableformat.js can convert them -- and convert
+// them back for a rollback.
 //
 // Each codec has:
 //   isStored(raw)    -> true if `raw` is already JSON in the new shape
@@ -46,8 +46,8 @@ import { toAchievementTotal, toAchievementRankCount } from '../../shared/js/achi
 //   pStats       {"pvpKills":3,"pvpDeaths":1}
 //   sprites      {"armor":77,"weapon":0,"archerArmor":151,"archerWeapon":50}
 //   colors       [0,0]
-//   shortcuts    {"0":[0,1,34],...}                 (unchanged)
-//   completeQuests {"<questId>":{...},...}          (unchanged)
+//   shortcuts    {"0":[0,1,34],...}                 (the same in format 1)
+//   completeQuests {"<questId>":{...},...}          (the same in format 1)
 //   daily        {"day":"2026-12-18","tasks":[{"kind":"kill","target":30,
 //                 "progress":12,"xp":40,"gold":125}, ...]}  (daily tasks)
 //   inventory, equipment, bank, inventory_overflow
@@ -60,21 +60,21 @@ import { toAchievementTotal, toAchievementRankCount } from '../../shared/js/achi
 //   achievements [{"index":0,"total":35,"xpPaid":70}, ...]   running total per
 //                achievement and the XP given for it so far; the rank is worked
 //                out from the total (shared/js/achievementtotals.js). Older
-//                saves held {"index","rank","count"} (count = progress in the
+//                saves hold {"index","rank","count"} (count = progress in the
 //                rank) or {"index","total"}: read() fills them in, and
 //                migrations/achievementtotals.js rewrites them.
 // u:<username>:
 //   players      ["Alice","Bob"]
 //   ipAddresses  ["1.2.3.4","5.6.7.8"]
-//   appearances  [0,50,77,151]   owned appearance indices (replaces the
-//                                 base64 "looks_b64"; the wire keeps base64)
+//   appearances  [0,50,77,151]   owned appearance indices (format 1: the
+//                                 base64 "looks_b64", as still on the wire)
 //   bank         item list as above
-// gs:auctions-<world>  (JSON string; replaces the gs:auction-<world> set)
+// gs:auctions-<world>  (JSON string; format 1: the gs:auction-<world> set)
 //   [{"seller":"Alice","price":500,"item":{"kind":12,"count":1,
 //     "durability":900,"durabilityMax":900,"experience":0}}, ...]
 // gs:looks-<world> "prices"   [0,500,500,...]   (price by appearance index)
-// Bans (us:userbans hash, username -> end time) were already plain values;
-// on the wire they are {"username":"bob","banTime":1760000000000}.
+// Bans (us:userbans hash, username -> end time) are plain values; on the wire
+// they are {"username":"bob","banTime":1760000000000}.
 
 export const STORAGE_FORMAT_VERSION = 2;
 
@@ -161,8 +161,8 @@ function codec(spec) {
 
 // ------------------------------------------------- comma-joined records
 
-// Was a comma-joined record with a fixed meaning per position; now an
-// object with those names.
+// An object with these names; in format 1, a comma-joined record with the same
+// meaning per position.
 function namedRecord(names) {
     return codec({
         names,

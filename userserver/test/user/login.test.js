@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { setMainConfig, users } from '../../js/core/context.js';
+import { withDefaults } from '../../js/app/config.js';
 import { UM, PASSWORD, sha1, until, settle, setup } from '../helpers/sessions.js';
 
 const HOUR = 3600 * 1000;
@@ -515,7 +516,7 @@ test('invites stop at the hourly limit', async (t) => {
 test('a CrazyGames player: not linked, a new account, the same one again, linking', async (t) => {
     const { db, addAccount, addWorld, connectClient, login } = setup(t);
     addWorld('w1');
-    setMainConfig({ version: 1, user_password: PASSWORD, crazygames_game_id: 'g1' });
+    setMainConfig(withDefaults({ version: 1, user_password: PASSWORD, crazygames_game_id: 'g1' }));
     const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
     t.mock.method(globalThis, 'fetch', async () => ({
         ok: true, json: async () => ({ publicKey: publicKey.export({ type: 'spki', format: 'pem' }) })

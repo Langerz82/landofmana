@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import astar from '../lib/astar.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
 import { log } from '../core/context.js';
 
@@ -59,20 +59,9 @@ class Pathfinder {
     }
 
     initBlankGrid_() {
-        // NOTE: findIncompletePath_() has a second, independent problem
-        // this doesn't fix: it also reads `this.grid[y][x]` directly, but
-        // `this.grid` (distinct from `this.blankGrid` here) is initialized
-        // to `null` in the constructor and -- confirmed via search -- never
-        // assigned anywhere in this codebase (map/pathfindingservice.js,
-        // the only caller of most of this class's other methods, always
-        // passes its own `grid`/`map.grid` explicitly as a parameter
-        // instead of ever setting `pathfinder.grid`). So findIncompletePath_()
-        // would still throw (`Cannot read properties of null`) even with
-        // blankGrid fixed, unless something starts assigning `this.grid`
-        // first. Not guessing at that wiring here -- it's a real design
-        // question (should findPath() set it? should callers?) outside what
-        // a comment can safely infer -- flagging it for whoever actually
-        // wires findIncompletePath_() up.
+        // findIncompletePath_() can't work yet: it also reads this.grid, which
+        // nothing sets (map/pathfindingservice.js passes its grid to every
+        // method it calls).
         for (let i = 0; i < this.height; i += 1) {
             this.blankGrid[i] = [];
             for (let j = 0; j < this.width; j += 1) {
@@ -418,10 +407,9 @@ class Pathfinder {
         return result;
     }
 
-    // start/end are decimal grid coordinates. lib/astar.js now returns the
-    // finished path itself -- starting/ending exactly at start/end, axis-
-    // aligned, turn nodes only -- so the old floor -> convertPathToRealPath()
-    // -> dropUneededNodes() post-processing is no longer needed here.
+    // start/end are decimal grid coordinates. lib/astar.js returns a finished
+    // path: starting/ending exactly at start/end, axis-aligned, turn nodes
+    // only.
     AStar(grid, start, end) {
         const path = astar.AStar(grid, start, end);
         if (path) {

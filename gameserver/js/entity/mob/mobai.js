@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import Formulas from '../../combat/formulas.js';
 import { mobState, G_TILESIZE, G_DEBUG } from '../../core/constants.js';
 
@@ -300,15 +300,7 @@ class MobAI {
 
             if (mob.aiHandler.canRoam()) {
                 const area = mob.area;
-                // NOTE: every mob is spawned through a MobArea, which sets
-                // mob.area synchronously right after creation (see
-                // mobarea.js spawnMobs() -> addToArea()), so in practice a
-                // roaming mob always has one. Guarding here anyway rather
-                // than assuming it: without this, a mob with no area would
-                // throw trying to bind area._getRandomPositionForEntity
-                // below, and that exception would propagate out of this
-                // shared per-tick loop and skip every other mob still left
-                // to process this tick, not just this one.
+                // A mob an admin placed (/spawn) has no area and doesn't roam.
                 if (!area) continue;
 
                 const dist = Utils.randomInt(maxDistance) * G_TILESIZE;

@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Messages from '../../net/message.js';
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import { GameTypes, ItemTypes } from '../../core/common.js';
 import Item from '../item.js';
 import ItemRoom from '../../items/itemroom.js';
@@ -41,11 +41,9 @@ class PlayerHarvest {
         const px = p.x,
             py = p.y;
         const startMap = p.map;
-        // NOTE: this `type` is the player's own currently-equipped weapon
-        // type (used below only to decide logging vs. mining exp) -- a
-        // separate concern from `weaponType` (the entity's *required* type,
-        // checked via _checkHarvest() above and again in the completion
-        // callback below).
+        // The weapon the player has equipped, for logging or mining XP.
+        // (`weaponType` is the one the node requires, checked above and again
+        // when the harvest completes.)
         const type = p.items.getWeaponType();
 
         p.isHarvesting = true;
@@ -128,9 +126,8 @@ class PlayerHarvest {
             return;
         }
 
-        // Chest nodes (Node.CHEST_KIND) open quickly and don't scale with
-        // level like a real harvest -- everything else keeps the original
-        // level-scaled duration.
+        // Chest nodes (Node.CHEST_KIND) open quickly; everything else takes
+        // longer the higher its level.
         const duration =
             entity.harvestDuration !== undefined
                 ? entity.harvestDuration
@@ -139,10 +136,8 @@ class PlayerHarvest {
             x,
             y,
             function (p) {
-                // EXPLOIT FIX: the node's isDead was only checked when the
-                // harvest STARTED. Two players (or two accounts) harvesting
-                // the same node both completed, each getting the full drop
-                // and killing the node twice.
+                // SECURITY: checked again now, as two players may have started
+                // on the same node: only the first to finish gets the drop.
                 if (entity.isDead) {
                     p.harvest._abortHarvest(x, y);
                     return;
@@ -171,13 +166,11 @@ class PlayerHarvest {
         );
     }
 
-    // The player moved or attacked: stop the harvest now instead of letting
-    // its timer run out (it used to only be checked when the timer fired, so
-    // walking away and back before then still completed it). Also drops a
-    // harvest queued while the player was walking to it. Nearby players get
-    // the stop (WC_HARVEST action 2); the player's own client stopped its
-    // harvest itself, and a stop sent to it would also halt the movement it
-    // just started.
+    // The player moved or attacked: stop the harvest now, rather than see where
+    // they are when its timer runs out. Also drops a harvest queued while the
+    // player was walking to it. Nearby players get the stop (WC_HARVEST action
+    // 2); the player's own client stopped its harvest itself, and a stop sent
+    // to it would also halt the movement it just started.
     cancel() {
         const p = this.player;
         p.harvestQueue = null;
@@ -245,9 +238,8 @@ class PlayerHarvest {
             x,
             y,
             function (p) {
-                // EXPLOIT FIX: the tile's 60s cooldown was only checked when
-                // the harvest STARTED (and only set on completion), so several
-                // players chopping the same tile at once all got the item.
+                // SECURITY: the tile's 60s cooldown is checked again now, as
+                // several players may have started on the same tile.
                 const last = p.map.entities.harvest[gp.gx + '_' + gp.gy];
                 if (last && Date.now() - last < 60000) {
                     p.harvest._abortHarvest(x, y);
@@ -257,24 +249,15 @@ class PlayerHarvest {
                     p,
                     PlayerEvent(GameTypes.EventType.HARVEST, p, 1)
                 );
-                // EXPLOIT FIX: uses the weapon type captured when the harvest
-                // started (`type`), not the one equipped now -- see below.
+                // SECURITY: `type` is the weapon the harvest started with, not
+                // the one equipped now -- see below.
                 if (type === 'axe') p.stats.exp.logging += 10;
                 p.map.entities.harvest[gp.gx + '_' + gp.gy] = Date.now();
                 if (p.items.inventory.hasRoom()) {
-                    // NOTE: `kind` is only ever set for "axe" -- a "hammer"
-                    // (mining) harvest reaching here would create an ItemRoom
-                    // with itemKind=undefined (BaseItem.set()'s Number(undefined)
-                    // -> NaN), which ItemData.Kinds[item.itemKind] below has no
-                    // entry for and .name would throw on. Currently unreachable
-                    // in practice: map.js's isHarvestTile() only defines a tile
-                    // set for type "axe" (types.hammer doesn't exist there), so
-                    // onHarvest() can never actually complete for a "hammer"
-                    // weapon today -- tile-based mining just isn't wired up yet
-                    // (mining via Node entities/onHarvestEntity() above is a
-                    // separate, already-working path). Flagging so whoever adds
-                    // minable tiles to isHarvestTile() also fills in the ore
-                    // item kind here.
+                    // Only "axe" has an item: map.js's isHarvestTile() has no
+                    // tiles for a "hammer", so none gets here (mining goes
+                    // through nodes, onHarvestEntity() above). Whoever adds
+                    // minable tiles must give them an item kind here.
                     let kind;
                     if (type === 'axe') kind = 320;
                     if (kind === undefined) return;
@@ -287,12 +270,9 @@ class PlayerHarvest {
                 }
             },
             duration,
-            // EXPLOIT FIX: no weapon type was passed here, so the completion
-            // check accepted any harvest weapon. Swapping the axe for a hammer
-            // mid-harvest then reached the callback with no item kind and put
-            // an itemKind=undefined item into the inventory (and threw on
-            // data.name inside the Scheduler). Require the same weapon type
-            // the harvest started with.
+            // SECURITY: the weapon type the harvest started with must still be
+            // the one equipped when it completes: another harvest weapon,
+            // swapped in meanwhile, has no item to give here.
             type
         );
     }

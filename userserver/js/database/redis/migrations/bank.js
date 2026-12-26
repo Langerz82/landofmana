@@ -19,96 +19,30 @@
 // Per-character banks -> one shared account bank. Startup; safe to re-run.
 
 import { nameListCodec, itemsCodec } from '../../storageformat.js';
+import { itemSlots } from '../../../../shared/server/protocol/worlduser.js';
 import { client, forEachLimit, parallel } from './deps.js';
 
-// Bank capacity -- matches userserver/js/format.js's getItemSlots(1) (type
-// 1 = bank -> 96 slots). Duplicated here rather than imported since this
-// file already duplicates small cross-cutting constants like this rather
-// than reaching into format.js's validation layer (which is a different
-// concern -- payload shape/range checking -- from this file's plain Redis
-// reads/writes). Used by migrateBankToUser() below to decide whether an
-// account's combined per-character bank items fit in one shared bank at
-// the same size the gameserver/format.js already enforce per character.
-// Moved here from redis.js along with migrateBankToUser() -- its only
-// caller -- rather than left behind and threaded through initMigrations()
-// like playerGoldMax, since nothing in redis.js needs it once
-// migrateBankToUser() is gone from that file.
-export const bankSlots = 96;
-
-// REFACTOR: this file used to also have a migrateOfflineGold() migration
-// here, run once at startup right after migrateGoldFields(), sweeping any
-// pre-existing "goldoffline" balance into the shared account-level
-// gold_1. Removed along with addGoldOffline()/transferOfflineGold() --
-// offline gold's destination is a player's own gold_0, not gold_1, and
-// "goldoffline" now gets read, atomically cleared, and folded into gold_0
-// (DatabaseLogic.loadPlayerInfo(), database/databaselogic.js, using the raw value
-// loadPlayerInfo() above hands back) for any player the moment they next
-// load, migrated account or not, so there's no leftover balance a
-// separate startup sweep still needs to catch, and no gold_1-shaped
-// migration left to write.
+export const bankSlots = itemSlots(1);
 
 
-// One-time (idempotent, re-run-safe) migration: consolidates every user's
-// existing per-character bank contents (p:<playerName> "bank" field, one
-// per character) into the new shared account-level bank (u:<username>
-// "bank" field) -- see the REFACTOR comment on loadItems() and the
-// comment on loadUserBank()/saveUserBank() above for why bank moved to
-// the account level. Runs automatically at every startup (see
-// migrationReady in the constructor, same "blocking, before accepting
-// connections" pattern as migrateGoldFields()), and is safe to run
-// repeatedly: any user that already has a "bank" field is left
-// untouched, so accounts already migrated on a previous startup (or
-// created fresh straight into the new scheme) are skipped.
+// Combines the banks of every account's characters (p:<playerName> "bank") into
+// one shared account bank (u:<username> "bank"). Runs at every startup, before
+// gameservers can connect. An account that already has a "bank" field is left
+// untouched, so it is safe to re-run.
 //
-// Merge strategy (an explicit product decision, not a default picked
-// here): every character's bank items are combined into the one shared
-// bank, in the order the characters appear in the user's "players" list
-// (i.e. creation order). Re-slotting (each item's slot renumbered
-// sequentially starting from 0) only happens when there are 2 or more
-// characters -- that's the only case where it's actually needed, since
-// each character independently used its own 0..(bankSlots-1) slot
-// numbering, so simply concatenating raw items from more than one
-// character would collide multiple characters' items onto the same slot
-// number. A single-character account has no such collision risk (that
-// character's own slot numbering is already valid and collision-free),
-// so its items are carried over with their existing slots untouched.
+// Items are combined in the order the characters appear in the user's "players"
+// list (creation order). With two or more characters they are re-slotted from
+// 0, as each character's bank has its own slot numbers; a single character's
+// items keep their slots.
 //
-// FIX: this used to merge unconditionally and drop (with a log) any
-// items beyond the bankSlots (96) cap -- silently discarding a player's
-// items on a routine startup migration is a real data-loss risk. Instead,
-// the combined item count across every character is checked against
-// bankSlots *before* anything is merged: if it doesn't fit, this
-// account's migration is aborted outright (nothing is written, "bank"
-// stays unset) rather than truncated. loadUserBank()/saveUserBank()
-// above both fall back to each character's own pre-existing
-// p:<playerName> "bank" field whenever the account has no merged "bank"
-// field, so an aborted account keeps working exactly as it did before
-// this refactor -- it just doesn't get the shared-across-characters
-// bank until it no longer needs the fallback. Since the "already
-// migrated" skip check above is the "bank" field's presence, an aborted
-// account is retried automatically on every subsequent startup, so one
-// that later drops enough items to fit gets merged on a future restart
-// with no manual intervention.
+// Nothing is ever dropped: if an account's items don't all fit in bankSlots, or
+// one of its banks can't be read (a Redis error, invalid JSON, entries that
+// aren't [slot, kind, ...] rows), nothing is written and its characters keep
+// their own banks, which loadUserBank()/saveUserBank() use as long as there is
+// no shared one. Such an account is tried again at every startup. A read error
+// also fails the startup migration.
 //
-// Cleanup: once a merge actually succeeds for an account, every merged
-// character's now-redundant p:<playerName> "bank" field is deleted (see
-// mergeAndWrite() below) -- there's no fallback reason left to keep it
-// once the shared "bank" field exists. An aborted account's
-// per-character "bank" fields are deliberately left alone, since those
-// are still the active data for that account.
-//
-// Uses the same scanKeys(...) helper as removeOldValues()/
-// insertMissingPlayerKeys()/migrateGoldFields() above -- this one is
-// heavier still (one extra read per character, not just per user), so
-// avoiding a single blocking KEYS call matters even more here.
-//
-// FIX: a character whose bank can't be read (Redis error) or isn't a list
-// of item rows (invalid JSON, or entries that aren't [slot, kind, ...]
-// rows) used to be merged as if empty -- and then its bank field was
-// deleted with the others, losing those items. The account is now left on
-// its per-character banks instead (a read error also fails the startup
-// migration, so it's retried); and one bad record can no longer throw
-// mid-merge and leave startup waiting forever.
+// Once an account is merged, its characters' own "bank" fields are deleted.
 //
 // `callback(err)` fires once every user has been checked (err is null on
 // success).
@@ -150,7 +84,7 @@ export function migrateBankToUser(callback) {
                     // Already migrated (or created straight into the shared bank).
                     if (existingBank != null) return next();
 
-                    // Each name once: a name listed twice used to count that
+                    // Each name once: a name listed twice would count that
                     // character twice (duplicated items/gold).
                     const playerNames = [...new Set(nameListCodec.toArray(playersCsv))];
 

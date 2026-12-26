@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// The gameserver's console admin commands (typed at the "Command:" prompt
-// main.js shows): notify/say/announce, banplayer, banuser, unbanuser, modgems,
+// The gameserver's console admin commands (typed at the "Command:" prompt,
+// prompt.js): notify/say/announce, banplayer, banuser, unbanuser, modgems,
 // modgold, reloadauction, save, exit/quit, forcequit.
 
 function modgems(args, { world }) {
@@ -72,7 +72,7 @@ function notify(args, { world }) {
 }
 
 // Runs one line typed at the "Command:" prompt. `server` provides what
-// belongs to main.js: the running `world`, closeServer() and saveServer().
+// they need: the running `world`, closeServer() and saveServer().
 export function runCommand(cmd, server) {
     const args = cmd.split(' ');
     const cmdarg = args[0];

@@ -22,15 +22,6 @@ import { GameTypes, ItemTypes } from '../core/common.js';
 import { auctionEntriesMax } from '../net/format.js';
 import { MainConfig } from '../core/context.js';
 
-// Most listings one character may have up at once (config.json
-// "auction_max_listings_per_player", default 20). Without a limit one player
-// could take every slot (auctionEntriesMax) and lock everyone else out.
-const DEFAULT_MAX_LISTINGS_PER_PLAYER = 20;
-function maxListingsPerPlayer() {
-    const v = MainConfig && MainConfig.auction_max_listings_per_player;
-    return typeof v === 'number' && v > 0 ? v : DEFAULT_MAX_LISTINGS_PER_PLAYER;
-}
-
 class AuctionRecord {
     constructor(playerName, price, item) {
         this.playerName = playerName;
@@ -124,8 +115,8 @@ class Auction {
             if (auction) data.push(auction.save());
         }
 
-        if (world.userHandler.isConnected()) {
-            world.userHandler.sendAuctionsData(data);
+        if (world.userServer.isConnected()) {
+            world.userServer.sendAuctionsData(data);
             return true;
         } else {
             console.info('auction save: userserver not connected.');
@@ -145,7 +136,9 @@ class Auction {
             player.sendPlayer(new Messages.Notify('AUCTION', 'AUCTION_FULL'));
             return false;
         }
-        const ownLimit = maxListingsPerPlayer();
+        // Without a limit one player could take every slot (auctionEntriesMax) and
+        // lock everyone else out.
+        const ownLimit = MainConfig.auction_max_listings_per_player;
         if (ownCount >= ownLimit) {
             player.sendPlayer(new Messages.Notify('AUCTION', 'AUCTION_LIMIT', [ownLimit]));
             return false;
@@ -170,12 +163,11 @@ class Auction {
         if (end < this.auctions.length) this.auctions.length = end;
     }
 
-    // UW_PLAYERS_DELETED (user/userhandler.js): an account was deleted.
+    // UW_PLAYERS_DELETED (user/userserverlink.js): an account was deleted.
     // Listings are keyed by character name and character names are freed on
-    // deletion, so a new character that took the name used to see these as
-    // its own listings (withdraw the items, collect the sale gold). Drop
-    // them. Indices aren't reused (remove() only trims the tail), so open
-    // auction views stay valid.
+    // deletion, so without this a new character that took the name would own
+    // them (withdraw the items, collect the sale gold). Indices aren't reused
+    // (remove() only trims the tail), so open auction views stay valid.
     removeBySellers(names) {
         if (!Array.isArray(names) || names.length === 0) return;
         const gone = new Set(names.map((n) => String(n).toLowerCase()));

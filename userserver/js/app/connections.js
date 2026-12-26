@@ -35,9 +35,8 @@ const WORLD_AUTH_TIMEOUT_MS = 10 * 1000;
 const HELLO_TIMEOUT_MS = 30 * 1000;
 const LOGIN_TIMEOUT_MS = 30 * 60 * 1000;
 
-// SECURITY: connections that never logged in were kept for as long as they
-// liked, and there are only so many connection ids. Closes conn after ms unless
-// done() by then.
+// SECURITY: closes conn after ms unless done() by then. There are only so many
+// connection ids, so one that never logs in can't be kept.
 function closeUnless(conn, ms, done, why) {
     setTimeout(() => {
         if (conn.isClosed || done()) return;
@@ -63,18 +62,11 @@ function handlePlayerConnect(conn, config, lifecycle) {
         return;
     }
 
-    // FIX: a connecting user used to always get a (possibly empty)
-    // UC_WORLDS list and a fully wired-up User object, even when no
-    // gameserver has ever registered (or the last one dropped) -- the
-    // player would land on a login screen with nothing in the world
-    // dropdown and no clear indication why. If no worldHandler has a
-    // `.world` set (the same truthy check the UC_WORLDS loop below
-    // already uses -- see handleGameServerInfo() in world/worldhandler.js,
-    // which only assigns `.world` after a gameserver authenticates),
-    // there's nothing this connection could ever do, so reject it
-    // immediately with a dedicated UC_ERROR code instead of the normal
-    // handshake, matching the existing send-error-then-close pattern
-    // used for e.g. bans (see admit() in user/loginhandler.js).
+    // If no gameserver has registered (or the last one dropped), there is
+    // nothing this connection could do: no world to pick. So it is refused with
+    // its own UC_ERROR code instead of the normal handshake. (`.world` is only
+    // set once a gameserver has authenticated, handleGameServerInfo() in
+    // world/worldhandler.js.)
     const hasActiveWorld = worldHandlers.some((wh) => wh.world);
     if (!hasActiveWorld) {
         console.warn(
@@ -85,16 +77,13 @@ function handlePlayerConnect(conn, config, lifecycle) {
         return;
     }
 
-    // FIX: was sha1(Date.now() + Math.random()) -- predictable, and this
-    // value is the key the client's password blob is encrypted with.
-    // Same 40-hex-char format as before.
+    // SECURITY: the key the client's password is encrypted with, so it must not
+    // be predictable.
     const hash = crypto.randomBytes(20).toString('hex');
 
     conn.hash = hash;
-    // FIX: no longer logged -- it's the key that decrypts this
-    // connection's password -- and neither is `config` itself, which
-    // was written to console.log on every connection including
-    // user_password, redis_password, world_key and smtp_password.
+    // SECURITY: neither the key nor `config` (it holds passwords) may be
+    // logged.
     console.info('version sent');
     console.info(`UC_VERSION: ${GameTypes.UserMessages.UC_VERSION}`);
 
@@ -122,15 +111,11 @@ function handlePlayerConnect(conn, config, lifecycle) {
     conn.onClose(() => {
         if (users.get(user.name) === user) users.delete(user.name);
 
-        // FIX: if this client disconnected while a player login was still
-        // mid-load (requested a world via sendPlayerToWorld/
-        // createPlayerToWorld but never got the WU_PLAYER_LOADED
-        // confirmation back), that world's WorldHandler would otherwise keep
-        // this player's pendingLogins entry around forever -- see
-        // abandonPendingLogin() in
-        // world/playerloading.js. `user.worldHandler`/`user.playerName` are only
-        // set once a load has actually started, so this is a no-op for
-        // connections that never got that far.
+        // If this client was still waiting for a gameserver to load its
+        // character, that world's WorldHandler must forget it: see
+        // abandonPendingLogin() in world/playerloading.js.
+        // `user.worldHandler`/`user.playerName` are only set once a load has
+        // actually started.
         if (user.worldHandler && user.playerName) {
             user.worldHandler.abandonPendingLogin(user.playerName, user);
         }
@@ -143,9 +128,9 @@ function handlePlayerConnect(conn, config, lifecycle) {
 function handleWorldConnect(conn) {
     const wh = new WorldHandler(conn);
     conn._connection.worldHandler = wh;
-    // FIX: this used to answer UW_AUTH_FAILED, which a gameserver takes for a
-    // wrong password: it never tried again and ran on with nothing saved. One
-    // that was only slow connects again by itself after a plain close.
+    // A plain close, not UW_AUTH_FAILED: a gameserver takes that for a wrong
+    // password and never tries again, while one that was only slow connects
+    // again by itself.
     closeUnless(conn, WORLD_AUTH_TIMEOUT_MS, () => wh.game_server, 'No WU_GAMESERVER_INFO.');
 }
 

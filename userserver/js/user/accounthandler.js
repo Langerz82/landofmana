@@ -46,9 +46,6 @@ import {
     releaseAccountPlace
 } from './limits.js';
 
-const DEFAULT_USERNAME_ATTEMPTS = 5;
-const DEFAULT_RESET_COOLDOWN_MINUTES = 15;
-const DEFAULT_RESET_EXPIRY_HOURS = 24;
 const PASSWORD_CHANGE_MS = 5000;
 
 // An optional text field of a packet: '' when missing (older clients).
@@ -163,9 +160,7 @@ class AccountHandler {
     handleUsernameTaken() {
         this.endAuthAttempt();
         this.releaseAccountPlace();
-        const configured = MainConfig?.max_username_attempts;
-        const maxAttempts = typeof configured === 'number' ? configured : DEFAULT_USERNAME_ATTEMPTS;
-        const triesRemaining = Math.max(0, maxAttempts - ++this.usernameTries);
+        const triesRemaining = Math.max(0, MainConfig.max_username_attempts - ++this.usernameTries);
         this.sendError('userexists', triesRemaining);
         if (triesRemaining === 0)
             this.connection.close('Username not available: ' + this.name + ' (max attempts reached)');
@@ -242,8 +237,8 @@ class AccountHandler {
     // just a link to share. Makes a one-time invite code (invites.js
     // createInvite) and e-mails it if an address was given and e-mail is set
     // up; when a new account is created with the code, this account gets
-    // invite_reward_gems (default 1000) gems. At most invites_per_hour
-    // (default 5) per rolling hour.
+    // invite_reward_gems gems. At most invites_per_hour
+    // per rolling hour.
     // Answers 'invitesent' [code, link, invitesLeftThisHour, mailed 0/1], or
     // 'invitelimit' [minutes until the next one], 'inviteguest' (guest
     // accounts must SAVE ACCOUNT first), 'inviteself', 'invalidemail',
@@ -349,8 +344,7 @@ class AccountHandler {
         // Once a temporary password has been sent, that username gets no further
         // e-mails for a while. The cooldown only starts on an actual send, so a
         // player who mistyped the e-mail can retry straight away.
-        const configured = MainConfig?.password_reset_cooldown_minutes;
-        const cooldownMs = (typeof configured === 'number' ? configured : DEFAULT_RESET_COOLDOWN_MINUTES) * 60 * 1000;
+        const cooldownMs = MainConfig.password_reset_cooldown_minutes * 60 * 1000;
         if (now - (resetByName.get(name) ?? -Infinity) < cooldownMs) {
             console.info('Forgot password: ' + name + ' is in its cooldown');
             return;
@@ -376,9 +370,8 @@ class AccountHandler {
         const loginValue = crypto.createHash('sha1').update(name + tempPassword).digest('hex');
         const resetHash = await bcrypt.hash(loginValue, BCRYPT_SALT_ROUNDS);
         // How long it can confirm the reset.
-        const configured = MainConfig?.password_reset_expiry_hours;
-        const resetHours = typeof configured === 'number' && configured > 0 ? configured : DEFAULT_RESET_EXPIRY_HOURS;
-        const serverName = MainConfig?.server_name || 'Land of Mana';
+        const resetHours = MainConfig.password_reset_expiry_hours;
+        const serverName = MainConfig.server_name;
         const text =
             'Hello ' + name + ',\n\n' +
             'A new password was requested for your ' + serverName +

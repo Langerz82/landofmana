@@ -23,7 +23,7 @@
 import Timer from '../../../shared/server/timer.js';
 import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../core/constants.js';
 import { Types } from '../../core/common.js';
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import { effectTotal } from '../character/effectstats.js';
 import { log } from '../../core/context.js';
 

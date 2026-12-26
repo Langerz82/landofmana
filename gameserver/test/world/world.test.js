@@ -69,7 +69,7 @@ test('a player who never takes their packets is disconnected', async (t) => {
 test('listings already in use are not replaced when the userserver link returns', (t) => {
     quiet(t);
     const saved = [];
-    const auction = new Auction({ userHandler: { isConnected: () => true, sendAuctionsData: (d) => saved.push(d) } });
+    const auction = new Auction({ userServer: { isConnected: () => true, sendAuctionsData: (d) => saved.push(d) } });
     const rec = { seller: 'Hero', price: 5, item: { kind: SWORD, count: 1, durability: 900, durabilityMax: 900, experience: 0 } };
     auction.load([rec]);
     auction.remove(0); // sold while the link was down
@@ -99,7 +99,7 @@ test('an auction needs a price of at least 1', (t) => {
 test('moving a stack within its own store without a slot keeps it', (t) => {
     quiet(t);
     const kind = kinds.find((k) => ItemTypes.isCraftItem(k));
-    const inventory = new Inventory({ sendPlayer() {} }, 30, []);
+    const inventory = new Inventory({ sendPlayer() {} }, []);
     const stack = new ItemRoom([kind, 40, 0, 0, 0]);
     inventory.setItem(3, stack);
     // playeritems.js swapItem() with no destination slot

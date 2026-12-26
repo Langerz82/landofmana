@@ -24,10 +24,10 @@ import crypto from 'crypto';
 import WS from '../ws/ws.js';
 import { isLoopback, warnIfNoTls } from '../../shared/server/tlswarning.js';
 import { setMainConfig } from '../core/context.js';
-import { setG_DEBUG, G_DEBUG, setG_MAX_LATENCY, G_MAX_LATENCY } from '../core/constants.js';
+import { setG_DEBUG, G_DEBUG, setG_MAX_LATENCY } from '../core/constants.js';
 import { Types } from '../core/common.js';
-import UserHandler from '../user/userhandler.js';
-import WorldHandler from '../user/worldhandler.js';
+import UserServerLink from '../user/userserverlink.js';
+import PlayerConnection from '../user/playerconnection.js';
 import WorldServer from '../world/worldserver.js';
 import GameLoop from '../core/gameloop.js';
 import Scheduler, { TICK_MS as SCHEDULER_TICK_MS } from '../core/scheduler.js';
@@ -43,10 +43,9 @@ function applyRuntimeSettings(config) {
     setG_DEBUG(!!config.debug);
     console.info('G_DEBUG = ' + G_DEBUG + ' (config.debug = ' + config.debug + ')');
 
-    // Movement latency slack (ms) for packets/movevalidator.js; defaults
-    // to 100 when "max_latency" is missing or invalid.
+    // Movement latency slack (ms) for packets/movevalidator.js.
     setG_MAX_LATENCY(config.max_latency);
-    console.info('Max movement latency = ' + G_MAX_LATENCY + 'ms');
+    console.info('Max movement latency = ' + config.max_latency + 'ms');
 
     setMainConfig(config);
 }
@@ -68,9 +67,9 @@ function connectToUserServer(server, world, config, lifecycle) {
     if (!server.userConn) {
         server.userConn = new WS.userConnection(99999, server.userConn, server);
         // "user_protocol" lets the internal link use a different protocol
-        // from the one offered to players (defaults to config.protocol).
+        // from the one offered to players.
         const url =
-            (config.user_protocol || config.protocol) +
+            config.user_protocol +
             '://' +
             config.user_address +
             ':' +
@@ -86,7 +85,7 @@ function connectToUserServer(server, world, config, lifecycle) {
 
     // Without the userserver nothing can be saved. A dropped link is given
     // worldReconnectMs to come back -- players stay in game, and their saves
-    // wait in UserHandler's queue -- and then this server shuts down.
+    // wait in UserServerLink's queue -- and then this server shuts down.
     let giveUpTimer = null;
     const giveUp = () => {
         console.error(
@@ -97,9 +96,9 @@ function connectToUserServer(server, world, config, lifecycle) {
         lifecycle.safeExit(1);
     };
     // 'io client disconnect' is our own disconnect() (shutdown, or a
-    // rejected password in UserHandler.handleAuthFailed).
+    // rejected password in UserServerLink.handleAuthFailed).
     server.userConn.onClose(function (reason) {
-        world.userHandler.detach();
+        world.userServer.detach();
         if (reason === 'io client disconnect' || lifecycle.state === State.EXITING) return;
         console.error('*** Lost the connection to the userserver (' + reason + ') ***');
         if (lifecycle.state !== State.RUNNING || reason === 'io server disconnect') {
@@ -117,12 +116,12 @@ function connectToUserServer(server, world, config, lifecycle) {
         console.info('onConnectUser - Connected');
         clearTimeout(giveUpTimer);
         this.send([Types.UserMessages.WU_CONNECT_WORLD]);
-        world.userHandler.attach(conn, config);
+        world.userServer.attach(conn, config);
     });
 }
 
 // A game client connected: send it the protocol version and a session hash.
-function handlePlayerConnect(userHandler, config, conn) {
+function handlePlayerConnect(userServer, config, conn) {
     conn.hash = crypto
         .createHash('sha1')
         .update(Date.now().toString() + Math.random().toString())
@@ -133,7 +132,7 @@ function handlePlayerConnect(userHandler, config, conn) {
     conn.sendUTF8(
         '1[' + Types.Messages.WC_VERSION + ',' + config.version + ',"' + conn.hash + '"]'
     );
-    conn.worldHandler = new WorldHandler(userHandler, conn);
+    conn.playerConnection = new PlayerConnection(userServer, conn);
 }
 
 export function startGameServer(config, lifecycle) {
@@ -153,9 +152,9 @@ export function startGameServer(config, lifecycle) {
     // The link to the userserver: one handler for the life of the process,
     // attached to the connection once it is up (connectToUserServer). Set up
     // before the game loop starts, so every job can rely on it.
-    const userHandler = new UserHandler(lifecycle, server, world);
-    world.userHandler = userHandler;
-    lifecycle.attach(server, world, userHandler);
+    const userServer = new UserServerLink(lifecycle, server, world);
+    world.userServer = userServer;
+    lifecycle.attach(server, world, userServer);
 
     // The one game loop: one-shot timers first, then the world's jobs.
     const loop = new GameLoop();
@@ -169,7 +168,7 @@ export function startGameServer(config, lifecycle) {
     });
     server.start();
 
-    server.onConnect((conn) => handlePlayerConnect(userHandler, config, conn));
+    server.onConnect((conn) => handlePlayerConnect(userServer, config, conn));
     server.onError(function () {
         console.error(Array.prototype.join.call(arguments, ', '));
     });

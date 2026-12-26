@@ -17,45 +17,40 @@
 // or <https://www.gnu.org/licenses/>.
 
 // The one place that talks to the "redis" package (node-redis 6). Everything
-// else in database/ uses the RedisClient below, which keeps the replies the
-// old node-redis 3 client gave -- and its callback style, which the data
-// migrations still use (redis.js awaits):
+// else in database/ uses the RedisClient below. Its methods take an error-first
+// callback, which the data migrations use:
 //
 //   client.hget(key, field, (err, reply) => { ... });
 //   client.multi().hget(k, 'a').hdel(k, 'b').exec((err, replies) => { ... });
 //
-// Every method also returns a promise when no callback is passed (await
-// client.get(key)), for code written with async/await. A command sent with
-// no callback and never awaited is fine too (client.del(key);) -- its
-// failure is logged, as node-redis 3 did.
+// or, without one, return a promise (await client.get(key)). A command sent
+// with no callback and never awaited is fine too (client.del(key);) -- its
+// failure is logged.
 //
-//   - methods are lowercase and take the same arguments as before
+//   - methods are lowercase and take their arguments in Redis's order
 //     (client.hset(key, field, value), client.scan(cursor, 'MATCH', p)),
 //     numbers/booleans/Dates are sent as strings, and an array argument is
 //     spread (client.del([a, b]) === client.del(a, b));
-//   - like node-redis 3, a command with an undefined, null or object
-//     argument is not sent: it fails with a TypeError (so a missing value
-//     is never stored as the text "undefined"/"null"). Inside a MULTI only
-//     that command is skipped -- its reply slot holds the TypeError and the
-//     rest still run, as node-redis 3 did;
+//   - a command with an undefined, null or object argument is not sent: it
+//     fails with a TypeError (so a missing value is never stored as the text
+//     "undefined"/"null"). Inside a MULTI only that command is skipped -- its
+//     reply slot holds the TypeError and the rest still run;
 //   - hgetall() gives an object, or null when the hash doesn't exist;
 //   - every other reply is the plain RESP2 value (string, number, null,
 //     array), e.g. scan() -> [cursor, [keys]];
 //   - multi() chains the same lowercase methods, and exec() resolves with
-//     the array of replies. If any queued command fails, exec() rejects
-//     (node-redis 3 put that error inside the replies array instead).
+//     the array of replies. If any queued command fails, exec() rejects.
 //
-// Commands sent before the connection is up wait for it (node-redis 3
-// queued them too), so the startup migrations can start straight away.
+// Commands sent before the connection is up wait for it, so the startup
+// migrations can start straight away.
 //
 // to(promise) -> [err, value] gives async code the same error-first shape:
 // `const [err, reply] = await to(client.hget(k, f)); if (err) ...`.
 //
-// catchCallbackErrors(handler, fn): an exception thrown by a Redis callback
-// for a command started (directly or down a callback chain) inside fn goes
-// to handler(err) instead of crashing the process. The migrations use it
-// per account (deps.js forEachLimit) so one bad record is logged and
-// skipped.
+// catchCallbackErrors(handler, fn): an exception thrown by a Redis callback for
+// a command started (directly or down a callback chain) inside fn goes to
+// handler(err) instead of crashing the process. The migrations use it per
+// account (deps.js forEachLimit) so one bad record is logged and skipped.
 
 import { createClient } from 'redis';
 import { AsyncLocalStorage } from 'async_hooks';
@@ -286,9 +281,8 @@ export class RedisClient {
     // Connects, and keeps trying. A refused or dropped socket is retried by
     // node-redis itself, but a failure during the handshake -- a wrong
     // password, or Redis still loading its data after a restart -- makes
-    // connect() fail outright. FIX: that used to leave every command
-    // failing until this server was restarted (node-redis 3 retried); now
-    // it is logged and retried every RETRY_MS. Commands wait meanwhile.
+    // connect() fail outright: that is logged and retried every RETRY_MS.
+    // Commands wait meanwhile.
     async _connect() {
         const RETRY_MS = 5000;
         let password = this.config.redis_password || undefined;
@@ -303,9 +297,8 @@ export class RedisClient {
                 } catch (e) {
                     // already closed
                 }
-                // node-redis 3 only warned when a password was configured
-                // but the server has none; node-redis 6 fails the
-                // connection. Keep the old behaviour: connect without one.
+                // node-redis fails the connection when a password is configured
+                // but the server has none: connect without one.
                 if (password && /no password is set|without any password configured/i.test(msg)) {
                     console.warn(
                         'Redis: redis_password is set but the server has no password -- connecting without one.'

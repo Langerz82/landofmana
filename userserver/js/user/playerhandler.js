@@ -20,6 +20,7 @@
 // logging one into a gameserver. Mixed into User.prototype by user.js.
 
 import { Utils } from '../core/common.js';
+import { sanitize } from '../core/sanitize.js';
 import { DBLogic, worldHandlers, users } from '../core/context.js';
 import { funnelCharacter } from '../services/funnel.js';
 import { MAX_PLAYERS_PER_USER } from './limits.js';
@@ -38,7 +39,7 @@ class PlayerHandler {
     // [world id, name]: creates a character and sends it into that world.
     async handleCreatePlayer(message) {
         const worldHandler = this.getWorldHandler(parseInt(message[0]));
-        const name = Utils.sanitize(message[1]).substr(0, 16).trim();
+        const name = sanitize(message[1]).substr(0, 16).trim();
 
         // Bad words in a character name are refused like any other invalid
         // name (moderation of player-made names: shared/server/profanity.js).
@@ -209,7 +210,8 @@ class PlayerHandler {
         }
         // SECURITY: a character loaded into one world and not entered yet can
         // still be entered there, with the data it had then. Entering a second
-        // world meanwhile put the account's shared bank in two worlds at once.
+        // world meanwhile would put the account's shared bank in two worlds at
+        // once.
         const r = findReservation(this.name);
         if (r && r.worldKey !== world.key) {
             this.sendNotice(

@@ -71,11 +71,9 @@ async function refresh() {
 }
 
 function writePublicFile(result) {
-    const file = MainConfig && MainConfig.leaderboard_file;
+    const file = MainConfig.leaderboard_file;
     if (!file) return;
-    const top = parseInt(MainConfig.leaderboard_file_top, 10) > 0
-        ? parseInt(MainConfig.leaderboard_file_top, 10)
-        : 100;
+    const top = MainConfig.leaderboard_file_top;
 
     const categories = {};
     const ranked = new Set();

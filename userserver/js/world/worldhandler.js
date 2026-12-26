@@ -28,7 +28,7 @@
 import { Types } from '../core/common.js';
 import { MainConfig, worldHandlers, removeWorldHandler } from '../core/context.js';
 import { inBackground } from '../core/background.js';
-import { mixin } from '../core/mixin.js';
+import { mixin } from '../../shared/server/mixin.js';
 import worldUserProtocol from '../net/protocol.js';
 import { checkWithReason, logRejectedPacket } from '../net/rejectlog.js';
 import { safeCompare } from '../user/security.js';
@@ -96,37 +96,19 @@ class WorldHandler {
     }
 
     _onMessage(message) {
-        if (MainConfig && MainConfig.debug) console.info('recv[0]=' + message);
+        if (MainConfig.debug) console.info('recv[0]=' + message);
         const action = parseInt(message[0]);
         if (!action) return;
 
-        // FIX: was `this.connection.close(...)` -- this listener handles
-        // every WU_* message a connected gameserver sends on its link to
-        // this userserver (see app/connections.js,
-        // one instance per connected gameserver). Closing the connection
-        // over one malformed packet doesn't just drop that packet -- it
-        // tears down this world's entire gameserver<->userserver link,
-        // taking every in-flight login, save, and auction/looks/ban sync
-        // for every player currently connected to that gameserver down
-        // with it, over what formatChecker.check() has already logged
-        // the specific reason for (describeZodError() output, just above
-        // this call -- see format.js). That's a disproportionate
-        // response to a single bad packet, and this is the
-        // operator-controlled gameserver link, not an untrusted client
-        // socket (contrast this with a real untrusted-input boundary,
-        // where closing on a format failure is the right call). Log and
-        // drop just this one packet instead, and keep the connection --
-        // and every other player currently relying on it -- alive.
+        // Logged and dropped, but the connection stays: closing it would take
+        // down the link for every player on that gameserver (logins, saves,
+        // ...) over one bad packet. This is the operator's own gameserver, not
+        // an untrusted client.
         const formatResult = checkWithReason(message);
         if (!formatResult.ok) {
-            // Full detail (the format error and the packet itself, as a
-            // ready `replay <packet>` command) goes to reject.log, not
-            // here -- see rejectlog.js. Logged via JSON.stringify (not
-            // the old "discarding: " + message string concatenation,
-            // which coerces the array to a string via '+' and mangles
-            // any object-valued field to "[object Object]" -- e.g.
-            // WU_SAVE_PLAYER_DATA's user-info record) so the packet
-            // round-trips losslessly.
+            // The format error and the packet itself, as a ready `replay
+            // <packet>` command, go to reject.log (rejectlog.js). As JSON, so
+            // that it can be pasted back as it was.
             logRejectedPacket(
                 'source=worldhandler action=' + action + ' reason: ' + formatResult.reason,
                 JSON.stringify(message)
@@ -221,8 +203,8 @@ class WorldHandler {
     }
 
     handleGameServerInfo(msg) {
-        // FIX: this used to log the whole message, including the
-        // gameserver's password (msg[5]).
+        // SECURITY: never log the whole message: msg[5] is the gameserver's
+        // password.
         console.info('handleGameServerInfo: world ' + msg[0]);
 
         const world = {
@@ -238,18 +220,15 @@ class WorldHandler {
         if (safeCompare(world.password, MainConfig.user_password)) {
             this.game_server = true;
         } else {
-            // FIX: a wrong password used to be silently ignored, leaving the
-            // connection open (unlimited guesses) and listed as a world.
+            // SECURITY: disconnected, so that a wrong password is one guess per
+            // connection.
             this.rejectAuth('badpassword');
             return;
         }
 
-        // FIX: clients pick a world by the number in UC_WORLDS, which used to
-        // be the world's position in worldHandlers. When a gameserver dropped,
-        // every later world moved up one place, so a player choosing from a
-        // list they got earlier was sent to (or had a character created on)
-        // a different world. Each world now keeps the same id while it is
-        // connected: the lowest id no other connected world is using. A
+        // Clients pick a world by the number in UC_WORLDS, so it must not
+        // change while they are choosing: each world keeps the same id while it
+        // is connected, the lowest no other connected world is using. A
         // gameserver that reconnects usually gets its old id back.
         if (this.worldId === undefined) {
             const used = new Set(

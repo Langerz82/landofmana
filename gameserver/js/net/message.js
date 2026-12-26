@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import { Types } from '../core/common.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import QuestText from '../quests/questtext.js';
 import { G_DIALOGUE_DELAY } from '../core/constants.js';
 
@@ -199,12 +199,12 @@ Messages.Speech = class extends Message {
     }
 };
 
-// Quest state + text references. The first 13 fields are unchanged
-// (quest.toClient()); the 14th is the object from QuestText.getQuestText():
-// {desc[, summary][, delay]} where desc/summary are lang paths the
-// client looks up (null = none); the client fills in their variables from
-// the quest fields. `summary` is only included when the quest is STARTED --
-// it never changes afterwards, so the client keeps the one it has.
+// Quest state + text references. The first 13 fields are quest.toClient(); the
+// 14th is the object from QuestText.getQuestText(): {desc[, summary][, delay]}
+// where desc/summary are lang paths the client looks up (null = none); the
+// client fills in their variables from the quest fields. `summary` is only
+// included when the quest is STARTED -- it never changes afterwards, so the
+// client keeps the one it has.
 Messages.Quest = class extends Message {
     constructor(quest) {
         super();
@@ -261,11 +261,9 @@ Messages.SkillLoad = class extends Message {
 // whenever one starts or ends (effecthandler/skilleffect.js) and when the
 // entity comes into view (map/mapentities.js):
 //   [WC_SKILLEFFECTS, entityId, skillId, remainingMs, skillId, remainingMs, ...]
-// An entity with no effects left sends just [WC_SKILLEFFECTS, entityId].
-// Only effects with a duration are listed (one-hit "attack" skills end in
-// the same tick they start, so there's nothing to show for them).
-// (This used to read `entity.effects`, a field that was never filled in, so
-// it always sent an empty list, and only to the caster.)
+// An entity with no effects left sends just [WC_SKILLEFFECTS, entityId]. Only
+// effects with a duration are listed (one-hit "attack" skills end in the same
+// tick they start, so there's nothing to show for them).
 Messages.SkillEffects = class extends Message {
     constructor(entity) {
         super();
@@ -423,17 +421,8 @@ Messages.StatInfo = class extends Message {
     }
 };
 
-// NOTE: `Types.Messages.WC_LOOKUPDATE` below doesn't exist (only
-// `CW_LOOKUPDATE`, the opposite client-to-world direction, is defined in
-// shared/js/gametypes.js) -- serialize() would send `undefined` as this
-// message's type. Currently harmless: nothing in gameserver/js ever
-// constructs a `Messages.UpdateLook` (grepped for it) -- the real
-// look/sprite-update path is player.js's broadcastSprites(), which sends
-// `Messages.setSprite` (a real, correctly-referenced WC_SET_SPRITE) instead.
-// This class looks like an older format broadcastSprites() has since
-// replaced; left in place undeleted in case something still expects it,
-// but flagging rather than fixing blind since there's no live caller to
-// verify what type constant (if any) it should actually use.
+// NOT IN USE, and it can't be yet: Types.Messages has no WC_LOOKUPDATE. Changed
+// looks are sent by player.js broadcastSprites() (Messages.setSprite).
 Messages.UpdateLook = class extends Message {
     constructor(player) {
         super();
@@ -452,19 +441,9 @@ Messages.UpdateLook = class extends Message {
 };
 
 Messages.AppearanceList = class extends Message {
-    // This is the WC_APPEARANCE packet -- the only gameserver->client
-    // message carrying the 0/1 "which appearance items does this player
-    // own" flag array (as opposed to WC_LOOKUPDATE above, which sends
-    // sprites/colors -- the currently-worn combo -- as flat fields, not this
-    // array). Utils.BinArrayToBase64() (shared/js/utils.js, imported via
-    // ./utils.js) is the same bit-packed-then-base64 codec used everywhere
-    // else `looks`/`looks_b64` data travels (userserver's redis.js,
-    // gameserver's worldhandler.js/userhandler.js) -- no separate wire
-    // format for this packet, and nothing else in this file or
-    // client/js/dialog/appearance/appearancedialog.js's matching
-    // assign()/Utils.Base64ToBinArray() call length-bounds this string, so
-    // there's nothing else on this path that needed updating alongside the
-    // codec rework.
+    // This is the WC_APPEARANCE packet: which appearance items this player
+    // owns, as a 0/1 flag array packed and base64-encoded by
+    // Utils.BinArrayToBase64(), like everywhere else `looks` travels.
     constructor(user, looks) {
         super();
         this.looks = Utils.BinArrayToBase64(user.looks);
@@ -601,29 +580,8 @@ Messages.Gold = class extends Message {
     }
 };
 
-// FIX (real, confirmed live bug -- the previous pass here flagged this but
-// couldn't verify it without seeing the client): this sent
-// `Types.Messages.WC_SPAWN` -- the same type Messages.Spawn (above) uses --
-// with `this.id`/`this.state` spliced in before the block's own
-// entity.getState(), so the payload was `[WC_SPAWN, playerId, type,
-// ...block.getState()]`. But client/js/clientcallbacks.js registers a real
-// `onBlockModify(data)` handler for `Types.Messages.WC_BLOCK_MODIFY` (336,
-// via `client.onBlockModify(...)` in its constructor) that expects
-// `[entityId, type, blockId]` -- since this sent WC_SPAWN instead, that
-// handler never fired at all. The packet instead reached
-// gameclient.js's receiveSpawn (WC_SPAWN's real handler), which read
-// `id = data[0]` as `this.id` (the ACTING PLAYER's id, per handleBlock in
-// packethandler.js: `new Messages.BlockModify(block, p.id, type)`), then
-// did `if (game.entityIdExists(id)) { ...; game.removeEntity(entity); }`
-// followed by creating a new entity from `type`/`kind` values that were
-// actually the block-modify type flag (0/1) and the first element of the
-// block's own getState() array -- garbage as far as receiveSpawn is
-// concerned. Concretely: every time a nearby player picked up or placed a
-// block, every other client watching would have that player's own entity
-// deleted from their view and replaced with a bogus one built from block
-// state data. Sending the real WC_BLOCK_MODIFY type with the
-// [entityId, type, blockId] shape onBlockModify actually expects fixes
-// both the misrouting and the malformed payload.
+// A block picked up or put down: [WC_BLOCK_MODIFY, entityId (who did it), type,
+// blockId].
 Messages.BlockModify = class extends Message {
     constructor(entity, id, state) {
         super();

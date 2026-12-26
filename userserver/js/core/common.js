@@ -21,7 +21,7 @@ import ItemTypes from '../../shared/js/itemtypes.js';
 
 const Types = GameTypes;
 
-import Utils from './utils.js';
+import Utils from '../../shared/server/serverutils.js';
 
 
 // Modules used throughout this server (each file imports what it needs).

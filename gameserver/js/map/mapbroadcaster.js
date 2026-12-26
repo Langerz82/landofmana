@@ -16,20 +16,12 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Split out of map/mapentities.js -- the per-player outgoing packet queue
-// (`packets`) and everything that reads/writes it: the 16ms flush
-// (processPackets), and the three ways game code enqueues an outgoing
-// message (sendToPlayer/sendBroadcast/sendNeighbours). Needs a
-// back-reference to the owning MapEntities (`this.me`) for two things it
-// doesn't own itself: getPlayerAround() (sendNeighbours' recipient list) and
-// getEntityById()/server (processPackets' connection lookup). Nothing
-// outside mapentities.js touches `packets`/`maxPackets` directly (confirmed:
-// no external `entities.packets`/`entities.maxPackets` access anywhere in
-// the codebase), so those stay fully private here; MapEntities keeps its
-// existing processPackets/sendToPlayer/sendBroadcast/sendNeighbours method
-// names as one-line delegates, so no external call site changes.
-// A queue only empties while its player is in the map (mapStatus 2), so a client
-// that never confirmed a map change let its queue grow for as long as it liked.
+// Each player's queue of outgoing packets: the ways game code adds to it
+// (sendToPlayer/sendBroadcast/sendNeighbours), and the flush that sends it
+// (processPackets). Used through map.entities, which has the same methods.
+
+// A queue only empties while its player is in the map (mapStatus 2). A client
+// that never confirms a map change is disconnected at this many.
 const MAX_QUEUED_PACKETS = 10000;
 
 class MapBroadcaster {

@@ -16,36 +16,26 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Lets a rejected packet be copy/pasted back into the admin console
-// (`replay <packet>` -- see commands.js) and run exactly as if a
-// connected gameserver had sent it, even though it's coming from the
-// command line. Two halves:
+// Lets a rejected packet be copy/pasted back into the admin console (`replay
+// <packet>` -- see commands.js) and run exactly as if a connected gameserver
+// had sent it. Two halves:
 //
 //   1. Every packet-rejection site (user/user.js, worldhandler.js, ws/wsbase.js)
 //      writes a full entry to reject.log via rejectlog.js's
 //      logRejectedPacket() -- the reason it was rejected, plus the packet
 //      itself as a ready `replay <packet>` line: copy that whole line,
 //      edit/fix the packet's JSON if that's what was wrong with it, and
-//      paste it straight into the `Command:` prompt. See rejectlog.js.
+//      paste it straight into the `Command:` prompt.
 //   2. replayPacket() here decodes whatever was pasted back into a message
 //      array and dispatches it through a real WorldHandler's real
 //      listener -- formatChecker.check() still runs (nothing here bypasses
 //      validation), but a packet that passes runs its real handleXXX() for
 //      real: database writes, state changes, the works.
 //
-// worldhandler.js's listener only reaches a handler once
-// `self.game_server` is true -- normally set by a real WU_GAMESERVER_INFO
-// handshake from an actually-connected gameserver. replayPacket() builds a
-// standalone WorldHandler with a stub connection and forces that flag on
-// directly, rather than reimplementing worldhandler.js's dispatch switch --
-// that keeps this in sync with the real routing for free, and means the
-// ONLY thing bypassed is "is a gameserver actually connected". Verified
-// this actually reaches the database: a hand-built WU_SAVE_PLAYER_DATA run
-// through this path calls all the way through to DBLogic.savePlayer()
-// and friends with no live gameserver connection at all, while the same
-// packet through an unmodified WorldHandler (game_server left unset) is
-// correctly dropped before dispatch -- confirming the gate is real and
-// this is genuinely what bypasses it, not an accident.
+// worldhandler.js's listener only reaches a handler once `self.game_server` is
+// true, which a gameserver's WU_GAMESERVER_INFO sets. replayPacket() builds a
+// WorldHandler of its own with a stub connection and sets that flag directly:
+// the ONLY thing bypassed is "is a gameserver actually connected".
 import zlib from 'zlib';
 import WorldHandler from '../world/worldhandler.js';
 
@@ -133,11 +123,8 @@ function makeDetachedConnection() {
 export function replayPacket(rawPacketText) {
     const decoded = decodePacketText(rawPacketText);
     if (!decoded) {
-        // Either genuinely undecodable, or (if this came from a
-        // reject.log entry for a transport-level parse failure) still
-        // malformed the same way it originally was -- either way, nothing
-        // to dispatch, and re-attempting JSON.parse here would just repeat
-        // whatever error already got logged when it was first rejected.
+        // Undecodable, or still malformed the way it was when it was rejected:
+        // nothing to dispatch.
         console.error(
             'replay: could not decode that as a packet. Paste one of: a full "m=..." line, a bare ' +
                 'JSON array like [507,{...}], or raw wire text (flag character + JSON, e.g. ' +

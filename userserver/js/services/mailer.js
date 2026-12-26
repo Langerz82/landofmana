@@ -46,25 +46,22 @@ try {
 let transport = null;
 let transportKey = '';
 
-const config = () =>
-    typeof MainConfig !== 'undefined' && MainConfig ? MainConfig : {};
-
 // True when e-mail can be sent: nodemailer installed and smtp_host/mail_from set.
 export function mailConfigured() {
-    const c = config();
+    const c = MainConfig;
     return !!(nodemailer && c.smtp_host && c.mail_from);
 }
 
 function getTransport() {
-    const c = config();
+    const c = MainConfig;
     const key = [c.smtp_host, c.smtp_port, c.smtp_secure, c.smtp_user].join('|');
     if (!transport || key !== transportKey) {
         transport = nodemailer.createTransport({
             host: c.smtp_host,
-            port: Number(c.smtp_port) || 587,
+            port: c.smtp_port,
             secure: !!c.smtp_secure,
             auth: c.smtp_user
-                ? { user: c.smtp_user, pass: c.smtp_password || '' }
+                ? { user: c.smtp_user, pass: c.smtp_password }
                 : undefined
         });
         transportKey = key;
@@ -81,7 +78,7 @@ export function sendMail(to, subject, text) {
         return Promise.resolve(false);
     }
     return new Promise((resolve) => {
-        getTransport().sendMail({ from: config().mail_from, to, subject, text }, (err) => {
+        getTransport().sendMail({ from: MainConfig.mail_from, to, subject, text }, (err) => {
             if (err) console.error('mailer: send failed: ' + err.message);
             resolve(!err);
         });

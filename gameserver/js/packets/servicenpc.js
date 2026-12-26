@@ -2,15 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2023-2026 Joshua Langley and contributors
 //
-// EXPLOIT FIX: both clients only open the shop / bank / craft / enchant /
-// repair / auction / looks windows when the player clicks the matching NPC
-// (client gameinteractiontarget.js, godot world.gd), but the server never
-// checked that -- a modified client could buy, sell, bank, craft, enchant,
-// repair, use the auction house and buy looks from anywhere on the map.
-// Server-side, a service packet is now only honoured if the player is standing
-// next to an NPC with that title (npcs.json "name") on their map -- the same
-// Entity.isNextTooEntity() test (within one tile) the clients use before they
-// open these windows.
+// SECURITY: a service packet (shop, bank, craft, enchant, repair, auction, looks)
+// is only honoured if the player is standing next to an NPC with that title
+// (npcs.json "name") on their map: the same Entity.isNextTooEntity() test (within
+// one tile) the clients use before they open these windows.
 
 import NpcData from '../data/npcdata.js';
 function npcTitle(npc) {

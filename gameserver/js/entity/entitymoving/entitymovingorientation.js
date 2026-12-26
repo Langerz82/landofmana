@@ -19,7 +19,7 @@
 // EntityMoving's facing: which way it looks, turning to something, whether it
 // faces it. Mixed into EntityMoving (entitymoving.js).
 
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import { Types } from '../../core/common.js';
 import { G_TILESIZE } from '../../core/constants.js';
 
@@ -39,14 +39,8 @@ class EntityMovingOrientation {
         return 0;
     }
 
-    // NOTE: Types.Orientations.NONE is 0, so `if (orientation)` is also the
-    // "was an explicit direction actually passed" check -- calling this with
-    // NONE/0 (or omitting the argument) is a deliberate no-op that leaves the
-    // entity facing whatever direction it already was, not a bug. (The old
-    // trailing `orientation || 0` was dead code either way: inside this `if`,
-    // orientation is already known truthy, so it can never take the `|| 0`
-    // fallback.) If a future caller ever needs to force-reset orientation to
-    // NONE specifically, it'll need a different entry point than this one.
+    // NONE (0), or no argument, leaves the entity facing the way it already
+    // was.
     setOrientation(orientation) {
         if (orientation) {
             this.orientation = orientation;

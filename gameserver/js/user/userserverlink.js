@@ -28,7 +28,7 @@ import Messages from '../net/message.js';
 // server to use it.
 const LOGIN_HASH_TTL_MS = protocol.LIMITS.loginKeyTtlMs;
 
-class UserHandler {
+class UserServerLink {
     // Created at startup, before the link to the userserver is up; messages
     // sent before attach() are queued and sent once it is.
     constructor(lifecycle, server, world) {
@@ -37,7 +37,7 @@ class UserHandler {
         this.world = world;
         this.connection = null;
         this.closed = false;
-        this.userHandlerPackets = [];
+        this.unsent = [];
     }
 
     isConnected() {
@@ -57,12 +57,12 @@ class UserHandler {
             message.shift();
 
             // Shape check against the shared protocol
-            // (shared/server/protocol/worlduser.js). Types it doesn't
-            // describe pass through, as before.
+            // (shared/server/protocol/worlduser.js). Types it doesn't describe
+            // pass through.
             const shape = protocol.check([action, ...message]);
             if (shape.known && !shape.ok) {
                 console.warn(
-                    'userHandler: rejected malformed ' +
+                    'userServerLink: rejected malformed ' +
                         shape.name +
                         ' (' +
                         shape.reason +
@@ -124,7 +124,7 @@ class UserHandler {
                 }
             } catch (err) {
                 console.error(
-                    'UserHandler: error handling action=' +
+                    'UserServerLink: error handling action=' +
                         action +
                         ': ' +
                         ((err && err.stack) || err)
@@ -158,7 +158,7 @@ class UserHandler {
     handleKickUser(username) {
         const player = this.world.players.getByUsername(username);
         if (!player) return;
-        console.warn('userHandler: disconnecting ' + username + ' -- in game on another world.');
+        console.warn('userServerLink: disconnecting ' + username + ' -- in game on another world.');
         player.connection.send(new Messages.Error('USER_ALREADY_LOGGEDIN').serialize());
         player.packetHandler.leave();
     }
@@ -199,10 +199,10 @@ class UserHandler {
     }
 
     sendOldPackets() {
-        for (const msg of this.userHandlerPackets) {
+        for (const msg of this.unsent) {
             this.connection.send(msg.serialize());
         }
-        this.userHandlerPackets = [];
+        this.unsent = [];
     }
 
     onExit() {}
@@ -281,7 +281,7 @@ class UserHandler {
     }
 
     handleLoadPlayerData(msg) {
-        console.info('userHandler, handleLoadPlayerData.');
+        console.info('userServerLink, handleLoadPlayerData.');
 
         const playerName = msg[0];
         const data = msg[1];
@@ -307,7 +307,7 @@ class UserHandler {
 
         if (typeof key !== 'string' || key.length < 32) {
             // SECURITY: an empty or short key would let any client claim this
-            // player (see worldhandler.js handleLoginPlayer). Needs a
+            // player (see playerconnection.js handleLoginPlayer). Needs a
             // userserver that sends a random per-login key.
             console.error(
                 'handleLoadPlayerData: refusing ' + playerName +
@@ -329,9 +329,9 @@ class UserHandler {
     sendToUserServer(msg) {
         if (this.isConnected()) this.connection.send(msg.serialize());
         else {
-            this.userHandlerPackets.push(msg);
+            this.unsent.push(msg);
             console.info(
-                'userHandler: no link to the userserver, ' + msg.constructor.name + ' queued.'
+                'userServerLink: no link to the userserver, ' + msg.constructor.name + ' queued.'
             );
         }
     }
@@ -376,10 +376,10 @@ class UserHandler {
     sendPlayersList(data) {
         if (G_DEBUG)
             console.info(
-                'userHandler - sendPlayersList: ' + JSON.stringify(data)
+                'userServerLink - sendPlayersList: ' + JSON.stringify(data)
             );
         this.sendToUserServer(new UserMessages.SavePlayersList(data));
     }
 }
 
-export default UserHandler;
+export default UserServerLink;

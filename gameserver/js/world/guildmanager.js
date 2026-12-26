@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Messages from '../net/message.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { isProfaneName } from '../../shared/server/profanity.js';
 import protocol from '../net/protocol.js';
 
@@ -165,7 +165,7 @@ class GuildManager {
         }, SAVE_DELAY_MS);
     }
 
-    // Returns true once handed to the userserver (world.save() convention).
+    // Returns true once handed to the userserver.
     save() {
         if (!this.loaded) return false;
         if (this._saveTimer) {
@@ -177,7 +177,7 @@ class GuildManager {
             console.error('guilds - save: list too large (' + json.length + ').');
             return false;
         }
-        const uh = this.world.userHandler;
+        const uh = this.world.userServer;
         if (!uh.isConnected()) {
             console.info('guilds - save: userserver not connected.');
             return false;

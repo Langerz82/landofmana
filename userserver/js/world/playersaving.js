@@ -43,7 +43,7 @@ export default class PlayerSaving {
     // [playerName, data, update]: update 0 is the save made at logout. The front
     // of data's first part is the username and session hash.
     handleSavePlayerData(msg) {
-        if (MainConfig && MainConfig.debug)
+        if (MainConfig.debug)
             console.info('handleSavePlayerData: ' + JSON.stringify(msg));
         else console.info('handleSavePlayerData: ' + msg[0]);
 

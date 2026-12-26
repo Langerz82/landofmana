@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { G_DEBUG } from '../core/constants.js';
 import Mob from '../entity/mob/mob.js';
 import Player from '../entity/player/player.js';
@@ -34,12 +34,9 @@ Formulas.crit = function (attacker, defender) {
     return chance;
 };
 
-// Damage multiplier from how long the attacker waited since its last attack.
-// It used to be ~~(clamp(ATTACK_INTERVAL, ATTACK_MAX, delay + 100) /
-// ATTACK_INTERVAL), and with ATTACK_INTERVAL 968 and ATTACK_MAX 1000 that
-// rounds down to 1 every time -- a charge-up that could never charge. Kept as
-// a constant 1 so dmg()/dmgAOE() keep their shape if a real multiplier is
-// added later; attack rate itself is limited in combathandler.js handleAttack.
+// Damage multiplier from how long the attacker waited since its last attack: a
+// constant for now, kept so dmg()/dmgAOE() keep their shape if a real one is
+// added. Attack rate itself is limited in combathandler.js handleAttack.
 Formulas.getAttackPower = function (attacker) {
     return 1;
 };

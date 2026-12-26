@@ -28,7 +28,7 @@
 // nothing in these files.
 //
 // A map that isn't split ("map0") is a group of one, at worldX/worldY 0: its files are
-// data/maps/map0/entity.json etc., exactly as before.
+// data/maps/map0/entity.json etc.
 //
 // The group's base index (map number x MAP_INDEX_STRIDE: 100 for map1) is the map index quest ids
 // are built from (questid.js), so they don't change when the map is split differently either, and
@@ -324,8 +324,8 @@ export function writeGroupAreas(mapName, data) {
 }
 
 // A player's position for saving: [base index, full-map x, full-map y] -- the same whatever
-// section size the map is split into. (Saves from before this change hold a part's own index and
-// coordinates; fromSavedPosition() still reads those.)
+// section size the map is split into. (Older saves hold a part's own index and coordinates;
+// fromSavedPosition() still reads those.)
 export function toSavedPosition(map, x, y) {
     return [map.baseIndex, x + map.offsetX, y + map.offsetY];
 }

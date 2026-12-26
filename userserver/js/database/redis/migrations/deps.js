@@ -25,13 +25,8 @@ import { catchCallbackErrors, keepCallbackErrors } from '../redisclient.js';
 
 export let client;
 
-// Gold cap migrateGold1ToUser() below clamps combined per-account gold_1
-// totals to -- see that function's FIX comment. Unlike bankSlots above,
-// this can't just move here wholesale: redis.js's own modifyGold()/
-// addPlayerGoldOffline() enforce the exact same cap on live, non-migration
-// gold writes, so playerGoldMax stays defined once in redis.js (with the
-// full rationale/duplication comment there) and is handed in via
-// initMigrations() below instead of being redeclared here.
+// The most gold an account can have: what migrateGold1ToUser() caps totals at.
+// Handed in via initMigrations(), as redis.js uses it too.
 export let playerGoldMax;
 
 // Shared userserver-wide ban helpers (BANS_KEY, parseBanRecords) from redis.js, used by migrateLegacyBans() below. Handed
@@ -50,12 +45,11 @@ export function initMigrations(deps) {
 }
 
 // forEachLimit(items, (item, next) => { ...; next(); }, onError, [limit,]
-// done): runs the function for every item, at most `limit` (default 20) at
-// a time, and calls done() once every item has called next(). An exception
-// in an item -- while starting it, or in any Redis callback down its chain
-// (catchCallbackErrors(), redisclient.js) -- is passed to onError(item,
-// err) and that item counts as finished, so the rest carry on. (The old
-// loops started every account at once; this keeps at most `limit` going.)
+// done): runs the function for every item, at most `limit` (default 20) at a
+// time, and calls done() once every item has called next(). An exception in an
+// item -- while starting it, or in any Redis callback down its chain
+// (catchCallbackErrors(), redisclient.js) -- is passed to onError(item, err)
+// and that item counts as finished, so the rest carry on.
 export function forEachLimit(items, fn, onError, limit, done) {
     if (typeof limit === 'function') {
         done = limit;

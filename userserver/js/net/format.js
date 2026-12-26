@@ -55,8 +55,8 @@ const maxWorldCount = 10;
 const crazyGamesTokenLenMax = 8192;
 const maxPlayersPerUser = 20;
 
-// FIX: a refused packet was logged whole, up to 1 MB each time, so a client could
-// fill the disk with console.log. (reject.log has more of it.)
+// SECURITY: how much of a refused packet is logged (they can be 1 MB, and a
+// client could fill the disk with console.log). reject.log has more of it.
 const MAX_LOGGED_CHARS = 500;
 const forLog = (message) => {
     const text = JSON.stringify(message);
@@ -142,13 +142,7 @@ class FormatChecker {
             numberField(0, maxWorldCount),
             stringField(playerNameLenMin, playerNameLenMax)
         ]);
-        // FIX (pre-existing, kept): CU_REMOVE_USER had no entry here at all.
-        // check()'s final `else` branch rejects and closes the connection for
-        // any message type not present in `this.formats`, and user/user.js's
-        // listener runs check() on every inbound message before dispatch -- so
-        // every CU_REMOVE_USER packet failed validation and account deletion
-        // never worked. Client sends [CU_REMOVE_USER, username, hash] (see
-        // client/js/userclient.js sendRemoveUser), same shape as CU_LOGIN_USER.
+        // [username, hash], as CU_LOGIN_USER.
         this.formats[Types.UserMessages.CU_REMOVE_USER] = tupleField([
             stringField(usernameLenMin, usernameLenMax),
             stringField(userHashLenMin, userHashLenMax)

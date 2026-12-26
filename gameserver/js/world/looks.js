@@ -18,7 +18,7 @@
 
 import Messages from '../net/message.js';
 import AppearanceData from '../data/appearancedata.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 
 class Looks {
     constructor() {
@@ -59,9 +59,9 @@ class Looks {
 
         // The prices as a JSON array of numbers.
         const data = this.prices.slice();
-        if (world.userHandler.isConnected()) {
+        if (world.userServer.isConnected()) {
             this.inUse = true;
-            world.userHandler.sendLooksData(data);
+            world.userServer.sendLooksData(data);
             return true;
         }
         return false;

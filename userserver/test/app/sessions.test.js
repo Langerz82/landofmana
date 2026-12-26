@@ -23,6 +23,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { DBLogic, setMainConfig, removeWorldHandler, users } from '../../js/core/context.js';
+import { withDefaults } from '../../js/app/config.js';
 import { findReservation, clearReservation } from '../../js/world/reservations.js';
 import { runCommand } from '../../js/console/commands.js';
 import { UM, PASSWORD, until, settle, setup } from '../helpers/sessions.js';
@@ -488,7 +489,7 @@ test('requests for a new password sent together get one e-mail', async (t) => {
     const { addAccount, addWorld, connectClient } = setup(t);
     addWorld('w1', 1342);
     await addAccount('alice', { email: 'alice@example.com' });
-    setMainConfig({ version: 1, user_password: PASSWORD, smtp_host: 'mail', mail_from: 'a@b.c' });
+    setMainConfig(withDefaults({ version: 1, user_password: PASSWORD, smtp_host: 'mail', mail_from: 'a@b.c' }));
     let mails = 0;
     // (the copy services/mailer.js uses)
     t.mock.method(createRequire(import.meta.url)('nodemailer'), 'createTransport', () => ({

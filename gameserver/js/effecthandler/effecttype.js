@@ -18,9 +18,8 @@
 
 import { effectTotal } from '../entity/character/effectstats.js';
 
-// Extracted from effecthandler.js: EffectType, the per-skill effect
-// definition (one instance shared by every cast of a given skill -- see
-// SkillData.Skills' construction in data/skilldata.js). Behavior unchanged.
+// EffectType: one effect of a skill, shared by every cast of it
+// (SkillData.Skills, data/skilldata.js).
 
 // @entity Object reference to the owner of the effect.
 // @isTarget false Self, true Target.
@@ -28,9 +27,9 @@ import { effectTotal } from '../entity/character/effectstats.js';
 // @stat
 // @modValue Value applied at skill level 1.
 // @modValuePL Value added for each level above 1 (optional). Total at level L:
-//   modValue + modValuePL * (L - 1). If omitted it defaults to modValue, which
-//   gives the old "modValue * level" behaviour. If both are between -1 and 1
-//   (exclusive) the total is a % of the stat instead of a flat amount.
+//   modValue + modValuePL * (L - 1). If omitted it is modValue, so the total is
+//   modValue * L. If both are between -1 and 1 (exclusive) the total is a % of
+//   the stat instead of a flat amount.
 
 export class EffectType {
     constructor(isTarget, phase, stat, modValue, modValuePL) {
@@ -170,9 +169,9 @@ export class EffectType {
         skillEffect.setApplied(target, 'freeze', this.phase === 'end' ? 0 : 1);
         const wasFrozen = target.freeze;
         target.freeze = effectTotal(target, 'freeze') > 0;
-        // EXPLOIT FIX: a stunned player's client could simply carry on. Stop
-        // them where the server has them; packets/ refuses the rest until it
-        // ends, when their movement is timed from that moment on.
+        // SECURITY: stops a stunned player where the server has them, as their
+        // client may simply carry on. packets/ refuses the rest until it ends,
+        // when their movement is timed from that moment on.
         if (target.setMoveAnchor && target.freeze !== wasFrozen && !target.isDead) {
             if (target.freeze) {
                 target.harvest.cancel();

@@ -16,18 +16,16 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Process-wide userserver state, imported by name instead of read from
-// Node's `global` object (which hid every dependency). app/bootstrap.js fills
-// it in at startup.
+// Process-wide userserver state. app/bootstrap.js fills it in at startup.
 //
-// The `let` exports are live bindings: importers always see the current
-// value (e.g. DBLogic is null until main() connects to the database, then
-// the real object). Only this module can reassign them, through the setters
-// below. Nothing here imports userserver modules, so any module can import
-// it without creating an import cycle.
+// The `let` exports are live bindings: importers always see the current value
+// (e.g. DBLogic is null until main() connects to the database, then the real
+// object). Only this module can reassign them, through the setters below.
+// Nothing here imports userserver modules, so any module can import it without
+// creating an import cycle.
 
-// The loaded config.json (merged with config_local.json/production
-// overrides). null until main() starts.
+// The settings, checked and with their defaults (app/config.js). null until
+// main() starts.
 export let MainConfig = null;
 export function setMainConfig(config) {
     MainConfig = config;

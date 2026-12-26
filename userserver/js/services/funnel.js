@@ -85,7 +85,7 @@ export function funnelVisit(ip) {
         const day = funnelDay();
         // Salted with a server secret, so the stored value can't be turned back
         // into the address by trying every address.
-        const secret = (MainConfig && (MainConfig.user_password || MainConfig.world_key)) || '';
+        const secret = MainConfig.user_password || MainConfig.world_key || '';
         const id = crypto.createHash('sha256').update(secret + '|' + day + '|' + ip).digest('hex').slice(0, 20);
         const first = await DBLogic.funnelAddVisitor(day, id, VISITORS_KEEP_MS);
         if (first) await DBLogic.funnelCount(day, ['visit']);

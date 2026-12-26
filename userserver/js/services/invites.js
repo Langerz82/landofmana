@@ -19,14 +19,14 @@
 // or without a friend's e-mail -- and gets a one-time invite code and link
 // (user/accounthandler.js handleSendInvite). When a new account is created with that code
 // (CU_CREATE_USER, or SAVE ACCOUNT on a guest account -- CU_UPGRADE_GUEST),
-// the inviter is credited INVITE_REWARD_GEMS gems.
+// the inviter is credited invite_reward_gems gems.
 //
 // Rules:
-//   - At most invites_per_hour (default 5) invites per account in any
+//   - At most invites_per_hour invites per account in any
 //     rolling hour (Redis sorted set invlog:<username>, redis.js
 //     reserveInviteSlot) -- so the server restarting doesn't reset it.
 //   - Each code works once (redis.js takeInvite reads and deletes it in one
-//     MULTI) and expires after invite_expire_days (default 14).
+//     MULTI) and expires after invite_expire_days.
 //   - Guest accounts can't invite (SAVE ACCOUNT first), and a guest account
 //     made with a code only pays out when it's saved as a real account --
 //     the same rule as the free new-account gems, so PLAY AS GUEST can't be
@@ -42,12 +42,8 @@
 // inviter is in game right now (the game server's own saves of "gems" can't
 // overwrite a staged credit).
 //
-// config.json (all optional):
-//   invite_url            page the invite link points at, e.g.
-//                         "https://www.landofmana.com/play/index.html"
-//   invites_per_hour      default 5
-//   invite_reward_gems    default 1000
-//   invite_expire_days    default 14
+// Settings (app/config.js): invite_url (the page the invite link points at),
+// invites_per_hour, invite_reward_gems, invite_reward_level, invite_expire_days.
 
 
 import crypto from 'crypto';
@@ -55,7 +51,6 @@ import { mailConfigured, sendMail } from './mailer.js';
 import { DBLogic, MainConfig } from '../core/context.js';
 import { inBackground } from '../core/background.js';
 
-const DEFAULT_INVITE_URL = 'https://www.landofmana.com/play/index.html';
 const INVITE_WINDOW_MS = 60 * 60 * 1000;
 
 // No 0/O/1/I/L, so a code read out loud or typed from a screenshot works.
@@ -63,26 +58,8 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const INVITE_CODE_LEN = 10;
 export const INVITE_CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/;
 
-const cfg = () =>
-    typeof MainConfig !== 'undefined' && MainConfig ? MainConfig : {};
-
-const cfgNumber = (key, fallback, min) => {
-    const v = Number(cfg()[key]);
-    return Number.isFinite(v) && v >= min ? Math.floor(v) : fallback;
-};
-
-export const invitesPerHour = () => cfgNumber('invites_per_hour', 5, 1);
-export const inviteRewardGems = () => cfgNumber('invite_reward_gems', 1000, 0);
-// Level a character on the invited account must reach before the inviter is
-// paid ("invite_reward_level" in config.json). The client text in
-// shared/data/lang.json (INVITE_INFO) says level 10 -- change both together.
-export const inviteRewardLevel = () => cfgNumber('invite_reward_level', 10, 1);
-const inviteExpireDays = () => cfgNumber('invite_expire_days', 14, 1);
-
-const serverName = () => cfg().server_name || 'Land of Mana';
-
 export function inviteLink(code) {
-    const base = String(cfg().invite_url || DEFAULT_INVITE_URL);
+    const base = MainConfig.invite_url;
     return base + (base.includes('?') ? '&' : '?') + 'invite=' + code;
 }
 
@@ -106,11 +83,11 @@ function makeCode() {
 function inviteEmailText(inviter, code) {
     return (
         'Hello,\n\n' +
-        inviter + ' has invited you to play ' + serverName() +
+        inviter + ' has invited you to play ' + MainConfig.server_name +
         ', a free online RPG you can play in your browser.\n\n' +
         'Create your account here:\n' + inviteLink(code) + '\n\n' +
         'Or enter this invite code when you create your account: ' + code + '\n\n' +
-        'The invite works once and expires in ' + inviteExpireDays() + ' days.\n\n' +
+        'The invite works once and expires in ' + MainConfig.invite_expire_days + ' days.\n\n' +
         'If you do not know ' + inviter + ', you can ignore this e-mail.\n'
     );
 }
@@ -121,7 +98,7 @@ function inviteEmailText(inviter, code) {
 // invite is allowed. Rejects if the invite couldn't be saved.
 export async function createInvite(inviter, email) {
     const code = makeCode();
-    const limit = invitesPerHour();
+    const limit = MainConfig.invites_per_hour;
     const now = Date.now();
     const slot = await DBLogic.reserveInviteSlot(inviter, now, INVITE_WINDOW_MS, limit, code);
     if (!slot.allowed) {
@@ -130,7 +107,7 @@ export async function createInvite(inviter, email) {
     }
     try {
         const fields = { inviter, email: email || '', created: now };
-        await DBLogic.saveInvite(code, fields, inviteExpireDays() * 24 * 60 * 60);
+        await DBLogic.saveInvite(code, fields, MainConfig.invite_expire_days * 24 * 60 * 60);
     } catch (err) {
         inBackground(DBLogic.releaseInviteSlot(inviter, code), 'releaseInviteSlot');
         throw err;
@@ -139,7 +116,7 @@ export async function createInvite(inviter, email) {
     const mailed =
         !!email &&
         mailConfigured() &&
-        (await sendMail(email, inviter + ' invited you to ' + serverName(), inviteEmailText(inviter, code)));
+        (await sendMail(email, inviter + ' invited you to ' + MainConfig.server_name, inviteEmailText(inviter, code)));
     return { code, link: inviteLink(code), left: Math.max(0, limit - slot.count), mailed };
 }
 
@@ -177,14 +154,14 @@ async function redeem(newName, code, ip) {
     // Not paid yet, or throwaway accounts made from other connections (a VPN,
     // mobile data) would farm the gems: remember who invited this account, and
     // rewardInviteIfDue() pays once one of its characters reaches
-    // inviteRewardLevel().
+    // MainConfig.invite_reward_level.
     await DBLogic.setUserFields(newName, { invitedBy: inviter });
     inviteChecked.delete(newName);
-    console.info('Invite ' + code + ': ' + newName + ' joined, reward to ' + inviter + ' waits for level ' + inviteRewardLevel());
+    console.info('Invite ' + code + ': ' + newName + ' joined, reward to ' + inviter + ' waits for level ' + MainConfig.invite_reward_level);
     await DBLogic.addUserNotice(
         inviter,
-        'Your friend ' + newName + ' joined from your invite! You will get ' + inviteRewardGems() +
-            ' gems when their character reaches level ' + inviteRewardLevel() + '.'
+        'Your friend ' + newName + ' joined from your invite! You will get ' + MainConfig.invite_reward_gems +
+            ' gems when their character reaches level ' + MainConfig.invite_reward_level + '.'
     );
 }
 
@@ -196,7 +173,7 @@ const inviteChecked = new Set();
 // inviter once, when a character on an invited account first reaches the reward
 // level.
 export function rewardInviteIfDue(username, level) {
-    if (!username || !(level >= inviteRewardLevel())) return;
+    if (!username || !(level >= MainConfig.invite_reward_level)) return;
     if (inviteChecked.has(username)) return;
     inviteChecked.add(username);
     inBackground(reward(username), 'Invite reward for ' + username);
@@ -213,13 +190,13 @@ async function reward(username) {
         console.info('Invite reward: ' + inviter + ' no longer exists');
         return;
     }
-    const gems = inviteRewardGems();
+    const gems = MainConfig.invite_reward_gems;
     await Promise.all([
         gems > 0 ? DBLogic.addUserGemsOffline(inviter, gems) : null,
         DBLogic.addInviteJoined(inviter),
         DBLogic.addUserNotice(
             inviter,
-            'Your friend ' + username + ' reached level ' + inviteRewardLevel() + '! ' + gems +
+            'Your friend ' + username + ' reached level ' + MainConfig.invite_reward_level + '! ' + gems +
                 ' gems have been added to your account.'
         )
     ]);

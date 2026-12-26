@@ -27,35 +27,34 @@ import { catchCallbackErrors, keepCallbackErrors } from '../redisclient.js';
 // NAME CLEANUP (runs on every start, part of migrationReady)
 //
 // Usernames and player names may only use English letters and digits
-// (Utils.checkInputName -- Korean used to be allowed too), but names saved
-// before that rule -- or written by some other path -- can hold anything:
-// HTML, quotes, commas (which break the comma-separated "players" list on
-// u:<username> and the auction records), invisible bidi characters...
+// (Utils.checkInputName), but stored ones can be from before that rule and hold
+// anything: HTML, quotes, commas (which break the comma-separated "players"
+// list on u:<username> and the auction records), invisible bidi characters...
 // sanitizeNames() renames every such "poisoned" account and character:
-//  - the bad characters are stripped (and the name capped at 16; usernames
-//    are also lower-cased, as logins always are);
-//  - if fewer than 2 characters are left (the clients' minimum), or what is
-//    left collides with another name (case-insensitively, like name lookups),
-//    it becomes "userX" / "playerX", X counting up from 1 and skipping any
-//    name already taken.
-// Names that are already clean are never touched. Poisoned names are handled
-// in sorted order, so the result doesn't depend on Redis's set ordering.
+// - the bad characters are stripped (and the name capped at 16; usernames
+//   are also lower-cased, as logins always are);
+// - if fewer than 2 characters are left (the clients' minimum), or what is
+//   left collides with another name (case-insensitively, like name lookups),
+//   it becomes "userX" / "playerX", X counting up from 1 and skipping any
+//   name already taken.
+// Names that are already clean are never touched. Poisoned names are handled in
+// sorted order, so the result doesn't depend on Redis's set ordering.
 //
 // USERNAMES: u:<old> moves to u:<new> (RENAMENX, never overwriting another
 // account), plus the "usr" set and the ban list (us:userbans). The stored
-// password is bcrypt(sha1(username + password)) -- computed by the client
-// with the OLD name -- so the old name is kept in the account's
-// "legacy_name" field: the first login after the rename proves the password
-// against it and re-saves it for the new name (user/credentials.js checkRenamed).
+// password is bcrypt(sha1(username + password)) -- computed by the client with
+// the OLD name -- so the old name is kept in the account's "legacy_name" field:
+// the first login after the rename proves the password against it and re-saves
+// it for the new name (user/credentials.js checkRenamed).
 //
-// PLAYER NAMES: p:<old> moves to p:<new>, plus the "player" set, the
-// owner's u:<username> "players" list and the seller name of any auction
-// listing (gs:auction-<world>).
+// PLAYER NAMES: p:<old> moves to p:<new>, plus the "player" set, the owner's
+// u:<username> "players" list and the seller name of any auction listing
+// (gs:auction-<world>).
 //
-// Every affected account gets a one-time notice saying what changed (JSON
-// array in its "notices" field), shown by the clients after the next login
-// and then cleared (user/loginhandler.js sendNotices). Accounts whose username changed are
-// also queued in RENAME_EMAIL_QUEUE, so the userserver e-mails the new
+// Every affected account gets a one-time notice saying what changed (JSON array
+// in its "notices" field), shown by the clients after the next login and then
+// cleared (user/loginhandler.js sendNotices). Accounts whose username changed
+// are also queued in RENAME_EMAIL_QUEUE, so the userserver e-mails the new
 // username to the account's address, if it has one (renamenotices.js).
 //
 // It runs before any gameserver can connect (migrationReady), so nobody is
@@ -301,11 +300,10 @@ export function sanitizeUsernames(callback) {
     });
 }
 
-// Everything else that holds a renamed username (FIX: these were left
-// pointing at the old name): the inviter of unused invite codes (inv:*),
-// accounts' "invitedBy", the invite rate-limit log (invlog:*), and login
-// tokens -- those are revoked instead, since the player has to log in with
-// the new name anyway (the notice tells them so). callback(first error).
+// Everything else that holds a renamed username: the inviter of unused invite
+// codes (inv:*), accounts' "invitedBy", the invite rate-limit log (invlog:*),
+// and login tokens -- those are revoked instead, since the player has to log in
+// with the new name anyway (the notice tells them so). callback(first error).
 function fixUsernameReferences(moved, callback) {
     if (moved.length === 0) return callback(null);
     const newNameOf = new Map(moved);
@@ -581,9 +579,9 @@ export function sanitizePlayerNames(callback) {
     });
 }
 
-// FIX: guild leader and member lists (gs:guilds-<world>, a JSON list of
-// [id, name, leader, [members...]]) kept the old character names, so a
-// renamed character dropped out of its guild. callback(first error).
+// Guild leader and member lists (gs:guilds-<world>, a JSON list of [id, name,
+// leader, [members...]]) go by character name, so a renamed character must be
+// renamed there to stay in its guild. callback(first error).
 function renameInGuilds(list, callback) {
     const newNameOf = new Map(list);
     let failed = null;

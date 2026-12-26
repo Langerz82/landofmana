@@ -44,9 +44,8 @@ class BanManager {
         const now = Date.now();
 
         // The userserver's list is the whole current ban list (every
-        // gameserver's), so it replaces this one. FIX: it used to be merged
-        // in, so a ban lifted on another gameserver (unbanuser) stayed in
-        // force here until a restart.
+        // gameserver's), so it replaces this one: a ban lifted on another
+        // gameserver must end here too.
         this.userBans = {};
         for (const [username, banTime] of Object.entries(this.unsentBans)) {
             if (banTime > now) this.userBans[username] = banTime;
@@ -128,8 +127,8 @@ class BanManager {
 
         // Bans are userserver-wide: send the ban now; the userserver stores it in
         // the shared ban list and pushes it to every gameserver.
-        if (this.world.userHandler.isConnected()) {
-            this.world.userHandler.sendBansData([{ username, banTime }]);
+        if (this.world.userServer.isConnected()) {
+            this.world.userServer.sendBansData([{ username, banTime }]);
         } else {
             this.unsentBans[username] = banTime;
             console.warn(
@@ -138,17 +137,15 @@ class BanManager {
         }
     }
 
-    // Lifts a ban everywhere. NEW: there was no way to lift or shorten a
-    // ban -- the userserver only ever added them. The record goes to the
-    // userserver with banTime = now (not in the future), which it treats
-    // as "remove this ban", then it pushes the updated list to every
-    // gameserver.
+    // Lifts a ban everywhere. The record goes to the userserver with banTime =
+    // now (not in the future), which it treats as "remove this ban", then it
+    // pushes the updated list to every gameserver.
     unbanuser(username) {
         const wasBanned = this.isUserBanned(username);
         delete this.userBans[username];
         delete this.unsentBans[username];
-        if (this.world.userHandler.isConnected()) {
-            this.world.userHandler.sendBansData([{ username, banTime: Date.now() }]);
+        if (this.world.userServer.isConnected()) {
+            this.world.userServer.sendBansData([{ username, banTime: Date.now() }]);
         } else {
             console.warn('unbanuser: userserver not connected -- it still has the ban.');
         }
@@ -158,9 +155,9 @@ class BanManager {
     }
 
     save() {
-        if (this.world.userHandler.isConnected()) {
+        if (this.world.userServer.isConnected()) {
             const data = this.saveBans();
-            this.world.userHandler.sendBansData(data);
+            this.world.userServer.sendBansData(data);
             this.unsentBans = {};
             return true;
         } else {

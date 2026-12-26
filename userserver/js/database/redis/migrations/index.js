@@ -172,9 +172,8 @@ export function startMigrations(dbh, config) {
     // runs once the rename has finished -- otherwise it could wipe
     // auction/looks data before it was moved.
     const keyPrefixMigration = step('migrateKeyPrefixes');
-    // Folds the old per-world ban sets (b:bans-*) into the userserver-wide
-    // ban list -- after the key renames, which move b:userbans there. (Used
-    // to run on the first ban load; the ban reads are generic calls now.)
+    // Folds the per-world ban sets (b:bans-*) into the userserver-wide ban list
+    // -- after the key renames, which move b:userbans there.
     const legacyBansMigration = keyPrefixMigration.then(() => step('migrateLegacyBans'));
 
     if (config.remove_old_values === 1) {
@@ -242,12 +241,10 @@ export function startMigrations(dbh, config) {
     const startupXpLevels = inventoryMigration.then(() =>
         step('xpLevelsOnStartup')
     );
-    // Name cleanup renames u:/p: keys, so it runs once every migration
-    // above has finished with them. FIX: it used to run alongside them (only
-    // after the key-prefix rename), so a migration could still write to an
-    // account's old key after the rename, leaving a stray record behind.
-    // Then the readable storage format conversion runs last, so nothing is
-    // still working on a value while it is converted.
+    // Name cleanup renames u:/p: keys, so it runs once every migration above
+    // has finished with them: one still writing to an account's old key would
+    // leave a stray record behind. Then the readable storage format conversion
+    // runs last, so nothing is still working on a value while it is converted.
     return Promise.all([
         goldMigration,
         bankMigration,

@@ -42,8 +42,7 @@ class MapArea {
         }
         if (this.elipse) {
             if (entity) {
-                // a true ellipse (area/area.js insideEllipse(): it used to be
-                // a circle of half the smaller diameter)
+                // a true ellipse (area/area.js insideEllipse())
                 const inElipse = insideEllipse(
                     entity.x,
                     entity.y,

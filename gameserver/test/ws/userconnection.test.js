@@ -44,7 +44,7 @@ async function until(what, condition) {
 
 test('what was on its way when the link dropped goes out on the next one, after the login', async (t) => {
     const { world } = makeWorld(t);
-    const { userHandler } = world;
+    const { userServer } = world;
     const port = await freePort();
     const server = new WS.WebsocketServer({ protocol: 'http', ip: '127.0.0.1', port });
     const links = [];
@@ -64,12 +64,12 @@ test('what was on its way when the link dropped goes out on the next one, after 
     });
     link.onClose(() => {
         // (as a message still being compressed when the link goes down)
-        userHandler.detach();
+        userServer.detach();
         link.send([UM.WU_SAVE_GUILDS, 'late']);
     });
     link.onConnectUser(function (conn) {
         this.send([UM.WU_CONNECT_WORLD]);
-        userHandler.attach(conn, config);
+        userServer.attach(conn, config);
     });
     link.connect('http://127.0.0.1:' + port);
     await until('the login', () => links[0]?.got.length >= 2);

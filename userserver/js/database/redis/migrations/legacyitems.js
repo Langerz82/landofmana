@@ -16,9 +16,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 
-// OLD ITEMS -- takes away the weapons and armor from before the current ones
-// (OLD_KINDS below). Nothing gave them out any more and they are gone from
-// shared/data/items2.json, so the servers and clients no longer know them.
+// OLD ITEMS -- takes away the weapons and armor in OLD_KINDS below, which are
+// gone from shared/data/items2.json: the servers and clients don't know them.
 //
 //   removeLegacyItems(callback)
 //       Runs once at startup, last, when everything is in the readable format.
@@ -28,9 +27,9 @@
 //         u:<username>         bank
 //         gs:auctions-<world>  listings
 //
-// What was removed is kept in the hash migrations:legacy_items_backup: one entry
-// for each key above, holding { field: [what was taken out of it] }. Each key is
-// changed in one MULTI together with its backup. To look at it:
+// What was removed is kept in the hash migrations:legacy_items_backup: one
+// entry for each key above, holding { field: [what was taken out of it] }. Each
+// key is changed in one MULTI together with its backup. To look at it:
 //     redis-cli HGETALL migrations:legacy_items_backup
 // and once nobody needs it:
 //     redis-cli DEL migrations:legacy_items_backup

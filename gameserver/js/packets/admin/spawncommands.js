@@ -19,7 +19,7 @@
 // /spawnlist. Mixed into AdminCommands (packets/admincommands.js).
 
 import MapEntityStore from '../../map/mapentitystore.js';
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import { G_TILESIZE } from '../../core/constants.js';
 import { SPAWN_USAGE, parseArgs } from './adminutil.js';
 

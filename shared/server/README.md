@@ -10,7 +10,7 @@ its real location (`<repo>/shared/server/...`), so a bare import like
 `'socket.io'` would be looked up in `<repo>/node_modules`, not in the server's
 own `node_modules`, and fail. Anything that needs an npm package receives it
 from the server instead -- e.g. `configureWs({ IoServer })` in
-`ws/wsconfig.js`, or `addServerUtils(Utils, sanitizer)` in `serverutils.js`.
+`ws/wsconfig.js`, or `createWorldUserProtocol(z)` in `protocol/worlduser.js`.
 
 | File | What it is |
 |---|---|
@@ -18,7 +18,9 @@ from the server instead -- e.g. `configureWs({ IoServer })` in
 | `logging.js` | Tees console output to `console.log` (redacted) and builds the `log` object. |
 | `ids.js` | The id ranges for connections (players) and other map entities. |
 | `timer.js` | Simple interval timer. |
+| `config.js` | Loads a server's settings, checks them and fills in the defaults, from the list in that server's `js/app/config.js`. |
+| `mixin.js` | Builds one large class from several files. |
 | `productionconfig.js` | Loads an optional `production_hosts/<name>.js` override. |
-| `serverutils.js` | Server-only additions to `shared/js/utils.js` (`sanitize`, `cleanText`, `captureStack`). |
+| `serverutils.js` | `Utils` for the servers: `shared/js/utils.js` plus `cleanText` and `captureStack`. |
 | `ws/` | socket.io transport: `WebsocketServer`, `SocketioConnection`, and the `sServer`/`Connection` base classes. |
-| `protocol/worlduser.js` | The gameserver <-> userserver messages (`WU_*`, `UW_*`): every message's shape, checked by the sender and the receiver. Built with `createWorldUserProtocol(z)` (each server's `js/protocol.js`). |
+| `protocol/worlduser.js` | The gameserver <-> userserver messages (`WU_*`, `UW_*`): every message's shape, checked by the sender and the receiver. Built with `createWorldUserProtocol(z)` (each server's `js/net/protocol.js`). |

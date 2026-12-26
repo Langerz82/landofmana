@@ -35,8 +35,8 @@ export function safeCompare(a, b) {
 }
 
 // The name(s) a renamed account's password may have been hashed with: the
-// stored old name, and the same with HTML entities decoded (old builds
-// HTML-escaped usernames when saving them, but the client hashed what was typed).
+// stored old name, and the same with HTML entities decoded (usernames were once
+// stored HTML-escaped, but the client hashed what was typed).
 export function legacyNameCandidates(legacyName) {
     const name = String(legacyName);
     const decoded = name
@@ -71,8 +71,8 @@ export function makeTempPassword() {
 }
 
 // New passwords are hashed with bcrypt, whose cost factor makes guessing them
-// from a leaked database slow; accounts still on the old salted sha1 move to it
-// at their next login (credentials.js). 10 rounds is bcrypt's own default.
+// from a leaked database slow; accounts still on a salted sha1 move to it at
+// their next login (credentials.js). 10 rounds is bcrypt's own default.
 export const BCRYPT_SALT_ROUNDS = 10;
 
 // A bcrypt hash of a random secret nobody knows, made once at start-up. A

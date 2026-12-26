@@ -27,23 +27,23 @@ import protocol from '../net/protocol.js';
 import { G_DEBUG } from '../core/constants.js';
 import { handleClientDataPacket } from '../net/clientdata.js';
 
-// See userhandler.js handleLoadPlayerData.
+// See userserverlink.js handleLoadPlayerData.
 const RECENT_ENTRY_MS = 1000;
 
-class WorldHandler {
-    // userHandler: the link to the userserver (user/userhandler.js).
-    constructor(userHandler, connection) {
+class PlayerConnection {
+    // userServer: the link to the userserver (user/userserverlink.js).
+    constructor(userServer, connection) {
         const self = this;
 
-        this.userHandler = userHandler;
+        this.userServer = userServer;
         this.connection = connection;
 
-        // SECURITY: a connection that never logged in was kept for as long as
-        // it liked, and there are only so many connection ids. A login key is
-        // no good after this long anyway.
+        // SECURITY: a connection that never logs in is closed, as there are
+        // only so many connection ids. A login key is no good after this long
+        // anyway.
         this.loginTimer = setTimeout(() => {
             if (this.connection.isClosed) return;
-            console.info('worldHandler: no login on connection ' + this.connection.id + ', closing it.');
+            console.info('playerConnection: no login on connection ' + this.connection.id + ', closing it.');
             this.connection.disconnect();
         }, protocol.LIMITS.loginKeyTtlMs);
         this.loginTimer.unref();
@@ -77,7 +77,7 @@ class WorldHandler {
                 }
             } catch (err) {
                 console.error(
-                    'WorldHandler: error handling action=' +
+                    'PlayerConnection: error handling action=' +
                         action +
                         ': ' +
                         ((err && err.stack) || err)
@@ -98,19 +98,18 @@ class WorldHandler {
 
     handleLoginPlayer(msg) {
         // (not the key: it lets whoever has it in)
-        console.info('worldHandler, handleLoginPlayer: ' + msg[0]);
+        console.info('playerConnection, handleLoginPlayer: ' + msg[0]);
         const playerName = msg[0],
             playerHash = msg[1];
 
-        // FIX: the client can be gone before its login packet is unpacked. Its
-        // close handler has already run, so the player would have stayed in the
-        // world, and the account 'already logged in', until a restart.
+        // The client can be gone before its login packet is unpacked. Its close
+        // handler has already run, so the player would stay in the world, and
+        // the account 'already logged in', until a restart.
         if (this.connection.isClosed) return;
 
         let player = null;
-        // SECURITY: never match an empty key (the userserver used to send ''
-        // for "remember me" logins, so any client could claim those players),
-        // and the key must belong to the player the client names.
+        // SECURITY: never match an empty key, and the key must belong to the
+        // player the client names.
         if (
             typeof playerHash === 'string' &&
             playerHash.length >= 32 &&
@@ -129,7 +128,7 @@ class WorldHandler {
 
         const username = player.user.name;
         const world = player.world;
-        // Back in a world they never left (userhandler.js handlePlayerRejoin()).
+        // Back in a world they never left (userserverlink.js handlePlayerRejoin()).
         const rejoining = world.players.getByUsername(username) === player && player.packetHandler.isLost;
         if (world.players.hasUsername(username) && !rejoining) {
             console.info('player user is already logged in.');
@@ -196,19 +195,19 @@ class WorldHandler {
 
     sendToUserServer(msg) {
         // Queued while the link is down, and sent if it comes back.
-        this.userHandler.sendToUserServer(msg);
+        this.userServer.sendToUserServer(msg);
     }
 
     // Sends a player's data to be saved. `update`: they are still in game.
     // An error here must not stop what the save is part of: the other players'
     // saves, or this one leaving the world.
     savePlayer(player, update) {
-        console.info('worldHandler - savePlayer, name:' + player.name);
+        console.info('playerConnection - savePlayer, name:' + player.name);
         try {
             this.sendToUserServer(this._checkedSave(player, update));
         } catch (err) {
             console.error(
-                'worldHandler - savePlayer failed for ' +
+                'playerConnection - savePlayer failed for ' +
                     player.name +
                     ': ' +
                     ((err && err.stack) || err)
@@ -231,4 +230,4 @@ class WorldHandler {
     }
 }
 
-export default WorldHandler;
+export default PlayerConnection;

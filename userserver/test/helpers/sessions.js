@@ -25,6 +25,7 @@ import bcrypt from 'bcrypt';
 import CryptoJS from 'crypto-js';
 import { Types } from '../../js/core/common.js';
 import { setDatabase, setMainConfig, worldHandlers, removeWorldHandler, users } from '../../js/core/context.js';
+import { withDefaults } from '../../js/app/config.js';
 import DatabaseLogic from '../../js/database/databaselogic.js';
 import { attachPlayerListener } from '../../js/app/connections.js';
 import WorldHandler from '../../js/world/worldhandler.js';
@@ -47,7 +48,7 @@ export const settle = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 let nextIp = 1;
 export function setup(t) {
     for (const level of ['log', 'info', 'warn', 'error']) t.mock.method(console, level, () => {});
-    setMainConfig({ version: 1, user_password: PASSWORD, max_accounts_per_ip_per_hour: 5 });
+    setMainConfig(withDefaults({ version: 1, user_password: PASSWORD, max_accounts_per_ip_per_hour: 5 }));
     const db = memoryDb();
     setDatabase(new DatabaseLogic(db));
     let connect;

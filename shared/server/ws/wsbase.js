@@ -35,8 +35,8 @@ function safeJsonParse(raw, onError) {
 }
 
 // A connection that keeps sending undecodable packets is closed after this
-// many: each one used to be logged in full (reject.log) without ever closing
-// the connection, so a single client could fill the disk.
+// many: each one is logged in full (reject.log), and a single client could fill
+// the disk.
 const MAX_MALFORMED_PER_CONNECTION = 5;
 
 function reportMalformed(info) {
@@ -124,7 +124,7 @@ export class Connection {
         // Cap on how large a '2'-flagged (gzip) message may decompress to --
         // without it a ~1 MB packet could inflate to around 1 GB and take the
         // server down. Client packets are tiny; the userserver raises this
-        // for its gameserver link (main.js's handleConnectWorld).
+        // for its gameserver link (app/connections.js).
         this.maxInflateBytes = 256 * 1024;
     }
 
@@ -163,17 +163,13 @@ export class Connection {
         const addrSuffix = addr ? ' from ' + addr : '';
         const bison = wsConfig.bison;
 
-        // FIX: a listener that threw used to reject this message's promise,
-        // and every later .then() on the chain was skipped -- the connection
-        // stayed open but never handled another packet (for the userserver's
-        // gameserver link: no more logins or saves for that whole world). A
-        // throw inside the gunzip callback also skipped resolve(), leaving
-        // the chain pending forever. Every delivery now goes through
-        // deliver(), which contains the error, and the chain always settles.
+        // Contains whatever a listener throws. Every later message waits on
+        // this one's promise, so an error that got out -- also from inside the
+        // gunzip callback -- would leave the connection open but deaf (for a
+        // gameserver's link: no more logins or saves for that whole world).
         const deliver = (parsed) => {
             if (!this.listenCallback) return;
-            // Every message is an array; anything else (null, a number...)
-            // used to throw in the listener and log a stack trace each time.
+            // Every message is an array; the listeners count on it.
             if (!Array.isArray(parsed)) {
                 malformed({
                     compressed: flag === '2',
@@ -216,8 +212,8 @@ export class Connection {
                             { maxOutputLength: this.maxInflateBytes },
                             (err, decompressed) => {
                                 if (err) {
-                                    // Counted like any other undecodable packet:
-                                    // these used to be logged without limit.
+                                    // Counted like any other undecodable
+                                    // packet.
                                     malformed({
                                         compressed: true,
                                         addr,
@@ -329,11 +325,11 @@ export class Connection {
         throw new Error('Not implemented');
     }
 
-    // Runs fn once every message already passed to send() has gone out.
-    // FIX: send() goes through _sendQueue, so it never writes in the same
-    // tick, while close()/disconnect() did -- a message sent just before
-    // closing ("loggedin", "ban", "servererror", USER_BANNED...) was lost,
-    // and the client only saw a bare disconnect.
+    // Runs fn once every message already passed to send() has gone out. send()
+    // goes through _sendQueue, so it never writes in the same tick: a message
+    // sent just before closing ("loggedin", "ban", "servererror",
+    // USER_BANNED...) would otherwise be lost, and the client would only see a
+    // bare disconnect.
     _afterSends(fn) {
         if (this._sendQueue) this._sendQueue.then(fn);
         else fn();

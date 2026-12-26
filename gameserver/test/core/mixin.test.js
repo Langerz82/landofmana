@@ -18,7 +18,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mixin } from '../../js/core/mixin.js';
+import { mixin } from '../../shared/server/mixin.js';
 
 test('mixed-in methods share the target object and its state', () => {
     class Counter {

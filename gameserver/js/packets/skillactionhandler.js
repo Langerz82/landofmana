@@ -18,12 +18,7 @@
 
 import Character from '../entity/character/character.js';
 
-// Split out of packethandler.js -- CW_SKILL (actually casting a skill).
-// CW_SHORTCUT used to live here too, but binding a skill/item to a hotbar
-// slot doesn't cast anything -- it's a client-preference write, the same
-// category as CW_CONFIG (screen width/height, etc.), so it moved to sit
-// next to handleConfig() in packethandler.js's core instead. Same
-// constructor(packetHandler) convention as the other split-out handlers.
+// CW_SKILL: casting a skill.
 class SkillActionHandler {
     constructor(packetHandler) {
         this.ph = packetHandler;
@@ -64,12 +59,12 @@ class SkillActionHandler {
             target = p.map.entities.getEntityById(targetId);
             if (!target) return;
             if (!(target instanceof Character)) return;
-            // EXPLOIT FIX: see combathandler.js canAttackTarget() -- dead
+            // SECURITY: see combathandler.js canAttackTarget() -- dead
             // mobs/players must not be targetable.
             if (target.isDead) return;
-            // EXPLOIT FIX: casting an enemy skill on yourself skipped every
-            // check below, and an area one still hit the monsters around you,
-            // in reach or not.
+            // SECURITY: an enemy skill can't be cast on yourself: the checks
+            // below are about the target, and an area one would hit the
+            // monsters around you, in reach or not.
             if (
                 target === p &&
                 String(skill && skill.skillData && skill.skillData.targetType).startsWith('enemy')
@@ -93,9 +88,7 @@ class SkillActionHandler {
 
         // The cast itself tells nearby clients about it (WC_SKILL_CAST) and
         // about the effects it put on each entity (WC_SKILLEFFECTS) -- see
-        // effecthandler/skilleffect.js apply(). (The old handleSkillEffects()
-        // here read a never-filled `entity.effects`, so it always sent empty
-        // lists, and only to the caster.)
+        // effecthandler/skilleffect.js apply().
         p.effectHandler.cast(skillId, target, x, y);
     }
 }

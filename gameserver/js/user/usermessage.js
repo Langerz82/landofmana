@@ -110,7 +110,7 @@ UserMessages.ServerInfo = class ServerInfo extends Message {
 };
 
 // Sent after every save message that answers a UW_WORLD_SAVE (see
-// UserHandler.handleWorldSave), so the userserver can tell the whole save has
+// UserServerLink.handleWorldSave), so the userserver can tell the whole save has
 // arrived before it shuts down.
 UserMessages.WorldSaveDone = class WorldSaveDone extends Message {
     serialize() {

@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { G_TILESIZE } from '../core/constants.js';
 
 // Is (x, y) inside the ellipse centred on (cx, cy) with diameters w and h?
@@ -207,12 +207,7 @@ class Area {
             );
         } else {
             // A true ellipse: (dx/rx)^2 + (dy/ry)^2 < 1, with rx/ry half the
-            // width/height. (It used to check the distance from the centre
-            // against BOTH half-diameters, which is really a circle of half
-            // the smaller one -- a 40x20-tile ellipse only ever used a
-            // 10-tile-radius circle in its middle. For a circle, w === h,
-            // both tests are the same.) Same test as MapArea.contains()
-            // (area/maparea.js).
+            // width/height. Same test as MapArea.contains() (area/maparea.js).
             return insideEllipse(x, y, this.x, this.y, this.width, this.height);
         }
     }

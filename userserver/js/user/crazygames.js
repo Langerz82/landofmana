@@ -88,7 +88,7 @@ const b64url = (s) => Buffer.from(s, 'base64url');
 
 // Resolves to { userId, username } for a valid token of this game, else null.
 export async function verifyCrazyGamesToken(token) {
-    const gameId = MainConfig && MainConfig.crazygames_game_id;
+    const gameId = MainConfig.crazygames_game_id;
     if (!gameId) {
         if (!warnedNoGameId) {
             warnedNoGameId = true;

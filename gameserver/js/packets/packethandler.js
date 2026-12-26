@@ -36,41 +36,28 @@ import { lingerLeftMs, REJOIN_MS } from '../net/linger.js';
 
 const LEADERBOARD_REQUEST_MS = 2000;
 const INVITE_INTERVAL_MS = 2000;
-// EXPLOIT FIX: a revive was honoured the instant it arrived, in place and at
-// full HP. The normal client only offers Respawn after the death animation,
-// but a modified one could revive immediately -- making PvP deaths free and
-// letting two accounts farm kills (XP, item XP, leaderboard kill stats) on
-// each other. A revive that arrives earlier than this after death is held
-// and carried out once the delay is up, so a normal client still revives.
+// SECURITY: how long after death a revive is allowed. The normal client only
+// offers Respawn after the death animation, but a modified one could revive
+// immediately -- making PvP deaths free and letting two accounts farm kills on
+// each other. A revive that arrives earlier is held and carried out once the
+// delay is up, so a normal client still revives.
 const REVIVE_DELAY_MS = 5000;
 
-// This file used to be a single ~1300-line class handling every incoming
-// packet type directly. It's now just the connection lifecycle (listen/
-// onClose), the dispatch table below, and a handful of small, genuinely
-// generic packet handlers (sync time, the CW_REQUEST sub-router, who, and
-// config) that didn't obviously belong to any one domain. Everything else
-// moved out into sibling files that follow the same constructor(packetHandler)
-// convention already established by partyhandler.js/shophandler.js:
+// A logged-in player's connection: which handler gets each packet, what may be
+// sent when and how often, and what happens when the connection is lost. The
+// packets themselves are handled by subject:
 //   combathandler.js       -- CW_ATTACK, damage calc, the attack queue
 //   movementhandler.js     -- CW_MOVE/CW_MOVEPATH/CW_TELEPORT_MAP
 //   skillactionhandler.js  -- CW_SKILL
 //   itemactionhandler.js   -- CW_ITEMSLOT/CW_LOOT/appearance
+//   shophandler.js         -- stores, crafting, auctions
 //   worldactionhandler.js  -- CW_CHAT/CW_QUEST/CW_TALKTONPC/CW_BLOCK_MODIFY/harvest
 //   playerhandler.js       -- CW_GOLD/CW_STATADD
-// (partyhandler.js/shophandler.js already covered CW_PARTY and the
-// store/craft/auction traffic before this split.)
+//   partyhandler.js, guildhandler.js
+// Each gets this PacketHandler in its constructor. Only time sync, CW_REQUEST,
+// who, config and shortcuts are handled here.
 
-// Dispatch table for incoming packets: maps a packet's numeric action code
-// (Types.Messages.*) to the handler that services it. This used to be a
-// ~30-case switch inline in the connection.listen() callback below -- same
-// behavior, but as a Map: it's built once at module load (not re-built or
-// re-parsed per connection or per packet), adding/removing a packet type is
-// a one-line table entry instead of editing control flow, and dispatch is
-// a single Map#get instead of a linear scan through cases. Each entry is a
-// thin `(handler, message) => ...` wrapper rather than a bare method
-// reference so calls that need to go through `shopHandler`/`partyHandler`
-// (instead of a method directly on the PacketHandler) look the same as
-// everything else in the table.
+// Packet type (Types.Messages.*) -> what handles it.
 const PACKET_HANDLERS = new Map([
     [Types.Messages.BI_SYNCTIME, (h, message) => h.handleSyncTime(message)],
     [Types.Messages.CW_REQUEST, (h, message) => h.handleRequest(message)],
@@ -191,25 +178,23 @@ const PACKET_HANDLERS = new Map([
     [Types.Messages.CW_CONFIG, (h, message) => h.handleConfig(message)]
 ]);
 
-// Packets the client sends on its own, with no player input, so they must
-// not count as "activity" for the idle timeout: the client sends a
-// CW_REQUEST 3 (who request) every few seconds while standing still (see
+// Packets the client sends on its own, with no player input, so they must not
+// count as "activity" for the idle timeout: the client sends a CW_REQUEST 3
+// (who request) every few seconds while standing still (see
 // client/js/game/gamecallbacks.js's zoneCheckInterval), plus CW_WHO entity
 // cleanup, BI_SYNCTIME clock sync and CW_CONFIG on camera/window resize.
 // Anything not listed here is treated as the player actively playing.
-// EXPLOIT FIX: nothing limited how fast a client could send packets, so a
-// script could flood expensive requests (who/spatial queries, the appearance
-// list, store and item actions) to burn server CPU and bandwidth. Per
-// connection, packets beyond RATE_SOFT_LIMIT in one RATE_WINDOW_MS window are
-// dropped; reaching RATE_HARD_LIMIT disconnects the client. A normal client
-// stays far below both.
+
+// SECURITY: how fast a client may send packets, so that a script can't burn
+// server CPU and bandwidth with expensive requests. Per connection, packets
+// beyond RATE_SOFT_LIMIT in one RATE_WINDOW_MS window are dropped; reaching
+// RATE_HARD_LIMIT disconnects the client. A normal client stays far below both.
 const RATE_WINDOW_MS = 1000;
 const RATE_SOFT_LIMIT = 60;
 const RATE_HARD_LIMIT = 200;
 
-// EXPLOIT FIX: only attacks, skills and item-slot actions checked isDead, so
-// a dead player could still loot, trade, craft, bank, harvest, talk to NPCs,
-// etc. while waiting to revive. These packet types are ignored while dead.
+// SECURITY: packet types ignored while dead: no looting, trading, crafting,
+// banking, harvesting, ... until revived.
 const DEAD_BLOCKED = new Set([
     Types.Messages.CW_LOOT,
     Types.Messages.CW_STORESELL,
@@ -228,9 +213,8 @@ const DEAD_BLOCKED = new Set([
     Types.Messages.CW_BLOCK_MODIFY,
     Types.Messages.CW_HARVEST,
     Types.Messages.CW_USE_NODE,
-    // EXPLOIT FIX: moving wasn't blocked either, so a dead (unseen) player
-    // could walk around before reviving. Their position is corrected by the
-    // Move the server sends on revive.
+    // Nor walking around unseen. Their position is corrected by the Move the
+    // server sends on revive.
     Types.Messages.CW_MOVE,
     Types.Messages.CW_MOVEPATH
 ]);
@@ -384,7 +368,7 @@ class PacketHandler {
             // a character standing there for good.
             self._leaveAtLatest = self._leaveAt + REJOIN_MS;
             self._leaveTimer = setTimeout(() => self.exitWorld(), wait);
-            self.world.userHandler.sendPlayerLost(self.player);
+            self.world.userServer.sendPlayerLost(self.player);
         });
     }
 
@@ -465,14 +449,8 @@ class PacketHandler {
         else this.world.handlePlayerRemoved(this.player);
     }
 
-    // Idle-timeout kick (see WorldServer.run()'s idle check). Sends the
-    // shared lang key DISCONNECT_TIMEOUT as a WC_ERROR -- the client shows
-    // it as the disconnect reason (gameclient.js onServerError) -- then
-    // disconnects the socket, which goes through the normal onClose path
-    // above, so the player is saved and removed exactly as if they'd quit.
-    // Same pattern as BanManager.kickBannedPlayers().
-    // See RATE_SOFT_LIMIT / RATE_HARD_LIMIT above. Returns false if this
-    // packet should be dropped.
+    // See RATE_SOFT_LIMIT / RATE_HARD_LIMIT above. Returns false if this packet
+    // should be dropped.
     _checkRate() {
         const now = Date.now();
         if (now - this._rateWindowStart >= RATE_WINDOW_MS) {
@@ -632,11 +610,8 @@ class PacketHandler {
 
     static MAX_SCREEN_DIM = 100;
 
-    // NOTE: CW_SHORTCUT binds an item/skill to a hotbar slot -- it doesn't
-    // cast a skill or touch an item entity, it's a client-preference write
-    // (player.shortcuts), same category as handleConfig() right below. Kept
-    // here rather than in skillactionhandler.js/itemactionhandler.js for
-    // that reason, even though it needs SkillData for the type===2 bound.
+    // CW_SHORTCUT: puts an item or skill in a hotbar slot. It is only a
+    // preference (player.shortcuts): nothing is cast or used.
     handleShortcut(message) {
         const slot = parseInt(message[0]);
         const type = parseInt(message[1]);
@@ -648,11 +623,8 @@ class PacketHandler {
         // of truth for it.
         if (type < 1 || type > 2) return;
 
-        // Slot is always 0-5 (playerpersistence.js loadShortcuts() only
-        // restores slots < 6) regardless of shortcut type. format.js's
-        // CW_SHORTCUT schema now enforces this same [0, 5] range via
-        // playerShortcutsMax, so -- like the type check above -- this is a
-        // second explicit guard, not the source of truth for it.
+        // Slots are 0-5, whatever the shortcut's type (format.js checks it
+        // too).
         if (slot < 0 || slot > 5) return;
 
         // type === 1 (item): shortcutId is an item kind, already bounded

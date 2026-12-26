@@ -18,7 +18,7 @@
 
 import Messages from '../../net/message.js';
 import { Types } from '../../core/common.js';
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import { G_DEBUG } from '../../core/constants.js';
 import { Data as QuestData, hasReward } from '../../data/questdata.js';
 import Tutorial from '../../quests/tutorial.js';

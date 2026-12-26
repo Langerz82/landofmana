@@ -84,10 +84,32 @@ test('a missing or mistyped required setting stops the server', () => {
     assert.throws(() => loadConfig(), /exit 1/);
 });
 
-test('a mistyped optional setting only warns', () => {
-    write('config.json', { ...VALID, nb_players_per_world: 'lots' });
-    assert.equal(loadConfig().nb_players_per_world, 'lots');
-    assert.ok(console.warn.mock.calls.some((c) => /nb_players_per_world/.test(c.arguments[0])));
+test('a mistyped optional setting warns, and its default is used', () => {
+    write('config.json', { ...VALID, nb_players_per_world: 'lots', max_latency: -5, disconnect_linger_seconds: null });
+    const config = loadConfig();
+    assert.deepEqual([config.nb_players_per_world, config.max_latency, config.disconnect_linger_seconds], [100, 100, 10]);
+    assert.ok(console.warn.mock.calls.some((c) => /nb_players_per_world.*using 100/.test(c.arguments[0])));
+});
+
+test('what the file leaves out gets its default, and what it says is kept', () => {
+    write('config.json', { ...VALID, protocol: 'https', idle_timeout_minutes: 0, max_latency: '250', made_up: [1] });
+    const config = loadConfig();
+    assert.deepEqual(
+        [config.auction_max_listings_per_player, config.start_map, config.client_data.shared_dir, config.user_protocol, config.debug],
+        [20, 0, 'shared', 'https', 0]
+    );
+    assert.deepEqual([config.idle_timeout_minutes, config.max_latency, config.made_up], [0, 250, [1]]);
+    assert.equal(config.world_name, undefined);
+    assert.equal(console.warn.mock.callCount(), 0);
+});
+
+test('the config.json in the repository is accepted as it is', () => {
+    const repo = JSON.parse(fs.readFileSync(new URL('../../config.json', import.meta.url), 'utf8'));
+    write('config.json', { ...repo, user_password: VALID.user_password });
+    const config = loadConfig();
+    for (const [name, value] of Object.entries(repo))
+        if (name !== 'user_password') assert.deepEqual(config[name], value, name);
+    assert.equal(console.warn.mock.callCount(), 0);
 });
 
 test('LOM_USER_PASSWORD replaces user_password', () => {

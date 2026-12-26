@@ -16,76 +16,89 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Loads the userserver configuration: the file named on the command line (or
-// config_local.json, which is git-ignored), falling back to config.json. Then
-// production_hosts overrides and environment secrets are applied on top.
+// The userserver's settings: what each must be, and what it is when config.json
+// doesn't say. Loaded by shared/server/config.js.
 
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import ProductionConfig from '../../shared/server/productionconfig.js';
+import { z } from 'zod';
+import { completeConfig, loadServerConfig, textToNumber } from '../../shared/server/config.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const HOSTS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../production_hosts');
 
-const DEFAULT_CONFIG_PATH = './config.json';
-const LOCAL_CONFIG_PATH = './config_local.json';
-const PUBLIC_DEFAULT_PASSWORD = 'thisisatest';
+const number = (schema = z.number()) => z.preprocess(textToNumber, schema);
+const port = number(z.number().int().positive());
+// A whole number, `min` or more.
+const count = (min) => number(z.number().min(min).transform(Math.floor));
+const text = z.string().optional();
+const flag = z.preprocess(textToNumber, z.union([z.number(), z.boolean()])).default(0);
 
-// Returns the parsed file, or null if it can't be read. A file that isn't
-// valid JSON stops the server with a message naming the file.
-function readConfigFile(file) {
-    let text;
-    try {
-        text = fs.readFileSync(file, 'utf8');
-    } catch (err) {
-        return null;
-    }
-    try {
-        return JSON.parse(text);
-    } catch (parseErr) {
-        console.error('Failed to parse config file "' + file + '": ' + parseErr.message);
-        process.exit(1);
-    }
-}
+const REQUIRED = ['port'];
 
-function applyProductionOverrides(config) {
-    const production = new ProductionConfig(config, path.join(__dirname, '../../production_hosts'));
-    if (production.inProduction()) {
-        Object.assign(config, production.getProductionSettings());
-    }
-}
+const SETTINGS = {
+    // where players connect
+    protocol: z.string().default('http'),
+    ip: text,
+    port,
+    https_cert: text,
+    https_key: text,
+    version: number().optional(),
+    server_name: z.string().default('Land of Mana'),
+    // where gameservers connect (app/bootstrap.js createWorldListener())
+    world_port: port.optional(), // the port after "port" if not set
+    world_protocol: text, // as "protocol" if not set
+    world_allowed_ips: z.array(z.string()).default([]),
+    user_password: text,
+    // the database
+    redis_host: text,
+    redis_port: port.optional(),
+    redis_password: text,
+    remove_old_values: number().optional(),
+    // limits; 0 is a real value
+    max_username_attempts: number().default(5),
+    max_password_attempts: number().default(3),
+    max_accounts_per_ip_per_hour: number().default(5),
+    max_guests_per_ip_per_hour: number().default(5),
+    // forgotten passwords
+    password_reset_cooldown_minutes: number().default(15),
+    password_reset_expiry_hours: number(z.number().positive()).default(24),
+    // e-mail (services/mailer.js)
+    smtp_host: z.string().default(''),
+    smtp_port: port.default(587),
+    smtp_secure: flag,
+    smtp_user: z.string().default(''),
+    smtp_password: z.string().default(''),
+    mail_from: z.string().default(''),
+    // invites (services/invites.js)
+    invite_url: z.string().min(1).default('https://www.landofmana.com/play/index.html'),
+    invites_per_hour: count(1).default(5),
+    invite_reward_gems: count(0).default(1000),
+    // The client text in shared/data/lang.json (INVITE_INFO) says level 10 --
+    // change both together.
+    invite_reward_level: count(1).default(10),
+    invite_expire_days: count(1).default(14),
+    // the public page of rankings (world/leaderboard.js); '' for none
+    leaderboard_file: z.string().default(''),
+    leaderboard_file_top: count(1).default(100),
+    crazygames_game_id: z.union([z.string(), z.number()]).default(''),
+    metrics_enabled: flag,
+    debug: flag,
+    production: text
+};
 
-// SECURITY: "user_password" is the secret the gameserver uses to prove
-// itself to the userserver. The value in the repo's config.json is public,
-// so take the real one from the LOM_USER_PASSWORD environment variable
-// when set (or from a config_local.json, which is git-ignored), and warn
-// loudly while the public default is still in use. Both servers must use
-// the same value.
-function applySecrets(config) {
-    if (process.env.LOM_USER_PASSWORD) {
-        config.user_password = process.env.LOM_USER_PASSWORD;
-    }
-    if (!config.user_password || config.user_password === PUBLIC_DEFAULT_PASSWORD) {
-        console.warn(
-            '*** WARNING: "user_password" is ' +
-                (config.user_password
-                    ? 'still the public default "' + PUBLIC_DEFAULT_PASSWORD + '"'
-                    : 'empty') +
-                '. Set LOM_USER_PASSWORD (or user_password in config_local.json) ' +
-                'to the same long random value on the userserver and every gameserver. ***'
-        );
-    }
-}
+const finish = (config) => {
+    config.world_port ||= config.port + 1;
+    config.world_protocol ||= config.protocol;
+    return config;
+};
 
 // `customPath` is the optional command-line argument (process.argv[2]).
-// The custom/local file is used instead of config.json, not merged with it.
-export function loadConfig(customPath) {
-    const config = readConfigFile(customPath || LOCAL_CONFIG_PATH) || readConfigFile(DEFAULT_CONFIG_PATH);
-    if (!config) {
-        console.error('Server cannot start without any configuration file.');
-        process.exit(1);
-    }
-    applyProductionOverrides(config);
-    applySecrets(config);
-    return config;
+export const loadConfig = (customPath) =>
+    finish(loadServerConfig({ customPath, hostsDir: HOSTS_DIR, settings: SETTINGS, required: REQUIRED }));
+
+// `config` with the defaults of what it leaves out (for tests).
+export function withDefaults(config) {
+    const full = { ...config };
+    completeConfig(full, SETTINGS);
+    return finish(full);
 }

@@ -20,7 +20,7 @@ import Timer from '../../../shared/server/timer.js';
 import Messages from '../../net/message.js';
 import { Types, ItemTypes } from '../../core/common.js';
 import ItemRoom from '../../items/itemroom.js';
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 
 // Highest balance the userserver accepts on save (userserver/js/format.js
 // playerGoldMax). Anything above it makes the whole player save fail.
@@ -57,11 +57,8 @@ class PlayerItems {
         return this.equipment.getWeapon();
     }
 
-    // NOTE: equipment.rooms here is always pre-filled with `null` (see
-    // items/equipment.js), so `!== null` is already correct in this
-    // codebase's context -- kept as `!!` anyway to match the client's
-    // equivalent (client's rooms array is sparse and can hold `undefined`
-    // for a never-set slot, where `!== null` would be wrong).
+    // `!!` also covers undefined, which the client's equivalent can hold for a
+    // slot never set; here empty slots are null.
     hasWeapon() {
         return !!this.getWeapon();
     }
@@ -148,8 +145,7 @@ class PlayerItems {
 
         if (rs1 === rs2) return;
 
-        // Part of a stack, onto a stack of the same or to any free slot. FIX: the
-        // count was only looked at for an empty slot; otherwise everything went.
+        // Part of a stack, onto a stack of the same or to any free slot.
         const count = slot[2];
         if (
             count > 0 &&

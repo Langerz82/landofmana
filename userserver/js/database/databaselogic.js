@@ -52,7 +52,7 @@
 //
 // Instantiated once, in app/bootstrap.js, with the database handler.
 
-import { mixin } from '../core/mixin.js';
+import { mixin } from '../../shared/server/mixin.js';
 import AccountLogic from './logic/accountlogic.js';
 import CharacterLogic from './logic/characterlogic.js';
 import WorldLogic from './logic/worldlogic.js';

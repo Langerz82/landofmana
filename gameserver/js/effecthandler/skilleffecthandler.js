@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from effecthandler.js: SkillEffectHandler, one instance per
-// entity (see entity/player.js's `this.skills` wiring), tracking that
-// entity's active SkillEffect casts. Behavior unchanged.
+// SkillEffectHandler: an entity's active SkillEffect casts (a player's is made
+// in player.js sendPlayerToClient()).
 import { SkillEffect } from './skilleffect.js';
 
 export class SkillEffectHandler {
@@ -32,8 +31,8 @@ export class SkillEffectHandler {
     interval(phase, object) {
         object = object || {};
         object.damage = object.damage || 0;
-        // A copy: an effect that ends here leaves the list, and the one after it
-        // used to be skipped.
+        // A copy: an effect that ends here leaves the list, which would make
+        // the loop skip the one after it.
         for (const skillEffect of this.entity.activeEffects.slice())
             skillEffect.onInterval(phase, object);
     }

@@ -20,18 +20,10 @@ import EntityMoving from './entitymoving/entitymoving.js';
 import Messages from '../net/message.js';
 import { Types } from '../core/common.js';
 
-// FIX/DEAD CODE: this file, entity/trapgroup.js, and area/traparea.js make up
-// the trap-damage subsystem, and none of the three is ever instantiated
-// anywhere in the codebase (map/mapmanager.js -- the only place that would
-// wire one up -- explicitly imports neither TrapArea nor TrapGroup; see the
-// NOTE there). On top of being unwired, on()/off() below construct
-// `new Messages.SwapSprite(...)`, which is commented out in message.js and
-// does not exist as a real export -- so even if something did instantiate a
-// Trap and call on()/off(), it would throw immediately. Guarded below so
-// that failure mode is a clear console warning instead of a crash, but this
-// whole subsystem should be treated as not-implemented until: (1) something
-// actually wires TrapArea into mapmanager.js, and (2) Messages.SwapSprite is
-// implemented for real.
+// NOT IN USE: nothing creates a Trap, a TrapGroup (entity/trapgroup.js) or a
+// TrapArea (area/traparea.js). Messages.SwapSprite, sent below, does not exist
+// either: on()/off() log a warning instead. Both have to be done before traps
+// can be switched on in map/mapmanager.js.
 class Trap extends EntityMoving {
     // See block.js note: `type` is computed into a local before super() since
     // `this` cannot be touched beforehand under native ES6 class rules.

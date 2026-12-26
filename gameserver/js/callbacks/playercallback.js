@@ -40,10 +40,6 @@ class PlayerCallback {
         });
 
         const attackFunc = function (p) {
-            // processAttack() moved into packets/combathandler.js as part of
-            // splitting packethandler.js's combat logic out of the core
-            // packet-handling class; reached the same way partymanager.js
-            // already reaches packetHandler.partyHandler.handleAbandoned().
             p.packetHandler.combatHandler.processAttack();
         };
 

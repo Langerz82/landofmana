@@ -132,10 +132,8 @@ function convertFields(codecs, values, toReadable, change, key) {
         if (!codec || value === null || value === undefined) continue;
         const stored = codec.isStored(value);
         if (toReadable === stored) continue;
-        // FIX: an unreadable value (e.g. corrupt item JSON) used to be
-        // "converted" to an empty list, destroying the original text. It is
-        // left as it is now (the game reads it as empty either way), so it
-        // can still be recovered by hand.
+        // An unreadable value (e.g. corrupt item JSON) is left as it is: the
+        // game reads it as empty, but it can still be recovered by hand.
         if (toReadable && JSON_LEGACY.has(codec) && value !== '' && !Array.isArray(parseJson(value))) {
             console.warn(
                 LOG + ': ' + (key || '?') + ' ' + field + ' is not readable -- left as it is: ' +

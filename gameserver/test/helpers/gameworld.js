@@ -19,6 +19,7 @@
 // empty 40x40 map with real entities, and real players on fake connections.
 
 import '../../js/data/data.js';
+import { withDefaults } from '../../js/app/config.js';
 import { hashes, recentEntries, setMainConfig } from '../../js/core/context.js';
 import GameMap from '../../js/map/map.js';
 import MapEntities from '../../js/map/mapentities.js';
@@ -31,8 +32,8 @@ import TaskHandler from '../../js/world/taskhandler.js';
 import Auction from '../../js/world/auction.js';
 import Looks from '../../js/world/looks.js';
 import PlayerCallback from '../../js/callbacks/playercallback.js';
-import UserHandler from '../../js/user/userhandler.js';
-import WorldHandler from '../../js/user/worldhandler.js';
+import UserServerLink from '../../js/user/userserverlink.js';
+import PlayerConnection from '../../js/user/playerconnection.js';
 
 const SIZE = 40; // tiles
 
@@ -50,7 +51,7 @@ export function makeMap(world, index = 0) {
 
 export function makeWorld(t, mapCount = 1) {
     for (const level of ['log', 'info', 'warn', 'error', 'debug']) t.mock.method(console, level, () => {});
-    setMainConfig({ protocol: 'http', address: '127.0.0.1', port: 1342 });
+    setMainConfig(withDefaults({ address: '127.0.0.1', port: 1342 }));
     t.after(() => {
         hashes.clear();
         recentEntries.clear();
@@ -71,11 +72,11 @@ export function makeWorld(t, mapCount = 1) {
     world.looks = new Looks();
     world.maps = [];
     for (let i = 0; i < mapCount; i++) world.maps.push(makeMap(world, i));
-    const userHandler = new UserHandler({}, {}, world);
-    world.userHandler = userHandler;
+    const userServer = new UserServerLink({}, {}, world);
+    world.userServer = userServer;
     // What the userserver would get.
     const sent = [];
-    userHandler.connection = { id: 99999, send: (m) => sent.push(JSON.parse(JSON.stringify(m))) };
+    userServer.connection = { id: 99999, send: (m) => sent.push(JSON.parse(JSON.stringify(m))) };
     world.guilds.load('');
 
     let nextId = 50000;
@@ -94,7 +95,7 @@ export function makeWorld(t, mapCount = 1) {
             colors: [0, 0], shortcuts: {}, completeQuests: {}, ...parts.info
         };
         const username = parts.username || name.toLowerCase();
-        userHandler.handleLoadPlayerData([
+        userServer.handleLoadPlayerData([
             name,
             [[username, k, 'gems' in parts ? parts.gems : 0, '', 0], info, [], [], parts.inventory || [], [], []]
         ]);
@@ -114,8 +115,8 @@ export function makeWorld(t, mapCount = 1) {
             close() { this.gone = true; }
         };
         conns.set(conn.id, conn);
-        conn.worldHandler = new WorldHandler(userHandler, conn);
-        conn.worldHandler.handleLoginPlayer([name, k]);
+        conn.playerConnection = new PlayerConnection(userServer, conn);
+        conn.playerConnection.handleLoginPlayer([name, k]);
         const p = world.players.getByUsername(name.toLowerCase());
         p.mapStatus = 2;
         p.setPosition(168, 168);

@@ -19,15 +19,12 @@
 // How long a player whose connection is lost stays in the world, standing where
 // they were, before they are saved and removed (config.json
 // "disconnect_linger_seconds"; 0 = straight away). Without it, pulling the plug
-// was a way out of any fight, with nothing lost.
+// would be a way out of any fight, with nothing lost.
 
 import { MainConfig } from '../core/context.js';
 
-const DEFAULT_SECONDS = 10;
-
 export function lingerMs(config = MainConfig) {
-    const v = config && config.disconnect_linger_seconds;
-    return (Number.isFinite(v) && v >= 0 ? v : DEFAULT_SECONDS) * 1000;
+    return config.disconnect_linger_seconds * 1000;
 }
 
 // A player who logs back in before that gets this long to pick their character

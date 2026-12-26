@@ -22,24 +22,13 @@
 import { nameListCodec } from '../../storageformat.js';
 import { client, playerGoldMax, forEachLimit, parallel } from './deps.js';
 
-// Runs once at every server startup -- kicked off unconditionally from
-// the constructor above (see migrationReady there), which app/bootstrap.js awaits
-// before it opens itself up to new connections (see migrationComplete in
-// app/bootstrap.js). Does the legacy "gold" -> gold_0/gold_1 split for every
-// player in one pass, rather than leaving it to whichever player happened
-// to log in next. Uses the same scanKeys('p:*', ...) helper as
-// removeOldValues()/insertMissingPlayerKeys() above (see its FIX comment
-// for why this is SCAN-based rather than a single blocking KEYS call).
+// Splits every character's single "gold" field into gold_0 (their own) and
+// gold_1 (the bank's). Runs at every startup, before gameservers can connect.
+// Characters that already have gold_0/gold_1 are left untouched.
 //
-// `callback(err)` fires once every player key has been checked (err is
-// null on success) AND every account's gold_1 combine pass
-// (migrateGold1ToUser() below) has also finished -- this runs the legacy
-// "gold" -> gold_0/gold_1 per-character split first, then chains straight
-// into migrateGold1ToUser() once every player is done, since that second
-// pass needs every character's gold_1 to already exist before it can sum
-// them per account. Players that already have gold_0/gold_1 -- either
-// already migrated on a previous startup, or created fresh straight into
-// the new format -- are left untouched by this first pass.
+// migrateGold1ToUser() follows once every character is done, as it adds up
+// their gold_1. `callback(err)` fires when both have finished (err is null on
+// success).
 export function migrateGoldFields(callback) {
     client.scanKeys('p:*', (err, keys) => {
         if (err) {
@@ -124,59 +113,13 @@ export function migrateGoldFields(callback) {
     });
 }
 
-// One-time (idempotent, re-run-safe) migration: combines every user's
-// characters' individual gold_1 values (already guaranteed to exist by
-// the per-character pass above) into one shared account-level gold_1
-// (u:<username> "gold_1" field) -- mirrors migrateBankToUser()'s
-// account-level bank field, for the same reason: an account's characters
-// now share one gold_1 pool instead of each holding their own. Chained
-// automatically from the end of migrateGoldFields() above (see there),
-// every startup, and is safe to run repeatedly: any user that already has
-// a "gold_1" field is left untouched, so accounts already combined on a
-// previous startup (or created fresh straight into the new scheme) are
-// skipped.
+// Adds up the gold_1 of every account's characters into one shared balance
+// (u:<username> "gold_1"), and deletes the characters' own fields. Runs at
+// every startup, from the end of migrateGoldFields(). An account that already
+// has the field is left untouched, so it is safe to re-run.
 //
-// REFACTOR: this is now purely a one-time backfill for accounts that
-// existed before saveUserInfo() started seeding "gold_1" at account
-// creation (see that function's FIX comment) -- every account created
-// since already has u:<username> "gold_1" from its first save, so this
-// scan finds nothing left to do for them (existingGold1 != null skip
-// below) and only ever touches genuinely pre-existing, not-yet-combined
-// accounts.
-//
-// Combine strategy: every character's own gold_1 is summed (order doesn't
-// matter here the way it does for migrateBankToUser()'s items -- plain
-// numbers have no slot to collide over, only a total).
-//
-// FIX: if the combined total would exceed playerGoldMax
-// (userserver/js/format.js) -- the same cap WU_SAVE_PLAYER_DATA's
-// numberField(0, playerGoldMax) already enforces on every future gold_1
-// save -- writing that total as-is would leave the account with a value
-// no legitimate save could ever pass validation with again. This used to
-// abort instead (leave "gold_1" unset entirely, keeping the account on
-// its existing per-character fields), retried every startup in case the
-// account later dropped under the cap on its own. That left some
-// accounts permanently stuck un-combined -- an account that stays over
-// the cap (which nothing in the game actually prevents, since gold_1 is
-// only cap-checked on write, not decremented on its own) would simply
-// never migrate. Now clamps instead: the combined total is capped at
-// playerGoldMax and written as the account's shared "gold_1", same as
-// the normal case below, so every account ends up combined and the
-// "gold_1 must fit under playerGoldMax" invariant every future save
-// relies on holds for every account, not just the ones that happened to
-// be under the cap already. This does mean an over-cap account
-// permanently loses whatever gold sat above playerGoldMax -- logged as a
-// warning below since it's a real, irreversible loss, not just a
-// deferral the way the old abort-and-retry was.
-//
-// Cleanup: once a combine succeeds for an account -- always, now, since
-// there's no more abort path -- every combined character's now-redundant
-// p:<playerName> "gold_1" field is deleted; there's no fallback reason
-// left to keep it once the shared "gold_1" field exists.
-//
-// Uses the same scanKeys(...) helper as removeOldValues()/
-// insertMissingPlayerKeys()/migrateGoldFields()/migrateBankToUser()
-// above.
+// A total above playerGoldMax is capped there, with a warning in the log: the
+// rest is lost, but no save of a higher value would be accepted.
 //
 // `callback(err)` fires once every user has been checked (err is null on
 // success).
@@ -219,7 +162,7 @@ export function migrateGold1ToUser(callback) {
                     // Already combined (gold_1) or already renamed (bank_gold).
                     if (existingGold1 != null || existingBankGold != null) return next();
 
-                    // Each name once: a name listed twice used to count that
+                    // Each name once: a name listed twice would count that
                     // character twice (duplicated items/gold).
                     const playerNames = [...new Set(nameListCodec.toArray(playersCsv))];
 
@@ -352,49 +295,14 @@ export function migrateGold1ToUser(callback) {
     });
 }
 
-// One-time (idempotent, re-run-safe) migration: renames the
-// account-level "gold_1" field (u:<username>) to "bank_gold" -- a pure
-// field rename, no value changes. "gold_1" was originally named to
-// match gold_0/gold_1's per-character "currency type" scheme
-// (WU_SAVE_PLAYER_DATA's two flat gold elements), but now that it's
-// been fully account-level (a shared bank-style balance, not a second
-// per-character currency) since migrateGold1ToUser() above started
-// combining it, "bank_gold" is what the field actually represents.
+// Renames the account's "gold_1" field (u:<username>) to "bank_gold", the name
+// the rest of the code uses. Must run strictly after migrateGold1ToUser(),
+// which writes the "gold_1" this renames: together they would race over the
+// same account.
 //
-// Chained automatically straight after migrateGold1ToUser() finishes
-// (see that function's checkDone -- not just placed elsewhere in the
-// same startup sequence) because it depends specifically on that
-// function's result: every account's combined (or newly-seeded-zero)
-// balance sitting under u:<username> "gold_1" is exactly what this
-// renames. Running any earlier -- e.g. in parallel with
-// migrateGoldFields()/migrateGold1ToUser() rather than strictly after --
-// would race an account whose "gold_1" hasn't been combined yet, or
-// isn't seeded yet, and either rename nothing (leaving that account
-// needing another full restart to catch up) or, worse, rename an
-// in-progress account's "gold_1" out from under migrateGold1ToUser()
-// while it's still reading/writing it.
-//
-// migrateGold1ToUser() above is deliberately left writing "gold_1"
-// itself, not "bank_gold" directly -- it's the migration that produces
-// the pre-rename field this one consumes, so the two-step handoff (old
-// migration writes the old name, this one renames it) works regardless
-// of whether an account's "gold_1" was combined just now on this
-// startup or was already sitting there from a previous deployment of
-// this codebase, before "bank_gold" existed. saveUserInfo()/
-// loadPlayerInfo()/savePlayerInfo() below, by contrast, are the
-// steady-state read/write paths a player's own save/load actually goes
-// through -- those are updated to use "bank_gold" directly, since by
-// the time any of them can run, app/bootstrap.js has already awaited the full
-// migrationReady chain (this function included), so "bank_gold" is
-// guaranteed to be the current, populated field.
-//
-// Safe to run repeatedly: any user with no "gold_1" field left -- either
-// already renamed on a previous startup (deleted as part of the rename
-// below), or created fresh straight into "bank_gold" via
-// saveUserInfo()'s creation-time seed -- is left untouched.
-//
-// `callback(err)` fires once every user has been checked (err is null
-// on success).
+// Runs at every startup. An account with no "gold_1" left is untouched, so it
+// is safe to re-run. `callback(err)` fires once every user has been checked
+// (err is null on success).
 export function renameGold1ToBankGold(callback) {
     client.scanKeys('u:*', (err, userKeys) => {
         if (err) {

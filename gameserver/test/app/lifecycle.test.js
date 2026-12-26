@@ -34,12 +34,12 @@ function setup(t, { connected = true } = {}) {
         close: () => calls.push('close')
     };
     const world = { save: () => calls.push('save') };
-    const userHandler = {
+    const userServer = {
         isConnected: () => connected,
         requestConfirmedSave: () => calls.push('requestSave')
     };
     const lifecycle = new Lifecycle();
-    lifecycle.attach(server, world, userHandler);
+    lifecycle.attach(server, world, userServer);
     return { lifecycle, world, calls, exits };
 }
 

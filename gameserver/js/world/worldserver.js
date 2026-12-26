@@ -43,9 +43,7 @@ import GuildManager from './guildmanager.js';
 
 import LootManager from './lootmanager.js';
 
-import Utils from '../core/utils.js';
-// `players` is live server state owned by main.js; G_UPDATE_INTERVAL/G_DEBUG
-// are static constants that moved to constants.js (see that file's header).
+import Utils from '../../shared/server/serverutils.js';
 import { MainConfig } from '../core/context.js';
 import { G_UPDATE_INTERVAL, G_DEBUG } from '../core/constants.js';
 import NotifyData from '../data/notificationdata.js';
@@ -102,7 +100,7 @@ class World {
         // Notifications.
         self.notify = NotifyData.Notifications;
         Utils.forEach(self.notify, function (notify) {
-            // FIX: every notice went out a minute after start-up, whatever its interval.
+            // Each notice is first due one interval after start-up.
             notify.lastTime = Date.now();
         });
 
@@ -129,8 +127,8 @@ class World {
     }
 
     savePlayers(update) {
-        if (this.userHandler.isConnected()) {
-            this.userHandler.sendPlayersList([...this.players].map((p) => p.name));
+        if (this.userServer.isConnected()) {
+            this.userServer.sendPlayersList([...this.players].map((p) => p.name));
         } else {
             console.warn(
                 'worldServer save: no user server connection aborting save.'
@@ -182,8 +180,7 @@ class World {
             self.update();
         });
 
-        // 300ms: what mob AI has always actually run at (it asked for 256ms,
-        // but the old 50ms timer tick only fired it every 300ms).
+        // Mobs react and attack at most this often (data/mobdata.js).
         loop.every(300, 'mob AI', function () {
             self.forEachMap(function (map) {
                 if (map.entities.players.size > 0) {
@@ -205,14 +202,11 @@ class World {
         });
 
         // Idle timeout: disconnect players who haven't done anything
-        // themselves for `idle_timeout_minutes` (config.json; default 30,
+        // themselves for `idle_timeout_minutes` (config.json;
         // 0 or negative disables). Uses player.lastActivityTime, which
         // ignores the client's automatic background packets. Checked every
         // 30s, so a kick lands at most ~30s after the limit.
-        const idleMinutes =
-            MainConfig && MainConfig.idle_timeout_minutes !== undefined
-                ? Number(MainConfig.idle_timeout_minutes)
-                : 30;
+        const idleMinutes = MainConfig.idle_timeout_minutes;
         if (idleMinutes > 0) {
             const idleMs = idleMinutes * 60000;
             console.info('Idle timeout: ' + idleMinutes + ' minutes.');
@@ -286,14 +280,14 @@ class World {
         entity.onDamage(attacker, hpMod, epMod, crit, effects, true);
     }
 
-    // WorldHandler: a player's login was accepted.
+    // PlayerConnection: a player's login was accepted.
     addPlayer(player) {
         this.players.add(player);
         this.sendPlayerCount();
     }
 
     sendPlayerCount() {
-        this.userHandler.sendWorldPlayerCount(this.players.size, this.maxPlayers);
+        this.userServer.sendWorldPlayerCount(this.players.size, this.maxPlayers);
     }
 
     // Player.sendPlayerToClient(): the player's data is loaded; place them
@@ -325,7 +319,7 @@ class World {
     handlePlayerRemoved(player) {
         console.info('worldServer - handlePlayerRemoved.');
         this.players.remove(player);
-        this.userHandler.sendPlayerLogout(player);
+        this.userServer.sendPlayerLogout(player);
         this.sendPlayerCount();
     }
 
@@ -351,11 +345,10 @@ class World {
     // if the setting is missing or names no map that can be landed on.
     initStartMap() {
         const DEFAULT_START_MAP = 0;
-        const spec = MainConfig ? MainConfig.start_map : undefined;
+        const spec = MainConfig.start_map;
         let index = this.mapManager.resolveMapIndex(spec);
         if (index < 0 || !this.maps[index]) {
-            if (spec !== undefined)
-                console.error('start_map "' + spec + '" is not a map in maps/maplist.json; using map ' + DEFAULT_START_MAP + '.');
+            console.error('start_map "' + spec + '" is not a map in maps/maplist.json; using map ' + DEFAULT_START_MAP + '.');
             index = DEFAULT_START_MAP;
         } else if (!this.maps[index].hasStartingPosition()) {
             console.error('start_map "' + spec + '" (' + this.maps[index].name + ') has no checkpoints to start on; using map ' + DEFAULT_START_MAP + '.');

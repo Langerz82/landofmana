@@ -21,8 +21,8 @@
 // etc. stay the entity's own values; the effective stat is
 // stats.attack + stats.mod.attack.
 //
-// stats.mod isn't a running total that each cast adds to and subtracts from
-// (that drifted with several skills active): each value is summed on read
+// stats.mod isn't a running total that each cast adds to and subtracts from,
+// which would drift with several skills active: each value is summed on read
 // from what every active cast applied to this entity (SkillEffect.applied,
 // effecthandler/skilleffect.js), so ending, refreshing or losing an effect
 // just stops it counting. The values are read-only.

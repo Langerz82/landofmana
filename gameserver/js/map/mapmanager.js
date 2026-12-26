@@ -20,18 +20,8 @@ import GameMap from './map.js';
 import MapEntities from './mapentities.js';
 import MapEntityStore from './mapentitystore.js';
 
-//var BlockArea = require("../area/blockarea");
-// NOTE: TrapArea/TrapGroup (area/traparea.js, entity/trapgroup.js,
-// entity/trap.js) are intentionally left unwired -- nothing in this file or
-// elsewhere instantiates TrapArea, so the whole trap-damage system is
-// currently inert. Beyond just being unwired, entity/trap.js's on()/off()
-// also depend on Messages.SwapSprite, which is commented out in message.js
-// (see the NOTE there), so re-enabling this feature needs both this import
-// restored *and* that message type implemented/uncommented -- not something
-// to flip back on without deciding the trap system is actually meant to
-// ship.
-//var TrapArea = require("../area/traparea");
-//var TrapGroup = require("../entity/trapgroup");
+// Not used by any map: blocks that belong to a puzzle (area/blockarea.js) and
+// traps (entity/trap.js says what they still need).
 import fs from 'fs';
 
 // Map list: ./maps/maplist.json groups every map's files under the map's name, in sub-index order:
@@ -122,8 +112,7 @@ class MapManager {
     // data/maps/<map>/entity.json (NPCs, admin-placed entities), then its mob and entity areas
     // (data/maps/<map>/entityarea.json). A split map's parts share one of each, in full-map
     // coordinates, and each part takes what lies inside it (map/mapgroup.js). Then random start
-    // positions. (map3's Old Man and ring NPCs -- the map at index 1, formerly map1 -- are in data/maps/map3/entity.json; its JSON's own
-    // entities list only holds an old type-0 Old Man, which createEntity() ignores.)
+    // positions.
     addListedMap(id, name) {
         const self = this;
         this.maps[id] = new GameMap(this.server, id, name, './maps/' + name + '.json', '');

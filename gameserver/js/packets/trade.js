@@ -63,8 +63,8 @@ export function trade(player, { price, ingredients = [], needsRoom = false, give
 
 // Whether the player has that much gold; if not, they are told so.
 export function canAfford(player, price) {
-    // EXPLOIT FIX: a NaN price (getEnchantPrice() returns NaN at the enchant
-    // cap) passed `gold < NaN` (always false) as "affordable".
+    // SECURITY: getEnchantPrice() returns NaN at the enchant cap, and `gold <
+    // NaN` is always false: check for it, or it looks affordable.
     if (!Number.isFinite(price) || price < 0) return false;
     if (player.items.gold[0] >= price) return true;
     player.sendPlayer(new Messages.Notify('SHOP', 'SHOP_NOGOLD'));

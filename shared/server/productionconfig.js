@@ -19,7 +19,7 @@
 // Optional production overrides: if config.production names a module in the
 // server's production_hosts/ folder (e.g. "myhost" ->
 // production_hosts/myhost.js) and that module's isActive() returns true, its
-// settings are merged over config.json by main.js.
+// settings are merged over config.json (config.js).
 //
 // `hostsDir` is the server's own production_hosts folder (absolute path),
 // passed in by each server because this file lives in shared/.

@@ -21,17 +21,13 @@ import { Types } from '../core/common.js';
 import { G_TILESIZE, G_DEBUG, G_MOVE_DELAY } from '../core/constants.js';
 import { tryMoveTo, tryStartPath } from './movevalidator.js';
 
-// Split out of packethandler.js -- CW_MOVE/CW_MOVEPATH/CW_TELEPORT_MAP, the
-// three packets that move a player around (in-place stepping, click-to-move
-// pathing, and map-to-map teleports/doors). Same constructor(packetHandler)
-// convention as the other split-out handlers (combathandler.js,
-// skillactionhandler.js, ...): cache `player`/`world` up front, reach back
-// through `this.ph` for the couple of things that still live on the core
-// PacketHandler (send()).
+// Moving around: single steps (CW_MOVE), click-to-move paths (CW_MOVEPATH), and
+// doors and warps (CW_TELEPORT_MAP).
+
 // How far (in pixels) outside a door's own rectangle the player may still be
 // when using it. The server's path simulation can trail the client's by a
-// network round trip when the client walks onto a door, so a strict
-// "standing inside the door" check would reject legitimate teleports.
+// network round trip when the client walks onto a door, so a strict "standing
+// inside the door" check would reject legitimate teleports.
 const DOOR_SLACK = G_TILESIZE * 4;
 
 // Portal id the clients send for the admin-only "/warp [map]" chat command (doors are 0 and up, -1 is

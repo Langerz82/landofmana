@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { Types } from '../core/common.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
 import Player from '../entity/player/player.js';
@@ -113,7 +113,7 @@ class Updater {
             }
             m = entity.movement;
             if (m && m.inProgress) {
-                // A stunned monster used to slide on, past the corners of its path.
+                // (a stunned monster must not slide on)
                 if (entity.freeze) m.hold();
                 else m.step();
             }

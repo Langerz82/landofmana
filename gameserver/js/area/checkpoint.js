@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-//import Utils from '../core/utils.js';
+//import Utils from '../../shared/server/serverutils.js';
 import Area from './area.js';
 
 class Checkpoint extends Area {

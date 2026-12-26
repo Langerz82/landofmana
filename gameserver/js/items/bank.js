@@ -18,13 +18,13 @@
 
 import ItemRoomStore from './itemroomstore.js';
 import Messages from '../net/message.js';
+import { itemSlots } from '../../shared/server/protocol/worlduser.js';
 
 class Bank extends ItemRoomStore {
-    constructor(owner, number, items) {
-        super(owner, number, items);
+    constructor(owner, items) {
+        super(owner, itemSlots(1), items);
 
         this.typeIndex = 1;
-        this.maxNumber = 96;
         this.fullMessage = new Messages.Notify('BANK', 'BANK_FULL');
     }
 }

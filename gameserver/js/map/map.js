@@ -24,7 +24,7 @@ import MapArea from '../area/maparea.js';
 import MobArea from '../area/mobarea.js';
 import { sealUnreachableAreaGround, sealUnreachableMapGround } from './mapreachability.js';
 import EntityArea from '../area/entityarea.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
 
 import {

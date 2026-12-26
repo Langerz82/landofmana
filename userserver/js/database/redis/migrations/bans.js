@@ -20,13 +20,11 @@
 
 import { client, bans } from './deps.js';
 
-// One-time fold of the old per-gameserver ban sets (b:bans-<worldKey>)
-// into the shared us:userbans hash, then deletes them. If the same user is in
-// more than one old set, whichever set is merged last wins. Re-running is
-// harmless (HSET just rewrites the same values), so a second gameserver
-// racing this on startup is fine. Moved here from redis.js; BANS_KEY/
-// parseBanRecords are handed in via initMigrations() (they're shared with
-// redis.js's live loadBans()/saveBans()), same as playerGoldMax.
+// One-time fold of the per-gameserver ban sets (b:bans-<worldKey>) into the
+// shared us:userbans hash, then deletes them. If the same user is in more than
+// one set, whichever is merged last wins. Re-running is harmless (HSET just
+// rewrites the same values). BANS_KEY/parseBanRecords are handed in via
+// initMigrations(), as redis.js uses them too.
 export let legacyBansMigrated = false;
 
 export function migrateLegacyBans(callback) {

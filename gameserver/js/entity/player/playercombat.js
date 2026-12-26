@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Utils from '../../core/utils.js';
+import Utils from '../../../shared/server/serverutils.js';
 import { Types, ItemTypes } from '../../core/common.js';
 import { log } from '../../core/context.js';
 
@@ -34,14 +34,14 @@ class PlayerCombat {
     }
 
     // BALANCE: these four are tuned against MobCombat's
-    // (entity/mob/mobcombat.js) so that, with level-appropriate gear and
-    // an even stat spread, a same-level mob dies in ~4-8 hits and takes
-    // ~9-12 hits to kill the player, at every level 1-50. Attack-heavy
-    // builds kill faster but die faster; defense/health builds the reverse.
+    // (entity/mob/mobcombat.js) so that, with level-appropriate gear and an
+    // even stat spread, a same-level mob dies in ~4-8 hits and takes ~9-12 hits
+    // to kill the player, at every level 1-50. Attack-heavy builds kill faster
+    // but die faster; defense/health builds the reverse.
     //
-    // Crit: Formulas.crit() uses (25 + crit - critDef)/200, so ratings are
-    // kept close to level and stats/gear only nudge them (~11-20% normal,
-    // ~30% for an all-luck build) instead of the old ~75-98%.
+    // Crit: Formulas.crit() uses (25 + crit - critDef)/200, so ratings are kept
+    // close to level and stats/gear only nudge them (~11-20% normal, ~30% for
+    // an all-luck build).
     baseCrit() {
         const entity = this.entity;
 
@@ -152,20 +152,7 @@ class PlayerCombat {
         return Utils.randomRangeInt(~~(base * 0.9), ~~(base * 1.1));
     }
 
-    // Split out of entity/player.js -- onKillEntity/dropGold are
-    // combat-outcome bookkeeping (post-kill XP/gear-degrade, death gold
-    // drop -- the only external caller of dropGold is
-    // world/lootmanager.js's getGoldDrop(), computing loot during combat
-    // resolution), the same domain as the damage-calc methods above.
-    // resetBars() was moved here too at first, but it isn't actually a
-    // combat concept -- its callers are respawn()/levelUp()/
-    // playerpersistence.js's loadInfo(), never anything
-    // combat-related, and Mob has its own separate resetBars() (mob.js), so
-    // it isn't even shared Character behavior. It moved back to Player
-    // itself, next to modHp/modEp (which it's built directly from, and
-    // which stayed on Player for the same "not really combat-specific"
-    // reason -- see the NOTE there). onKillEntity/dropGold don't call
-    // super, so they still move here cleanly.
+    // What a kill brings and costs: XP, and wear and experience for the gear.
     onKillEntity(entity2, damage, dealt) {
         const entity = this.entity;
         damage = damage || 0;

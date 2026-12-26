@@ -52,7 +52,7 @@ test('config_local.json is used instead of config.json, not merged with it', () 
     write('config_local.json', { ...VALID, port: 2000 });
     const config = loadConfig();
     assert.equal(config.port, 2000);
-    assert.equal(config.server_name, undefined);
+    assert.equal(config.server_name, 'Land of Mana');
 });
 
 test('a file named on the command line is used', () => {
@@ -81,4 +81,37 @@ test('the public default password is warned about', () => {
     write('config.json', { ...VALID, user_password: 'thisisatest' });
     loadConfig();
     assert.ok(console.warn.mock.calls.some((c) => /public default/.test(c.arguments[0])));
+});
+
+test('a missing or mistyped port stops the server', () => {
+    write('config.json', { user_password: VALID.user_password });
+    assert.throws(() => loadConfig(), /exit 1/);
+    write('config.json', { ...VALID, port: 'abc' });
+    assert.throws(() => loadConfig(), /exit 1/);
+    assert.match(console.error.mock.calls[0].arguments[0], /port/);
+});
+
+test('a mistyped optional setting warns, and its default is used', () => {
+    write('config.json', { ...VALID, max_password_attempts: 'few', invites_per_hour: 0, leaderboard_file_top: 'all' });
+    const config = loadConfig();
+    assert.deepEqual([config.max_password_attempts, config.invites_per_hour, config.leaderboard_file_top], [3, 5, 100]);
+    assert.equal(console.warn.mock.callCount(), 3);
+});
+
+test('what the file leaves out gets its default, and what it says is kept', () => {
+    write('config.json', { ...VALID, protocol: 'https', max_username_attempts: 0, invite_expire_days: 2.9, smtp_port: '465', smtp_secure: true });
+    const config = loadConfig();
+    assert.deepEqual([config.world_port, config.world_protocol, config.world_allowed_ips], [1341, 'https', []]);
+    assert.deepEqual([config.max_username_attempts, config.invite_expire_days, config.smtp_port, config.smtp_secure], [0, 2, 465, true]);
+    assert.deepEqual([config.max_accounts_per_ip_per_hour, config.password_reset_expiry_hours, config.invite_reward_gems], [5, 24, 1000]);
+    assert.equal(console.warn.mock.callCount(), 0);
+});
+
+test('the config.json in the repository is accepted as it is', () => {
+    const repo = JSON.parse(fs.readFileSync(new URL('../../config.json', import.meta.url), 'utf8'));
+    write('config.json', { ...repo, user_password: VALID.user_password });
+    const config = loadConfig();
+    for (const [name, value] of Object.entries(repo))
+        if (name !== 'user_password') assert.deepEqual(config[name], value, name);
+    assert.equal(console.warn.mock.callCount(), 0);
 });

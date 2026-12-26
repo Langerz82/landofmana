@@ -30,15 +30,12 @@ import Metrics from '../services/metrics.js';
 import { sendRenameEmails } from '../services/renamenotices.js';
 import { attachPlayerListener, attachWorldListener } from './connections.js';
 
-const allowedWorldIps = (config) =>
-    Array.isArray(config.world_allowed_ips) ? config.world_allowed_ips : [];
-
 function warnAboutTls(config) {
     warnIfNoTls('The player listener (port ' + config.port + ')', config.protocol, !isLoopback(config.ip));
-    const ips = allowedWorldIps(config);
+    const ips = config.world_allowed_ips;
     warnIfNoTls(
         'The gameserver listener (world_port)',
-        config.world_protocol || config.protocol,
+        config.world_protocol,
         ips.length === 0 || ips.some((ip) => !isLoopback(ip))
     );
 }
@@ -56,13 +53,13 @@ function warnAboutTls(config) {
 //   world_protocol (default config.protocol; "https" reuses https_cert/key)
 function createWorldListener(config) {
     const listenConfig = Object.assign({}, config, {
-        protocol: config.world_protocol || config.protocol,
-        port: config.world_port || Number(config.port) + 1,
+        protocol: config.world_protocol,
+        port: config.world_port,
         max_http_buffer_size: 16 * 1024 * 1024,
         allowed_ips: config.world_allowed_ips
     });
     const worldServer = new ws.WebsocketServer(listenConfig);
-    const ips = allowedWorldIps(config);
+    const ips = config.world_allowed_ips;
     if (ips.length > 0) {
         console.info('Gameserver listener allows: ' + ips.join(', '));
     } else {
@@ -101,10 +98,9 @@ export async function startUserServer(config, lifecycle) {
     warnAboutTls(config);
 
     const server = new ws.WebsocketServer(config);
-    // Players are answered from the start. Until the data is migrated no
-    // gameserver can be online, so they are told 'noserver' and disconnected.
-    // FIX: this used to be attached after the migrations, so anyone who
-    // connected during them never got an answer.
+    // Players are answered from the start, also while the data is still being
+    // migrated: no gameserver can be online yet, so they are told 'noserver'
+    // and disconnected.
     attachPlayerListener(server, config, lifecycle);
     // Connects to memcached when enabled; nothing reads from it yet.
     if (config.metrics_enabled) new Metrics(config);

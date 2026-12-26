@@ -86,6 +86,7 @@ import {
 } from '../../storageformat.js';
 import { Types } from '../../../core/common.js';
 import { to } from '../redisclient.js';
+import { itemSlots } from '../../../../shared/server/protocol/worlduser.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -100,8 +101,8 @@ const BACKUP_TIME_KEY = 'migrations:xplevels_backup_time';
 const BACKUP_OPEN_KEY = 'migrations:xplevels_backup_open';
 const LOG = 'xplevels';
 
-const inventorySlots = 30; // format.js getItemSlots(0)
-const bankSlots = 96; // format.js getItemSlots(1)
+const inventorySlots = itemSlots(0);
+const bankSlots = itemSlots(1);
 const weaponSlot = 4; // gameserver equipment.js
 
 let client;
@@ -197,8 +198,8 @@ async function runXpLevelPass(mode, isOnline) {
             const [playersCsv, accountBankJson] = await (
                 client.multi().hget(uKey, 'players').hget(uKey, 'bank')
             ).exec();
-            // Each name once: a name listed twice used to count that
-            // character twice (duplicated items/gold).
+            // Each name once: a name listed twice would count that character
+            // twice (duplicated items/gold).
             const names = [...new Set(nameListCodec.toArray(playersCsv).filter((n) => n !== ''))];
             if (names.length === 0) continue;
 
@@ -336,14 +337,12 @@ async function runXpLevelPass(mode, isOnline) {
 
             if (!apply) continue;
 
-            // Backup + writes in one MULTI. Backup is per key, original
-            // values only. FIX: it used to keep the very first copy
-            // forever, so "undo" restored the state from before the FIRST
-            // run ever -- wiping everything gained since. A run that changes
-            // anything now starts a new backup, so undo means "undo the last
-            // run", as the console says -- unless the last run didn't finish
-            // (BACKUP_OPEN_KEY): then this run is completing it and adds to
-            // its backup. HSETNX keeps the first (original) copy of a key.
+            // Backup + writes in one MULTI. Backup is per key, original values
+            // only. A run that changes anything starts a new backup, so undo
+            // means "undo the last run", as the console says -- unless the last
+            // run didn't finish (BACKUP_OPEN_KEY): then this run is completing
+            // it and adds to its backup. HSETNX keeps the first (original) copy
+            // of a key.
             if (!backupStarted) {
                 backupStarted = true;
                 if (!(await client.get(BACKUP_OPEN_KEY))) {

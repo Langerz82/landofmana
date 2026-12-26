@@ -22,8 +22,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
+import { withDefaults } from '../../js/app/config.js';
 import { hashes, setMainConfig } from '../../js/core/context.js';
-import WorldHandler from '../../js/user/worldhandler.js';
+import PlayerConnection from '../../js/user/playerconnection.js';
 import { Types } from '../../js/core/common.js';
 import { lingerMs, pingTimes } from '../../js/net/linger.js';
 
@@ -33,7 +34,7 @@ const UM = Types.UserMessages;
 function setup(t, config) {
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1760000000000 });
     const w = makeWorld(t);
-    if (config) setMainConfig(config);
+    if (config) setMainConfig(withDefaults(config));
     const p = w.join('Hero');
     w.sent.length = 0;
     return {
@@ -65,12 +66,12 @@ test('the time is configurable, and 0 removes them straight away', (t) => {
     assert.equal(three.inWorld(), true);
     t.mock.timers.tick(1);
     assert.equal(three.inWorld(), false);
-    setMainConfig({ disconnect_linger_seconds: 0 });
+    setMainConfig(withDefaults({ disconnect_linger_seconds: 0 }));
     const q = three.join('Other');
     q.connection.lose();
     assert.ok(!three.world.players.hasUsername('other'));
     for (const bad of [undefined, null, -1, 'x', NaN])
-        assert.equal(lingerMs({ disconnect_linger_seconds: bad }), 10000);
+        assert.equal(lingerMs(withDefaults({ disconnect_linger_seconds: bad })), 10000);
 });
 
 test('time spent silent counts, but only if the player really was silent', (t) => {
@@ -96,7 +97,7 @@ test('a kicked player is gone at once, also while waiting', (t) => {
     const q = join('Other');
     q.connection.lose();
     assert.ok(world.players.hasUsername('other'));
-    world.userHandler.handleKickUser('other');
+    world.userServer.handleKickUser('other');
     assert.ok(!world.players.hasUsername('other'));
 });
 
@@ -119,9 +120,9 @@ function rejoin(w, p, id = 60001, key = KEY) {
         disconnect() { this.gone = true; },
         lose() { this.isClosed = true; this.closed(); }
     };
-    conn.worldHandler = new WorldHandler(w.world.userHandler, conn);
-    w.world.userHandler.handlePlayerRejoin([p.user.name, p.name, key]);
-    conn.worldHandler.handleLoginPlayer([p.name, key]);
+    conn.playerConnection = new PlayerConnection(w.world.userServer, conn);
+    w.world.userServer.handlePlayerRejoin([p.user.name, p.name, key]);
+    conn.playerConnection.handleLoginPlayer([p.name, key]);
     return conn;
 }
 const enter = (conn, map) => {
@@ -144,7 +145,7 @@ test('a player who logs back in in time carries on where they were', (t) => {
     p.connection.lose();
     assert.deepEqual(sent, [[UM.WU_PLAYER_LOST, 'hero', 'Hero']]);
     t.mock.timers.tick(9000);
-    world.userHandler.connection.isUp = true;
+    world.userServer.connection.isUp = true;
     const oldId = p.id;
     const conn = rejoin(w, p);
     assert.deepEqual(sent.map((m) => m[0]), [UM.WU_PLAYER_LOST, UM.WU_PLAYER_LOADED, UM.WU_PLAYER_LOGGED_IN]);
@@ -184,7 +185,7 @@ test('logging in holds the player there for a minute at most', (t) => {
 test('too late, or not their character: no way back in', (t) => {
     const w = setup(t);
     const { world, p, sent, inWorld } = w;
-    const uh = world.userHandler;
+    const uh = world.userServer;
     const answer = () => sent.at(-1)[0];
     uh.handlePlayerRejoin(['hero', 'Hero', KEY]); // still connected
     assert.equal(answer(), UM.WU_REJOIN_FAILED);

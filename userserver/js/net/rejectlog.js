@@ -45,27 +45,13 @@ const rejectLogFile = fs.createWriteStream(__dirname + '/../../reject.log', {
     flags: 'a'
 });
 
-// Runs formatChecker.check(message), capturing every console.info/warn/
-// error line format.js itself emits during that one call (the specific
-// "which field, why" reason -- see format.js's describeZodError()) instead
-// of just the boolean result. format.js's check() has ~20 different
-// internal `return false` points, each already logging its own reason via
-// console.info/warn/error -- capturing console output around the call,
-// rather than touching every one of those return points to also return a
-// reason, gets the same result without a much larger, riskier change to a
-// heavily-used validator.
+// Runs formatChecker.check(message), and collects what format.js logs
+// meanwhile: its reason for refusing the message ("which field, why"), which
+// check() doesn't return.
 //
-// The capture still calls through to the real (patched, tee'd to
-// console.log, inspector-visible) console methods -- see teeConsoleToFile()'s
-// console.log/info/warn/error FIX comment for why calling through instead
-// of past them matters -- so format.js's per-field diagnostics keep
-// appearing in console.log exactly as before; this only additionally
-// collects them to build the reason text below.
-//
-// check() is fully synchronous (safeParse/CSV-string parsing only, no
-// callbacks or promises inside it), so this capture-and-restore around one
-// call is safe -- nothing else can run console.info/warn/error on this
-// (single-threaded) event loop while it's in progress.
+// The capture still calls through to the console methods, so those lines also
+// appear in console.log. check() is fully synchronous, so nothing else can log
+// anything while it is being captured.
 export function checkWithReason(message) {
     const captured = [];
     const original = { info: console.info, warn: console.warn, error: console.error };

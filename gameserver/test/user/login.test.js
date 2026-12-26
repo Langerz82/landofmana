@@ -16,13 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Character loads and logins (user/userhandler.js, user/worldhandler.js).
+// Character loads and logins (user/userserverlink.js, user/playerconnection.js).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Types } from '../../js/core/common.js';
 import { hashes, recentEntries } from '../../js/core/context.js';
-import WorldHandler from '../../js/user/worldhandler.js';
+import PlayerConnection from '../../js/user/playerconnection.js';
 import protocol from '../../js/net/protocol.js';
 import { makeWorld } from '../helpers/gameworld.js';
 
@@ -32,11 +32,11 @@ const KEY = (c) => c.repeat(64);
 function setup(t) {
     const { world, sent, load: loadWith } = makeWorld(t);
     world.guilds.loaded = false; // (its messages aren't what's tested here)
-    const uh = world.userHandler;
+    const uh = world.userServer;
     const load = (username, name, key) => loadWith(name, { username, key });
     const login = (name, key, isClosed = false) => {
         const conn = { isClosed, got: [], listen() {}, onClose() {}, send(m) { this.got.push(m); }, disconnect() { this.gone = true; } };
-        new WorldHandler(uh, conn).handleLoginPlayer([name, key]);
+        new PlayerConnection(uh, conn).handleLoginPlayer([name, key]);
         return conn;
     };
     return { uh, world, sent, load, login };
@@ -100,7 +100,7 @@ test('a connection that never logs in is closed, one that did is not', (t) => {
     const { world, join } = makeWorld(t);
     const p = join('Hero');
     const idle = { id: 1, isClosed: false, listen() {}, disconnect() { this.gone = true; } };
-    new WorldHandler(world.userHandler, idle);
+    new PlayerConnection(world.userServer, idle);
     t.mock.timers.tick(protocol.LIMITS.loginKeyTtlMs - 1);
     assert.ok(!idle.gone);
     t.mock.timers.tick(1);
@@ -125,8 +125,8 @@ test('players come back where they left, on whatever map, even if they died ther
             id: 70000 + world.players.size, isClosed: false, listen(fn) { this.receive = fn; },
             onClose(fn) { this.closed = fn; }, send() {}, sendUTF8(m) { this.packet = m.split(','); }, disconnect() {}
         };
-        conn.worldHandler = new WorldHandler(world.userHandler, conn);
-        conn.worldHandler.handleLoginPlayer([name, key]);
+        conn.playerConnection = new PlayerConnection(world.userServer, conn);
+        conn.playerConnection.handleLoginPlayer([name, key]);
         const index = Number(conn.packet[5]);
         conn.receive([M.CW_TELEPORT_MAP, index, 0, -1, -1, -1]);
         conn.receive([M.CW_TELEPORT_MAP, index, 1, -1, -1, -1]);

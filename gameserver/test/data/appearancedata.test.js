@@ -23,7 +23,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import AppearanceData from '../../js/data/appearancedata.js';
 import protocol from '../../js/net/protocol.js';
-import Utils from '../../js/core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 
 const count = AppearanceData.Data.length;
 

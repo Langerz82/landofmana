@@ -22,34 +22,16 @@
 
 import { client } from './deps.js';
 
-// One-time (run-once-ever, never re-run) startup migration. The
-// npcQuestId scheme changed from "shared by every NPC of the same kind"
-// to "globally unique per NPC instance" (see gameserver's
-// entity/npcstatic.js / entity/npcmove.js). Every already-saved
-// 'newquests' entry (a player's active/in-progress quest list -- see
-// saveQuests()/loadQuests() below) was written under the old scheme, so
-// its stored npcQuestId can never match any NPC again -- those quests
-// are permanently stuck, un-completable dead weight rather than harmless
-// leftovers. This clears 'newquests'/'newquests2' for every player
-// exactly once -- the first startup after this migration exists -- and
-// never touches them again afterward.
+// Clears every player's in-progress quests ('newquests'/'newquests2') once
+// ever: those saved when an npcQuestId meant a kind of NPC, not one NPC, can
+// never match any NPC now.
 //
-// Unlike removeOldValues() above (config-gated via remove_old_values,
-// and re-runs in full every time an admin opts in -- fine for that
-// function's other one-off keys, wrong for a *live* field), this always
-// runs, every startup, same as migrateGoldFields()/migrateBankToUser()
-// below -- but the 'migrations:newquests_purged' flag makes the *work*
-// run only once ever: a plain top-level key (not a per-player hash
-// field, since "does this player already have newquests" isn't a valid
-// signal -- a legitimately-saved post-migration quest looks identical to
-// a stale pre-migration one), checked before doing anything and set only
-// after every player has been purged. A server that's already migrated
-// skips the whole client.keys('p:*', ...) scan on every subsequent
-// restart, no matter how many quests get saved under the new scheme in
-// between.
+// Saved quests don't show which kind they are, so the
+// 'migrations:newquests_purged' key records that it ran. It is only set once
+// every player has been cleared.
 //
-// `callback(err)` fires once every player has been checked (or
-// immediately, if the flag shows this already ran).
+// `callback(err)` fires once every player has been checked (or immediately, if
+// the key shows this already ran).
 export function purgeStaleNewQuests(callback) {
     const flagKey = 'migrations:newquests_purged';
 
@@ -96,9 +78,8 @@ export function purgeStaleNewQuests(callback) {
                             keys.length +
                             ' player(s).'
                     );
-                    // FIX: only marked done when every player was cleared -- it
-                    // used to be marked done even after a failure, so those
-                    // players' stale quests were never purged.
+                    // Only marked done when every player was cleared, so that a
+                    // failure is retried.
                     if (firstError) {
                         if (callback) callback(firstError);
                         return;
@@ -131,35 +112,16 @@ export function purgeStaleNewQuests(callback) {
     });
 }
 
-// ONE-OFF, MANUAL, ADMIN-TRIGGERED, REPEATABLE -- unlike purgeStaleNewQuests()
-// above, this is NOT wired into migrationReady (redis.js's constructor),
-// doesn't run on its own at startup, and isn't gated behind a "run once
-// ever" flag. It's invoked explicitly (see console/commands.js's "wipenewquests" admin
-// console command) whenever an operator wants to unconditionally clear
-// every player's in-progress quest list right now -- e.g. after a
-// quest-content change that leaves currently-saved 'newquests'/'newquests2'
-// entries pointing at quest/NPC data that no longer exists or no longer
-// matches, the same class of problem purgeStaleNewQuests() was built to
-// clean up once for the npcQuestId format change, but here triggered on
-// demand and re-runnable, rather than tied to that one historical migration
-// and its self-disabling 'migrations:newquests_purged' flag.
+// Run by hand, with the "wipenewquests" console command (console/commands.js),
+// whenever a quest-content change leaves players' in-progress quests pointing
+// at quests or NPCs that no longer match.
 //
-// Deliberately has no flag and no staleness check -- every call wipes
-// whatever's currently saved, not just leftovers from before some cutoff.
-// That's the whole point (an operator decides when it's needed), so don't
-// add a "already run" guard here the way purgeStaleNewQuests() has one --
-// doing so would silently turn the second and every later intentional call
-// into a no-op.
+// Deletes 'newquests' and 'newquests2' of every player. It has no "already run"
+// guard, and must not get one: every call is meant to wipe whatever is saved
+// now.
 //
-// Deletes both 'newquests' (the live saveQuests()/loadQuests() field) and
-// 'newquests2' for every player key found via scanKeys('p:*', ...) -- same
-// scan/multi-hdel shape as purgeStaleNewQuests() above. hdel on a field
-// that isn't present is a harmless no-op, so players with no in-progress
-// quests are simply skipped over (still counted, not treated as an error).
-//
-// `callback(err)` fires once every player has been checked -- err is the
-// first error encountered, if any (every player is still attempted even if
-// an earlier one fails).
+// `callback(err)` fires once every player has been tried; err is the first
+// error, if any.
 export function wipeAllNewQuests(callback) {
     client.scanKeys('p:*', (err, keys) => {
         if (err) {
@@ -269,14 +231,12 @@ export function wipeAllQuests(callback) {
     });
 }
 
-// RUN ONCE, AT STARTUP -- the automatic, one-off version of wipeAllQuests()
-// for the change to 13-digit quest ids (gameserver questid.js): quests saved
-// under the old ids no longer match any quest, so every player's in-progress
-// and completed quests are wiped the first time a userserver with this code
-// starts, then never again -- the 'migrations:quests_wiped_questid' flag key
-// records that it ran. It runs from migrationReady (redis.js), before any
-// gameserver can connect, so no one is online to save old quests back. After
-// that a wipe only happens when an operator types "wipequests" (console/commands.js).
+// Wipes every player's in-progress and completed quests once ever, for the
+// change to 13-digit quest ids (gameserver questid.js): quests saved under
+// other ids match nothing. The 'migrations:quests_wiped_questid' key records
+// that it ran. It runs before any gameserver can connect, so no one is online
+// to save old quests back. After that a wipe only happens when an operator
+// types "wipequests" (console/commands.js).
 export function wipeQuestsOnce(callback) {
     const flagKey = 'migrations:quests_wiped_questid';
 

@@ -33,7 +33,7 @@ class ShopHandler {
         this.ph = packetHandler;
         this.world = this.ph.world;
         this.auction = this.world.auction;
-        this.userHandler = this.world.userHandler;
+        this.userServer = this.world.userServer;
         this.player = this.ph.player;
     }
 
@@ -74,8 +74,8 @@ class ShopHandler {
         if (ItemTypes.isConsumableItem(kind) || ItemTypes.isLootItem(kind))
             return;
 
-        // FIX: materials and worn-out gear are worth 0, and selling them made
-        // them vanish for nothing.
+        // Materials and worn-out gear are worth 0: refused rather than taken
+        // for nothing.
         const price = ItemTypes.getEnchantSellPrice(item);
         if (!(price > 0)) {
             p.sendPlayer(
@@ -112,8 +112,7 @@ class ShopHandler {
         if (ItemTypes.isConsumableItem(kind) || ItemTypes.isLootItem(kind))
             return;
 
-        // FIX: buyers only get to see armor and weapons (world/auction.js list()),
-        // so anything else sat there for good.
+        // Buyers only get to see armor and weapons (world/auction.js list()).
         if (!ItemTypes.isEquipment(kind)) {
             p.sendPlayer(
                 new Messages.Notify('CHAT', 'ADMIN_MESSAGE', ['Only armor and weapons can be auctioned.'])
@@ -172,7 +171,7 @@ class ShopHandler {
         const seller = this.world.getPlayerByName(playerName);
         if (seller) seller.items.modifyGold(price);
         // (queued if the userserver link is down)
-        else this.userHandler.sendPlayerGold(playerName, price);
+        else this.userServer.sendPlayerGold(playerName, price);
 
         auctions.remove(auctionIndex);
         auctions.persist(p, seller);
@@ -251,9 +250,9 @@ class ShopHandler {
         if (!ItemTypes.isEquipment(item.itemKind)) return;
         if (item.itemDurability === item.itemDurabilityMax) return;
 
-        // EXPLOIT FIX: getRepairPrice() used getEnchantPrice(), which is NaN
-        // for items at +25 or higher, and `1 + ~~NaN` made those repairs cost
-        // 1 gold. Refuse when the underlying price isn't a real number.
+        // SECURITY: an upgraded item's repair is priced by its enchant price,
+        // which is NaN at +25 or higher, and getRepairPrice() would make 1 gold
+        // of that. Refuse when the underlying price isn't a real number.
         if (
             item.itemNumber > 1 &&
             !Number.isFinite(ItemTypes.getEnchantPrice(item, true))
@@ -299,8 +298,7 @@ class ShopHandler {
         const enchanted = trade(this.player, {
             price,
             give: () => {
-                // FIX: this was the experience of the level before, so enchanting threw
-                // away what the item had earned and it needed a level's worth more.
+                // (what the item had already earned is kept)
                 item.itemExperience = Math.max(item.itemExperience, newExp);
                 item.itemNumber++;
             }

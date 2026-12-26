@@ -52,8 +52,8 @@ test('everything loaded is in the save', (t) => {
         colors: [3, 4], shortcuts: { 0: [0, 1, 34], 3: [3, 2, 1] },
         completeQuests: { 12: { npcid: 1 }, junk: { npcid: 2 } }
     };
-    const load = world.userHandler.handleLoadPlayerData;
-    world.userHandler.handleLoadPlayerData = function (msg) {
+    const load = world.userServer.handleLoadPlayerData;
+    world.userServer.handleLoadPlayerData = function (msg) {
         const data = msg[1];
         data[2] = [quest, null, 'junk'];
         data[3] = [{ index: 1, total: 9, xpPaid: 2 }, { index: 9999, total: 1 }];
@@ -131,6 +131,6 @@ test('a save that fails for one player is logged and leaves the next ones alone'
 
 test('nothing is kept of a character sent without a usable key', (t) => {
     const { world, sent } = makeWorld(t);
-    world.userHandler.handleLoadPlayerData(['Hero', [['hero', 'short', 0, '', 0], {}, [], [], [], [], []]]);
+    world.userServer.handleLoadPlayerData(['Hero', [['hero', 'short', 0, '', 0], {}, [], [], [], [], []]]);
     assert.ok(!sent.some((m) => m[0] === UM.WU_PLAYER_LOADED));
 });

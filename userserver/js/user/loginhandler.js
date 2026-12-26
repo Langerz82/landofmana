@@ -29,7 +29,6 @@ import { Types, Utils } from '../core/common.js';
 import { MainConfig, DBLogic, worldHandlers, users } from '../core/context.js';
 import { inBackground } from '../core/background.js';
 import { findReservation } from '../world/reservations.js';
-import { inviteRewardGems } from '../services/invites.js';
 import { NO_ACCOUNT, cleanUsername, unwrapPassword, verifyCredential } from './credentials.js';
 import { LOGIN_TOKEN_TTL, LOGIN_TOKEN_RE, tokenHash } from './security.js';
 import { SessionState } from './sessionstate.js';
@@ -41,7 +40,6 @@ import {
     isAccountUnderAttack
 } from './limits.js';
 
-const DEFAULT_PASSWORD_ATTEMPTS = 3;
 
 class PlayerSummary {
     constructor(index, db_player) {
@@ -209,9 +207,7 @@ class LoginHandler {
     // the connection ("max_password_attempts" in config.json; 0 is a real value).
     refusePassword() {
         recordLoginFailure(loginKey(this));
-        const configured = MainConfig?.max_password_attempts;
-        const maxAttempts = typeof configured === 'number' ? configured : DEFAULT_PASSWORD_ATTEMPTS;
-        const triesRemaining = Math.max(0, maxAttempts - ++this.passwordTries);
+        const triesRemaining = Math.max(0, MainConfig.max_password_attempts - ++this.passwordTries);
         this.sendError('invalidlogin', triesRemaining);
         if (triesRemaining === 0) this.connection.close('Wrong Password: ' + this.name);
     }
@@ -283,7 +279,7 @@ class LoginHandler {
             this.isGuest ? 1 : 0,
             // Gems for each friend who joins from an invite, for the invite
             // window's text.
-            inviteRewardGems()
+            MainConfig.invite_reward_gems
         ]);
         this.sendNotices();
         this.players = characters.map((c, i) => new PlayerSummary(i, c));

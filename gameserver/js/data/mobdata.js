@@ -48,9 +48,8 @@ Object.entries(Mobs).forEach(function ([key, value]) {
         isAggressive: value.isAggressive === 1 ? true : false,
 
         // Attack cooldown (ms): 1000 x attackRateMod, the same as the clients'
-        // mob data and players' 1000ms. The mob AI checks every 256ms
-        // (worldserver.js), so a 1000ms cooldown attacks every 1024ms
-        // (1500 -> 1536, 2000 -> 2048). Was 1500 x attackRateMod.
+        // mob data and players' 1000ms. The mob AI only looks every 300ms
+        // (worldserver.js), so the attack comes at the first look after it.
         attackRate: value.attackRateMod ? value.attackRateMod * ATTACK_INTERVAL  : ATTACK_INTERVAL,
 
         reactionDelay: value.reactionMod ? value.reactionMod * 256 : 256,

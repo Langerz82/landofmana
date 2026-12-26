@@ -16,10 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Split (see effecthandler/ folder): this file used to define EffectType,
-// SkillEffect, and SkillEffectHandler all in one ~500-line file. Each class
-// now lives in its own file under effecthandler/; this file just re-exports
-// them under the same names/shape every external caller already expects.
+// Skill effects: what a skill does (EffectType), one cast of it (SkillEffect),
+// and an entity's active casts (SkillEffectHandler).
 export { EffectType } from './effecttype.js';
 export { SkillEffect } from './skilleffect.js';
 export { SkillEffectHandler } from './skilleffecthandler.js';

@@ -18,7 +18,7 @@
 
 import Messages from '../net/message.js';
 import { ItemTypes } from '../core/common.js';
-import Utils from '../core/utils.js';
+import Utils from '../../shared/server/serverutils.js';
 import { G_DEBUG } from '../core/constants.js';
 
 // BaseItemRoomStore holds everything about a fixed-slot item store that is
@@ -35,7 +35,7 @@ class BaseItemRoomStore {
         this.number = number;
 
         this.typeIndex = 0;
-        this.maxNumber = number || 30;
+        this.maxNumber = number;
         this.maxStack = 100;
         this.fullMessage = new Messages.Notify('ITEMSTORE', 'ITEMSTORE_FULL');
 
@@ -100,11 +100,7 @@ class BaseItemRoomStore {
         this.setItem(index, null);
     }
 
-    // Backs getItemIndex() below -- scans for the first room
-    // holding a matching itemKind and returns both its index and the item.
-    // (getItemCount() below now delegates to hasItemCount() instead of this,
-    // since "first match" was the wrong semantics for a count -- see its
-    // own comment.)
+    // The first room holding a matching itemKind, as its index and item.
     _findFirstByKind(itemKind) {
         for (let index = 0; index < this.rooms.length; index++) {
             const item = this.rooms[index];
@@ -227,9 +223,7 @@ class BaseItemRoomStore {
         return item;
     }
 
-    // The slot of a random item, or -1 with none. FIX: randomRange() gives a
-    // decimal, so with two or more items this returned undefined and a PvP
-    // death threw instead of dropping one.
+    // The slot of a random item, or -1 with none.
     getRandomItemNumber() {
         const itemNums = [];
         for (let i = 0; i < this.rooms.length; i++) {

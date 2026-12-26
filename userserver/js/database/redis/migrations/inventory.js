@@ -20,49 +20,29 @@
 // Startup; safe to re-run.
 
 import { nameListCodec, itemsCodec } from '../../storageformat.js';
+import { itemSlots } from '../../../../shared/server/protocol/worlduser.js';
 import { client, forEachLimit } from './deps.js';
 import { bankSlots } from './bank.js';
 
-// Inventory capacity -- matches userserver/js/format.js's getItemSlots(0)
-// (type 0 = inventory -> 30 slots, 5 across x 6 down; was 50). Used by
-// migrateInventorySize() below to re-slot any character's items that sit
-// past the new end of the inventory.
-export const inventorySlots = 30;
+export const inventorySlots = itemSlots(0);
 
-// One-time (idempotent, re-run-safe) migration for the inventory shrinking
-// from 50 slots to 30 (5 across x 6 down -- see inventorySlots above, and
-// the matching userserver format.js getItemSlots(0) / gameserver
-// Inventory/format.js itemInventoryMax / client + godot-client sizes).
+// For the inventory's change from 50 slots to 30.
 //
-// Every character's p:<playerName> "inventory" field is a JSON array of
-// [slot, kind, number, durability, durabilityMax, experience] tuples. Any
-// item whose slot is now out of range (>= inventorySlots), or is invalid /
-// a duplicate of an already-occupied slot, would otherwise be silently
-// dropped by the gameserver's BaseItemRoomStore constructor on the next
-// login ("dropping saved item with out-of-range slot"). For each such item,
-// in original-slot order, this:
-//   1. moves it to the lowest free slot inside the new 0..29 inventory, or
-//      if the inventory is full,
-//   2. moves it to the lowest free slot of that character's bank -- the
-//      shared account-level u:<username> "bank" field when the account has
-//      one, otherwise that character's own legacy p:<playerName> "bank"
-//      (same read/write rule as redis.js loadUserBank()/saveUserBank()), or
-//      if the bank is full too,
-//   3. parks it in p:<playerName> "inventory_overflow" rather than
-//      discarding it, so nothing is ever lost. Parked items are retried on
-//      every startup (they're folded back in as displaced items each run)
-//      until there's room for them.
+// The gameserver drops items whose slot is out of range (>= inventorySlots),
+// invalid, or already taken. For each such item, in slot order, this:
+//   1. moves it to the lowest free slot of the inventory, or if that is full,
+//   2. moves it to the lowest free slot of the bank -- the account's shared
+//      one if it has one, otherwise the character's own (as loadUserBank()/
+//      saveUserBank()), or if that is full too,
+//   3. parks it in p:<playerName> "inventory_overflow", so nothing is ever
+//      lost. Parked items are tried again at every startup.
 //
-// Must run after migrateBankToUser() (see the inventoryMigration Promise in
-// the redis.js constructor) since it writes into whichever bank that
-// migration settled each account on. All of one account's reads/writes are
-// handled together (characters on an account share one bank), and each
-// account's writes go out in a single MULTI.
+// Must run after migrateBankToUser(), which settles which bank an account uses.
+// All of one account's reads/writes are handled together (its characters share
+// one bank), and go out in a single MULTI.
 //
-// The 'migrations:inventory_size_30' flag is set once a full pass finishes
-// with no errors and nothing left parked in inventory_overflow anywhere, so
-// later startups skip the whole scan.
-//
+// The 'migrations:inventory_size_30' flag is set once a full pass finishes with
+// no errors and nothing left parked, so later startups skip the whole scan.
 // `callback(err)` fires once every user has been checked.
 export function migrateInventorySize(callback) {
     const flagKey = 'migrations:inventory_size_30';
@@ -151,7 +131,7 @@ export function migrateInventorySize(callback) {
                         }
 
                         const [accountBankJson, playersCsv] = raw;
-                        // Each name once: a name listed twice used to count that
+                        // Each name once: a name listed twice would count that
                         // character twice (duplicated items/gold).
                         const playerNames = [
                             ...new Set(nameListCodec.toArray(playersCsv).filter((n) => n !== ''))

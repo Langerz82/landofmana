@@ -139,7 +139,7 @@ export default class DailyTasks {
         }
     }
 
-    // For the save (user/worldhandler.js).
+    // For the save (user/playerconnection.js).
     toSave() {
         return {
             day: this.day,
