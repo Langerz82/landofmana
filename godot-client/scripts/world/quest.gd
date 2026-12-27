@@ -36,6 +36,7 @@ var summary := ""
 var summary_path = null  # lang path; sent only when the quest starts / at login
 var npc_name := ""      # the quest's NPC, from the server's quest text
 var has_reward := false # gold / items to collect from the NPC once it's done (server quest text)
+var story := false      # part of the main story: green in the quest log
 var delay := Types.DIALOGUE_DELAY_DEFAULT  # ms per desc line (server sends it only if not default)
 
 ## The gameserver decides which quest text applies (gameserver/js/
@@ -87,6 +88,10 @@ func set_text(text) -> void:
 	if npc_name != "":
 		vars["npc"] = npc_name
 	desc = lang_lines(text.get("desc"), vars)
+	# What the NPC goes on to say (who to see next, after its last quest).
+	if text.get("next") != null:
+		desc.append_array(lang_lines(text.get("next"), vars))
+	story = Types.to_int(text.get("story", 0)) == 1
 	if text.has("summary"):
 		summary_path = text.get("summary")
 	# Re-filled on every update since %count2% (progress) can change.

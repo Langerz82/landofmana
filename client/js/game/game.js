@@ -135,6 +135,8 @@ export default class Game {
         // NPCs (by npcQuestId) on this map with no more quests for the
         // player (server WC_NOTIFY "NPC_NO_QUESTS"): no plain guide arrows.
         this.npcNoQuests = {};
+        // Where the player stands with the main story (quest/story.js), or null.
+        this.story = null;
         this.pathingGrid = [];
         this.tileGrid = [];
         this.itemGrid = [];

@@ -74,15 +74,17 @@ export function installRendererDrawNames(proto) {
             entity.type === Types.EntityTypes.NPCMOVE
         ) {
             // Same colour as the NPC's guide arrow: gold = go back to it
-            // (quest reward / hand-in), cyan = new quest, white = quest in
-            // progress or nothing more for us.
+            // (quest reward / hand-in), green = the main story leads to it,
+            // cyan = new quest, white = quest in progress or nothing more for us.
             const state = game.getNpcGuideState(entity);
             color =
                 state === 'return'
                     ? '#ffd23f'
-                    : state === 'available'
-                      ? '#00ffff'
-                      : '#ffffff';
+                    : state === 'story'
+                      ? '#4dff6a'
+                      : state === 'available'
+                        ? '#00ffff'
+                        : '#ffffff';
             name = entity.name;
         } else if (entity instanceof Item) {
             const item = entity;

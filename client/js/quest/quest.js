@@ -175,6 +175,7 @@ export default class Quest {
         this.desc = [];
         this.summary = '';
         this.npcName = ''; // the quest's NPC, from the server's quest text
+        this.story = false;
         this.delay = Types.DIALOGUE_DELAY_DEFAULT;
         this.update(arr);
     }
@@ -235,6 +236,9 @@ export default class Quest {
         const vars = this.getVars();
         if (this.npcName) vars.npc = this.npcName;
         this.desc = langLines(text.desc, vars);
+        // What the NPC goes on to say (who to see next, after its last quest).
+        if (text.next) this.desc = this.desc.concat(langLines(text.next, vars));
+        this.story = !!text.story; // part of the main story: green in the quest log
         if ('summary' in text) this.summaryPath = text.summary;
         // Re-filled on every update since %count2% (progress) can change.
         this.summary = langText(this.summaryPath, vars);

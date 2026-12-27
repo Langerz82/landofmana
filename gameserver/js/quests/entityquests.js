@@ -29,6 +29,7 @@ import { G_DEBUG, G_DIALOGUE_DELAY } from '../core/constants.js';
 import { isServiceNpc } from '../packets/servicenpc.js';
 import QuestText from './questtext.js';
 import Tutorial from './tutorial.js';
+import Storyline from './storyline.js';
 import QuestId, {
     QUEST_DYNAMIC,
     MAX_DYNAMIC_QUESTS_PER_NPC
@@ -65,6 +66,9 @@ class EntityQuests {
         // (getNextQuestId() only offers those; this also covers a client
         // asking for one directly).
         if (!QuestData.canTake(quest, player)) return;
+        // One of the story's big moments, kept until the rest of its chapter
+        // is done (storyline.json "locks").
+        if (Storyline.isLocked(player, questId)) return;
 
         pQuest = Object.assign(new Quest(), quest);
         pQuest.data = quest.data;
@@ -192,6 +196,7 @@ class EntityQuests {
             const gold = QuestData.rewardGold(quest, player);
             if (!(gold > 0) && rewards.length === 0) {
                 pquest.reward = 1;
+                player.quests.claimChapters();
                 player.quests.sendNpcQuestState();
                 Tutorial.questStep(player, quest, 'reward');
                 return false;
@@ -237,6 +242,8 @@ class EntityQuests {
             // Repeatable quest: forget it was done, so the NPC offers it
             // again next time (getNextQuestId()).
             if (quest.repeatable) delete player.quests.completeQuests[quest.id];
+            else this.signOffAfterReward(player);
+            player.quests.claimChapters();
             player.quests.sendNpcQuestState();
             Tutorial.questStep(player, quest, 'reward');
             return true;
@@ -298,6 +305,7 @@ class EntityQuests {
             if (player.quests.completeQuests[qid]) continue;
             // Outside the quest's minLevel / maxLevel: not offered.
             if (!QuestData.canTake(this.quests[qid], player)) continue;
+            if (Storyline.isLocked(player, qid)) continue;
 
             const pq = player.quests.getQuestById(qid);
             if (pq) continue;
@@ -315,6 +323,14 @@ class EntityQuests {
     // (map/mapentitystore.js), so it never changes.
     sendNoQuest(player) {
         const entity = this.entity;
+        // Its next quest is locked: it says who needs help first.
+        const locked = Storyline.lockedSpeech(player, this.quests);
+        if (locked) {
+            player.sendPlayer(new Messages.Speech(entity, locked.path, locked.vars));
+            player.quests.sendNpcQuestState();
+            return;
+        }
+        player.quests.signOffDue = null;
         const own = [
             'NO_MORE_QUESTS',
             String(entity.questMapIndex),
@@ -324,6 +340,29 @@ class EntityQuests {
             QuestText.getLineCount(own) > 0 ? own : ['NO_MORE_QUESTS_DEFAULT'];
         player.sendPlayer(new Messages.Speech(entity, path, []));
         player.quests.sendNpcQuestState();
+    }
+
+    // The NPC's sign-off, if the player finished its last quest away from it
+    // and hasn't heard it yet. Returns whether they get to hear it now.
+    giveSignOff(player) {
+        if (player.quests.signOffDue !== this.entity.npcQuestId) return false;
+        this.sendNoQuest(player);
+        return true;
+    }
+
+    // The reward of an NPC's last quest has just been handed over: once the
+    // player has read that, the NPC sends them on to the next one. If they
+    // walk off first, they can come back for it (giveSignOff()).
+    signOffAfterReward(player) {
+        const npc = this.entity;
+        if (!Storyline.owesSignOff(player, npc.npcQuestId)) return;
+        player.quests.signOffDue = npc.npcQuestId;
+        const lines = QuestText.getLineCount(['QUESTS_REWARD']);
+        player.quests.setPendingSpeech(npc, G_DIALOGUE_DELAY * lines, () => {
+            if (player.isDead || !player.map || player.map !== npc.map) return;
+            if (!player.isInScreen([npc.x, npc.y])) return;
+            this.giveSignOff(player);
+        });
     }
 
     dynamicQuests(player) {

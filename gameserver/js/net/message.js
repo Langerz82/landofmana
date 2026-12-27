@@ -537,6 +537,37 @@ Messages.DailyTasks = class extends Message {
     }
 };
 
+// Where the player stands with the main story (quests/storyline.js
+// storyState()): the chapter, the NPC to see, and -- when that NPC is on
+// another map -- the exits that lead there, or that only MENU >> TOWN does. Texts are the client's, from
+// lang.json (STORY_*), by chapter id and NPC key.
+Messages.Story = class extends Message {
+    constructor(state) {
+        super();
+        this.state = state;
+    }
+    serialize() {
+        const s = this.state;
+        return [
+            Types.Messages.WC_STORY, 1,
+            s.mode, s.chapter, s.chapters, s.chapterId, s.done || 0, s.total || 0,
+            s.npcQuestId || 0, s.npcKey || '', s.npcName || '', s.level || 0, s.exits || [],
+            s.town ? 1 : 0
+        ];
+    }
+};
+
+// A chapter of the story finished, and the gold paid for it.
+Messages.StoryChapter = class extends Message {
+    constructor(chapter) {
+        super();
+        this.chapter = chapter;
+    }
+    serialize() {
+        return [Types.Messages.WC_STORY, 2, this.chapter.index + 1, this.chapter.id, this.chapter.gold];
+    }
+};
+
 // Rankings (world/leaderboard.js): [[category, [[name, value], ...], myRank, myValue], ...]
 Messages.Leaderboard = class extends Message {
     constructor(categories) {

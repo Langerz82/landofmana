@@ -20,8 +20,10 @@
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
 import Achievement from '../quest/achievement.js';
 import Quest, { langLines } from '../quest/quest.js';
+import Story, { StoryMode, chapterTitle } from '../quest/story.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
+import lang from '../data/langdata.js';
 
 const QuestStatus = Types.QuestStatus;
 
@@ -101,6 +103,35 @@ export function installClientCallbacksQuest(proto) {
     // (gameserver world/dailytasks.js) -- the quest window's Daily tab.
     proto.onDailyTasks = function (data) {
         game.questhandler.setDailyTasks(data);
+    };
+
+    // WC_STORY: [1, ...] where the player stands with the main story
+    // (quest/story.js), [2, chapter, chapterId, gold] a chapter's reward.
+    proto.onStory = function (data) {
+        const type = Number(data[0]);
+        if (type === 2) {
+            game.userAlarm.alert(
+                lang.data['STORY_CHAPTER_DONE'],
+                String(lang.data['STORY_CHAPTER_REWARD']).format([chapterTitle(Number(data[1]), data[2]), Number(data[3])]),
+                'achievement'
+            );
+            return;
+        }
+        if (type !== 1) return;
+
+        const prev = game.story;
+        const story = (game.story = new Story(data.slice(1)));
+        game.questhandler.storyChanged();
+        // An alert for the next step, and when the player reaches the level for
+        // it. Not for the first one after logging in: it's in the quest log.
+        if (!prev || story.mode !== StoryMode.FIND) return;
+        const next = prev.npcQuestId !== story.npcQuestId;
+        const ready = !next && prev.level > 0 && story.level === 0;
+        if (!next && !ready) return;
+        game.userAlarm.remove('story');
+        game.userAlarm.alert(
+            lang.data[ready ? 'STORY_READY' : 'STORY_TITLE'], story.description(), 'quest', 6000, null, 'story'
+        );
     };
 
     proto.onAchievement = function (data) {

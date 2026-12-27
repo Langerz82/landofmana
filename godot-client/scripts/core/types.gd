@@ -127,6 +127,7 @@ const Messages := {
 	WC_LEADERBOARD = 341,    # [[key, [[name, value]...], myRank, myValue]...]: rankings (LeaderboardWindow)
 	WC_GUILD = 342,          # [1, id, name, member, online...] list, [2, id, name, inviter] invite, [3, sender, text] chat
 	WC_DAILY_TASKS = 343,    # [secondsUntilReset, [[kind, target, progress, xp, gold]...]]: daily tasks (QuestWindow Daily tab)
+	WC_STORY = 344,          # the main story: [1, ...] where the player stands (Story), [2, chapter, chapterId, gold] a chapter's reward
 }
 
 enum Orientation { NONE = 0, UP = 1, DOWN = 2, LEFT = 3, RIGHT = 4 }

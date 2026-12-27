@@ -46,6 +46,35 @@
     overflow-y: scroll;
 }
 
+/* The main story, over the quest list (questhandler.js renderStory): green, like
+   its guide arrow. */
+#questStory {
+    margin: 6px;
+    padding: 8px 10px;
+    font-family: "GraphicPixel";
+    color: #fff;
+    background: rgba(0, 45, 15, 0.75);
+    border: 2px solid #4dff6a;
+    border-radius: 6px;
+}
+#questStory[hidden] {
+    display: none;
+}
+#questStory .queststory-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 19px;
+    color: #4dff6a;
+}
+#questStory .queststory-progress {
+    white-space: nowrap;
+}
+#questStory .queststory-text {
+    margin-top: 4px;
+    font-size: 17px;
+}
+
 /* QUESTS / DAILY tabs (questhandler.js showTab) */
 #questlog .questtabs {
     display: flex;
@@ -138,6 +167,11 @@
 
 #questLogInfo td {
     font-family: "GraphicPixel";
+}
+
+/* Quests of the main story. */
+#questLogInfo .storyquest td {
+    color: #4dff6a;
 }
 
 /* The game's alert box (useralarm.js), like the Godot client's alarm box: a

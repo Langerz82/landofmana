@@ -268,6 +268,177 @@
 		"TELEPORT_LEVEL_MAX_BUBBLE": "I must be level {0} or lower to proceed.",
 		"TELEPORT_LEVEL_REQUIRED_BUBBLE": "I must be between level {0} and level {1} to proceed.",
 
+		"STORY_CHAPTER": "Chapter {0}: {1}",
+		"STORY_PROGRESS": "{0} of {1}",
+		"STORY_TITLE": "Story",
+		"STORY_FIND": "Next: {0}.",
+		"STORY_HELP": "Finish what {0} asked you to do.",
+		"STORY_RETURN": "Go back and talk to {0}.",
+		"STORY_LEVEL": "Reach level {0}, then {1}. Side quests are a good way to get there.",
+		"STORY_LEVEL_LABEL": "{0} (Lv {1})",
+		"STORY_TOWN": "Use MENU >> TOWN to get there from here.",
+		"STORY_ALL_DONE": "You've finished the story so far. Thank you for remembering.",
+		"STORY_NEXT": "Story",
+		"STORY_READY": "Ready for the story",
+		"STORY_CHAPTER_DONE": "Chapter complete",
+		"STORY_CHAPTER_REWARD": "{0} (+{1} gold)",
+		"STORY_CHAPTERS": {
+			"missing": "Missing Things",
+			"sootroad": "The Soot Road",
+			"deadmarch": "The Dead March",
+			"forgetting": "The Town That Is Forgetting",
+			"breathing": "The Breathing Desert",
+			"nameless": "The Nameless",
+			"chimney": "The Chimney",
+			"country": "The King's Country",
+			"caldera": "The Caldera",
+			"blank": "The Blank"
+		},
+		"STORY_STEPS": {
+			"100:237": "find Guide Aria in the middle of Duskwater",
+			"100:71": "find Halius in Duskwater, where the rats won't leave the old things alone",
+			"100:74": "find Eldius, digging clams on the southern shore",
+			"100:65": "find Bramara at the lagoon, beside a boat with nobody aboard",
+			"100:68": "find Falette, the fire-dancer in the woods north of Duskwater",
+			"100:72": "find Halek, tracking goblins in new boots in the south-eastern woodland",
+			"100:75": "find Wilia on the south-eastern shore, and ask gently",
+			"100:73": "find Wenara, who keeps the parish books in the far south-east",
+			"100:69": "find Roso, who saw the man in grey go by in the south-eastern forest",
+			"100:63": "find Gwenia, the woodcutters' cook in the south-western woods",
+			"100:64": "find Halley, who is studying the soot in the south-western woodland",
+			"100:67": "find Mardor in the south-western forest, near the coast",
+			"100:66": "find Corwin on the south-western coast, by a doorstep with no house",
+			"100:62": "find Cormund, who once drove a cart for the wizards, up the western side",
+			"100:59": "find Garin, watching the Soot Road from a tree stump in the central forest",
+			"100:70": "find Delella, holding out against the bats in the far east",
+			"100:76": "find Wenold in the south-eastern corner, where crowns are painted on the trees",
+			"100:60": "find Rosen, mapping the stars in the eastern woods",
+			"100:53": "find Rhian in the central woodland, under the floating eye",
+			"100:55": "find Hobette in the western forest before the wizard comes back",
+			"100:54": "find Perwin on the western lagoon, where the barges pass at night",
+			"100:52": "find Delric in the western woods, picking mushrooms that bring memories back",
+			"100:57": "find Milella, whose trade is being ruined in the eastern woodland",
+			"100:61": "find Lorwyn in the far east, and show off the old king's coin",
+			"100:58": "find Belara, the locksmith in the eastern woodland",
+			"100:48": "find Marric and his troupe of players in the central woods",
+			"100:50": "find Quinisa, guarding the path through the western woods",
+			"100:51": "find Ulton in the woods near Ashby",
+			"100:56": "find Bramo, the customs man on the far eastern road",
+			"100:49": "find Calisa, the mapmaker in the eastern woods, by the edge of the desert",
+			"100:45": "find Braek, the gravedigger at the edge of the central desert",
+			"100:42": "find Marisa in the northern desert, where the dead army marches",
+			"100:46": "find Orreth on the caravan road in the eastern dunes",
+			"100:47": "find Hobber in the eastern desert, trying to guess a password",
+			"100:40": "find Ulwin in the western woods, on the way to Ashby",
+			"100:41": "find Garette in Ashby, the town that is forgetting itself",
+			"100:39": "find Hobton, hiding in the bushes north of Ashby",
+			"100:38": "find Wenmund, once a guard for the Court, in the north-western woodland",
+			"100:37": "find Gwendor, watching the fire in the northern sky from the western woods",
+			"100:34": "find Jorard, reading the dead army's orders in the northern desert",
+			"100:29": "find Noros, the cook in the north-western sands",
+			"100:27": "find Hobley and his sticks in the northern desert",
+			"100:35": "find Garmund in the north-eastern dunes, where the drums are beating",
+			"100:24": "find Pipin, digging up the king's last camp in the far north",
+			"100:26": "find Deleth, reading names to dead soldiers in the north-western sands",
+			"100:28": "find Vorisa, the scavenger on the western edge of the sands",
+			"100:36": "find Ashen, the lost painter in the north-eastern sands",
+			"100:43": "find Lorira, calling to the spectres in the lava fields",
+			"100:32": "find Dorin in the archive at Saltmere",
+			"100:44": "find Sabley, studying the king's eyes in the eastern lava fields",
+			"100:33": "find Ashira, the fire priest hiding in the north-eastern sands",
+			"100:30": "find Bramdor and the secret library, north of Saltmere",
+			"100:31": "find Gwenira, Halley's sister, in the wood at the north-eastern corner",
+			"100:25": "find Yaria at the last watch-post, far away in the north-west",
+			"100:23": "find Voria on the slopes of the north-western volcano",
+			"100:22": "find Eldric, close to the top of the north-western volcano",
+			"200:5": "go through the gate in Saltmere to the King's Country, and find Bhudda in Kingsfoot",
+			"200:14": "find Orlamund at the mill in Kingsfoot",
+			"200:16": "find Ebbaeorn in the inn's orchard in Kingsfoot",
+			"200:15": "find Pelanor by the canals, across town in Kingsfoot",
+			"200:17": "find Ulmanor in the town archives in Kingsfoot",
+			"200:10": "find Brevequin, guarding the ironwood trees north of Kingsfoot",
+			"200:12": "find Moraethos in the berry thickets of the western wood",
+			"200:11": "find Quorimund by the Hollow caves in the eastern wood",
+			"200:13": "find Breviolix beside the dark watchtower in the eastern wood",
+			"200:6": "find Yaresk at the oasis in the western desert",
+			"200:8": "find Fenuvane, camped beside the king's empty tomb",
+			"200:7": "find Ulmudell in the eastern dunes, where the drums beat at night",
+			"200:9": "find Morovash by the wells in the eastern desert",
+			"200:1": "find Wimaric in the miners' camp at the foot of the Caldera",
+			"200:3": "find Wimybel by the obsidian bridge",
+			"200:4": "find Kesumar on the summit path",
+			"200:2": "find Oskowyn at the last camp below the Caldera",
+			"300:1": "go through the door on the north-western volcano to the Blank, and find the Old Man",
+			"300:2": "find Baelan, just east of the Old Man, and don't play dice",
+			"300:3": "find Caelum, who dreams about cheese",
+			"300:4": "find Darian, who is writing everything down",
+			"300:5": "find Eldryn, on a path that never quite reaches the harbour",
+			"300:6": "find Faelan, who laid the table for five",
+			"300:7": "find Gavriel among the blank tombstones",
+			"300:8": "find Haven near the real graveyard, over the hill",
+			"300:9": "find Ilys, who listens to skulls",
+			"300:10": "find Jaelin, by the fires that never go out",
+			"300:11": "find Kaelan, who hasn't forgotten what the goblins did",
+			"300:12": "find Lirael at her washing line",
+			"300:13": "find Maelis, who has five hooks by the door",
+			"300:14": "find Naelen, the juggler",
+			"300:15": "find Ovryn on the old school path",
+			"300:16": "find Peregrine, hanging out lanterns for the lost",
+			"300:17": "find Quillen at the foot of the bell tower",
+			"300:18": "find Raelin, who once fought back with pink fireballs",
+			"300:19": "find Sylas, looking for a grandmother's pendant",
+			"300:20": "find Tyrian by the farms at the south field",
+			"300:21": "find Uvaine, who has met a wizard and won",
+			"300:22": "find Vaelis, whose roof has been sat on",
+			"300:23": "find Wylan, the tax collector",
+			"300:24": "find Xaelor at the theatre",
+			"300:25": "find Yaelith at the jewellery stall",
+			"300:26": "find Zephyr, whose house is being watched",
+			"300:27": "find Aldryn, counting sheep",
+			"300:28": "find Briar, looking after a turnip",
+			"300:29": "find Cyran, who makes charms for people going on a journey",
+			"300:30": "find Daelin, where the wizards are shouting at each other",
+			"300:31": "find Elowen, whose neighbours are coming back",
+			"300:32": "find Fenris at the chapel",
+			"300:33": "find Gaelan at the forge, building a gate",
+			"300:34": "find Harlow, the whole of the town guard",
+			"300:35": "find Ivory, trying to hold a town meeting",
+			"300:36": "find Jadis, looking for a very rare beetle",
+			"300:37": "find Kieran, the apothecary",
+			"300:38": "find Loren on the beach, missing a boat",
+			"300:39": "find Myst by the rock pools",
+			"300:40": "find Nyssa at the tobacco shop",
+			"300:41": "find Aeris, whose son lost a duel",
+			"300:42": "find Baelan, the other one, the honest one",
+			"300:43": "find Caelum below the old fort",
+			"300:44": "find Darian in the oldest field in town",
+			"300:45": "find Eldryn at the bridge, where people are waiting to come home",
+			"300:46": "find Faelan, building a machine that remembers",
+			"300:47": "find Gavriel at the new inn",
+			"300:48": "find Haven, who is starting a museum",
+			"300:49": "find Ilys at the lighthouse with no doorstep",
+			"300:50": "find Jaelin on the town walls",
+			"300:51": "find Kaelan in the library with the town roll",
+			"300:52": "find Lirael, where the Iron Legion is coming back",
+			"300:53": "find Maelis at the mountain pass",
+			"300:54": "find Naelen, who has just remembered a brother",
+			"300:55": "find Ovryn in the valley of the old oak",
+			"300:56": "find Peregrine, cooking for the whole town",
+			"300:57": "find Quillen under the old oak"
+		},
+		"QUESTS_LOCKED": {
+			"1020000000202": [
+				[0, "Not yet, %player_name%. The stones need all of it, the oath, the seed, the water and the names, or they won't light."],
+				[0, "Somebody still needs your help first. Go and find {0}, and then come back to me."],
+				[1, "I'll be back."]
+			],
+			"1030000005701": [
+				[0, "This is the oak, %player_name%. But it won't open, not yet. I think it's waiting for everybody."],
+				[0, "There's someone who hasn't remembered. Go and help {0}, and we'll try again together."],
+				[1, "I'll find them."]
+			]
+		},
+
 		"QUESTS_REWARD": [
 			[0, "Here is your reward, %player_name%."],
 			[1, "Thanks {0}."]
@@ -590,7 +761,7 @@
 					[1, "I'll come down."]
 				],
 				"26": [
-					[0, "If a name can lay a soldier down, a name can wake a knight up. Remember that when you get to the mountain."],
+					[0, "A name can do that much for a dead man. Remember it when you get to the mountain. You may need it."],
 					[0, "Vorisa has the last of the legion's gear, SOUTH-WEST of here. He's kept something for whoever goes up."],
 					[1, "I'll remember it."]
 				],
@@ -601,8 +772,8 @@
 				],
 				"28": [
 					[0, "That's everything I've got, and it's the best thing I ever found. Don't lose the sound of it."],
-					[0, "The road to the volcano starts NORTH of here. Yaria keeps the last watch-post. After that there's only smoke."],
-					[1, "We hold the door."]
+					[0, "There's a painter lost in the sands, a long way EAST. Ashen. He's been lost for so long I think he's found something."],
+					[1, "We hold the door. I'll find him."]
 				],
 				"29": [
 					[0, "The ogre told me one more thing. The heat comes in and out, slowly. Like something breathing."],
@@ -616,17 +787,17 @@
 				],
 				"31": [
 					[0, "I'll send the recipe down to Halley, and she'll wash every beast in Duskwater. It'll take years. We'll do it anyway."],
-					[0, "Take the desert road back, WEST. Pipin has dug up something about the king himself."],
+					[0, "That only leaves the mountain. The last watch-post is a long way WEST, on the far side of the desert. Ask for Yaria."],
 					[1, "Thank you both."]
 				],
 				"32": [
-					[0, "There's a gate in this town. It leads to the King's Country, where the Caldera is. Come back once you've reached level 20 or so."],
-					[0, "The rest of what we know is with Bramdor, NORTH of here. We hid the Order's own books there."],
+					[0, "There's a gate in this town. It leads to the King's Country, where the Caldera is. You'll need to be level 20 for it."],
+					[0, "But first, find out what became of those knights. Sabley is studying the king's eyes, SOUTH-EAST of here, in the lava fields."],
 					[1, "Keep that book shut, Dorin."]
 				],
 				"33": [
 					[0, "Three parts of the seal have failed. When the fifth goes dark, he walks out."],
-					[0, "Get to Saltmere, WEST of here, and find Dorin. Tell him Ashira said it's time to open the book."],
+					[0, "The Order wrote down how to mend it. Bramdor keeps their books hidden, NORTH-WEST of here. Say that Ashira sent you."],
 					[1, "Two of five. I'll hurry."]
 				],
 				"34": [
@@ -637,8 +808,8 @@
 				],
 				"35": [
 					[0, "That'll slow them down. The dead won't reach the mountain nearly so fast without a beat to march to."],
-					[0, "There's a man lost in the sands, EAST of here. Ashen. He's been lost for so long I think he's found something."],
-					[1, "I'll find him."]
+					[0, "If you want to know who they're marching to, ask Pipin, NORTH-WEST of here. He's dug up something about the king himself."],
+					[1, "Enjoy the quiet."]
 				],
 				"36": [
 					[0, "Before I go home, take this. It's what I painted in the smoke. All those faces, and nobody I could name."],
@@ -647,7 +818,7 @@
 				],
 				"37": [
 					[0, "When the fire jumps like that, it means they've burned something big. I don't like to think what."],
-					[0, "It's time you crossed the desert. Marisa waits by the road, EAST of here. The dead are marching there."],
+					[0, "It's time you crossed the deep desert. Jorard reads the old army's orders, NORTH-EAST of here. Find out where they were sent."],
 					[1, "Keep the drums going."]
 				],
 				"38": [
@@ -676,7 +847,7 @@
 				],
 				"43": [
 					[0, "He's thin as smoke, but he's warming up. So that's what a spectre is, %player_name%. A person nobody remembers any more."],
-					[0, "The eyes do the looking for them. Sabley has been studying the eyes, EAST of here. Keep your head down."],
+					[0, "Somebody must know who started all this. Dorin keeps the archive in Saltmere, NORTH of here. Go and ask."],
 					[1, "Look after him."]
 				],
 				"44": [
@@ -686,8 +857,8 @@
 				],
 				"45": [
 					[0, "The dead rest because somebody remembers them. The Court has worked that out, and doesn't care what it wakes up."],
-					[0, "You should see what it does to the living, too. Go WEST, past Ulwin, to Ashby. Be patient with them there."],
-					[1, "I'll be patient."]
+					[0, "It's not only my graveyard, either. There's an army walking out there. Marisa has seen it up close, NORTH of here."],
+					[1, "An army of the dead. Lovely."]
 				],
 				"46": [
 					[0, "\"The king's hearth.\" I've been turning that over. You don't feed a hearth for a dead man."],
@@ -696,8 +867,8 @@
 				],
 				"47": [
 					[0, "All they wanted was to be let off home. If the Court burns the last of those wreaths, they'll march forever."],
-					[0, "Jorard is looking for the officer who gave the order, NORTH-WEST of here. Mention the wreaths."],
-					[1, "I'll pass on what works."]
+					[0, "You've seen what this does to the dead. Now see what it does to the living. Go WEST, and ask for Ulwin. It's a long walk."],
+					[1, "I'll keep a wreath handy."]
 				],
 				"48": [
 					[0, "So the king isn't dead, he's locked up. And someone's been saving kindling for a hundred years."],
@@ -2946,7 +3117,7 @@
 					[0, "Is it %count% %name%s? I'm down to the pamphlets."]
 				],
 				[
-					[0, "Quiet in the archive, as it should be. Did you say Ashira sent you, %player_name%? Oh dear. Oh dear, sit down."]
+					[0, "Quiet in the archive, as it should be. You've met a spectre, %player_name%? And it turned back? Oh dear. Oh dear, sit down."]
 				]
 			],
 			"1010000003202": [
@@ -3023,7 +3194,7 @@
 					[0, "Do you have the %count% helmets? I've got onions on, if you need to distract an ogre."]
 				],
 				[
-					[0, "Put it on. Hear them? \"We hold the door.\" That's what they've forgotten, %player_name%. Go and tell them."]
+					[0, "Put it on. Hear them? \"We hold the door.\" A hundred years, %player_name%, and it's still in there."]
 				]
 			],
 			"1010000002901": [

@@ -70,6 +70,7 @@ const GAME_MESSAGES = new Map([
     [M.WC_QUEST, (client, data) => client.callbacks.onQuest(data)],
     [M.WC_ACHIEVEMENT, (client, data) => client.callbacks.onAchievement(data)],
     [M.WC_DAILY_TASKS, (client, data) => client.callbacks.onDailyTasks(data)],
+    [M.WC_STORY, (client, data) => client.callbacks.onStory(data)],
     [M.WC_SPEECH, (client, data) => client.callbacks.onSpeech(data)],
 
     // other players (clientcallbackssocial.js, leaderboardhandler.js)

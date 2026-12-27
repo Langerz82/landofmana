@@ -22,6 +22,7 @@ import Utils from '../../../shared/server/serverutils.js';
 import { G_DEBUG } from '../../core/constants.js';
 import { Data as QuestData, hasReward } from '../../data/questdata.js';
 import Tutorial from '../../quests/tutorial.js';
+import Storyline from '../../quests/storyline.js';
 
 class PlayerQuests {
     constructor(player) {
@@ -31,6 +32,10 @@ class PlayerQuests {
         // Quest offer dialogue currently playing for this player, waiting to
         // activate the quest when the dialogue ends: {npcId, questId, timer}.
         this.pendingOffer = null;
+        // npcQuestId of the story NPC the player has finished with but whose
+        // sign-off (who to see next) they haven't heard yet. Not saved: after
+        // logging in again the story arrow and quest log say the same.
+        this.signOffDue = null;
     }
 
     // Schedules `activate` to run once the offer dialogue (delayMs long) has
@@ -45,6 +50,23 @@ class PlayerQuests {
             activate();
         }, Math.max(0, delayMs));
         this.pendingOffer = offer;
+    }
+
+    // The same for something else an NPC says after its current dialogue: `say`
+    // runs when that ends (delayMs, or earlier if the player skips through it
+    // -- runPendingSpeech()). Takes the place of any pending offer.
+    setPendingSpeech(npc, delayMs, say) {
+        this.setPendingOffer(npc, '', delayMs, say);
+        this.pendingOffer.say = say;
+    }
+
+    // Whether this NPC had something more to say, which it now has.
+    runPendingSpeech(npcId) {
+        const offer = this.pendingOffer;
+        if (!offer || offer.npcId !== npcId || !offer.say) return false;
+        this.clearPendingOffer();
+        offer.say();
+        return true;
     }
 
     // The quest id of the offer pending for this NPC, or null.
@@ -176,12 +198,39 @@ class PlayerQuests {
         };
         p.map.entities.npcs.forEach(check);
         p.map.entities.npcplayers.forEach(check);
+        this.sendStory(force);
         const key = p.map.id + ':' + ids.join(',');
         if (!force && key === this._npcQuestStateKey) return;
         this._npcQuestStateKey = key;
         p.packetHandler.send(
             new Messages.Notify('NPC_NO_QUESTS', '', ids).serialize()
         );
+    }
+
+    // Tells the client where the player stands with the main story
+    // (quests/storyline.js): the chapter, and the NPC to see next and how to get
+    // there. Sent along with sendNpcQuestState(), and on a level-up; only when
+    // it changed (or `force`).
+    sendStory(force) {
+        const p = this.player;
+        if (!p.map || !p.map.entities || !p.packetHandler) return;
+        const state = Storyline.storyState(p);
+        if (!state) return;
+        const msg = new Messages.Story(state).serialize();
+        const key = p.map.id + ':' + JSON.stringify(msg);
+        if (!force && key === this._storyKey) return;
+        this._storyKey = key;
+        p.packetHandler.send(msg);
+    }
+
+    // Pays for the story chapters the player has finished, once each.
+    claimChapters() {
+        const p = this.player;
+        for (const chapter of Storyline.claimChapters(p)) {
+            p.items.receiveGold(chapter.gold);
+            // straight down the connection like sendStory(), so it comes first
+            if (p.packetHandler) p.packetHandler.send(new Messages.StoryChapter(chapter).serialize());
+        }
     }
 
     // Tells the client, at login, which NPCs still hold a reward (gold or
@@ -221,9 +270,15 @@ class PlayerQuests {
         }
 
         quest.status = Types.QuestStatus.COMPLETE;
+        // The NPC's last quest, handed in to it: it goes straight on to say who
+        // to see next. Completed out in the field, the player goes back for that.
+        quest.signOff = Storyline.signOffAfter(this.player, quest);
         this.sendQuest(quest);
         this.completeQuests[quest.id] = { npcid: quest.npcQuestId };
         this.removeQuest(quest);
+        if (!quest.signOff && Storyline.owesSignOff(this.player, quest.npcQuestId))
+            this.signOffDue = quest.npcQuestId;
+        this.claimChapters();
         this.sendNpcQuestState();
         // Tutorial tips (tutorial.js): objective done, go back to the NPC.
         // Item quests complete when they're handed in at the NPC, so their

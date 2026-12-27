@@ -18,6 +18,7 @@
 
 // Mixin extracted from game.js: Read-only entity/grid lookups: getEntityAt/getMobAt/getPlayerAt/etc, isXAt predicates, forEach* iteration helpers.
 // Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
+import { StoryMode } from '../quest/story.js';
 import Mob from '../entity/mob.js';
 import Player from '../entity/player/player.js';
 import NpcMove from '../entity/npcmove.js';
@@ -45,6 +46,8 @@ export function installGameEntityQueries(proto) {
     // collect-items quest whose items are all gathered and only need handing in.
     proto.getQuestReturnIds = function () {
         const ids = Object.assign({}, this.questReturn);
+        // A story NPC that still has to say who to see next.
+        if (this.story && this.story.mode === StoryMode.RETURN) ids[this.story.npcQuestId] = true;
         const quests = (this.player && this.player.quests) || {};
         for (const q of Object.values(quests)) {
             if (
@@ -62,6 +65,7 @@ export function installGameEntityQueries(proto) {
 
     // An NPC's quest state for the guide arrows / name colour:
     //   'return'    -- go back to it (quest done / items to hand in)
+    //   'story'     -- the main story leads to it
     //   'available' -- it has a new quest for the player
     //   'none'      -- its quest is in progress, or nothing more for us
     // `returns` (getQuestReturnIds()) can be passed in when already computed.
@@ -74,7 +78,7 @@ export function installGameEntityQueries(proto) {
             if (q && q.npcQuestId === qid && q.status !== Types.QuestStatus.COMPLETE)
                 return 'none';
         }
-        return 'available';
+        return this.story && this.story.leadsTo(qid) ? 'story' : 'available';
     };
 
     proto.getNpcByQuestKind = function (npcQuestId) {

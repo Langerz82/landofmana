@@ -41,6 +41,7 @@ import { Types } from '../core/common.js';
 import { Data as LangJson } from '../data/langdata.js';
 import { G_DIALOGUE_DELAY } from '../core/constants.js';
 import { Data as QuestData, hasReward } from '../data/questdata.js';
+import { storyNpc } from '../data/storydata.js';
 
 const LANG = 'EN';
 const QuestType = Types.QuestType;
@@ -152,6 +153,10 @@ export function registerQuestNpc(npc) {
     if (npc && npc.npcQuestId) questNpcs.set(Number(npc.npcQuestId), npc);
 }
 
+export function getQuestNpc(npcQuestId) {
+    return questNpcs.get(Number(npcQuestId)) || null;
+}
+
 // Whether finishing `quest` earns a reward (gold or items) collected from its
 // NPC -- authored quests only (shared/data/quests.json); generated quests
 // have none. Looked up from the quest's definition, since a player's quest
@@ -169,6 +174,11 @@ export function getQuestText(quest, withSummary) {
     // quest's summary and offers it as %npc% in quest text.
     const npc = questNpcs.get(Number(quest.npcQuestId));
     if (npc && npc.name) text.npc = String(npc.name);
+    // A quest of the main story: the clients show those in green.
+    if (storyNpc(quest.npcQuestId)) text.story = 1;
+    // Lines that follow on from the description in the same dialogue: the
+    // NPC's sign-off, after its last quest (playerquests.js completeQuest()).
+    if (quest.signOff) text.next = quest.signOff;
     if (withSummary) text.summary = getQuestSummaryPath(quest);
     if (G_DIALOGUE_DELAY !== Types.DIALOGUE_DELAY_DEFAULT)
         text.delay = G_DIALOGUE_DELAY;
@@ -180,5 +190,6 @@ export default {
     getQuestOfferPath,
     getQuestDescPath,
     getQuestText,
-    registerQuestNpc
+    registerQuestNpc,
+    getQuestNpc
 };

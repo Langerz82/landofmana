@@ -21,6 +21,8 @@ extends GameWindow
 ## and progress -- and DAILY -- today's daily tasks (gameserver
 ## world/dailytasks.js) with their progress, reward and when they reset.
 
+const STORY_COLOR := Color("#4dff6a")   # like the main story's guide arrow
+
 var data: PlayerData
 var _list: VBoxContainer
 var _tab := "quests"
@@ -101,6 +103,7 @@ func refresh() -> void:
 	if _tab == "daily":
 		_refresh_daily()
 		return
+	_add_story()
 	var n := 0
 	for q in data.quests.values():
 		if q.status == Quest.Status.COMPLETE:
@@ -114,7 +117,7 @@ func refresh() -> void:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture = _icon(q)
 		row.add_child(icon)
-		var l := UiStyle.label(q.summary if q.summary != "" else "Quest %d" % q.id, 14)
+		var l := UiStyle.label(q.summary if q.summary != "" else "Quest %d" % q.id, 14, STORY_COLOR if q.story else Color.WHITE)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
@@ -122,6 +125,37 @@ func refresh() -> void:
 		_list.add_child(row)
 	if n == 0:
 		_list.add_child(UiStyle.label("No active quests. Talk to the NPCs!", 14, Color(1, 1, 1, 0.7)))
+
+
+## The main story's place at the top of the list (Story): chapter, how much of it
+## is done, and what to do next.
+func _add_story() -> void:
+	var story: Story = world.story if world else null
+	if story == null:
+		return
+	var box := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0.18, 0.06, 0.75)
+	sb.border_color = STORY_COLOR
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(8)
+	box.add_theme_stylebox_override("panel", sb)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 2)
+	box.add_child(rows)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	var title := UiStyle.label(story.title(), 15, STORY_COLOR)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	top.add_child(UiStyle.label(story.progress(), 14, STORY_COLOR))
+	rows.add_child(top)
+	var text := UiStyle.label(story.description(), 14)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rows.add_child(text)
+	_list.add_child(box)
 
 
 func _refresh_daily() -> void:

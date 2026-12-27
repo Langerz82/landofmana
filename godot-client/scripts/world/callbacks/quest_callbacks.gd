@@ -135,6 +135,32 @@ func on_quest(d: Array) -> void:
 		quest_alarm(q)
 
 
+## WC_STORY: [1, ...] where the player stands with the main story (Story),
+## [2, chapter, chapterId, gold] a chapter's reward.
+func on_story(d: Array) -> void:
+	var type := Types.to_int(d[0])
+	if type == 2:
+		if hud:
+			var text := GameData.tr_lang("STORY_CHAPTER_REWARD", [Story.chapter_title(Types.to_int(d[1]), str(d[2])), Types.to_int(d[3])])
+			hud.alarm(GameData.tr_lang("STORY_CHAPTER_DONE") + "\n" + text, 0, "achievement")
+		return
+	if type != 1:
+		return
+	var prev: Story = world.story
+	var story := Story.from_array(d.slice(1))
+	world.story = story
+	data.quests_changed.emit()
+	# An alert for the next step, and when the player reaches the level for it.
+	# Not for the first one after logging in: it's in the quest log.
+	if prev == null or hud == null or story.mode != Story.Mode.FIND:
+		return
+	var is_next := prev.npc_quest_id != story.npc_quest_id
+	var ready_now := not is_next and prev.level > 0 and story.level == 0
+	if is_next or ready_now:
+		hud.remove_alarms("story")
+		hud.alarm(GameData.tr_lang("STORY_READY" if ready_now else "STORY_TITLE") + "\n" + story.description(), 6000, "quest", null, "story")
+
+
 func on_achievement(d: Array) -> void:
 	data.set_achievement(d)
 	audio.play_sound("achievement")

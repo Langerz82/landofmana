@@ -36,8 +36,10 @@ const GUIDE_CLOSE_TILES := 12.0
 const GUIDE_FAR_TILES := 80.0
 const GUIDE_SCALE_CLOSE := 1.3
 const GUIDE_SCALE_FAR := 0.5
+const GUIDE_STORY_CLOSE_TILES := 27.0   # the main story's arrow is as big as for an NPC this close, however far it is
 const GUIDE_COLOR := Color(0, 1, 1, 0.85)      # NPC with quests for the player
 const GUIDE_QUEST_COLOR := Color("#ffd23f")   # quest done: go back to this NPC
+const GUIDE_STORY_COLOR := Color("#4dff6a")   # the main story leads to this NPC (or the way to it)
 const GUIDE_MOB_COLOR := Color(1, 1, 1, 0.9)   # mob to kill for an active quest (kill / collect items)
 
 # Mobs of one kind near a group's lead mob share one arrow (at the group's
@@ -143,7 +145,9 @@ func _draw() -> void:
 ## distance on the map). A quest NPC that's on screen gets a bobbing gold
 ## marker over its name instead. NPCs with quests for the player get cyan
 ## arrows; the nearest off-screen mob of each kind needed for an unfinished
-## kill / collect-items quest gets a white one.
+## kill / collect-items quest gets a white one. The NPC the main story leads to
+## gets a green arrow at any distance; when it's on another map, the arrow points
+## at the way there.
 func _draw_guides(s: float) -> void:
 	var p = world.player
 	var screen := get_viewport_rect()
@@ -152,10 +156,13 @@ func _draw_guides(s: float) -> void:
 	var active := _guide_active_quest_npcs()
 	var plain: Array = []
 	var quest: Array = []
+	var story: Story = world.story
+	var story_arrow: Array = []   # [screen point, distance]
 	for n in world.npcs.values():
 		if not is_instance_valid(n) or n.hidden_by_area or n.is_dead:
 			continue
 		var is_quest: bool = returns.has(n.npc_quest_id)
+		var is_story: bool = story != null and story.leads_to(n.npc_quest_id)
 		var sp := _to_screen(Vector2(n.x, n.y))
 		if screen.has_point(sp):
 			# On screen: bobbing marker over its name instead of an arrow
@@ -163,7 +170,7 @@ func _draw_guides(s: float) -> void:
 			if is_quest:
 				_draw_quest_marker(n, sp, s, GUIDE_QUEST_COLOR)
 			elif not world.npc_no_quests.has(n.npc_quest_id) and not active.has(n.npc_quest_id):
-				_draw_quest_marker(n, sp, s, Color(GUIDE_COLOR, 1.0))
+				_draw_quest_marker(n, sp, s, GUIDE_STORY_COLOR if is_story else Color(GUIDE_COLOR, 1.0))
 			continue
 		var dist := Vector2(n.x - p.x, n.y - p.y).length()
 		if is_quest:
@@ -173,13 +180,32 @@ func _draw_guides(s: float) -> void:
 			continue   # nothing more for us there (no more quests): no arrow
 		if active.has(n.npc_quest_id):
 			continue   # their quest is already under way: no arrow until it's done
-		if dist <= near_px:
+		if is_story:
+			story_arrow = [sp, dist]
+		elif dist <= near_px:
 			plain.append([dist, n, sp])
 	plain.sort_custom(func(a, b): return a[0] < b[0])
 	for i in range(mini(plain.size(), GUIDE_MAX_NEAR)):
 		_draw_edge_arrow(plain[i][2], str(plain[i][1].ename), GUIDE_COLOR, false, plain[i][0])
 	for q in quest:
 		_draw_edge_arrow(q[1], str(q[0].ename), GUIDE_QUEST_COLOR, true, q[2])
+	# The story's NPC is on another map: the nearest way there -- inside a house,
+	# the one in this room.
+	if story != null and (story.mode == Story.Mode.FIND or story.mode == Story.Mode.RETURN):
+		var best := INF
+		for e in story.exits:
+			if world.camera_area != null and not (world.camera_area.rect as Rect2i).has_point(Vector2i(e)):
+				continue
+			var dist := (e - Vector2(p.x, p.y)).length()
+			if dist < best:
+				best = dist
+				story_arrow = [_to_screen(e), dist]
+		if best < INF and screen.has_point(story_arrow[0]):
+			_draw_marker(story_arrow[0], s, false, GUIDE_STORY_COLOR)
+			story_arrow = []
+	if not story_arrow.is_empty():
+		# Never as small as the other far-off arrows: it's usually a long way.
+		_draw_edge_arrow(story_arrow[0], story.arrow_label(), GUIDE_STORY_COLOR, false, minf(story_arrow[1], GUIDE_STORY_CLOSE_TILES * TS))
 	# Off-screen mobs of each quest-target kind, in groups: mobs within
 	# guide_group_radius() of a group's lead share one arrow. Groups shown
 	# last frame are formed first around the same lead and keep their members
@@ -426,11 +452,16 @@ func _draw_edge_arrow(target: Vector2, label: String, color: Color, pulse: bool,
 
 
 ## Bobbing arrow over the name of an on-screen NPC / mob the guide arrows would
-## otherwise point at (gold: quest to hand in; cyan: new quest; white: quest mob).
+## otherwise point at (gold: quest to hand in; green: the main story; cyan: new
+## quest; white: quest mob).
 func _draw_quest_marker(e, sp: Vector2, s: float, color: Color = GUIDE_QUEST_COLOR) -> void:
+	_draw_marker(sp, s, e.type == Types.EntityType.NPCMOVE, color)
+
+
+func _draw_marker(sp: Vector2, s: float, tall: bool, color: Color) -> void:
 	var u := UiStyle.ui_scale
 	var y := sp.y - TS * s - name_size() * 1.2
-	if e.type == Types.EntityType.NPCMOVE:
+	if tall:
 		y -= (TS >> 1) * s
 	y += sin(Time.get_ticks_msec() / 180.0) * 3.0 * u
 	var w := 7.0 * u
@@ -456,11 +487,13 @@ func _draw_name(e, sp: Vector2, s: float) -> void:
 	elif e is Npc:
 		text = e.ename
 		# Same colour as the NPC's guide arrow: gold = go back to it (quest
-		# reward / hand-in), cyan = new quest, white = quest in progress or
-		# nothing more for us.
+		# reward / hand-in), green = the main story leads to it, cyan = new
+		# quest, white = quest in progress or nothing more for us.
 		match world.npc_guide_state(e):
 			"return":
 				color = GUIDE_QUEST_COLOR
+			"story":
+				color = GUIDE_STORY_COLOR
 			"available":
 				color = Color(GUIDE_COLOR, 1.0)
 			_:

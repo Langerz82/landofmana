@@ -16,8 +16,9 @@
 # or <https://www.gnu.org/licenses/>.
 
 extends "res://tests/npc_dialogue_test.gd"
-## Talk to Guide Aria after his quest is complete: first the reward lines
-## (QUESTS_REWARD), then her last lines (NO_MORE_QUESTS).
+## Talk to Guide Aria after her quests are complete: first the reward lines
+## (QUESTS_REWARD), and straight after them her last lines (NO_MORE_QUESTS),
+## which she says again the next time.
 ## Run: godot res://tests/npc_noquest_test.tscn
 
 const GUIDE_QUESTS := "10100000237"   # how her quests' ids start (gameserver questid.js)
@@ -50,7 +51,7 @@ func run() -> void:
 		check("talk round %d starts dialogue" % round_i, started)
 		await shot("noquest_%d" % round_i)
 		var guard := 0
-		while p.dialogue_entity == npc and guard < 40:
+		while guard < 40 and (p.dialogue_entity == npc or await until(func(): return p.dialogue_entity == npc, 1500)):
 			guard += 1
 			var t: String = hud._dialogue_text.text
 			if hud._dialogue_panel.visible and not seen.has(t):
@@ -62,7 +63,7 @@ func run() -> void:
 		var last_words: String = str(GameData.lang["NO_MORE_QUESTS"]["100"]["237"][1][1])
 		var said: bool = lines.any(func(l): return last_words in l)
 		if round_i == 0:
-			check("reward first", not lines.is_empty() and not said, str(lines))
-		else:
-			check("no-more-quests message", said, str(lines))
+			var reward: String = str(GameData.lang["QUESTS_REWARD"][1][1]).split("{")[0]
+			check("reward first", lines.size() > 1 and reward in lines[1], str(lines))
+		check("no-more-quests message", said, str(lines))
 	_report()

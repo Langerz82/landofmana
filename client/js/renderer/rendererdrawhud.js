@@ -26,6 +26,7 @@ import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import Utils from '../utils.js';
 import Container from './container.js';
+import { StoryMode } from '../quest/story.js';
 
 // Guide arrows at the screen edge pointing at off-screen NPCs.
 const GUIDE_NEAR_TILES = Infinity; // plain NPC arrows only for NPCs this close (tiles; Infinity = any distance on the map)
@@ -37,6 +38,7 @@ const GUIDE_CLOSE_TILES = 12;
 const GUIDE_FAR_TILES = 80;
 const GUIDE_SCALE_CLOSE = 1.3;
 const GUIDE_SCALE_FAR = 0.5;
+const GUIDE_STORY_SCALE_MIN = 1.1; // the main story's arrow is never smaller than this
 
 // Arrow size multiplier for an NPC `dist` world pixels from the player:
 // bigger the closer it is.
@@ -53,6 +55,7 @@ function guideScale(dist, tilesize) {
 }
 const GUIDE_COLOR = 0x00ffff; // NPC with quests for the player
 const GUIDE_QUEST_COLOR = 0xffd23f; // quest done: go back to this NPC
+const GUIDE_STORY_COLOR = 0x4dff6a; // the main story leads to this NPC (or the way to it)
 const GUIDE_MOB_COLOR = 0xffffff; // mob to kill for an active quest (kill / collect items)
 // Overall size of the guide arrows and their name text (1 = normal; default 1.25). Change it
 // at runtime with game.renderer.guidePointerScale.
@@ -140,7 +143,9 @@ export function installRendererDrawHud(proto) {
     // bobbing gold marker over its name instead. NPCs with quests for the
     // player get cyan arrows; the nearest off-screen mob of each kind needed
     // for an unfinished kill / collect-items quest gets a white one. One
-    // Graphics redrawn each frame, plus a cached name label per NPC / mob.
+    // Graphics redrawn each frame, plus a cached name label per NPC / mob. The
+    // NPC the main story leads to gets a green arrow at any distance; when it's
+    // on another map, the arrow points at the way there.
     proto.drawGuideArrows = function () {
         const p = game.player;
         if (!p) return;
@@ -167,11 +172,14 @@ export function installRendererDrawHud(proto) {
         const active = guideActiveQuestNpcs();
         const plain = [];
         const quest = [];
+        const story = game.story;
+        let storyArrow = null; // [x, y (on screen), distance]
         for (const id in game.npc) {
             const n = game.npc[id];
             if (!n || n.isDead) continue;
             if (area && !area.contains(n)) continue;
             const isQuest = !!returns[n.npcQuestId];
+            const isStory = !!story && story.leadsTo(n.npcQuestId);
             const sx = (n.x - c.x) * s;
             const sy = (n.y - c.y) * s;
             if (sx >= 0 && sx <= W && sy >= 0 && sy <= H) {
@@ -179,7 +187,7 @@ export function installRendererDrawHud(proto) {
                 // (gold: quest to hand in; cyan: new quest for us).
                 if (isQuest) this.drawGuideMarker(gfx, n, sx, sy, GUIDE_QUEST_COLOR, now);
                 else if (!(game.npcNoQuests && game.npcNoQuests[n.npcQuestId]) && !active[n.npcQuestId])
-                    this.drawGuideMarker(gfx, n, sx, sy, GUIDE_COLOR, now);
+                    this.drawGuideMarker(gfx, n, sx, sy, isStory ? GUIDE_STORY_COLOR : GUIDE_COLOR, now);
                 continue;
             }
             const dist = Math.hypot(n.x - p.x, n.y - p.y);
@@ -191,7 +199,21 @@ export function installRendererDrawHud(proto) {
             if (game.npcNoQuests && game.npcNoQuests[n.npcQuestId]) continue;
             // Their quest is already under way: no arrow until it's done.
             if (active[n.npcQuestId]) continue;
-            if (dist <= nearPx) plain.push([dist, n, sx, sy]);
+            if (isStory) storyArrow = [sx, sy, dist];
+            else if (dist <= nearPx) plain.push([dist, n, sx, sy]);
+        }
+        // The story's NPC is on another map: the nearest way there -- inside a
+        // house, the one in this room.
+        if (story && story.exits.length > 0 && (story.mode === StoryMode.FIND || story.mode === StoryMode.RETURN)) {
+            let best = null;
+            for (const [x, y] of story.exits) {
+                if (area && !area.contains({ x, y })) continue;
+                const dist = Math.hypot(x - p.x, y - p.y);
+                if (!best || dist < best[2]) best = [(x - c.x) * s, (y - c.y) * s, dist];
+            }
+            if (best && best[0] >= 0 && best[0] <= W && best[1] >= 0 && best[1] <= H)
+                this.drawGuideMarker(gfx, {}, best[0], best[1], GUIDE_STORY_COLOR, now);
+            else storyArrow = best;
         }
         plain.sort((a, b) => a[0] - b[0]);
 
@@ -354,6 +376,16 @@ export function installRendererDrawHud(proto) {
         for (const e of quest) {
             this.drawEdgeArrow(gfx, e[0], e[1], e[2], W, H, GUIDE_QUEST_COLOR, 1, true, now, guideScale(e[3], ts));
             shown[e[0].id] = true;
+        }
+
+        if (storyArrow) {
+            // Never as small as the other far-off arrows: it's usually a long way.
+            this.drawEdgeArrow(
+                gfx, { id: 'story' }, storyArrow[0], storyArrow[1], W, H,
+                GUIDE_STORY_COLOR, 1, false, now, Math.max(guideScale(storyArrow[2], ts), GUIDE_STORY_SCALE_MIN),
+                story.arrowLabel()
+            );
+            shown['story'] = true;
         }
 
         // Hide the labels of NPCs that no longer get an arrow; mob labels are

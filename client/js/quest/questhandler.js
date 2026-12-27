@@ -38,6 +38,7 @@ export default class QuestHandler {
         this.jqCloseButton = $('#questCloseButton');
         this.jqQuestLog = $('#questlog');
         this.jqQuestLogInfoBody = $('#questLogInfo tbody');
+        this.jqStory = $('#questStory');
         this.jqCloseButton.click(function (event) {
             self.toggleShowLog();
         });
@@ -208,7 +209,28 @@ export default class QuestHandler {
         }
     }
 
+    // The main story's place at the top of the quest log (quest/story.js):
+    // chapter, how much of it is done, and what to do next.
+    renderStory() {
+        const story = game.story;
+        this.jqStory.prop('hidden', !story);
+        if (!story) return;
+        // .text(): nothing here is parsed as HTML
+        this.jqStory.empty().append(
+            $('<div>', { class: 'queststory-top' }).append(
+                $('<span>').text(story.title()),
+                $('<span>', { class: 'queststory-progress' }).text(story.progress())
+            ),
+            $('<div>', { class: 'queststory-text' }).text(story.description())
+        );
+    }
+
+    storyChanged() {
+        if (this.showlog) this.renderStory();
+    }
+
     questReloadLog() {
+        this.renderStory();
         this.quests = game.player.quests;
         this.jqQuestLogInfoBody.find('tr:gt(0)').remove();
 
@@ -270,7 +292,9 @@ export default class QuestHandler {
             this.jqQuestLogInfoBody.append(
                 "<tr id='qd" +
                     quest.id +
-                    "'>" +
+                    "'" +
+                    (quest.story ? " class='storyquest'" : '') +
+                    '>' +
                     "<td class='frame-stroke1'>" +
                     sprite_content +
                     '</td>' +

@@ -26,6 +26,9 @@ extends WorldModule
 ## collect-items quest whose items are all gathered and only need handing in.
 func quest_return_ids() -> Dictionary:
 	var ids := world.quest_return.duplicate()
+	# A story NPC that still has to say who to see next.
+	if world.story != null and world.story.mode == Story.Mode.RETURN:
+		ids[world.story.npc_quest_id] = true
 	if data:
 		for q in data.quests.values():
 			if q.type == Quest.QuestType.GETITEMKIND and q.status != Quest.Status.COMPLETE \
@@ -36,6 +39,7 @@ func quest_return_ids() -> Dictionary:
 
 ## An NPC's quest state for the guide arrows / name colour:
 ##   "return"    -- go back to it (quest done / items to hand in)
+##   "story"     -- the main story leads to it
 ##   "available" -- it has a new quest for the player
 ##   "none"      -- its quest is in progress, or nothing more for us
 ## `returns` (quest_return_ids()) can be passed in when already computed.
@@ -50,4 +54,4 @@ func npc_guide_state(npc, returns = null) -> String:
 		for q in data.quests.values():
 			if q.npc_quest_id == qid and q.status != Quest.Status.COMPLETE:
 				return "none"
-	return "available"
+	return "story" if world.story != null and world.story.leads_to(qid) else "available"

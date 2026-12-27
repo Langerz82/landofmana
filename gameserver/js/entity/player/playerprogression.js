@@ -183,6 +183,9 @@ class PlayerProgression {
             new Messages.LevelUp('base', entity.level, entity.stats.exp.base)
         );
 
+        // The story's next NPC may be waiting for this level.
+        if (entity.quests) entity.quests.sendStory();
+
         // Level-up event for quests (Guide Aria's repeatable "Growing
         // Stronger"), daily tasks and achievements -- world/taskhandler.js.
         if (entity.world && entity.world.taskHandler) {

@@ -145,6 +145,7 @@ export function installClientCallbacksMap(proto) {
             delete game.entities;
             game.entities = new Map();
             game.npc = {}; // else guide arrows still point at the last map's NPCs
+            if (game.story) game.story.exits = []; // the last map's; the server sends this one's
             delete game.camera.entities;
             game.camera.entities = {};
             delete game.camera.outEntities;

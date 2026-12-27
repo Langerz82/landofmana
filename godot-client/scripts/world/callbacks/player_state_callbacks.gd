@@ -66,6 +66,7 @@ func on_player(pkt: Array) -> void:
 	count = Types.to_int(d.pop_front())
 	data.quests.clear()
 	world.quest_return.clear()
+	world.story = null
 	for i in range(count):
 		var q: Array = []
 		for j in range(14):

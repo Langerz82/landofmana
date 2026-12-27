@@ -170,6 +170,8 @@ class WorldActionHandler {
         // a reward / no-more-quests dialogue), so it can never accept an
         // arbitrary quest.
         if (status !== 1) return;
+        // Something more the NPC has to say after what the player just read.
+        if (p.quests.runPendingSpeech(npcId)) return;
         const questId = p.quests.getPendingOfferQuestId(npcId);
         if (questId === null) return;
         p.quests.clearPendingOffer();

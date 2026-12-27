@@ -175,6 +175,7 @@ export function installClientCallbacksPlayerState(proto) {
 
         p.quests = {};
         game.questReturn = {};
+        game.story = null;
         const questCount = parseInt(data.shift());
         if (questCount > 0) {
             // FIX: `questArray.parseInt();` called the old

@@ -1,0 +1,198 @@
+{
+	"chapters": [
+		{
+			"id": "missing",
+			"gold": 500,
+			"npcs": [
+				{"npc": "100:237", "name": "Guide Aria", "level": 1},
+				{"npc": "100:71", "name": "Halius", "level": 1},
+				{"npc": "100:74", "name": "Eldius", "level": 2},
+				{"npc": "100:65", "name": "Bramara", "level": 2},
+				{"npc": "100:68", "name": "Falette", "level": 2},
+				{"npc": "100:72", "name": "Halek", "level": 2},
+				{"npc": "100:75", "name": "Wilia", "level": 4},
+				{"npc": "100:73", "name": "Wenara", "level": 4},
+				{"npc": "100:69", "name": "Roso", "level": 4},
+				{"npc": "100:63", "name": "Gwenia", "level": 4},
+				{"npc": "100:64", "name": "Halley", "level": 4},
+				{"npc": "100:67", "name": "Mardor", "level": 4},
+				{"npc": "100:66", "name": "Corwin", "level": 6},
+				{"npc": "100:62", "name": "Cormund", "level": 6},
+				{"npc": "100:59", "name": "Garin", "level": 6},
+				{"npc": "100:70", "name": "Delella", "level": 6},
+				{"npc": "100:76", "name": "Wenold", "level": 6}
+			]
+		},
+		{
+			"id": "sootroad",
+			"gold": 1500,
+			"npcs": [
+				{"npc": "100:60", "name": "Rosen", "level": 8},
+				{"npc": "100:53", "name": "Rhian", "level": 8},
+				{"npc": "100:55", "name": "Hobette", "level": 8},
+				{"npc": "100:54", "name": "Perwin", "level": 10},
+				{"npc": "100:52", "name": "Delric", "level": 10},
+				{"npc": "100:57", "name": "Milella", "level": 10},
+				{"npc": "100:61", "name": "Lorwyn", "level": 10},
+				{"npc": "100:58", "name": "Belara", "level": 13},
+				{"npc": "100:48", "name": "Marric", "level": 13},
+				{"npc": "100:50", "name": "Quinisa", "level": 13},
+				{"npc": "100:51", "name": "Ulton", "level": 13},
+				{"npc": "100:56", "name": "Bramo", "level": 16},
+				{"npc": "100:49", "name": "Calisa", "level": 16}
+			]
+		},
+		{
+			"id": "deadmarch",
+			"gold": 2000,
+			"npcs": [
+				{"npc": "100:45", "name": "Braek", "level": 16},
+				{"npc": "100:42", "name": "Marisa", "level": 19},
+				{"npc": "100:46", "name": "Orreth", "level": 19},
+				{"npc": "100:47", "name": "Hobber", "level": 22}
+			]
+		},
+		{
+			"id": "forgetting",
+			"gold": 3000,
+			"npcs": [
+				{"npc": "100:40", "name": "Ulwin", "level": 19},
+				{"npc": "100:41", "name": "Garette", "level": 19},
+				{"npc": "100:39", "name": "Hobton", "level": 22},
+				{"npc": "100:38", "name": "Wenmund", "level": 22},
+				{"npc": "100:37", "name": "Gwendor", "level": 25}
+			]
+		},
+		{
+			"id": "breathing",
+			"gold": 4500,
+			"npcs": [
+				{"npc": "100:34", "name": "Jorard", "level": 25},
+				{"npc": "100:29", "name": "Noros", "level": 28},
+				{"npc": "100:27", "name": "Hobley", "level": 28},
+				{"npc": "100:35", "name": "Garmund", "level": 28},
+				{"npc": "100:24", "name": "Pipin", "level": 31},
+				{"npc": "100:26", "name": "Deleth", "level": 31},
+				{"npc": "100:28", "name": "Vorisa", "level": 31},
+				{"npc": "100:36", "name": "Ashen", "level": 31}
+			]
+		},
+		{
+			"id": "nameless",
+			"gold": 6500,
+			"npcs": [
+				{"npc": "100:43", "name": "Lorira", "level": 31},
+				{"npc": "100:32", "name": "Dorin", "level": 31},
+				{"npc": "100:44", "name": "Sabley", "level": 34},
+				{"npc": "100:33", "name": "Ashira", "level": 34},
+				{"npc": "100:30", "name": "Bramdor", "level": 34},
+				{"npc": "100:31", "name": "Gwenira", "level": 37}
+			]
+		},
+		{
+			"id": "chimney",
+			"gold": 7000,
+			"npcs": [
+				{"npc": "100:25", "name": "Yaria", "level": 34},
+				{"npc": "100:23", "name": "Voria", "level": 35},
+				{"npc": "100:22", "name": "Eldric", "level": 38}
+			]
+		},
+		{
+			"id": "country",
+			"gold": 10000,
+			"npcs": [
+				{"npc": "200:5", "name": "Bhudda", "level": 20},
+				{"npc": "200:14", "name": "Orlamund", "level": 20},
+				{"npc": "200:16", "name": "Ebbaeorn", "level": 20},
+				{"npc": "200:15", "name": "Pelanor", "level": 25},
+				{"npc": "200:17", "name": "Ulmanor", "level": 25},
+				{"npc": "200:10", "name": "Brevequin", "level": 30},
+				{"npc": "200:12", "name": "Moraethos", "level": 30},
+				{"npc": "200:11", "name": "Quorimund", "level": 35},
+				{"npc": "200:13", "name": "Breviolix", "level": 35},
+				{"npc": "200:6", "name": "Yaresk", "level": 40},
+				{"npc": "200:8", "name": "Fenuvane", "level": 40},
+				{"npc": "200:7", "name": "Ulmudell", "level": 45},
+				{"npc": "200:9", "name": "Morovash", "level": 45}
+			]
+		},
+		{
+			"id": "caldera",
+			"gold": 15000,
+			"npcs": [
+				{"npc": "200:1", "name": "Wimaric", "level": 50},
+				{"npc": "200:3", "name": "Wimybel", "level": 50},
+				{"npc": "200:4", "name": "Kesumar", "level": 55},
+				{"npc": "200:2", "name": "Oskowyn", "level": 55}
+			]
+		},
+		{
+			"id": "blank",
+			"gold": 15000,
+			"npcs": [
+				{"npc": "300:1", "name": "Old Man", "level": 35},
+				{"npc": "300:2", "name": "Baelan", "level": 36},
+				{"npc": "300:3", "name": "Caelum", "level": 36},
+				{"npc": "300:4", "name": "Darian", "level": 37},
+				{"npc": "300:5", "name": "Eldryn", "level": 37},
+				{"npc": "300:6", "name": "Faelan", "level": 37},
+				{"npc": "300:7", "name": "Gavriel", "level": 37},
+				{"npc": "300:8", "name": "Haven", "level": 38},
+				{"npc": "300:9", "name": "Ilys", "level": 39},
+				{"npc": "300:10", "name": "Jaelin", "level": 39},
+				{"npc": "300:11", "name": "Kaelan", "level": 39},
+				{"npc": "300:12", "name": "Lirael", "level": 40},
+				{"npc": "300:13", "name": "Maelis", "level": 40},
+				{"npc": "300:14", "name": "Naelen", "level": 41},
+				{"npc": "300:15", "name": "Ovryn", "level": 41},
+				{"npc": "300:16", "name": "Peregrine", "level": 42},
+				{"npc": "300:17", "name": "Quillen", "level": 42},
+				{"npc": "300:18", "name": "Raelin", "level": 42},
+				{"npc": "300:19", "name": "Sylas", "level": 43},
+				{"npc": "300:20", "name": "Tyrian", "level": 43},
+				{"npc": "300:21", "name": "Uvaine", "level": 44},
+				{"npc": "300:22", "name": "Vaelis", "level": 44},
+				{"npc": "300:23", "name": "Wylan", "level": 44},
+				{"npc": "300:24", "name": "Xaelor", "level": 45},
+				{"npc": "300:25", "name": "Yaelith", "level": 45},
+				{"npc": "300:26", "name": "Zephyr", "level": 46},
+				{"npc": "300:27", "name": "Aldryn", "level": 46},
+				{"npc": "300:28", "name": "Briar", "level": 46},
+				{"npc": "300:29", "name": "Cyran", "level": 47},
+				{"npc": "300:30", "name": "Daelin", "level": 47},
+				{"npc": "300:31", "name": "Elowen", "level": 48},
+				{"npc": "300:32", "name": "Fenris", "level": 48},
+				{"npc": "300:33", "name": "Gaelan", "level": 48},
+				{"npc": "300:34", "name": "Harlow", "level": 49},
+				{"npc": "300:35", "name": "Ivory", "level": 49},
+				{"npc": "300:36", "name": "Jadis", "level": 50},
+				{"npc": "300:37", "name": "Kieran", "level": 50},
+				{"npc": "300:38", "name": "Loren", "level": 50},
+				{"npc": "300:39", "name": "Myst", "level": 51},
+				{"npc": "300:40", "name": "Nyssa", "level": 51},
+				{"npc": "300:41", "name": "Aeris", "level": 52},
+				{"npc": "300:42", "name": "Baelan", "level": 52},
+				{"npc": "300:43", "name": "Caelum", "level": 52},
+				{"npc": "300:44", "name": "Darian", "level": 53},
+				{"npc": "300:45", "name": "Eldryn", "level": 53},
+				{"npc": "300:46", "name": "Faelan", "level": 54},
+				{"npc": "300:47", "name": "Gavriel", "level": 54},
+				{"npc": "300:48", "name": "Haven", "level": 55},
+				{"npc": "300:49", "name": "Ilys", "level": 55},
+				{"npc": "300:50", "name": "Jaelin", "level": 55},
+				{"npc": "300:51", "name": "Kaelan", "level": 56},
+				{"npc": "300:52", "name": "Lirael", "level": 56},
+				{"npc": "300:53", "name": "Maelis", "level": 57},
+				{"npc": "300:54", "name": "Naelen", "level": 57},
+				{"npc": "300:55", "name": "Ovryn", "level": 57},
+				{"npc": "300:56", "name": "Peregrine", "level": 58},
+				{"npc": "300:57", "name": "Quillen", "level": 58}
+			]
+		}
+	],
+	"locks": {
+		"1020000000202": ["country", "caldera"],
+		"1030000005701": ["blank"]
+	}
+}

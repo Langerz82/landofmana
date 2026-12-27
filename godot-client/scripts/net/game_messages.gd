@@ -63,6 +63,7 @@ static func for_world(world: World) -> Dictionary:
 		M.WC_QUEST: c.quest.on_quest,
 		M.WC_ACHIEVEMENT: c.quest.on_achievement,
 		M.WC_DAILY_TASKS: c.quest.on_daily_tasks,
+		M.WC_STORY: c.quest.on_story,
 		M.WC_SPEECH: c.quest.on_speech,
 
 		# other players

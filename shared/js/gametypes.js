@@ -303,7 +303,12 @@ const Types = {
         // daily tasks (gameserver/js/world/dailytasks.js): [secondsUntilReset,
         // [[kind, target, progress, xp, gold], ...]] -- at login, as tasks move,
         // and as the reply to CW_REQUEST 5
-        WC_DAILY_TASKS: 343
+        WC_DAILY_TASKS: 343,
+        // the main story (gameserver/js/quests/storyline.js): [1, mode, chapter,
+        // chapters, chapterId, npcsDone, npcs, npcQuestId, npcKey, npcName, level,
+        // [[x, y], ...], town(0|1)] where the player stands; [2, chapter, chapterId, gold] a
+        // finished chapter's reward
+        WC_STORY: 344
     },
 
     Orientations: {

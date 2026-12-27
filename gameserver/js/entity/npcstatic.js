@@ -80,6 +80,9 @@ class NpcStatic extends Entity {
                 return;
             }
 
+            // Done with this one, and not yet told where to go next.
+            if (this.entityQuests.giveSignOff(player)) return;
+
             const newQid = this.entityQuests.getNextQuestId(player);
 
             if (!newQid) {

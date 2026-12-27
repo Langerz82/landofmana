@@ -399,6 +399,7 @@ class MovementHandler {
         p.map.entities.processWho(p);
         p.map.entities.sendNeighbours(p, new Messages.Spawn(p), p);
         // Which of this map's NPCs have no more quests for us (guide arrows).
+        p.quests.claimChapters();
         p.quests.sendNpcQuestState(true);
         if (p.rejoined) p.sendRejoinState();
 

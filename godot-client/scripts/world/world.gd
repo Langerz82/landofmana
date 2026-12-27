@@ -76,6 +76,8 @@ var quest_return: Dictionary = {}
 ## NPCs (by npc_quest_id) on this map with no more quests for the player
 ## (server WC_NOTIFY "NPC_NO_QUESTS"): no plain guide arrows to them.
 var npc_no_quests: Dictionary = {}
+## Where the player stands with the main story (server WC_STORY), or null.
+var story: Story = null
 var player: Player
 var admin_mode := false         # set by the server's ADMIN_MODE notify (SocialCallbacks.on_notify)
 var map_list := MapList.new()
@@ -254,6 +256,8 @@ func clear_entities() -> void:
 			e.queue_free()
 	entities.clear()
 	npcs.clear()
+	if story != null:
+		story.exits.clear()   # the last map's; the server sends this one's
 	bubbles.clear()
 	if fx_layer:
 		for c in fx_layer.get_children():

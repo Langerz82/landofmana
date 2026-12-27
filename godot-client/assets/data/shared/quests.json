@@ -452,7 +452,7 @@
 		"name": "Harlow: kill Rat",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 1, "count": 10, "level": [34, 36]}
+		"object": {"type": 2, "kind": 1, "count": 10, "level": [49, 50]}
 	},
 	"1030000003501": {
 		"name": "Ivory: get Broach",
@@ -479,7 +479,7 @@
 		"name": "Loren: kill Crab",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 2, "count": 10, "level": [38, 39]}
+		"object": {"type": 2, "kind": 2, "count": 10, "level": [50, 51]}
 	},
 	"1030000003901": {
 		"name": "Myst: get BoneEaring",
