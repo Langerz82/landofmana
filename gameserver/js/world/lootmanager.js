@@ -215,7 +215,7 @@ class LootManager {
         }
 
         if (source instanceof Player) {
-            source.items.modifyGold(count);
+            source.items.receiveGold(count);
         }
     }
 

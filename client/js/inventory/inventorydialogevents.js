@@ -25,6 +25,13 @@ import Types from '../../shared/js/gametypes.js';
 
 const InventoryMode = Types.InventoryMode;
 
+// Whether `slot` is the one the item was dragged from. By its type too: a bag
+// slot and an equipment slot can have the same number.
+function isDragSource(slot) {
+    const { type, slot: from } = uiState.dragItem;
+    return $(slot).data('itemType') === type && $(slot).data('itemSlot') === from;
+}
+
 export function installInventoryDialogEvents(proto) {
     proto.loadInventoryEvents = function () {
         const self = this;
@@ -94,7 +101,7 @@ export function installInventoryDialogEvents(proto) {
 
             jqEquipBackground.on('drop', function (event) {
                 if (uiState.dragItem) {
-                    if ($(this).data('itemSlot') === uiState.dragItem.slot) return;
+                    if (isDragSource(this)) return;
 
                     self.handler.moveItem(2, $(this).data('itemSlot'));
                     self.deselectItem();
@@ -135,7 +142,7 @@ export function installInventoryDialogEvents(proto) {
                     self.deselectItem();
                 } else {
                     self.selectInventory(this);
-                    self.handler.moveItem(0, slot, true);
+                    if (self.selectedItem >= 0) self.handler.moveItem(0, slot, true);
                 }
                 event.stopPropagation();
             });
@@ -143,7 +150,8 @@ export function installInventoryDialogEvents(proto) {
             jqInventoryItem.on('dragstart', function (event) {
                 if (self.selectedItem < 0) {
                     self.selectInventory(this);
-                    self.handler.moveItem(0, $(this).data('itemSlot'), true);
+                    if (self.selectedItem >= 0)
+                        self.handler.moveItem(0, $(this).data('itemSlot'), true);
                     event.stopPropagation();
                 }
             });
@@ -158,7 +166,7 @@ export function installInventoryDialogEvents(proto) {
 
             jqInventoryItemBackground.on('drop', function (event) {
                 if (uiState.dragItem) {
-                    if ($(this).data('itemSlot') === uiState.dragItem.slot) return;
+                    if (isDragSource(this)) return;
 
                     self.handler.splitItem(0, $(this).data('itemSlot'));
                     self.deselectItem();
@@ -177,7 +185,7 @@ export function installInventoryDialogEvents(proto) {
             const invCheck = uiState.dragItem && uiState.dragItem.slot >= 0;
 
             if (invCheck) {
-                self.handler.dropItem(uiState.dragItem.slot);
+                self.handler.dropItem(uiState.dragItem.type, uiState.dragItem.slot);
                 uiState.dragItem = null;
                 self.deselectItem();
             }

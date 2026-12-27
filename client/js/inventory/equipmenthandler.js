@@ -119,13 +119,22 @@ export default class EquipmentHandler {
         if (!game.ready) return;
 
         const price = ItemTypes.getRepairPrice(item);
+        if (price === 0) return; // (nothing to repair)
+        if (!ItemTypes.canRepair(item)) {
+            game.showNotification([
+                'INVENTORY',
+                'SHOP_TOO_WORN',
+                ItemTypes.KindData[item.itemKind].name
+            ]);
+            return;
+        }
         const strPrice = 'Cost ' + price + ' to Repair.';
         if (price > game.player.gold[0]) {
             game.showNotification(['SHOP', 'SHOP_NOGOLD']);
             return;
         }
         game.confirmDialog.confirm(strPrice, function (result) {
-            if (result) {
+            if (result && game.inventoryDialog.isStillThere(type, itemSlot, item)) {
                 game.client.sendStoreRepair(type, itemSlot);
             }
         });
@@ -137,13 +146,14 @@ export default class EquipmentHandler {
         if (!game.ready) return;
 
         const price = ItemTypes.getEnchantPrice(item);
+        if (!(price > 0)) return; // (NaN: it can't be enchanted any higher)
         const strPrice = 'Cost ' + price + ' to Enchant.';
         if (price > game.player.gold[0]) {
             game.showNotification(['SHOP', 'SHOP_NOGOLD']);
             return;
         }
         game.confirmDialog.confirm(strPrice, function (result) {
-            if (result) {
+            if (result && game.inventoryDialog.isStillThere(type, itemSlot, item)) {
                 game.client.sendStoreEnchant(type, itemSlot);
             }
         });

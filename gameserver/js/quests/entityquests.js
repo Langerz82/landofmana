@@ -26,6 +26,7 @@ import ItemLootData from '../data/itemlootdata.js';
 import ItemRoom from '../items/itemroom.js';
 import QuestData from '../data/questdata.js';
 import { G_DEBUG, G_DIALOGUE_DELAY } from '../core/constants.js';
+import { isServiceNpc } from '../packets/servicenpc.js';
 import QuestText from './questtext.js';
 import Tutorial from './tutorial.js';
 import QuestId, {
@@ -137,6 +138,8 @@ class EntityQuests {
             if (this.ownsQuest(player, q)) return true;
         }
         if (Object.keys(this.quests).length === 0) {
+            // A shop, bank, ... makes none up: talking to it opens its window.
+            if (isServiceNpc(this.entity)) return false;
             return (
                 this.nextDynamicQuestNumber(player) <=
                 MAX_DYNAMIC_QUESTS_PER_NPC
@@ -325,6 +328,7 @@ class EntityQuests {
 
     dynamicQuests(player) {
         if (this.hasQuest(player)) return;
+        if (isServiceNpc(this.entity)) return;
 
         // Each player gets at most MAX_DYNAMIC_QUESTS_PER_NPC made-up quests
         // from one NPC; after that it says its NO_MORE_QUESTS line.
@@ -333,7 +337,8 @@ class EntityQuests {
             this.sendNoQuest(player);
             return;
         }
-        this.createQuest(player, number);
+        // No monsters around to make one up from: say so, rather than nothing.
+        if (!this.createQuest(player, number)) this.sendNoQuest(player);
     }
 
     // Dynamic quest ids from this NPC are 2<map><entity id><01-99>
@@ -400,17 +405,14 @@ class EntityQuests {
         ]);
     }
 
+    // Returns whether the player got one.
     createQuest(player, number) {
         const qTypes = [1, 2];
         const questType = qTypes[Utils.randomInt(qTypes.length - 1)];
 
-
-        if (questType === Types.QuestType.GETITEMKIND) {
-            this.createQuestItemKind(player, number);
-        }
-        if (questType === Types.QuestType.KILLMOBKIND) {
-            this.createQuestKillMobKind(player, number);
-        }
+        return questType === Types.QuestType.GETITEMKIND
+            ? this.createQuestItemKind(player, number)
+            : this.createQuestKillMobKind(player, number);
     }
 
     createQuestItemKind(player, number) {
@@ -421,7 +423,7 @@ class EntityQuests {
         let quest = player.quests.getQuestById(id);
         if (!quest) {
             const mobObject = this.getMobObject();
-            if (!mobObject) return;
+            if (!mobObject) return false;
             mobObject.count = 0;
 
             const itemCount = Utils.randomRangeInt(1, 5);
@@ -449,6 +451,7 @@ class EntityQuests {
             quest.status = Types.QuestStatus.INPROGRESS;
             player.quests.questAboutItem(quest);
         }
+        return true;
     }
 
     createQuestKillMobKind(player, number) {
@@ -458,7 +461,7 @@ class EntityQuests {
         let quest = player.quests.getQuestById(id);
         if (!quest) {
             const mobObject = this.getMobObject();
-            if (!mobObject) return;
+            if (!mobObject) return false;
             const lw = 5;
             const lh = Math.max(player.level - 10, 10);
             mobObject.count = Utils.clamp(lw, lh, mobObject.count / 2);
@@ -479,6 +482,7 @@ class EntityQuests {
             quest.status = Types.QuestStatus.INPROGRESS;
             player.quests.progressQuest(quest);
         }
+        return true;
     }
 }
 

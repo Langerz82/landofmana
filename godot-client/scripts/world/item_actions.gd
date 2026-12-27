@@ -165,10 +165,17 @@ func _send_move(src_type: int, src_slot: int, count: int, dst_type: int, dst_slo
 	client().send_item_slot([1, src_type, src_slot, count, dst_type, dst_slot])
 
 
-## InventoryHandler.dropItem(): drop on the ground (asks for a count for stacks).
+## InventoryHandler.dropItem(): drop on the ground (asks for a count for stacks,
+## and Yes/No for something the player is wearing).
 func drop_item(store_type: int, slot: int) -> void:
 	var r = data.get_room(store_type, slot)
-	if r == null or store_type == PlayerData.Store.EQUIPMENT:
+	if r == null:
+		return
+	if store_type == PlayerData.Store.EQUIPMENT:
+		if hud():
+			hud().confirm(GameData.tr_lang("ITEM_DROP_WORN", [ItemTypes.name_of(int(r.kind))]), func(ok: bool):
+				if ok and _still_there(store_type, slot, r):
+					client().send_item_slot([2, store_type, slot, 1]))
 		return
 	if is_stack(r) and hud():
 		hud().ask_count("Drop how many?", int(r.number), int(r.number), func(count: int):
@@ -186,7 +193,7 @@ func activate_item(store_type: int, slot: int, from_button := false) -> void:
 	var kind := int(r.kind)
 	match mode:
 		Mode.AUCTION:
-			if ItemTypes.is_loot_item(kind) or ItemTypes.is_consumable(kind) or store_type != 0:
+			if ItemTypes.is_loot_item(kind) or ItemTypes.is_consumable(kind):
 				return
 			var value := int(ItemTypes.get_enchant_sell_price(r) / 2)
 			if hud():
@@ -194,8 +201,8 @@ func activate_item(store_type: int, slot: int, from_button := false) -> void:
 					if price > 0:
 						# Yes/No before listing; No cancels the listing.
 						hud().confirm("List %s on the auction for %s gold?" % [ItemTypes.name_of(kind), ItemTypes.short_number(price)], func(ok: bool):
-							if ok:
-								client().send([Types.Messages.CW_AUCTIONSELL, slot, price])))
+							if ok and _still_there(store_type, slot, r):
+								client().send([Types.Messages.CW_AUCTIONSELL, slot, price, store_type])))
 		Mode.SELL:
 			if ItemTypes.is_loot_item(kind) or ItemTypes.is_consumable(kind):
 				return
@@ -248,11 +255,14 @@ func repair_item(store_type: int, slot: int) -> void:
 	var price := ItemTypes.get_repair_price(r)
 	if price <= 0:
 		return
+	if not ItemTypes.can_repair(r):
+		notify_lang("SHOP_TOO_WORN", [ItemTypes.name_of(int(r.kind))])
+		return
 	if price > int(data.gold[0]):
 		notify_lang("SHOP_NOGOLD")
 		return
 	hud().confirm("Cost %d to Repair." % price, func(ok: bool):
-		if ok:
+		if ok and _still_there(store_type, slot, r):
 			client().send([Types.Messages.CW_STORE_MODITEM, 0, store_type, slot]))
 
 
@@ -267,7 +277,7 @@ func enchant_item(store_type: int, slot: int) -> void:
 		notify_lang("SHOP_NOGOLD")
 		return
 	hud().confirm("Cost %d to Enchant." % price, func(ok: bool):
-		if ok:
+		if ok and _still_there(store_type, slot, r):
 			client().send([Types.Messages.CW_STORE_MODITEM, 1, store_type, slot]))
 
 
@@ -304,14 +314,24 @@ func buy(store_type: int, kind: int) -> void:
 			client().send([Types.Messages.CW_STOREBUY, store_type, kind, 1]))
 
 
+## Whether the slot still has the item the player was asked about: what they wear
+## can change by itself (the tool for a tree).
+func _still_there(store_type: int, slot: int, r) -> bool:
+	var now = data.get_room(store_type, slot)
+	return now != null and int(now.kind) == int(r.kind) and int(now.number) == int(r.number)
+
+
 ## Asks Yes/No before selling; No cancels the sale.
 func sell_item(store_type: int, slot: int) -> void:
 	var r = data.get_room(store_type, slot)
 	if r == null or hud() == null:
 		return
 	var price := ItemTypes.get_enchant_sell_price(r)
-	hud().confirm("Sell %s for %s gold?" % [ItemTypes.name_of(int(r.kind)), ItemTypes.short_number(price)], func(ok: bool):
-		if ok:
+	var question := "Sell %s for %s gold?" % [ItemTypes.name_of(int(r.kind)), ItemTypes.short_number(price)]
+	if store_type == PlayerData.Store.EQUIPMENT:
+		question = GameData.tr_lang("SHOP_SELL_WORN", [ItemTypes.name_of(int(r.kind)), ItemTypes.short_number(price)])
+	hud().confirm(question, func(ok: bool):
+		if ok and _still_there(store_type, slot, r):
 			client().send([Types.Messages.CW_STORESELL, store_type, slot]))
 
 

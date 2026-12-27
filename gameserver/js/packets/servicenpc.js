@@ -8,9 +8,19 @@
 // one tile) the clients use before they open these windows.
 
 import NpcData from '../data/npcdata.js';
+
+// The NPCs a player talks to for their window, not for quests.
+const SERVICE_TITLES = [
+    'Beginner shop', 'Bank', 'Craft', 'Enchant', 'Repair', 'Auction', 'Looks'
+];
+
 function npcTitle(npc) {
     const data = NpcData.Kinds[npc.kind];
     return data ? data.name || data.uid : null;
+}
+
+export function isServiceNpc(npc) {
+    return SERVICE_TITLES.includes(npcTitle(npc));
 }
 
 export function isNearServiceNpc(player, ...titles) {

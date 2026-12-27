@@ -599,6 +599,18 @@ test('offline gold that can not be added at a load waits for the next one', asyn
     assert.equal(db.ops.getField('player', 'Hero', 'goldoffline'), '0');
 });
 
+test('offline gold the character has no room for waits for a load with room', async (t) => {
+    const { db, addAccount } = setup(t);
+    await addAccount('alice');
+    db.ops.setFields('player', 'Hero', { gold_0: 999999990, goldoffline: 40 });
+    assert.equal((await DBLogic.loadPlayerInfo('alice', 'Hero')).gold, 999999999);
+    assert.equal(db.ops.getField('player', 'Hero', 'goldoffline'), '31');
+    assert.equal((await DBLogic.loadPlayerInfo('alice', 'Hero')).gold, 999999999);
+    db.ops.setFields('player', 'Hero', { gold_0: 100 });
+    assert.equal((await DBLogic.loadPlayerInfo('alice', 'Hero')).gold, 131);
+    assert.equal(db.ops.getField('player', 'Hero', 'goldoffline'), '0');
+});
+
 // The key of the first login stays good until the gameserver has the copy that
 // the second one loads.
 for (const [when, late] of [['after', false], ['while', true]]) {

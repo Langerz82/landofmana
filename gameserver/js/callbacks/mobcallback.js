@@ -139,6 +139,7 @@ class MobCallback {
                     attacker,
                     PlayerEvent(Types.EventType.KILLMOB, this, 1)
                 );
+                this.world.taskHandler.sharePartyKill(attacker, this);
             }
             this.world.loot.handleDropItem(this, attacker);
         });

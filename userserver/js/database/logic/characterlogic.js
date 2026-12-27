@@ -116,8 +116,11 @@ export default class CharacterLogic {
             try {
                 if (current === null) throw new Error('its gold is not a whole number');
                 const total = clamp(current + credit, PLAYER_GOLD_MAX);
-                await this.moveOfflineGold(playerName, total, credit);
-                credits?.addedGold(credit);
+                // What doesn't fit stays staged, for a load with room for it.
+                const added = total - current;
+                if (added <= 0) return data;
+                await this.moveOfflineGold(playerName, total, added);
+                credits?.addedGold(added);
                 data.gold = total;
             } catch (err) {
                 console.warn('loadPlayerInfo: offline gold of ' + playerName + ' not added: ' + err);

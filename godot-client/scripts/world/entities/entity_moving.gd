@@ -32,6 +32,7 @@ var destination = null
 var interrupted := false
 var freeze := false
 var _freeze_delay = null
+var path_delay = null       # a path of the server's still waiting for its moment (movement_callbacks.gd)
 
 # callbacks (JS on*(callback) registrations)
 var request_path_cb: Callable = Callable()
@@ -52,6 +53,13 @@ func _init() -> void:
 
 func is_moving_entity() -> bool:
 	return true
+
+
+## Forgets a path still waiting for its moment: a newer move has arrived.
+func cancel_path_delay() -> void:
+	if path_delay:
+		path_delay.cancel()
+	path_delay = null
 
 
 func set_freeze(ms: int, callback: Callable = Callable()) -> void:
@@ -198,7 +206,8 @@ func get_closest_spot(dest, adj_start: int = 1, adj_end: int = 1) -> Variant:
 	var m = world.current_map
 	poss = poss.filter(func(p): return not m.is_colliding(p.x, p.y))
 	var tsh := TS >> 1
-	var others: Array = world.queries.get_entities_near(x, y, adj_end * TS + TS * 2)
+	# (around `dest`, where the spots are: we may still be far away from it)
+	var others: Array = world.queries.get_entities_near(dest.x, dest.y, adj_end * TS + TS * 2)
 	poss = poss.filter(func(p):
 		for e2 in others:
 			if e2 == self or e2 == null:

@@ -84,7 +84,7 @@ test('an auction needs a price of at least 1', (t) => {
     const added = [];
     const player = {
         sendPlayer() {},
-        items: { inventory: { maxNumber: 30, rooms: [new ItemRoom([SWORD, 1])] } },
+        items: { itemStore: [{ rooms: [new ItemRoom([SWORD, 1])] }] },
         isNextTooEntity: () => true
     };
     const world = { auction: { add: (p, item, price) => added.push(price), list() {} } };

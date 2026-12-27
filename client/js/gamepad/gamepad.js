@@ -112,7 +112,7 @@ export default class Gamepad {
         self.jqMenuWindow = $('#menucontainer');
         self.jqSkillWindow = $('#skillsDialog');
         self.jqStatWindow = $('#statsDialog');
-        self.jqInviteWindow = $('#partyconfirm');
+        self.jqInviteWindow = $('#socialconfirm');
         self.jqQuestWindow = $('#questlog');
         self.jqSocialWindow = $('#socialwindow');
         self.jqSettingsWindow = $('#settings');

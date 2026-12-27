@@ -23,11 +23,13 @@ import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
 import { Types, ItemTypes } from '../../js/core/common.js';
 import ItemData from '../../js/data/itemdata.js';
+import ItemRoom from '../../js/items/itemroom.js';
 import { trade } from '../../js/packets/trade.js';
 
 const M = Types.Messages;
 const FLASK = 34; // 10 for 100 gold
 const SWORD = 201; // 2000 gold
+const BEGINNER_SWORD = 242;
 const BANK = 6, REPAIR = 9, CRAFT = 31, SHOP = 36, ENCHANT = 42, AUCTION = 1;
 
 const item = (slot, kind, count = 1, durability = 900, experience = 0) => ({
@@ -128,11 +130,119 @@ test('a repair costs gold and 50 of the maximum durability', (t) => {
     p.items.gold[0] = 1;
     assert.deepEqual(p.does(M.CW_STORE_MODITEM, 0, 0, 0), ['SHOP_NOGOLD']);
     assert.deepEqual([p.items.gold[0], it.itemDurability, it.itemDurabilityMax], [1, 1, 850]);
-    // worn out: it is gone
+    // worn out: refused, and nothing is taken
     it.itemDurabilityMax = 50;
     p.items.gold[0] = 5000;
-    assert.deepEqual(p.does(M.CW_STORE_MODITEM, 0, 0, 0), ['slot', 'slot']);
-    assert.deepEqual([p.items.gold[0], p.has(SWORD)], [5000, 0]);
+    assert.deepEqual(p.does(M.CW_STORE_MODITEM, 0, 0, 0), ['SHOP_TOO_WORN ' + sword]);
+    assert.deepEqual([p.items.gold[0], p.has(SWORD), it.itemDurability], [5000, 1, 1]);
+});
+
+test('worn gear is sold and listed itself, not what the bag has in that slot', (t) => {
+    const { world, join } = setup(t);
+    const [p, buyer] = [join('Hero', 0, [item(4, FLASK, 7)]), join('Buyer', 5000)];
+    const wear = (slot, kind) => (p.items.equipment.rooms[slot] = new ItemRoom([kind, 2, 900, 900, 0]));
+    const worn = () => p.items.equipment.rooms.map((r) => r && r.itemKind);
+    let shown = 0;
+    p.broadcastSprites = () => shown++;
+
+    const price = ItemTypes.getEnchantSellPrice(wear(4, SWORD));
+    assert.deepEqual(p.does(M.CW_STORESELL, 2, 4), ['slot', 'gold', 'GOLD_ADDED ' + price, 'SHOP_SOLD ' + sword]);
+    assert.deepEqual([worn(), p.has(FLASK), p.items.gold[0], shown], [[null, null, null, null, null], 7, price, 1]);
+    assert.deepEqual(p.does(M.CW_STORESELL, 2, 4), []);
+
+    wear(4, SWORD);
+    assert.deepEqual(p.does(M.CW_AUCTIONSELL, 4, 600, 2), ['slot', 'AUCTION_ADDED']);
+    assert.deepEqual([worn()[4], p.has(FLASK), shown], [null, 7, 2]);
+    buyer.does(M.CW_AUCTIONBUY, 0, 2);
+    buyer.does(M.CW_AUCTIONBUY, 0, 2);
+    assert.deepEqual([buyer.has(SWORD), p.items.gold[0]], [2, price + 600]);
+
+    // armor is not in anyone's hand; the bank is not for sale from here
+    wear(1, 124);
+    p.does(M.CW_STORESELL, 2, 1);
+    assert.deepEqual([worn()[1], shown], [null, 2]);
+    p.items.itemStore[1].rooms[0] = new ItemRoom([SWORD, 1, 900, 900, 0]);
+    p.does(M.CW_STORESELL, 1, 0);
+    p.does(M.CW_AUCTIONSELL, 0, 600, 1);
+    assert.ok(p.items.itemStore[1].rooms[0]);
+    assert.equal(world.auction.auctions.filter(Boolean).length, 0);
+});
+
+test('worn gear is repaired and enchanted itself, not what the bag has in that slot', (t) => {
+    const { join } = setup(t);
+    const p = join('Hero', 1e8, [item(4, SWORD, 1, 100), item(1, SWORD, 1, 100)]);
+    const worn = p.items.equipment.rooms;
+    worn[4] = new ItemRoom([SWORD, 2, 300, 900, ItemTypes.itemExpForLevel[1]]);
+    worn[1] = new ItemRoom([124, 1, 300, 900, 0]);
+    for (const slot of [4, 1]) {
+        const { itemNumber } = worn[slot];
+        let gold = p.items.gold[0];
+        const repair = ItemTypes.getRepairPrice(worn[slot]);
+        assert.equal(p.does(M.CW_STORE_MODITEM, 0, 2, slot).length, 4);
+        assert.deepEqual([worn[slot].itemDurability, worn[slot].itemDurabilityMax, p.items.gold[0]], [850, 850, gold - repair]);
+        gold = p.items.gold[0];
+        const enchant = ItemTypes.getEnchantPrice(worn[slot]);
+        assert.equal(p.does(M.CW_STORE_MODITEM, 1, 2, slot).length, 4);
+        assert.deepEqual([worn[slot].itemNumber, p.items.gold[0]], [itemNumber + 1, gold - enchant]);
+        const bag = p.items.inventory.rooms[slot];
+        assert.deepEqual([bag.itemNumber, bag.itemDurability, bag.itemDurabilityMax], [1, 100, 900]);
+    }
+});
+
+test('worn gear can be dropped, and is what lies on the ground', (t) => {
+    const { map, join } = setup(t);
+    const p = join('Hero', 0, [item(4, FLASK, 7)]);
+    let shown = 0;
+    p.broadcastSprites = () => shown++;
+    p.items.equipment.rooms[4] = new ItemRoom([SWORD, 3, 800, 850, 60]);
+    p.does(M.CW_ITEMSLOT, 2, 2, 4, 1);
+    assert.deepEqual([p.items.equipment.rooms[4], p.has(FLASK), shown], [null, 7, 1]);
+    const [dropped, more] = [...map.entities.items.values()];
+    assert.equal(more, undefined);
+    const { itemKind, itemNumber, itemDurability, itemDurabilityMax, itemExperience } = dropped.room;
+    assert.deepEqual([itemKind, itemNumber, itemDurability, itemDurabilityMax, itemExperience], [SWORD, 3, 800, 850, 60]);
+    p.does(M.CW_ITEMSLOT, 2, 2, 4, 1); // nothing there now
+    assert.equal(map.entities.items.size, 1);
+    p.does(M.CW_LOOT, dropped.id, dropped.x, dropped.y);
+    assert.equal(p.has(SWORD), 3);
+});
+
+test('an item is worth more with every level, also the highest', () => {
+    const at = (level, durability = 900) => ({
+        itemKind: BEGINNER_SWORD, itemNumber: level, itemDurability: durability, itemDurabilityMax: 900,
+        itemExperience: ItemTypes.itemExpForLevel[level - 1]
+    });
+    const MAX = 999999999; // the most gold a player can carry
+    const dearer = (price, than) => price > than || (price === MAX && than === MAX);
+    for (let level = 2; level <= 30; level++) {
+        assert.ok(dearer(ItemTypes.getEnchantSellPrice(at(level)), ItemTypes.getEnchantSellPrice(at(level - 1))), 'sell +' + level);
+        assert.ok(dearer(ItemTypes.getRepairPrice(at(level, 1)), ItemTypes.getRepairPrice(at(level - 1, 1))), 'repair +' + level);
+    }
+    assert.ok(Number.isNaN(ItemTypes.getEnchantPrice(at(24))));
+    for (const kind of Object.keys(ItemTypes.KindData).map(Number).filter(ItemTypes.isEquipment)) {
+        const top = { ...at(30, 1), itemKind: kind };
+        for (const price of [ItemTypes.getEnchantSellPrice(top), ItemTypes.getRepairPrice(top)])
+            assert.ok(price > 0 && price <= MAX, kind + ': ' + price);
+    }
+});
+
+test('gold a seller has no room for goes to their bank, then waits for them', (t) => {
+    const { sent, join } = setup(t);
+    const MAX = 999999999;
+    const [seller, buyer] = [join('Seller', MAX - 100, [item(0, SWORD, 3), item(1, SWORD, 4)]), join('Buyer', 5000)];
+    seller.does(M.CW_AUCTIONSELL, 0, 600);
+    seller.does(M.CW_AUCTIONSELL, 1, 600);
+    buyer.does(M.CW_AUCTIONBUY, 0, 2);
+    buyer.does(M.CW_AUCTIONBUY, 0, 2);
+    assert.deepEqual(seller.items.gold, [MAX, 500]);
+
+    seller.items.gold[1] = MAX - 200;
+    const before = sent.length;
+    buyer.does(M.CW_AUCTIONBUY, 1, 2);
+    buyer.does(M.CW_AUCTIONBUY, 0, 2);
+    assert.deepEqual(seller.items.gold, [MAX, MAX]);
+    const kept = JSON.stringify(sent.slice(before));
+    assert.match(kept, /"Seller",400/);
 });
 
 test('an enchant costs gold and adds a level, up to the cap', (t) => {

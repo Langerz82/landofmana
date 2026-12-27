@@ -124,6 +124,7 @@ export function installClientCallbacksMovement(proto) {
             return;
         }
 
+        clearTimeout(entity.movePathTimer);
         entity.setMoveRate(moveSpeed);
         // FIX: removed a dead pre-call (`entity.move(time, orientation, false, x, y)`)
         // that ran before this one whenever `state` was truthy. EntityMoving's move()
@@ -189,6 +190,10 @@ export function installClientCallbacksMovement(proto) {
             G_LATENCY - (Utils.getWorldTime() - time) + G_UPDATE_INTERVAL;
         lockStepTime = Utils.clamp(0, G_LATENCY, lockStepTime);
 
+        // (this path is newer than any move still waiting for its moment)
+        clearTimeout(entity.movePathTimer);
+        clearTimeout(entity.moving_callback);
+        entity.moving_callback = null;
         entity.forceStop();
         entity.setPosition(path[0][0], path[0][1]);
 
@@ -209,6 +214,6 @@ export function installClientCallbacksMovement(proto) {
         };
 
         if (lockStepTime === 0) movePathFunc();
-        else setTimeout(movePathFunc, lockStepTime);
+        else entity.movePathTimer = setTimeout(movePathFunc, lockStepTime);
     };
 }

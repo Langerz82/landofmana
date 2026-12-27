@@ -199,7 +199,7 @@ export default class DailyTasks {
             ])
         );
         if (task.xp > 0) p.progression.incExp(task.xp);
-        if (task.gold > 0) p.items.modifyGold(task.gold);
+        if (task.gold > 0) p.items.receiveGold(task.gold);
     }
 
     // The client asked (CW_REQUEST 5), or the player just logged in.

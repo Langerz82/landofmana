@@ -106,6 +106,8 @@ class MovementHandler {
     //   state 0 = key released, stopped at x,y
     //   state 1 = key pressed/turned at x,y, now walking `orientation`
     //   state 2 = click-to-move path aborted, stopped at x,y
+    // Everyone around is told, whichever it is: without a stop, they would go on
+    // seeing the player walk the rest of a path that was cut short.
     // All validation lives in movevalidator.js; a rejected packet is
     // corrected exactly once, back to the server's own position.
     handleMoveEntity(message) {
@@ -136,7 +138,6 @@ class MovementHandler {
             p.harvest.cancelIfMovedFrom(x, y);
             this.ph.worldActionHandler.processHarvest();
         }
-        if (state === 2) return;
         if (state === 1) p.startKeyMove(orientation);
 
         const msg = new Messages.Move(p, orientation, state, x, y);

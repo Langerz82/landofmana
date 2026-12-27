@@ -1,5 +1,5 @@
 {
- "hash": "27699b11d22800d328294ab042eebbcb5c083069",
+ "hash": "fd37059f59a5b4cb36cbebdc3defd0b7b951b70b",
  "files": {
   "data/achievements.json": "d6876f8850ec759ab637f4bd728a75b05be16ad5",
   "data/appearance.json": "0887f84060cdea54d3e2bf41d2a5a10dbdc27d60",
@@ -8,7 +8,7 @@
   "data/dailytasks.json": "6ef9ba1c074e3bd0130223dc720e48b8aedb821e",
   "data/itemloot.json": "1ff917907240af7a1b4b55543f6c81880942c3ee",
   "data/items2.json": "8c580b73efbdca0fc1991e39ee774753e62e33f2",
-  "data/lang.json": "2c786053e37f5532d4c1bf33698fac05d2f6c071",
+  "data/lang.json": "8a7bbed18b2ea2f118b1e8ef600f8581148cd9aa",
   "data/missing_sprites.json": "77153b4a6fcb9059c4963ead17b41324c9a323c1",
   "data/mobs.json": "7482bc7649aa0efb7b9778fdad5cef1d8485260d",
   "data/mobs_speech.json": "70a945b365c11fc44be24717ab891cd6cecc4b2f",
@@ -17,7 +17,7 @@
   "data/npcmoves.json": "117b75b085561bf3462cfb0efee300010223f162",
   "data/npcs.json": "d66d4a37af000bf1675291d77bd0fee2ddc2ef65",
   "data/products.json": "f356eb9bc3a6a56aedca23ed884cc1f0677860e3",
-  "data/quests.json": "bb1575bd28db3b02f7ce81d23156dfb881a82322",
+  "data/quests.json": "19f7b60f037d5bc1669d7fadfa08290add28bba4",
   "data/skills2.json": "60f196e4f159244dabc35ed77e240f441fd00aad",
   "data/sprites.json": "f748ce584157003a0688074dfb8d5585c399f2ed",
   "data/staticsheet.json": "465d78c6789fe731e22d785fe6d7a0f7903be8ef",

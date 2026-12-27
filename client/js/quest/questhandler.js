@@ -365,6 +365,13 @@ export default class QuestHandler {
         }
     }
 
+    // Whether the player has a quest of this NPC's still to finish.
+    hasOpenQuestOf(npcQuestId) {
+        return Object.values(this.game.player.quests).some(
+            (q) => q && q.npcQuestId === npcQuestId && q.status !== Types.QuestStatus.COMPLETE
+        );
+    }
+
     talkToNPC(npc) {
         this.game.client.sendTalkToNPC(npc.type, npc.id);
     }

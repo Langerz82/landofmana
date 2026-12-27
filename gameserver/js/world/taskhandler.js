@@ -215,6 +215,21 @@ class TaskHandler {
         }
     }
 
+    // A mob was killed by `killer`: the party members around it have it counted
+    // for their kill quests too. As with the party's extra XP
+    // (PlayerProgression.getExpBonus()), only those on the same map with the
+    // spot in view. Achievements, daily tasks and quest items stay the killer's.
+    sharePartyKill(killer, mob) {
+        if (!killer.party) return;
+        killer.party.forEachPlayer((member) => {
+            if (member === killer || member.isDead) return;
+            if (member.map !== mob.map || !member.isInScreen([mob.x, mob.y])) return;
+            member.quests.forQuestsType(Types.QuestType.KILLMOBKIND, (quest) =>
+                member.quests.questAboutKill(mob, quest)
+            );
+        });
+    }
+
     // Adds this event to the achievement's running total. For every rank that
     // completes: the completion message (the client's "Achievement Completed")
     // and the chat line.

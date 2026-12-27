@@ -50,6 +50,7 @@ import { installRendererDrawBars } from './rendererdrawbars.js';
 import { installRendererDrawNames } from './rendererdrawnames.js';
 import { installRendererDrawHud } from './rendererdrawhud.js';
 import { game } from '../context.js';
+import log from '../log.js';
 import { G_TILESIZE } from '../constants.js';
 import Container from './container.js';
 
@@ -77,14 +78,8 @@ export default class Renderer {
             custom: {
                 families: ['KomikaHand', 'GraphicPixel', 'AdvoCut']
             },
-            loading: function () {
-                console.log('Font(s) Loading');
-            },
-            active: function () {
-                console.log('Font(s) Loaded');
-            },
             inactive: function () {
-                console.log('Font(s) Failure');
+                log.error('The fonts could not be loaded.');
             }
         });
 
@@ -122,12 +117,10 @@ export default class Renderer {
         // and showCutScene() can run once per rendered frame while a cutscene is active.
         this.jqContainer = $('#container');
 
-        console.warn(this.renderer.type);
-        if (this.renderer.type === PIXI.WEBGL_RENDERER) {
-            console.warn('Using WebGL');
-        } else {
-            console.warn('Using Canvas');
-        }
+        log.info(
+            'Renderer: ' +
+                (this.renderer.type === PIXI.RENDERER_TYPE.WEBGL ? 'WebGL' : 'canvas')
+        );
 
         this.renderer.view.style.position = 'absolute';
         this.renderer.view.style.display = 'block';
@@ -466,7 +459,7 @@ export default class Renderer {
             // sprites is already handled correctly (via proper removeChild calls) by
             // clearEntities(), which callers invoke before setting blankFrame - see
             // clientcallbacks.js's map-transition handler.
-            this.pxSprite = {};
+            this.destroySprites();
             this.clearTiles();
             this.renderer.render(Container.STAGE);
 

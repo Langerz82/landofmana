@@ -140,15 +140,26 @@ ItemTypes.getCraftPrice = (k) => {
     return ~~(ItemTypes.getBuyPrice(k) / 4);
 };
 
+// The most gold a player can carry: no sale or repair is priced higher.
+const PRICE_MAX = 999999999;
+
 ItemTypes.getEnchantSellPrice = (item) => {
     let value = ItemTypes.getBuyPrice(item.itemKind) / 10;
     const enchantLevel = item.itemNumber;
     if (enchantLevel > 1) {
-        value += ~~(ItemTypes.getEnchantPrice(item) / 10);
+        value += Math.floor(enchantCost(item, enchantLevel + 1) / 10) || 0;
     }
     value *= item.itemDurabilityMax / 900;
-    return Math.floor(value);
+    return Math.min(PRICE_MAX, Math.floor(value));
 };
+
+// Items can't be enchanted to this level or higher.
+const ENCHANT_MAX = 25;
+
+// The highest level an item can reach by being used.
+const ITEM_LEVELS = 30;
+
+const expForItemLevel = (level) => Math.floor(level * 150 * Math.pow(2, level / 10));
 
 ItemTypes.getEnchantPrice = (item, current = false) => {
     if (!item) return NaN;
@@ -164,9 +175,21 @@ ItemTypes.getEnchantPrice = (item, current = false) => {
     // server (packets/shophandler.js's enchant validation).
     if (!data) return NaN;
     const enchantLevel = current ? item.itemNumber : item.itemNumber + 1;
-    if (enchantLevel >= 25) return NaN;
+    if (enchantLevel >= ENCHANT_MAX) return NaN;
+    return enchantCost(item, enchantLevel);
+};
 
-    const experience = item.itemExperience;
+// The same for any level, enchantable to or not: what an item is sold and
+// repaired for follows from it, also at the highest levels. NaN if unknown.
+const enchantCost = (item, enchantLevel) => {
+    const data = KindData[item.itemKind];
+    if (!data) return NaN;
+
+    // An item at the last level goes on earning experience, but none that counts.
+    const experience =
+        item.itemNumber >= ITEM_LEVELS
+            ? expForItemLevel(ITEM_LEVELS - 1)
+            : item.itemExperience;
 
     const baseLevel = data.modifier;
     // PERF: these two console.info calls ran unconditionally on every
@@ -180,7 +203,7 @@ ItemTypes.getEnchantPrice = (item, current = false) => {
             baseLevel *
             10 *
             Math.pow(2, enchantLevel) *
-            (1 - experience / ItemTypes.itemExpForLevel[enchantLevel])
+            Math.max(0, 1 - experience / expForItemLevel(enchantLevel))
     );
     return cost;
 };
@@ -191,12 +214,18 @@ const Clamp = (min, max, value) => {
     return value;
 };
 
+// What a repair takes off an item's maximum durability, for good.
+ItemTypes.REPAIR_WEAR = 50;
+
+// Whether an item can take another repair, or is too worn out.
+ItemTypes.canRepair = (item) => item.itemDurabilityMax > ItemTypes.REPAIR_WEAR;
+
 ItemTypes.getRepairPrice = (item) => {
     let value = ItemTypes.getBuyPrice(item.itemKind) / 10;
     if (item.itemDurability == item.itemDurabilityMax) return 0;
 
     if (item.itemNumber > 1) {
-        value = ItemTypes.getEnchantPrice(item, true) / 10;
+        value = enchantCost(item, item.itemNumber) / 10;
     }
     const mp =
         (item.itemDurabilityMax / 900) *
@@ -208,7 +237,7 @@ ItemTypes.getRepairPrice = (item) => {
     // doesn't affect the returned value, and no G_DEBUG (or equivalent)
     // reliably available in this shared gameserver/userserver/client file.
     value *= Clamp(0, 1, mp);
-    return 1 + ~~value;
+    return Math.min(PRICE_MAX, 1 + Math.floor(value));
 };
 
 ItemTypes.isEquippable = (kind) =>
@@ -499,14 +528,13 @@ ItemTypes.Store = {
 ItemTypes.itemExpForLevel = [];
 ItemTypes.itemExpForLevel[0] = 0;
 
-for (let i = 1; i < 30; i++) {
-    const points = Math.floor(i * 150 * Math.pow(2, i / 10));
-    ItemTypes.itemExpForLevel[i] = points;
+for (let i = 1; i < ITEM_LEVELS; i++) {
+    ItemTypes.itemExpForLevel[i] = expForItemLevel(i);
 }
 
 ItemTypes.getItemLevel = (exp) => {
     if (exp == 0) return 1;
-    for (let i = 1; i < 30; i++) {
+    for (let i = 1; i < ITEM_LEVELS; i++) {
         if (
             exp > ItemTypes.itemExpForLevel[i - 1] &&
             exp <= ItemTypes.itemExpForLevel[i]
@@ -514,7 +542,7 @@ ItemTypes.getItemLevel = (exp) => {
             return i;
         }
     }
-    return 30;
+    return ITEM_LEVELS;
 };
 
 ItemTypes.KindData = KindData;

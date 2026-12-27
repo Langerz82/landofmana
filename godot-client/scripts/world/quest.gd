@@ -19,7 +19,7 @@ class_name Quest
 extends RefCounted
 ## Port of client/js/quest/quest.js and achievement.js. Quest text comes from the server.
 
-enum QuestType { KILLMOBKIND = 1, GETITEMKIND = 2, KILLMOBS = 3, HIDEANDSEEK = 4, USENODE = 5, LEVELUP = 6 }
+enum QuestType { KILLMOBKIND = 1, GETITEMKIND = 2, USENODE = 5, LEVELUP = 6 }
 enum Status { STARTED = 0, INPROGRESS = 1, COMPLETE = 2 }
 
 var id := 0
@@ -105,7 +105,6 @@ func set_text(text) -> void:
 ## objects (port of the old text_template()):
 ##   KILLMOBKIND: %name% mob (its mobs.json name), %count% kill count
 ##   GETITEMKIND: %name% item, %count% item count, %name2% mob dropping it
-##   HIDEANDSEEK: %name% npc
 ##   USENODE:     %count% node count
 ##   all:         %count2% current progress
 static func get_quest_vars(q_type: int, obj, obj2, q_count: int) -> Dictionary:
@@ -123,15 +122,12 @@ static func get_quest_vars(q_type: int, obj, obj2, q_count: int) -> Dictionary:
 				var mob := GameData.get_mob(int(obj.kind))
 				if not mob.is_empty():
 					vars["name2"] = _cap(str(mob.get("name", mob.key)))
-		QuestType.KILLMOBKIND, QuestType.KILLMOBS:
+		QuestType.KILLMOBKIND:
 			if obj != null:
 				var mob := GameData.get_mob(int(obj.kind))
 				if not mob.is_empty():
 					vars["name"] = _cap(str(mob.get("name", mob.key)))
 				vars["count"] = int(obj.count)
-		QuestType.HIDEANDSEEK:
-			if obj != null:
-				vars["name"] = str(GameData.get_npc(int(obj.kind)).get("name", ""))
 		QuestType.USENODE:
 			if obj != null:
 				vars["count"] = int(obj.count)

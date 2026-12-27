@@ -176,11 +176,12 @@ export function installGameClientSend(proto) {
         this.sendMessage([Types.Messages.CW_AUCTIONOPEN, type]);
     };
 
-    proto.sendAuctionSell = function (inventoryNumber, sellValue) {
+    proto.sendAuctionSell = function (type, inventoryNumber, sellValue) {
         this.sendMessage([
             Types.Messages.CW_AUCTIONSELL,
             inventoryNumber,
-            sellValue
+            sellValue,
+            type
         ]);
     };
 

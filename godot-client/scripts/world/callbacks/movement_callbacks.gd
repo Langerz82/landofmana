@@ -41,6 +41,7 @@ func on_entity_move(d: Array) -> void:
 			player.set_freeze(Constants.G_ROUNDTRIP)
 			client.send_sync_time(Game.unix_ms())
 		return
+	e.cancel_path_delay()
 	e.set_move_rate(speed)
 	e.server_move(time, o, state, px, py)
 
@@ -64,6 +65,10 @@ func on_entity_move_path(pkt: Array) -> void:
 		return
 	var lock := Constants.G_LATENCY - (Game.world_time() - time) + Constants.G_UPDATE_INTERVAL
 	lock = clampi(lock, 0, Constants.G_LATENCY)
+	# (this path is newer than any move still waiting for its moment)
+	e.cancel_path_delay()
+	if e is Player:
+		e.cancel_moving_delay()
 	e.force_stop()
 	e.set_pos(path[0][0], path[0][1])
 	var fn := func():
@@ -77,4 +82,4 @@ func on_entity_move_path(pkt: Array) -> void:
 	if lock == 0:
 		fn.call()
 	else:
-		Game.after(lock, fn)
+		e.path_delay = Game.after(lock, fn)

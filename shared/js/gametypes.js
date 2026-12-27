@@ -33,8 +33,7 @@ const EventType = {
 const QuestType = {
     KILLMOBKIND: 1,
     GETITEMKIND: 2,
-    KILLMOBS: 3,
-    HIDEANDSEEK: 4,
+    // (3 and 4 are not used)
     USENODE: 5,
     // Gain a level (EventType.LEVELUP -> taskhandler.js ->
     // playerquests.js questAboutLevelUp()).

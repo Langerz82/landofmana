@@ -32,8 +32,10 @@ import { isProfaneName } from '../../shared/server/profanity.js';
 // an account whose last save never arrives after 30s, playersaving.js.)
 const OUT_OF_GAME_POLL_MS = 100;
 const OUT_OF_GAME_TRIES = 350;
-// How long after logging in a character must be chosen.
-const CHOOSE_WITHIN_MS = 60 * 1000;
+// How long after logging in a character must be chosen: as long as someone may
+// sit at the login screen (app/connections.js). The settings, invite and password
+// windows are open during it too.
+const CHOOSE_WITHIN_MS = 30 * 60 * 1000;
 
 class PlayerHandler {
     // [world id, name]: creates a character and sends it into that world.

@@ -184,7 +184,6 @@ export default class Player extends Character {
                 G_LATENCY,
                 lockStepTime
             );
-            console.warn('lockStepTime=' + lockStepTime);
 
             lockStepTime += G_LATENCY;
             clearTimeout(this.moving_callback);

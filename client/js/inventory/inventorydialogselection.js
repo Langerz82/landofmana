@@ -21,6 +21,7 @@
 // Applied onto InventoryDialog.prototype via install*(...) call in inventorydialog.js; not a standalone class.
 import { game } from '../context.js';
 import uiState from '../uistate.js';
+import lang from '../data/langdata.js';
 import Types from '../../shared/js/gametypes.js';
 import ItemTypes from '../../shared/js/itemtypes.js';
 
@@ -51,9 +52,11 @@ export function installInventoryDialogSelection(proto) {
                 if (ItemTypes.isLootItem(kind)) return;
             }
         }
-        if (item && this.selectedItem !== slot) {
+        // (a bag slot and an equipment slot can have the same number)
+        const selected = this.selectedItem === slot && this.selectedType === type;
+        if (item && !selected) {
             this.jqInventorySellGoldFrame.show();
-            this.selectItem(type, this.selectedItem, false);
+            this.selectItem(this.selectedType, this.selectedItem, false);
             this.selectItem(type, slot, true);
             this.jqActionButton.data('itemType', type);
             this.jqActionButton.data('itemSlot', slot);
@@ -82,7 +85,7 @@ export function installInventoryDialogSelection(proto) {
             return;
         }
 
-        if (item && this.selectedItem === slot) {
+        if (item && selected) {
             let triggerClick = false;
             if (
                 game.inventoryMode === InventoryMode.MODE_AUCTION ||
@@ -102,6 +105,22 @@ export function installInventoryDialogSelection(proto) {
         }
     };
 
+    // Whether the slot still has the item the player was asked about: what they
+    // wear can change by itself (the tool for a tree, gameinteractioncombat.js).
+    proto.isStillThere = function (type, slot, item) {
+        const now = this.getItem(type, slot);
+        return !!now && now.itemKind === item.itemKind && now.itemNumber === item.itemNumber;
+    };
+
+    // Asks before something the player is wearing goes. question: its text in
+    // lang.json, with {0} for the item's name.
+    proto.askWorn = function (slot, item, question, args, onYes) {
+        const name = ItemTypes.KindData[item.itemKind].name;
+        game.confirmDialog.confirm(lang.data[question].format([name, ...args]), (yes) => {
+            if (yes && this.isStillThere(2, slot, item)) onYes();
+        });
+    };
+
     proto.activateItem = function (type, slot, item, btnPressed) {
         if (item) {
             const kind = item.itemKind;
@@ -114,13 +133,20 @@ export function installInventoryDialogSelection(proto) {
 
                 const value = ~~(ItemTypes.getEnchantSellPrice(item) / 2);
                 game.app.priceDialog.ask(
-                    (price) => game.client.sendAuctionSell(slot, price),
+                    (price) => {
+                        if (this.isStillThere(type, slot, item))
+                            game.client.sendAuctionSell(type, slot, price);
+                    },
                     { count: value }
                 );
             } else if (game.inventoryMode === InventoryMode.MODE_SELL) {
                 if (ItemTypes.isLootItem(kind)) return;
 
-                game.client.sendStoreSell(type, slot);
+                if (type === 2)
+                    this.askWorn(slot, item, 'SHOP_SELL_WORN', [ItemTypes.getEnchantSellPrice(item)], () =>
+                        game.client.sendStoreSell(2, slot)
+                    );
+                else game.client.sendStoreSell(type, slot);
             } else if (game.inventoryMode === InventoryMode.MODE_REPAIR) {
                 if (!ItemTypes.isEquipment(kind)) return;
 
@@ -135,7 +161,7 @@ export function installInventoryDialogSelection(proto) {
                 }
             } else if (game.inventoryMode === InventoryMode.MODE_NORMAL) {
                 if (this.selectedItem >= 0 && btnPressed)
-                    this.handler.dropItem(slot);
+                    this.handler.dropItem(type, slot);
                 else {
                     if (uiState.dragItem) this.handler.useItem(uiState.dragItem.type, item);
                 }
@@ -154,7 +180,7 @@ export function installInventoryDialogSelection(proto) {
 
         if (this.selectedItem < 0) {
             this.selectInventory(event.target);
-            this.handler.moveItem(2, slot, true);
+            if (this.selectedItem >= 0) this.handler.moveItem(2, slot, true);
             event.stopPropagation();
         }
     };

@@ -93,10 +93,7 @@ export function getLineCount(path) {
 
 const genericKeys = function (type) {
     switch (parseInt(type, 10)) {
-        case QuestType.HIDEANDSEEK:
-            return ['QUESTS_FIND', 'HIDEANDSEEK'];
         case QuestType.KILLMOBKIND:
-        case QuestType.KILLMOBS:
             return ['QUESTS_MOB', 'KILLMOBKIND'];
         case QuestType.GETITEMKIND:
             return ['QUESTS_ITEM', 'GETITEMKIND'];

@@ -424,15 +424,6 @@ export function installGameInteractionTarget(proto) {
         // FIX/PERF: was re-computing `NpcData.Kinds[npc.kind].title` (an array index + object
         // property read) on every branch of this chain instead of once. Cached here.
         //
-        // NOTE: the "Craft" check below is intentionally left as a standalone `if`, not folded
-        // into the `if/else if` chain that follows it (as it was before this refactor) - a
-        // Craft-titled NPC's title never matches "Beginner shop"/"Bank"/etc., so it always also
-        // falls through into the default `else` branch at the bottom (destroy bubble / run
-        // questhandler.talkToNPC / play npc sound) in addition to opening the craft dialog.
-        // That looks like it could be a copy-paste bug (every other dialog-opening branch is
-        // exclusive), but changing it would change live NPC-interaction behavior, so it's
-        // preserved as-is here rather than silently "fixed" - worth a deliberate decision by
-        // whoever owns the NPC/quest design.
         const title = NpcData.Kinds[npc.kind].title;
 
         // FIX: `this.gamepad.isActive() && this.gamepad.dialogNavigate()` was duplicated
@@ -444,8 +435,7 @@ export function installGameInteractionTarget(proto) {
         if (title === 'Craft') {
             this.craftDialog.show();
             openedDialog = true;
-        }
-        if (title === 'Beginner shop') {
+        } else if (title === 'Beginner shop') {
             this.storeDialog.show();
             openedDialog = true;
         } else if (title === 'Bank') {
@@ -474,6 +464,11 @@ export function installGameInteractionTarget(proto) {
                 this.audioManager.playSound('npc');
             }
         }
+
+        // Quests aren't theirs to give, but a player can still have one from a
+        // craft NPC of before: it is handed in by talking to it.
+        if (openedDialog && this.questhandler.hasOpenQuestOf(npc.npcQuestId))
+            this.questhandler.talkToNPC(npc);
 
         if (openedDialog && this.gamepad.isActive())
             this.gamepad.dialogNavigate();

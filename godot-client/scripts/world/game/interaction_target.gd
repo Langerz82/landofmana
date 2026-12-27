@@ -238,6 +238,10 @@ func make_npc_talk(npc) -> void:
 			"Repair": hud.window("inventory").open_mode(ItemActions.Mode.REPAIR)
 			"Auction": hud.open_window("auction")
 			"Looks": hud.open_window("looks")
+		# Quests aren't theirs to give, but a player can still have one from a
+		# craft NPC of before: it is handed in by talking to it.
+		if world.data.quests.values().any(func(q): return q.npc_quest_id == npc.npc_quest_id and q.status != Quest.Status.COMPLETE):
+			Game.after(Constants.G_ROUNDTRIP, talk)
 	else:
 		world.bubbles.erase(npc.id)
 		Game.after(Constants.G_ROUNDTRIP, talk)

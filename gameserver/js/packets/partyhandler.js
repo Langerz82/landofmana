@@ -160,13 +160,6 @@ class PartyHandler {
     }
 
     handleKick(msg) {
-        const name = msg[0];
-        const player2 = this.getPlayer(name);
-        if (!player2) {
-            return;
-        }
-        if (this.player === player2) return;
-
         const party = this.player.party;
 
         if (!party) {
@@ -176,15 +169,23 @@ class PartyHandler {
             return;
         }
 
+        // By the party's own list: a member who is no longer in the game can be
+        // kicked too.
+        const wanted = String(msg[0]).toLowerCase().trim();
+        const name = party.players.find((member) => member.toLowerCase() === wanted);
+        const player2 = name ? this.world.getPlayerByName(name) : this.getPlayer(msg[0]);
+        if (!name && !player2) return; // (told that there is no such player)
+        if (this.player === player2) return;
+
         if (this.player.name === party.leader) {
-            if (!party.containsName(player2.name)) {
+            if (!name) {
                 this.player.sendPlayer(
                     new Messages.Notify('CHAT', 'PARTY_CANNOT_KICK')
                 );
                 return;
             }
 
-            party.removeName(player2.name);
+            party.removeName(name);
             if (player2 instanceof Player)
                 this.player.sendToPlayer(
                     player2,
@@ -238,14 +239,12 @@ class PartyHandler {
 
     handleLeave(msg) {
         const party = this.player.party;
-        const leaderName = party ? party.leader : null;
-
-        if (leaderName === null) return;
 
         if (!party) {
             this.player.sendPlayer(new Messages.Notify('CHAT', 'PARTY_NOT_IN'));
             return;
         }
+        const leaderName = party.leader;
 
         party.removeName(this.player.name);
         party.sendPlayers(

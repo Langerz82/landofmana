@@ -1853,7 +1853,8 @@ func _on_info(code: String) -> void:
 			_pass.text = ""
 			Config.set_setting("login", "username", "")
 			Config.set_setting("login", "token", "")
-		msg += "\nPress Connect to continue."
+		_server_row.visible = true
+		msg += "\nPress Reconnect to continue."
 	if code == "passwordreset":
 		# Same answer whether or not anything matched -- back to the login box
 		# with the username filled in, ready for the temporary password.

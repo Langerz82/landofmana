@@ -223,8 +223,6 @@ export function installRendererDrawNames(proto) {
     };
 
     proto.removeBubble = function (bubble) {
-        const sprite = this.pxSprite['bub_' + bubble.id];
-        Container.HUD.removeChild(sprite);
-        this.pxSprite['bub_' + bubble.id] = null;
+        this.removeSprite(Container.HUD, 'bub_' + bubble.id);
     };
 }

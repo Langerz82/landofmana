@@ -309,7 +309,7 @@
 		"name": "Lirael: kill Goblin",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 4, "count": 10, "level": [12, 12]}
+		"object": {"type": 2, "kind": 4, "count": 10}
 	},
 	"1030000001301": {
 		"name": "Maelis: get HandBag",
@@ -329,19 +329,19 @@
 		"name": "Ovryn: kill Snake",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 5, "count": 10, "level": [15, 15]}
+		"object": {"type": 2, "kind": 5, "count": 10}
 	},
 	"1030000001601": {
 		"name": "Peregrine: kill Bat",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 6, "count": 10, "level": [16, 18]}
+		"object": {"type": 2, "kind": 6, "count": 10}
 	},
 	"1030000001701": {
 		"name": "Quillen: kill Bat",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 6, "count": 10, "level": [17, 18]}
+		"object": {"type": 2, "kind": 6, "count": 10}
 	},
 	"1030000001801": {
 		"name": "Raelin: get PinkFireball",
@@ -361,19 +361,19 @@
 		"name": "Tyrian: kill Armored Skeleton",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 7, "count": 10, "level": [20, 21]}
+		"object": {"type": 2, "kind": 7, "count": 10}
 	},
 	"1030000002101": {
 		"name": "Uvaine: kill Armored Skeleton",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 7, "count": 10, "level": [21, 21]}
+		"object": {"type": 2, "kind": 7, "count": 10}
 	},
 	"1030000002201": {
 		"name": "Vaelis: kill Ogre",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 8, "count": 10, "level": [22, 24]}
+		"object": {"type": 2, "kind": 8, "count": 10}
 	},
 	"1030000002301": {
 		"name": "Wylan: get CoinPouch",
@@ -400,19 +400,19 @@
 		"name": "Zephyr: kill Eye",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 9, "count": 10, "level": [26, 27]}
+		"object": {"type": 2, "kind": 9, "count": 10}
 	},
 	"1030000002701": {
 		"name": "Aldryn: kill Eye",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 9, "count": 10, "level": [27, 27]}
+		"object": {"type": 2, "kind": 9, "count": 10}
 	},
 	"1030000002801": {
 		"name": "Briar: kill Wizard",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 10, "count": 10, "level": [28, 30]}
+		"object": {"type": 2, "kind": 10, "count": 10}
 	},
 	"1030000002901": {
 		"name": "Cyran: get NecklaceOne",
@@ -425,7 +425,7 @@
 		"name": "Daelin: kill Wizard",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 10, "count": 10, "level": [30, 30]}
+		"object": {"type": 2, "kind": 10, "count": 10}
 	},
 	"1030000003101": {
 		"name": "Elowen: get Scrolls",
@@ -499,7 +499,7 @@
 		"name": "Aeris: kill Skeleton",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 3, "count": 10, "level": [41, 42]}
+		"object": {"type": 2, "kind": 3, "count": 10}
 	},
 	"1030000004201": {
 		"name": "Baelan: get WoodHorn",
@@ -512,19 +512,19 @@
 		"name": "Caelum: kill Goblin",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 4, "count": 10, "level": [43, 45]}
+		"object": {"type": 2, "kind": 4, "count": 10}
 	},
 	"1030000004401": {
 		"name": "Darian: kill Goblin",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 4, "count": 10, "level": [44, 45]}
+		"object": {"type": 2, "kind": 4, "count": 10}
 	},
 	"1030000004501": {
 		"name": "Eldryn: kill Goblin",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 4, "count": 10, "level": [45, 45]}
+		"object": {"type": 2, "kind": 4, "count": 10}
 	},
 	"1030000004601": {
 		"name": "Faelan: get Gadget",
@@ -537,7 +537,7 @@
 		"name": "Gavriel: kill Snake",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 5, "count": 10, "level": [47, 48]}
+		"object": {"type": 2, "kind": 5, "count": 10}
 	},
 	"1030000004801": {
 		"name": "Haven: get Bat",
@@ -550,13 +550,13 @@
 		"name": "Ilys: kill Bat",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 6, "count": 10, "level": [49, 51]}
+		"object": {"type": 2, "kind": 6, "count": 10}
 	},
 	"1030000005001": {
 		"name": "Jaelin: kill Bat",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 6, "count": 10, "level": [50, 51]}
+		"object": {"type": 2, "kind": 6, "count": 10}
 	},
 	"1030000005101": {
 		"name": "Kaelan: get ScrollsThree",
@@ -576,13 +576,13 @@
 		"name": "Maelis: kill Armored Skeleton",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 7, "count": 10, "level": [53, 54]}
+		"object": {"type": 2, "kind": 7, "count": 10}
 	},
 	"1030000005401": {
 		"name": "Naelen: kill Armored Skeleton",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 7, "count": 10, "level": [54, 54]}
+		"object": {"type": 2, "kind": 7, "count": 10}
 	},
 	"1030000005501": {
 		"name": "Ovryn: kill Ogre",

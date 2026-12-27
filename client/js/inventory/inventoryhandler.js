@@ -166,9 +166,9 @@ export default class InventoryHandler {
         }
     }
 
-    dropItem(itemSlot) {
+    dropItem(type, itemSlot) {
         const pos = game.getMouseGridPosition();
-        const item = this.rooms[itemSlot];
+        const item = this.dialog.getItem(type, itemSlot);
         if (!item) return;
 
         const count = item.itemNumber;
@@ -177,6 +177,10 @@ export default class InventoryHandler {
         if (this.isStackitem(item)) {
             const dropItem = uiState.dragItem;
             game.app.moveDialog.ask((n) => this.sendDropItem(dropItem, n), { count });
+        } else if (type === 2) {
+            this.dialog.askWorn(itemSlot, item, 'ITEM_DROP_WORN', [], () =>
+                game.client.sendItemSlot([2, 2, itemSlot, 1])
+            );
         } else {
             game.client.sendItemSlot([2, 0, itemSlot, 1]);
         }

@@ -87,9 +87,9 @@ test('things the shop pays nothing for are kept, not sold', (t) => {
     const { map, join } = makeWorld(t);
     addNpc(map, 'Beginner shop');
     const p = join('Hero', { inventory: [item(0, INGOT, 50), item(1, SWORD)] });
-    send(p, M.CW_STORESELL, 1, 0);
+    send(p, M.CW_STORESELL, 0, 0);
     assert.deepEqual([p.items.inventory.hasItemCount(INGOT), p.items.gold[0]], [50, 0]);
-    send(p, M.CW_STORESELL, 1, 1);
+    send(p, M.CW_STORESELL, 0, 1);
     assert.deepEqual([p.items.inventory.hasItemCount(SWORD), p.items.gold[0]], [0, 50]);
 });
 

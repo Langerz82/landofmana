@@ -134,7 +134,9 @@ class Auction {
         return false;
     }
 
-    add(player, item, price, invIndex) {
+    // The item is taken from slot `index` of the player's store `type` (0 bag, 2
+    // equipment).
+    add(player, item, price, index, type = 0) {
         let activeCount = 0;
         let ownCount = 0;
         for (const a of this.auctions) {
@@ -159,7 +161,7 @@ class Auction {
         while (this.auctions[this.nextIndex]) this.nextIndex = (this.nextIndex + 1) % INDEXES;
         this.auctions[this.nextIndex] = auction;
         this.nextIndex = (this.nextIndex + 1) % INDEXES;
-        player.items.inventory.setItem(invIndex, null);
+        player.items.removeSlot(type, index);
         this.persist(player);
         player.sendPlayer(new Messages.Notify('AUCTION', 'AUCTION_ADDED'));
         return true;

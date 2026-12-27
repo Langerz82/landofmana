@@ -172,7 +172,8 @@ class FormatChecker {
         ]);
         this.formats[Types.Messages.CW_AUCTIONSELL] = tupleField([
             intField(0, itemInventoryMax),
-            intField(0, itemPriceMax)
+            intField(0, itemPriceMax),
+            intField(0, itemStoreTypeMax).optional() // store type: 0 bag, 2 equipment
         ]);
         this.formats[Types.Messages.CW_CHAT] = tupleField([
             stringField(1, maxChatLength)

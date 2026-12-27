@@ -302,8 +302,8 @@ export function installRendererDrawEntities(proto) {
         if (entity instanceof Player)
             Container.ENTITIES.removeChild(entity.pjsSprites[1]);
         this.removeEntityName(entity.id);
-        Container.ENTITIES.removeChild(this.pxSprite['et_' + entity.id]);
-        Container.ENTITIES.removeChild(this.pxSprite['etp_' + entity.id]);
+        this.removeSprite(Container.ENTITIES, 'et_' + entity.id);
+        this.removeSprite(Container.ENTITIES, 'etp_' + entity.id);
         this.removeHealthBar(entity.id);
     };
 

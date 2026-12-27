@@ -149,35 +149,62 @@ static func get_craft_price(kind: int) -> int:
 	return int(get_buy_price(kind) / 4)
 
 
+## The highest level an item can reach by being used.
+const ITEM_LEVELS := 30
+
+
 static func _ensure_item_exp() -> void:
 	if not item_exp_for_level.is_empty():
 		return
 	item_exp_for_level.append(0)
-	for i in range(1, 30):
-		item_exp_for_level.append(int(floor(i * 150 * pow(2, i / 10.0))))
+	for i in range(1, ITEM_LEVELS):
+		item_exp_for_level.append(_exp_for_item_level(i))
+
+
+static func _exp_for_item_level(lvl: int) -> int:
+	return int(floor(lvl * 150 * pow(2, lvl / 10.0)))
 
 
 ## ItemTypes.getEnchantPrice(item, current). Returns -1 when not possible (NaN in JS).
 static func get_enchant_price(room: Dictionary, current := false) -> int:
 	_ensure_item_exp()
-	var d := data(int(room.kind))
-	if d.is_empty():
-		return -1
 	var lvl: int = int(room.number) if current else int(room.number) + 1
 	if lvl >= 25 or lvl < 0:
 		return -1
+	return _enchant_cost(room, lvl)
+
+
+## The same for any level, enchantable to or not: what an item is sold and
+## repaired for follows from it, also at the highest levels (itemtypes.js).
+static func _enchant_cost(room: Dictionary, lvl: int) -> int:
+	var d := data(int(room.kind))
+	if d.is_empty():
+		return -1
 	var base := float(d.modifier)
-	return int(floor(base * base * 10 * pow(2, lvl) * (1 - float(room.exp) / item_exp_for_level[lvl])))
+	# An item at the last level goes on earning experience, but none that counts.
+	var xp := _exp_for_item_level(ITEM_LEVELS - 1) if int(room.number) >= ITEM_LEVELS else int(room.exp)
+	return int(floor(base * base * 10 * pow(2, lvl) * maxf(0, 1 - float(xp) / _exp_for_item_level(lvl))))
+
+
+## What a repair takes off an item's maximum durability, for good.
+const REPAIR_WEAR := 50
+## The most gold a player can carry: no sale or repair is priced higher.
+const PRICE_MAX := 999999999
+
+
+## Whether an item can take another repair, or is too worn out.
+static func can_repair(room: Dictionary) -> bool:
+	return int(room.durMax) > REPAIR_WEAR
 
 
 static func get_enchant_sell_price(room: Dictionary) -> int:
 	var value := get_buy_price(int(room.kind)) / 10.0
 	if int(room.number) > 1:
-		var ep := get_enchant_price(room)
+		var ep := _enchant_cost(room, int(room.number) + 1)
 		if ep >= 0:
 			value += int(ep / 10)
 	value *= float(room.durMax) / 900.0
-	return int(floor(value))
+	return mini(PRICE_MAX, int(floor(value)))
 
 
 static func get_repair_price(room: Dictionary) -> int:
@@ -185,10 +212,10 @@ static func get_repair_price(room: Dictionary) -> int:
 	if int(room.dur) == int(room.durMax):
 		return 0
 	if int(room.number) > 1:
-		value = get_enchant_price(room, true) / 10.0
+		value = _enchant_cost(room, int(room.number)) / 10.0
 	var mp := (float(room.durMax) / 900.0) * (1.0 - float(room.dur) / maxf(1, float(room.durMax)))
 	value *= clampf(mp, 0, 1)
-	return 1 + int(value)
+	return mini(PRICE_MAX, 1 + int(value))
 
 
 # ------------------------------------------------------------- store lists

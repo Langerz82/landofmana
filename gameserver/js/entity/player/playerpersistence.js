@@ -185,6 +185,12 @@ function loadQuests(player, saved) {
             quest.data = Object.hasOwn(QuestData.Data, quest.id)
                 ? QuestData.Data[quest.id]
                 : null;
+            // The monster levels that count are the quest's own as they are now
+            // (shared/data/quests.json), so correcting them there also helps
+            // players who already have the quest.
+            for (const key of ['object', 'object2'])
+                if (quest[key] && quest.data && quest.data[key])
+                    quest[key].level = [...quest.data[key].level];
             player.quests.quests.push(quest);
         } catch (err) {
             console.warn(err.stack);

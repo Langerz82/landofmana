@@ -60,18 +60,14 @@ class PlayerQuests {
     }
 
     questAboutKill(mob, quest) {
-        const mobKind = mob.kind;
-
-        const a = quest.count < quest.object.count;
-        const b =
+        const [minLevel, maxLevel] = quest.object.level;
+        if (
             quest.type === Types.QuestType.KILLMOBKIND &&
-            a &&
-            mobKind === quest.object.kind;
-        const c = quest.type === Types.QuestType.KILLMOBS && a;
-        const d =
-            mob.level >= quest.object.level[0] &&
-            mob.level <= quest.object.level[1];
-        if ((b || c) && d) {
+            quest.count < quest.object.count &&
+            mob.kind === quest.object.kind &&
+            mob.level >= minLevel &&
+            mob.level <= maxLevel
+        ) {
             if (G_DEBUG) console.info('_questAboutKill - conditions met.');
             quest.data1 += ~~(mob.stats.xp / 1.5);
             if (++quest.count === quest.object.count) {

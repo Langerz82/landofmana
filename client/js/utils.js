@@ -17,6 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Utils from '../shared/js/utils.js';
+import log from './log.js';
 
 // ---------------------------------------------------------------------------
 // Utils.* API, alphabetical by name. Kept in this exact order in
@@ -115,11 +116,9 @@ Utils.rgb2hex = function (rgb) {
 
 Utils.setWorldTime = function (localTime, remoteTime) {
     const diff = ~~((Date.now() - localTime) / 2);
-    console.warn('Date.diff: ' + diff);
     WORLDTIME = parseInt(remoteTime);
     LOCALTIME = parseInt(localTime + diff);
-    console.warn('LOCALTIME: ' + LOCALTIME);
-    console.warn('WORLDTIME: ' + WORLDTIME);
+    log.debug('setWorldTime: diff=' + diff + ', local=' + LOCALTIME + ', world=' + WORLDTIME);
 };
 
 Utils._arrayBufferToBase64 = function (buffer) {

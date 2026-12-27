@@ -65,6 +65,11 @@ export function installGamepadButtonsAction(self) {
                 self.jqDialogModalNotifyButton1.trigger('click');
                 return;
             }
+            // An invite shows over whatever window is open.
+            if (self.jqSocialConfirm.is(':visible')) {
+                self.jqSocialConfirmYes.trigger('click');
+                return;
+            }
             if (
                 game.storeDialog.visible ||
                 game.auctionDialog.visible ||
@@ -84,9 +89,7 @@ export function installGamepadButtonsAction(self) {
                 self.jqRespawn.trigger('click');
                 return;
             }
-            if (self.jqSocialConfirm.is(':visible')) {
-                self.jqSocialConfirmYes.trigger('click');
-            } else if (self.jqDropWindow.is(':visible')) {
+            if (self.jqDropWindow.is(':visible')) {
                 self.jqDropAccept.trigger('click');
                 return;
             }

@@ -21,10 +21,7 @@ import ItemData from '../data/itemdata.js';
 import { ItemTypes } from '../core/common.js';
 import ItemRoom from '../items/itemroom.js';
 import { isNearServiceNpc } from './servicenpc.js';
-import { canAfford, trade } from './trade.js';
-
-// What a repair takes off an item's maximum durability.
-const REPAIR_WEAR = 50;
+import { trade } from './trade.js';
 
 // How long a request made on reaching an NPC waits for the player to get there.
 const ARRIVAL_RETRIES = 10;
@@ -68,16 +65,20 @@ class ShopHandler {
         this.auction.list(p, type);
     }
 
+    // The item in a slot of the bag (type 0) or the equipment (2), or null.
+    _ownItem(type, index) {
+        if (type !== 0 && type !== 2) return null;
+        return this.player.items.itemStore[type].rooms[index] || null;
+    }
+
     handleStoreSell(message) {
         if (!isNearServiceNpc(this.player, 'Beginner shop')) return;
         const p = this.player;
 
-        const itemIndex = parseInt(message[1]);
+        const type = parseInt(message[0]),
+            itemIndex = parseInt(message[1]);
 
-        const itemStore = p.items.itemStore[0];
-        if (itemIndex < 0 || itemIndex >= itemStore.maxNumber) return;
-
-        const item = itemStore.rooms[itemIndex];
+        const item = this._ownItem(type, itemIndex);
         if (!item) return;
 
         const kind = item.itemKind;
@@ -95,8 +96,8 @@ class ShopHandler {
         }
 
         const itemKind = item.itemKind;
-        p.items.inventory.makeEmptyItem(itemIndex);
-        p.items.modifyGold(price);
+        p.items.removeSlot(type, itemIndex);
+        p.items.receiveGold(price);
         this._notify('SHOP_SOLD', itemKind);
     }
 
@@ -104,9 +105,10 @@ class ShopHandler {
         if (!isNearServiceNpc(this.player, 'Auction')) return;
         const p = this.player;
 
+        // (an older client sends no type: it is the bag)
         const itemIndex = parseInt(message[0]),
-            price = parseInt(message[1]);
-        if (itemIndex < 0 || itemIndex >= p.items.inventory.maxNumber) return;
+            price = parseInt(message[1]),
+            type = parseInt(message[2] ?? 0);
         // Nobody can buy a listing for 0 gold (handleAuctionBuy()).
         if (!(price >= 1)) {
             p.sendPlayer(
@@ -115,7 +117,7 @@ class ShopHandler {
             return;
         }
 
-        const item = p.items.inventory.rooms[itemIndex];
+        const item = this._ownItem(type, itemIndex);
         if (!item) return;
 
         const kind = item.itemKind;
@@ -131,7 +133,7 @@ class ShopHandler {
         }
 
         if (kind) {
-            if (this.auction.add(this.player, item, price, itemIndex)) {
+            if (this.auction.add(this.player, item, price, itemIndex, type)) {
                 this.auction.list(this.player, 0);
             }
         }
@@ -188,7 +190,7 @@ class ShopHandler {
         this._notify('SHOP_BUY', itemKind);
 
         const seller = this.world.getPlayerByName(playerName);
-        if (seller) seller.items.modifyGold(price);
+        if (seller) seller.items.receiveGold(price);
         // (queued if the userserver link is down)
         else this.userServer.sendPlayerGold(playerName, price);
 
@@ -265,28 +267,17 @@ class ShopHandler {
         if (!ItemTypes.isEquipment(item.itemKind)) return;
         if (item.itemDurability === item.itemDurabilityMax) return;
 
-        // SECURITY: an upgraded item's repair is priced by its enchant price,
-        // which is NaN at +25 or higher, and getRepairPrice() would make 1 gold
-        // of that. Refuse when the underlying price isn't a real number.
-        if (
-            item.itemNumber > 1 &&
-            !Number.isFinite(ItemTypes.getEnchantPrice(item, true))
-        )
-            return;
-        const price = ~~ItemTypes.getRepairPrice(item);
-        if (!(price > 0)) return;
-
-        // Each repair wears it a little for good. One that can't take another is
-        // gone, and the gold is not taken.
-        const durability = item.itemDurabilityMax - REPAIR_WEAR;
-        if (durability <= 0) {
-            if (!canAfford(p, price)) return;
-            p.items.itemStore[type].makeEmptyItem(index);
-            p.sendPlayer(
-                new Messages.ItemSlot(type, [{ slot: index, itemKind: -1 }])
-            );
+        // Each repair wears it a little for good. One that can't take another
+        // stays as it is, and the player is told why.
+        if (!ItemTypes.canRepair(item)) {
+            this._notify('SHOP_TOO_WORN', item.itemKind);
             return;
         }
+        const durability = item.itemDurabilityMax - ItemTypes.REPAIR_WEAR;
+
+        // (NaN for an item of no known kind)
+        const price = Math.floor(ItemTypes.getRepairPrice(item));
+        if (!(price > 0)) return;
 
         const repaired = trade(p, {
             price,

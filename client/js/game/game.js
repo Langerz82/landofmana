@@ -417,7 +417,7 @@ export default class Game {
             this.items[item.id] = item;
             this.addEntity(item);
         } else {
-            console.warn('TODO: Cannot add item. Unknown ID : ' + item.id);
+            log.error('Cannot add item. Unknown ID : ' + item.id);
         }
     }
 

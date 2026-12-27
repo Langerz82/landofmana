@@ -179,8 +179,7 @@ func _on_slot_long_pressed(s: ItemSlot) -> void:
 			acts.append(["Use", func(): actions.activate_item(t, i)])
 		if t == PlayerData.Store.INVENTORY and ItemTypes.is_shortcut_item(kind):
 			acts.append(["Add to shortcut", func(): _select(t, i)])
-		if t == PlayerData.Store.INVENTORY:
-			acts.append(["Drop", func(): actions.drop_item(t, i)])
+		acts.append(["Drop", func(): actions.drop_item(t, i)])
 	elif actions.selectable_in_mode(r):
 		acts.append([str(MODE_TEXT.get(actions.mode, "OK")).capitalize(), func(): actions.activate_item(t, i, true)])
 	hud.show_action_sheet(ItemTypes.name_of(kind), ItemTypes.info_text(r), acts, s.get_global_transform_with_canvas() * (s.size / 2.0))
@@ -286,7 +285,7 @@ func _select(t: int, i: int) -> void:
 	var price := actions.mode_price(t, i)
 	_price.text = ("Price: %d" % price) if price >= 0 else ""
 	_action.text = str(MODE_TEXT.get(actions.mode, "DROP"))
-	_action.visible = not (actions.mode == ItemActions.Mode.NORMAL and t == PlayerData.Store.EQUIPMENT)
+	_action.visible = true
 
 
 ## The selected inventory item, for "click an item, then a shortcut slot".
@@ -350,7 +349,7 @@ func _on_slot_dropped(s: ItemSlot, d: Dictionary) -> void:
 
 func _on_drag_outside(s: ItemSlot) -> void:
 	# Dropping an item on the game world drops it on the ground.
-	if actions.mode != ItemActions.Mode.NORMAL or s.store_type != PlayerData.Store.INVENTORY:
+	if actions.mode != ItemActions.Mode.NORMAL:
 		return
 	if hud and hud.is_pointer_over_ui():
 		return

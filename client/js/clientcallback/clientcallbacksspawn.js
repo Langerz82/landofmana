@@ -101,7 +101,7 @@ export function installClientCallbacksSpawn(proto) {
                 spawnX - droppedMove.x,
                 spawnY - droppedMove.y
             );
-            console.warn(
+            log.debug(
                 '[teleport-debug] entity id=' +
                     id +
                     ' had a dropped ' +

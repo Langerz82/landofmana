@@ -712,10 +712,8 @@ export function installRendererDrawHud(proto) {
             if (sprite.y <= y && sprite2.y >= y2) {
                 // Bars are fully retracted offscreen - tear them down so a future
                 // startCutScene() rebuilds them cleanly instead of reusing stale sprites.
-                Container.HUD.removeChild(sprite);
-                Container.HUD.removeChild(sprite2);
-                delete this.pxSprite['cutscene_1'];
-                delete this.pxSprite['cutscene_2'];
+                this.removeSprite(Container.HUD, 'cutscene_1');
+                this.removeSprite(Container.HUD, 'cutscene_2');
             }
         }
     };

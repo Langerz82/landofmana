@@ -91,6 +91,14 @@ class PlayerItems {
         return ItemTypes.isHarvestWeapon(weapon.itemKind);
     }
 
+    // Takes away the item in a slot that is sold, listed or dropped. A weapon was in
+    // the player's hand, so everyone around sees them without it.
+    removeSlot(type, index) {
+        this.itemStore[type].makeEmptyItem(index);
+        if (type === 2 && index === this.equipment.weaponSlot)
+            this.entity.broadcastSprites();
+    }
+
     handleStoreEmpty(slot, item) {
         const entity = this.entity;
 
@@ -100,11 +108,6 @@ class PlayerItems {
         const store = this.itemStore[slot[0]];
         const index = slot[1];
         let count = slot[2];
-
-        if (slot[0] === 2) {
-            console.error('handleStoreEmpty - Cannot empty equipment store.');
-            return;
-        }
 
         const itemRoom = store.rooms[slot[1]];
         const newItemRoom = Object.assign(new ItemRoom(), itemRoom);
@@ -116,7 +119,7 @@ class PlayerItems {
             item.room.itemNumber = count;
             store.takeOutItems(index, count);
         } else {
-            store.makeEmptyItem(index);
+            this.removeSlot(slot[0], index);
         }
 
         entity.map.entities.sendNeighbours(entity, item.spawn());
@@ -257,6 +260,31 @@ class PlayerItems {
 
         this.gold[type] += gold;
         return gold;
+    }
+
+    // Gold the player has earned: what no longer fits in the bag goes to their
+    // bank, and what doesn't fit there either waits with the userserver until
+    // they next log in with room for it.
+    receiveGold(gold) {
+        gold = parseInt(gold);
+        if (!(gold > 0)) return;
+
+        const inBag = Math.min(gold, GOLD_MAX - this.gold[0]);
+        if (inBag > 0) this.modifyGold(inBag, 0);
+        gold -= inBag;
+        if (gold <= 0) return;
+
+        const entity = this.entity;
+        const inBank = Math.min(gold, GOLD_MAX - this.gold[1]);
+        if (inBank > 0) {
+            this.addGold(inBank, 1);
+            entity.sendPlayer(new Messages.Gold(entity));
+            entity.sendPlayer(new Messages.Notify('CHAT', 'GOLD_TO_BANK', [inBank]));
+        }
+        gold -= inBank;
+        if (gold <= 0) return;
+        entity.world.userServer.sendPlayerGold(entity.name, gold);
+        entity.sendPlayer(new Messages.Notify('CHAT', 'GOLD_KEPT', [gold]));
     }
 
     sendGoldChange(change) {

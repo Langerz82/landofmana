@@ -18,6 +18,9 @@
 
 // Converted from AMD (define) + Class.extend to a native ES6 module/class.
 
+// How long an invite waits for its answer.
+const INVITE_SHOW_MS = 10 * 1000;
+
 export default class SocialHandler {
     constructor(game) {
         const self = this;
@@ -68,6 +71,13 @@ export default class SocialHandler {
         });
     }
 
+    // An invite that isn't answered goes away after a while: the one showing now,
+    // not one that came after it.
+    hideInviteLater() {
+        clearTimeout(this.inviteTimer);
+        this.inviteTimer = setTimeout(() => this.jqSocialConfirm.hide(), INVITE_SHOW_MS);
+    }
+
     inviteParty(invitee) {
         const self = this;
 
@@ -86,9 +96,7 @@ export default class SocialHandler {
             self.jqSocialConfirm.hide();
         });
 
-        setTimeout(function () {
-            self.jqSocialConfirm.hide();
-        }, 10000);
+        this.hideInviteLater();
     }
 
     inviteGuild(guildId, guildName, invitorName) {
@@ -126,9 +134,7 @@ export default class SocialHandler {
             self.jqSocialConfirm.hide();
         });
 
-        setTimeout(function () {
-            self.jqSocialConfirm.hide();
-        }, 10000);
+        this.hideInviteLater();
     }
 
     // section: 'party' or 'guild' -- the menu's PARTY / GUILD entries (both

@@ -24,7 +24,6 @@
 // lang value for that path and generates the quest fill-in variables
 // (%name%, %count%, %name2%, %count2%) itself from the quest's mob/item/npc
 // kinds (getQuestVars() below).
-import NpcData from '../data/npcdata.js';
 import MobData from '../data/mobdata.js';
 import ItemLoot from '../data/itemlootdata.js';
 import { game } from '../context.js';
@@ -53,7 +52,6 @@ const capitalize = (t) => {
 // objects (port of the old Quest.setTextTemplate()):
 //   KILLMOBKIND: %name% mob, %count% kill count
 //   GETITEMKIND: %name% item, %count% item count, %name2% mob dropping it
-//   HIDEANDSEEK: %name% npc
 //   USENODE:     %count% node count
 //   all:         %count2% current progress
 function getQuestVars(type, object, object2, count) {
@@ -71,17 +69,10 @@ function getQuestVars(type, object, object2, count) {
             }
             break;
         case QuestType.KILLMOBKIND:
-        case QuestType.KILLMOBS:
             if (object) {
                 const mob = MobData.Kinds[object.kind];
                 if (mob) vars.name = capitalize(mob.name || mob.key);
                 vars.count = object.count;
-            }
-            break;
-        case QuestType.HIDEANDSEEK:
-            if (object) {
-                const npc = NpcData.Kinds[object.kind];
-                if (npc) vars.name = npc.name || npc.uid || '';
             }
             break;
         case QuestType.USENODE:

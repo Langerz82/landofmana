@@ -134,3 +134,18 @@ test('nothing is kept of a character sent without a usable key', (t) => {
     world.userServer.handleLoadPlayerData(['Hero', [['hero', 'short', 0, '', 0], {}, [], [], [], [], []]]);
     assert.ok(!sent.some((m) => m[0] === UM.WU_PLAYER_LOADED));
 });
+
+test('the monster levels of a saved quest are the ones it has now', (t) => {
+    const { world, join } = makeWorld(t);
+    const id = 1030000004301; // had [43, 45], where there are none
+    const load = world.userServer.handleLoadPlayerData;
+    world.userServer.handleLoadPlayerData = function (msg) {
+        msg[1][2] = [{
+            id, type: 1, npcQuestId: 5, count: 3, status: 1, data1: 0, data2: 0,
+            object: { type: 2, kind: 4, count: 10, chance: 0, minLevel: 43, maxLevel: 45 }
+        }];
+        return load.call(this, msg);
+    };
+    const [quest] = join('Hero').quests.quests;
+    assert.deepEqual([quest.id, quest.count, quest.object.level], [id, 3, [0, 99]]);
+});

@@ -36,6 +36,13 @@ const getX = function (num, w) {
     return num % w === 0 ? w - 1 : (num % w) - 1;
 };
 
+// The names, numbers, bars, bubbles and markers in renderer.pxSprite each have a
+// picture of their own (PIXI.Text, or renderer.generateTexture()). PIXI keeps
+// those until they are destroyed, however long the sprite itself has been gone.
+function destroySprite(sprite) {
+    if (sprite) sprite.destroy({ children: true, texture: true, baseTexture: true });
+}
+
 export function installRendererDrawSprites(proto) {
     proto.getTexture = function (path) {
         if (!this.textures[path]) {
@@ -255,9 +262,15 @@ export function installRendererDrawSprites(proto) {
 
     proto.removeSprite = function (container, id) {
         const sprite = this.pxSprite[id];
-        if (sprite) {
-            container.removeChild(sprite);
-            this.pxSprite[id] = null;
-        }
+        delete this.pxSprite[id];
+        if (!sprite) return;
+        container.removeChild(sprite);
+        destroySprite(sprite);
+    };
+
+    // Every one there is.
+    proto.destroySprites = function () {
+        Object.values(this.pxSprite).forEach(destroySprite);
+        this.pxSprite = {};
     };
 }
