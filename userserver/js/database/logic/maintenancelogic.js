@@ -40,6 +40,10 @@ export default class MaintenanceLogic {
         return promised((done) => this.db.wipeAllQuests(done));
     }
 
+    moveAllToStart() {
+        return promised((done) => this.db.moveAllToStart(done));
+    }
+
     migrateXpLevels(mode, isOnline) {
         return promised((done) => this.db.migrateXpLevels(mode, isOnline, done));
     }

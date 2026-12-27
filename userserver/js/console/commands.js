@@ -18,7 +18,7 @@
 
 // The userserver's console admin commands (typed at the "Command:" prompt
 // prompt.js shows): setpass, setadmin, fixlegacylooks, wipenewquests,
-// wipequests, xplevels, storageformat, achievementtotals, achievementxp, replay,
+// wipequests, movetostart, xplevels, storageformat, achievementtotals, achievementxp, replay,
 // funnel, failedsaves, save, exit/quit, forcequit.
 
 import crypto from 'crypto';
@@ -124,6 +124,39 @@ async function wipeQuests(args) {
         console.info('wipequests: done -- see log above for how many players were wiped.');
     } catch (err) {
         console.error('wipequests: finished with errors -- see log above.');
+    }
+}
+
+// ADMIN: `movetostart [force]` -- every character next enters the world at the
+// start (the gameserver's "start_map"), like a new one, instead of where they
+// left it. Nothing else about them changes. Run it after `wipequests` to have
+// everyone begin the story from its first NPC. Refuses while anyone is logged
+// in: their position is saved when they log out. `movetostart force` runs it
+// anyway (those players stay where they are).
+async function moveToStart(args) {
+    if (!DBLogic) {
+        console.error('movetostart: database not ready yet.');
+        return;
+    }
+    const online = worldHandlers.reduce(
+        (n, wh) => n + (wh.loggedInUsers ? wh.loggedInUsers.size : 0),
+        0
+    );
+    if (online > 0 && args[0] !== 'force') {
+        console.info(
+            'movetostart: ' +
+                online +
+                ' player(s) are logged in -- their position would be saved back when they log out. ' +
+                'Run it with no one online, or use "movetostart force" to move everyone else anyway.'
+        );
+        return;
+    }
+    console.info('movetostart: starting...');
+    try {
+        await DBLogic.moveAllToStart();
+        console.info('movetostart: done -- see log above for how many characters were moved.');
+    } catch (err) {
+        console.error('movetostart: finished with errors -- see log above.');
     }
 }
 
@@ -334,6 +367,9 @@ export function runCommand(cmd, server) {
             break;
         case 'wipequests':
             start(wipeQuests(args));
+            break;
+        case 'movetostart':
+            start(moveToStart(args));
             break;
         case 'xplevels':
             start(xpLevels(args));

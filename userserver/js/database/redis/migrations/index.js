@@ -24,6 +24,7 @@
 //   inventory.js       50 -> 30 inventory slots
 //   looks.js           looks2 -> looks_b64 (+ the fixlegacylooks command)
 //   quests.js          stale newquests purge, run-once quest wipes
+//   positions.js       everyone back to the start ("movetostart")
 //   xplevels.js        stats/gear after an XP-curve change ("xplevels")
 //   names.js           poisoned username/player-name cleanup
 //   readableformat.js  old comma-joined values -> readable JSON ("storageformat")
@@ -62,6 +63,7 @@ import {
     wipeAllQuests,
     wipeQuestsOnce
 } from './quests.js';
+import { moveAllToStart } from './positions.js';
 import {
     migrateGoldFields,
     migrateGold1ToUser,
@@ -106,6 +108,7 @@ export const migrationMethods = {
     resetLegacyLooksToDefault,
     wipeAllNewQuests,
     wipeAllQuests,
+    moveAllToStart,
     wipeQuestsOnce,
     migrateLegacyBans,
     migrateKeyPrefixes,
