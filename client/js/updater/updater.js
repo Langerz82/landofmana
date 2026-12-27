@@ -52,6 +52,7 @@ export default class Updater {
         //this.updateAnimatedTiles();
         this.updateChatBubbles();
         this.updateInfos();
+        game.inventoryHandler.checkAutoPotion();
         this.looping = false;
         this.lastUpdateTime = Date.now();
     }

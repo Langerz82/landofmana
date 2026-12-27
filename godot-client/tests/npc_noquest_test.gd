@@ -16,18 +16,30 @@
 # or <https://www.gnu.org/licenses/>.
 
 extends "res://tests/npc_dialogue_test.gd"
-## Talk to the Old Man after his quest is complete: first the reward lines
-## (QUESTS_REWARD), then "no more quests, head <dir> and look for <npc>"
-## (QUESTS_NONE). Prepare a logged-out character first, e.g.
-##   redis-cli hset p:Npcdlg2 completeQuests '{"200000":{"npcid":1000036,"reward":1},"200001":{"npcid":1000036}}' newquests '[]'
-## Run: godot res://tests/npc_noquest_test.tscn -- --user=npcdlg2 --pass=secret1
+## Talk to Guide Aria after his quest is complete: first the reward lines
+## (QUESTS_REWARD), then her last lines (NO_MORE_QUESTS).
+## Run: godot res://tests/npc_noquest_test.tscn
+
+const GUIDE_QUESTS := "10100000237"   # how her quests' ids start (gameserver questid.js)
+
+
+func _init() -> void:
+	user = "npcdlg2"
+	# All her quests are done, only one reward is still to collect, and the player is
+	# past level 49, up to which she repeats the last one.
+	var done := {}
+	for id in JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/shared/quests.json")):
+		if str(id).begins_with(GUIDE_QUESTS):
+			done[str(id)] = {"npcid": 1000237, "reward": 1}
+	done[GUIDE_QUESTS + "04"].erase("reward")
+	reset = {"map": {}, "newquests": [], "completeQuests": done, "exps": {"base": 99999999}, "inventory": []}
 
 
 func run() -> void:
 	check("enter world", await until(func(): return world.started and world.map_status >= 2, 15000))
 	var p: Player = world.player
-	await until(func(): return old_man() != null, 5000)
-	var npc = old_man()
+	await until(func(): return guide_aria() != null, 5000)
+	var npc = guide_aria()
 	await wait(800)
 	for round_i in range(2):
 		await wait(5500)
@@ -47,6 +59,10 @@ func run() -> void:
 			await press_space()
 			await wait(300)
 		print("  round %d lines: %s" % [round_i, lines])
-		if round_i == 1:
-			check("no-more-quests message", lines.any(func(l): return "no more quests" in l), str(lines))
+		var last_words: String = str(GameData.lang["NO_MORE_QUESTS"]["100"]["237"][1][1])
+		var said: bool = lines.any(func(l): return last_words in l)
+		if round_i == 0:
+			check("reward first", not lines.is_empty() and not said, str(lines))
+		else:
+			check("no-more-quests message", said, str(lines))
 	_report()

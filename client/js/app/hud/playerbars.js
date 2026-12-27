@@ -52,16 +52,10 @@ export default class PlayerBars {
 
     setExp(level, exp) {
         const levelStart = Types.expForLevel[level - 1];
-        const expInLevel = exp - levelStart;
-        const expForLevelUp = Types.expForLevel[level] - levelStart;
-
-        if (!expInLevel && !expForLevelUp) {
-            this.jqExp.css('width', '0px');
-            this.jqExpBar.attr('title', 'Exp: 0%').html('Exp: 0%');
-            return;
-        }
-
-        const percent = Utils.Percent(Utils.clamp(0, 1, expInLevel / expForLevelUp), 0);
+        const nextLevel = Types.expForLevel[level];
+        // The last level has no next one: a full bar.
+        const ratio = nextLevel === undefined ? 1 : (exp - levelStart) / (nextLevel - levelStart);
+        const percent = Utils.Percent(Utils.clamp(0, 1, ratio), 0);
         this.jqExp.css('width', percent);
         this.jqExpBar.attr('title', 'Exp: ' + percent).html('Exp: ' + percent);
         this.jqExpLevel.html(level);

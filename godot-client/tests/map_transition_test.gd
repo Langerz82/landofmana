@@ -47,16 +47,29 @@ func watch_teleport(label: String, start: Callable) -> void:
 	await shot("transition_%s_after" % label)
 
 
+## A door of the current map that leads to another one, with the player walked up
+## to it: the server refuses a door the player isn't at.
+func walk_to_door():
+	for d in world.current_map.doors:
+		if d.tmap == world.map_index:
+			continue
+		var r: Rect2i = d.rect
+		var x: int = r.position.x + 8
+		var y: int = r.position.y + 8 - Constants.G_TILESIZE   # the tile above it
+		world.click(x, y)
+		check("walk up to the door", await until(func(): return world.player.x == x and world.player.y == y, 10000),
+			"at %d,%d, going to %d,%d" % [world.player.x, world.player.y, x, y])
+		return d
+	return null
+
+
 func run() -> void:
 	check("enter world", await until(func(): return world.started and world.map_status >= 2, 15000))
 	await wait(300)
 	check("login: map shown", not hud.is_blacked_out())
 	await watch_teleport("to_town", func(): world.warp_to_town())
-	var door = null
-	for d in world.current_map.doors:
-		if d.tmap != world.map_index:
-			door = d
-			break
+	var door = await walk_to_door()
 	if door:
 		await watch_teleport("through_door", func(): world.teleport_maps(door.tmap, door.tx, door.ty, door.id))
+		check("on the door's map", world.map_index == door.tmap, "%d, not %d" % [world.map_index, door.tmap])
 	_report()

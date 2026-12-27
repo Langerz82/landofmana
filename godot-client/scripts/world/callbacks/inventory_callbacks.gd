@@ -52,4 +52,6 @@ func on_harvest(d: Array) -> void:
 		if e == player and d.size() > 4:
 			player.harvest_duration = Types.to_int(d[4])
 	elif action == 2:
+		if e != player:   # (our own player's force_stop() ends its harvest itself)
+			e.end_harvest()
 		e.force_stop()

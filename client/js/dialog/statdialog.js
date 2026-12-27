@@ -23,6 +23,13 @@ import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import Utils from '../utils.js';
 
+// How far xp is from level lvl to the next one, 0-1. table: each level's xp. 1 at
+// the last level, which has no next one.
+export function levelRatio(xp, lvl, table) {
+    if (lvl >= table.length) return 1;
+    return xp ? (xp - table[lvl - 1]) / (table[lvl] - table[lvl - 1]) : 0;
+}
+
 class StatPage extends TabPage {
     constructor(parent) {
         super(parent, '#frameStatsPage'); // FIX (conversion): this._super(parent, '#frameStatsPage') -> super(parent, '#frameStatsPage')
@@ -162,7 +169,7 @@ class StatPage extends TabPage {
         let xp = p.stats.exp.sword || 0;
         let lvl = Types.getWeaponLevel(xp);
         let fnXP = Types.weaponExp;
-        let ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
+        let ratio = levelRatio(xp, lvl, fnXP);
         let ratioFmt = Utils.Percent(ratio);
         this.jqCharacterLevelSword.text(
             'Sword Level\t\t' + lvl + '\t' + ratioFmt
@@ -172,7 +179,7 @@ class StatPage extends TabPage {
         // FIX: lvl was never recomputed for bow, so it kept the sword's level; now recomputed from bow's own xp
         lvl = Types.getWeaponLevel(xp);
         fnXP = Types.weaponExp;
-        ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
+        ratio = levelRatio(xp, lvl, fnXP);
         ratioFmt = Utils.Percent(ratio);
         this.jqCharacterLevelBow.text('Bow Level\t\t' + lvl + '\t' + ratioFmt);
 
@@ -180,7 +187,7 @@ class StatPage extends TabPage {
         // FIX: lvl was never recomputed for hammer, so it kept the bow's level; now recomputed from hammer's own xp
         lvl = Types.getWeaponLevel(xp);
         fnXP = Types.weaponExp;
-        ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
+        ratio = levelRatio(xp, lvl, fnXP);
         ratioFmt = Utils.Percent(ratio);
         this.jqCharacterLevelHammer.text(
             'Hammer Level\t\t' + lvl + '\t' + ratioFmt
@@ -190,7 +197,7 @@ class StatPage extends TabPage {
         // FIX: lvl was never recomputed for axe, so it kept the hammer's level; now recomputed from axe's own xp
         lvl = Types.getWeaponLevel(xp);
         fnXP = Types.weaponExp;
-        ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
+        ratio = levelRatio(xp, lvl, fnXP);
         ratioFmt = Utils.Percent(ratio);
         this.jqCharacterLevelAxe.text('Axe Level\t\t' + lvl + '\t' + ratioFmt);
 
@@ -199,7 +206,7 @@ class StatPage extends TabPage {
         fnXP = Types.skillExp;
         // At the skill level cap there's no next level to progress toward.
         if (lvl >= Types.skillMaxLevel) ratio = 1;
-        else ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
+        else ratio = levelRatio(xp, lvl, fnXP);
         ratioFmt = Utils.Percent(ratio);
         this.jqCharacterLevelLogging.text(
             'Logging Level\t\t' + lvl + '\t' + ratioFmt
@@ -210,7 +217,7 @@ class StatPage extends TabPage {
         fnXP = Types.skillExp;
         // At the skill level cap there's no next level to progress toward.
         if (lvl >= Types.skillMaxLevel) ratio = 1;
-        else ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
+        else ratio = levelRatio(xp, lvl, fnXP);
         ratioFmt = Utils.Percent(ratio);
         this.jqCharacterLevelMining.text(
             'Mining Level\t\t' + lvl + '\t' + ratioFmt
@@ -219,7 +226,7 @@ class StatPage extends TabPage {
         xp = p.stats.exp.base || 0;
         lvl = Types.getLevel(xp);
         fnXP = Types.expForLevel;
-        ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
+        ratio = levelRatio(xp, lvl, fnXP);
         this.jqCharacterLevel.text(
             'Level\t\t' + lvl + '\t' + Utils.Percent(ratio)
         );
@@ -227,7 +234,7 @@ class StatPage extends TabPage {
         xp = p.stats.exp.attack || 0;
         lvl = Types.getAttackLevel(p.stats.exp.attack);
         fnXP = Types.attackExp;
-        ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
+        ratio = levelRatio(xp, lvl, fnXP);
         this.jqCharacterAttackLevel.text(
             'Attack Level\t\t' + lvl + '\t' + Utils.Percent(ratio)
         );
@@ -235,7 +242,7 @@ class StatPage extends TabPage {
         xp = p.stats.exp.defense || 0;
         lvl = Types.getDefenseLevel(p.stats.exp.defense);
         fnXP = Types.defenseExp;
-        ratio = xp ? (xp - fnXP[lvl - 1]) / (fnXP[lvl] - fnXP[lvl - 1]) : 0;
+        ratio = levelRatio(xp, lvl, fnXP);
         this.jqCharacterDefenseLevel.text(
             'Defense Level\t\t' + lvl + '\t' + Utils.Percent(ratio)
         );

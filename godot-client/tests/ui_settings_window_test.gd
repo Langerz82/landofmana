@@ -39,7 +39,7 @@ func run() -> void:
 	check("settings has no colour pickers", sw.find_children("*", "ColorPickerButton", true, false).is_empty())
 	var sw_spins := sw.find_children("*", "SpinBox", true, false)
 	check("settings has only the zoom field (no font size / UI scale)", sw_spins.size() == 1 and sw_spins[0].tooltip_text.begins_with("Lower = closer"))
-	check("settings still has shortcuts, no health bars", sw.find_children("*", "OptionButton", true, false).size() == 1)
+	check("settings has no dropdowns (shortcuts and health bars are in UI Settings)", sw.find_children("*", "OptionButton", true, false).is_empty())
 	var b := button(sw, "UI Settings")
 	check("settings has a UI Settings button", b != null)
 	await shot("settings_window")
@@ -50,15 +50,15 @@ func run() -> void:
 	check("title", uw._title_label.text == "UI SETTINGS", uw._title_label.text)
 	check("4 colour pickers", uw.find_children("*", "ColorPickerButton", true, false).size() == 4)
 	var spins := uw.find_children("*", "SpinBox", true, false)
-	check("font size and UI scale", spins.size() == 2 and spins[0].tooltip_text.begins_with("1 = normal size") and spins[1].tooltip_text.begins_with("Size of the whole"))
+	check("font size, UI scale and chat opacity", spins.size() == 3 and spins[0].tooltip_text.begins_with("1 = normal size") and spins[1].tooltip_text.begins_with("Size of the whole"))
 	check("reset colours button", button(uw, "Reset colours") != null)
 	var hbo: Array = uw.find_children("*", "OptionButton", true, false)
-	check("health bars in UI Settings", hbo.size() == 1 and hbo[0].get_item_text(0) == "Instant")
+	check("health bars and shortcuts in UI Settings", hbo.size() == 2 and hbo[0].get_item_text(0) == "Instant")
 	var order: Array = []
 	for r in uw.content.get_children():
 		if r is HBoxContainer:
 			order.append(r.get_child(0).text)
-	check("order: font size, UI scale, health bars, then colours at the bottom", order == ["Font size", "UI scale", "Health bars", "Menu color", "Button color", "Panel border", "Panel background"], str(order))
+	check("order: colours at the bottom", order == ["Font size", "UI scale", "Health bars", "Shortcuts", "Chat opacity", "Menu color", "Button color", "Panel border", "Panel background"], str(order))
 	var hs := int(Config.get_setting("ui", "healthbarms", 500))
 	hbo[0].select(3)
 	hbo[0].item_selected.emit(3)

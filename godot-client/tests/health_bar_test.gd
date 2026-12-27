@@ -21,10 +21,9 @@ extends "res://tests/npc_dialogue_test.gd"
 ## Run: godot --headless res://tests/health_bar_test.tscn
 
 
-func _ready() -> void:
+func _init() -> void:
 	user = "hpbar1"
 	pw = "secret1"
-	super._ready()
 
 
 func run() -> void:

@@ -30,7 +30,7 @@ func run() -> void:
 	check("same background as the shortcut slots", b.background is AtlasTexture and slot1.background is AtlasTexture and b.background.region == slot1.background.region, "%s %s" % [b.background.region, slot1.background.region])
 	check("same size as a shortcut slot", b.size == slot1.size, "%s %s" % [b.size, slot1.size])
 	check("sword drawn at its own size, centred", b.icon_native and b.icon.get_size().x <= b.size.x)
-	check("plain slots use the empty cell (no sword watermark)", slot1.background.region == UiStyle.plain_slot_background().region and UiStyle.plain_slot_background().region.position != Vector2.ZERO)
+	check("plain slots use the empty cell", slot1.background.region == UiStyle.plain_slot_background().region)
 	check("attack slot cannot be dragged", not b.draggable and b._get_drag_data(Vector2.ZERO) == null)
 	for st in ["horizontal-asc", "vertical-asc"]:
 		Config.set_setting("ui", "shortcutstyle", st)

@@ -44,6 +44,8 @@ test('a connection that keeps sending bad compressed packets is closed', async (
     const { conn, got, closed } = connection(t);
     for (let i = 0; i < 5; i++) conn._decodeAndDispatch('2bm90Z3ppcA==');
     await settle();
+    // close() waits a moment (wsbase.js CLOSE_DELAY_MS)
+    await new Promise((resolve) => setTimeout(resolve, 400));
     assert.equal(closed(), 1);
     assert.deepEqual(got, []);
 });

@@ -269,45 +269,13 @@ export function installGameEntityQueries(proto) {
         return null;
     };
 
+    // The item on the ground at a point of the map (in pixels). Of several on one
+    // tile, potions / burgers come first.
     proto.getItemAt = function (x, y) {
-        if (
-            this.currentMap.isOutOfBounds(x, y) ||
-            !this.itemGrid ||
-            !this.itemGrid[y]
-        ) {
-            return null;
-        }
-        let items = this.itemGrid[y][x],
-            item = null;
-
-        if (items && Object.keys(items).length > 0) {
-            // If there are potions/burgers stacked with equipment items on the same tile, always get expendable items first.
-            Object.values(items).forEach(function (i) {
-                if (ItemTypes.isConsumableItem(i.kind)) {
-                    item = i;
-                }
-            });
-
-            // Else, get the first item of the stack
-            if (!item) {
-                item = items[Object.keys(items)[0]];
-            }
-        }
-        return item;
-    };
-
-    proto.getItemsAt = function (x, y) {
-        // FIX: this.map doesn't exist on game; use this.currentMap like the rest of the codebase
-        if (
-            this.currentMap.isOutOfBounds(x, y) ||
-            !this.itemGrid ||
-            !this.itemGrid[y]
-        ) {
-            return null;
-        }
-        const items = this.itemGrid[y][x];
-
-        return items;
+        const items = Object.values(this.items || {}).filter(
+            (item) => this.entities.has(item.id) && item.isOverPosition(x, y)
+        );
+        return items.find((item) => ItemTypes.isConsumableItem(item.kind)) || items[0] || null;
     };
 
     /**

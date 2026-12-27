@@ -57,6 +57,7 @@ func world_time() -> int:
 func after(ms: int, callable: Callable) -> Delay:
 	var d := Delay.new()
 	d.callable = callable
+	d.owner_id = callable.get_object_id()
 	var t := get_tree().create_timer(maxf(ms, 0) / 1000.0, true, false, true)
 	# NOTE: connect a lambda (it holds a reference to d); connecting d._fire
 	# directly would not keep the RefCounted Delay alive.
@@ -73,11 +74,15 @@ func log_debug(text: String) -> void:
 class Delay:
 	extends RefCounted
 	var callable: Callable
+	# Whose code it is. Asked for when the delay starts: once a lambda's object is
+	# freed, its is_valid() reads that memory and can take whatever is there now
+	# for it (e.g. a new player who leaves the game before the last tutorial tip).
+	var owner_id := 0
 	var cancelled := false
 
 	func cancel() -> void:
 		cancelled = true
 
 	func _fire() -> void:
-		if not cancelled and callable.is_valid():
+		if not cancelled and is_instance_id_valid(owner_id) and callable.is_valid():
 			callable.call()

@@ -25,10 +25,9 @@ var flagged: Array = []
 var death_frames := 0
 
 
-func _ready() -> void:
+func _init() -> void:
 	user = "flashcap1"
 	pw = "secret1"
-	super._ready()
 
 
 func _white_ratio(img: Image, r: Rect2i) -> float:

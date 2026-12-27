@@ -411,6 +411,9 @@ func harvest_on(kind_name: String) -> void:
 func _harvest_tick(do_harvest: Callable) -> void:
 	if _harvest_timer == null:
 		return
+	if not is_local and (is_dying or is_dead):
+		end_harvest()
+		return
 	if has_target() and target.type != Types.EntityType.NODE:
 		force_stop()
 		return
@@ -425,6 +428,20 @@ func harvest_off() -> void:
 		_harvest_timer = null
 		start_harvest_time = 0
 		hide_weapon = false
+
+
+## Another player's harvest is over (WC_HARVEST action 2, or they died). Not in
+## force_stop(): that also ends the walk up to a tree, which can still be going
+## on here when their harvest starts.
+func end_harvest() -> void:
+	if _harvest_timer == null:
+		return
+	_harvest_timer.cancel()
+	_harvest_timer = null
+	start_harvest_time = 0
+	hide_weapon = false
+	if fsm == "HARVEST":
+		fsm = "IDLE"
 
 
 ## Player.makeAttack(): returns attack_ok / attack_toofar / ...

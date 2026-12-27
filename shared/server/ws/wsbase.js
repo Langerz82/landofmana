@@ -39,6 +39,11 @@ function safeJsonParse(raw, onError) {
 // the disk.
 const MAX_MALFORMED_PER_CONNECTION = 5;
 
+// How long close() waits after the last message before it closes the socket.
+// Godot's WebSocketPeer drops messages it hasn't read yet when the close reaches
+// it in the same frame, so the player never saw why they were disconnected.
+const CLOSE_DELAY_MS = 250;
+
 function reportMalformed(info) {
     if (wsConfig.onMalformed) {
         wsConfig.onMalformed(info);
@@ -121,6 +126,8 @@ export class Connection {
         // Set once the peer has gone (SocketioConnection).
         this.isClosed = false;
         this.closeReason = null;
+        // Set by close(): nothing more is read from the peer.
+        this.isClosing = false;
         // Cap on how large a '2'-flagged (gzip) message may decompress to --
         // without it a ~1 MB packet could inflate to around 1 GB and take the
         // server down. Client packets are tiny; the userserver raises this
@@ -151,6 +158,7 @@ export class Connection {
         // socket.io delivers whatever type the peer emitted (object, number,
         // binary), not only strings.
         if (typeof msg !== 'string' || msg.length === 0) return;
+        if (this.isClosing) return;
         const flag = msg.charAt(0);
         // A compressed packet is logged after it's decompressed (below), so
         // the log redaction (redact.js), which works on readable text, sees
@@ -168,7 +176,8 @@ export class Connection {
         // gunzip callback -- would leave the connection open but deaf (for a
         // gameserver's link: no more logins or saves for that whole world).
         const deliver = (parsed) => {
-            if (!this.listenCallback) return;
+            // (closing: it was still queued when close() was called)
+            if (!this.listenCallback || this.isClosing) return;
             // Every message is an array; the listeners count on it.
             if (!Array.isArray(parsed)) {
                 malformed({
@@ -335,13 +344,18 @@ export class Connection {
         else fn();
     }
 
+    // Closes the connection shortly after the messages already sent
+    // (CLOSE_DELAY_MS). Until then nothing the peer sends is handled, so the delay
+    // doesn't give it e.g. more login attempts.
     close(logError) {
+        if (this.isClosing) return;
+        this.isClosing = true;
         console.info(
             'Closing connection to ' +
                 this._connection.remoteAddress +
                 '. ' +
                 logError
         );
-        this._afterSends(() => this._connection.conn.close());
+        this._afterSends(() => setTimeout(() => this._connection.conn.close(), CLOSE_DELAY_MS));
     }
 }

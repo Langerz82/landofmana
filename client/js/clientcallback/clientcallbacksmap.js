@@ -144,6 +144,7 @@ export function installClientCallbacksMap(proto) {
             // game.js) -- reset to a fresh empty Map instead of an object.
             delete game.entities;
             game.entities = new Map();
+            game.npc = {}; // else guide arrows still point at the last map's NPCs
             delete game.camera.entities;
             game.camera.entities = {};
             delete game.camera.outEntities;

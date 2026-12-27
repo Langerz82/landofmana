@@ -78,7 +78,7 @@ func run() -> void:
 	await wait(200)
 	var spin := find_spin(sw)
 	check("settings has a UI scale option", spin != null)
-	check("range 0.5 to 2", spin != null and is_equal_approx(spin.min_value, 0.5) and is_equal_approx(spin.max_value, 2.0))
+	check("range 0.5 to 3", spin != null and is_equal_approx(spin.min_value, 0.5) and is_equal_approx(spin.max_value, 3.0))
 	if spin:
 		spin.value = 1.0
 		await wait(100)
@@ -140,7 +140,7 @@ func run() -> void:
 		await wait(100)
 		check("%.1f: clicking a menu button works" % s, hud.is_chat_open())
 		hud.open_chat(false)
-		hud.show_dialogue("Old Man", "Checking the dialogue box at this UI scale.", old_man())
+		hud.show_dialogue("Old Man", "Checking the dialogue box at this UI scale.", guide_aria())
 		await get_tree().process_frame
 		var d: Rect2 = hud._dialogue_panel.get_global_rect()
 		check("%.1f: dialogue on screen, clear of the bars" % s, on_screen(d, vp) and not d.intersects(b) and not d.intersects(m), str(d))

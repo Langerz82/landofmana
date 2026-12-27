@@ -82,10 +82,8 @@ func _chat_command(message: String) -> bool:
 		return true
 	var pattern := message.substr(0, 3)
 	match pattern:
-		"/w ":
-			var n := player.ename
-			client.send_chat("/s " + n + ": " + message.substr(3))
-			return true
+		# "/w <player> <message>" isn't here: it goes to the server as typed
+		# (gameserver worldactionhandler.js handleWhisper()).
 		"// ":
 			client.send_chat("// " + player.ename + ": " + message.substr(3))
 			return true

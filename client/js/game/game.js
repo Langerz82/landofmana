@@ -113,6 +113,7 @@ export default class Game {
         this.started = false;
         this.hasNeverStarted = true;
 
+        this.playerId = null; // our player's entity id
         this.client = null;
         this.renderer = null;
         this.camera = null;
@@ -249,9 +250,6 @@ export default class Game {
         // moves are the cause of monsters appearing to jump to a new spot. Safe to remove
         // once confirmed - it's diagnostic only, doesn't change behavior.
         this.unknownEntityDrops = {};
-        // FIX: was never initialized anywhere, so removeObsoleteEntities()'s `this.obsoleteEntities.push(...)`
-        // would throw as soon as its (separately fixed) loop condition could actually reach it.
-        this.obsoleteEntities = [];
         this.removeObsoleteEntitiesChunk = 32;
 
         this.inventoryMode = 0;
@@ -535,6 +533,9 @@ export default class Game {
     removeObsoleteEntities() {
         const entities = game.entities;
         const p = game.player;
+        // Picked afresh each time: those over the limit below may be back on
+        // screen, or on another map, by the next time.
+        const obsolete = [];
         // PERF: iterate the Map directly with for...of instead of the old
         // `for...in` over a plain object -- see the PERF comment on
         // `this.entities`'s declaration above.
@@ -548,29 +549,16 @@ export default class Game {
             // on screen were being removed. Use camera visibility (with the same 10-tile buffer margin used
             // for outEntities elsewhere) instead of a fixed, much-too-small radius.
             if (!game.camera.isVisible(entity, 64))
-                this.obsoleteEntities.push(entity);
+                obsolete.push(entity);
         }
 
-        const nb = this.obsoleteEntities.length,
-            self = this,
-            delist = [];
-
-        if (nb > 0) {
-            // NOTE: this `entity` is a separate binding from the one in the
-            // for...of loop above (which is block-scoped to that loop) --
-            // was previously the same `var`/`let entity` declared once at
-            // the top of the function and reused for both. Needs its own
-            // declaration now that the first usage is block-scoped.
-            let entity;
-            for (let i = 0; i < self.removeObsoleteEntitiesChunk; ++i) {
-                if (i === nb) break;
-                entity = this.obsoleteEntities.shift();
-                log.info('Removed Entity: ' + entity.id);
-                delist.push(entity.id);
-                self.removeEntity(entity);
-            }
-            if (delist.length > 0) self.client.sendWho(delist);
+        const delist = [];
+        for (const entity of obsolete.slice(0, this.removeObsoleteEntitiesChunk)) {
+            log.info('Removed Entity: ' + entity.id);
+            delist.push(entity.id);
+            this.removeEntity(entity);
         }
+        if (delist.length > 0) this.client.sendWho(delist);
     }
 }
 

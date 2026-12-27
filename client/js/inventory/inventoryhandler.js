@@ -220,6 +220,18 @@ export default class InventoryHandler {
         return false;
     }
 
+    // "/autopotion <percent>": drinks the first healing potion in the bag when
+    // health is below that percentage (called every frame by the updater, as
+    // the Godot client's item_actions.gd check_auto_potion()).
+    checkAutoPotion() {
+        const player = game.player;
+        if (!(game.useAutoPotion > 0) || !player || player.isDying || player.isDead) return;
+        const { hp, hpMax } = player.stats;
+        if (!(hp > 0) || (hp * 100) / hpMax >= game.useAutoPotion) return;
+        const slot = this.rooms.findIndex((item) => item && ItemTypes.isHealingItem(item.itemKind));
+        if (slot >= 0) this.useItem(0, Object.assign(this.rooms[slot], { slot }));
+    }
+
     moveItem(type, slot, start) {
         uiState.dragItem = this._moveItem(uiState.dragItem, type, slot, start);
     }

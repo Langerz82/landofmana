@@ -39,7 +39,7 @@ func run() -> void:
 	sw.open()
 	var inv: GameWindow = hud.window("inventory")
 	inv.open()
-	hud.show_dialogue("Old Man", "Testing the panel colours.", old_man())
+	hud.show_dialogue("Old Man", "Testing the panel colours.", guide_aria())
 	await wait(300)
 	# change through the settings window's own pickers
 	var border := Color("#E04040")

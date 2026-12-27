@@ -41,6 +41,7 @@ export function installClientCallbacksPlayerState(proto) {
         const p = game.player;
 
         p.id = Number(data.shift());
+        game.playerId = p.id;
         p.name = data.shift();
         p.mapIndex = Number(data.shift());
         p.orientation = Types.Orientations.DOWN;

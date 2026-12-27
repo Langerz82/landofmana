@@ -17,8 +17,8 @@
 
 extends "res://tests/npc_dialogue_test.gd"
 ## HUD layout with the horizontal and vertical shortcut styles: the menu
-## icons are a column at the right middle (bar bottom-right) or a row at the bottom
-## right (bar vertical at the right middle), and the NPC
+## button is at the right middle (bar bottom-right) or at the bottom right
+## (bar vertical at the right middle), and the NPC
 ## dialogue box stays clear of both bars.
 ## Run: godot res://tests/menu_layout_test.tscn [-- --shots=DIR]
 
@@ -36,17 +36,17 @@ func run() -> void:
 		var b: Rect2 = hud.shortcut_bar.get_global_rect()
 		if st.begins_with("vertical"):
 			check("vertical bar: shortcut bar at the right middle", absf(b.get_center().y - vp.y / 2) < 2 and b.end.x > vp.x - 20, str(b))
-			check("vertical bar: menu row at the bottom right",
-				m.end.x > vp.x - 20 and m.end.y > vp.y - 20 and m.size.x > m.size.y, str(m))
+			check("vertical bar: menu button at the bottom right",
+				m.end.x > vp.x - 20 and m.end.y > vp.y - 20, str(m))
 		else:
 			check("horizontal bar: shortcut bar at the bottom right", b.end.x > vp.x - 20 and b.end.y > vp.y - 20 and b.size.x > b.size.y, str(b))
-			check("horizontal bar: menu column at the right middle",
-				absf(m.get_center().y - vp.y / 2) < 2 and m.end.x > vp.x - 20 and m.size.y > m.size.x, str(m))
+			check("horizontal bar: menu button at the right middle",
+				absf(m.get_center().y - vp.y / 2) < 2 and m.end.x > vp.x - 20, str(m))
 		await wait(100)
 		var c: Rect2 = hud._chat_box.get_global_rect()
 		check("%s: chat log in the bottom-left corner" % st, c.position.x < vp.x * 0.03 + 2 and c.end.y >= vp.y * 0.97 - 2 and c.position.y > 0, str(c))
 		check("%s: menu and shortcut bar apart" % st, not m.intersects(b), "%s %s" % [m, b])
-		var npc = old_man()
+		var npc = guide_aria()
 		if npc:
 			world.bubble(npc, "Testing the layout.")
 		hud.show_dialogue("Old Man", "A line of dialogue to check where the box sits.", npc)

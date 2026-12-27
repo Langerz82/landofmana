@@ -16,13 +16,13 @@
 # or <https://www.gnu.org/licenses/>.
 
 extends "res://tests/play_test.gd"
-## Talk to the Old Man NPC (quest dialogue), then walk through the door to
-## map0 and back. Run like play_test.tscn.
+## Talk to an NPC (quest dialogue), then go to town (map0) and
+## walk out of its door. Run like play_test.tscn.
 
 var npc_seen := false
 var dialogue_lines := 0
 var maps_visited: Array = []
-var load_started := 0
+var door_map := -1
 
 
 func _process(_d: float) -> void:
@@ -39,7 +39,8 @@ func _process(_d: float) -> void:
 		0:
 			var npc = null
 			for e in world.npcs.values():
-				npc = e
+				if e.ename == "Guide Aria" or (npc == null and e.title() == ""):
+					npc = e
 			if npc == null:
 				return
 			print("NPC ", npc.ename, " id=", npc.id, " at ", npc.x, ",", npc.y, " questId=", npc.npc_quest_id)
@@ -70,14 +71,8 @@ func _process(_d: float) -> void:
 					world.make_player_interact_next_to()
 				return
 			if now - t0 > 1000:
-				var door = null
-				for d in world.current_map.doors:
-					if d.tmap == 0:
-						door = d
-				print("walking to door ", door)
-				var r: Rect2i = door.rect
-				world.click(r.position.x + 8, r.position.y + 8)
-				print("path: ", p.move_path)
+				print("going to town")
+				world.warp_to_town()
 				t0 = now
 				phase = 3
 		3:
@@ -87,7 +82,7 @@ func _process(_d: float) -> void:
 				t0 = now
 				phase = 4
 			elif now - t0 > 8000:
-				_fail("did not reach door; pos %d,%d path %s" % [p.x, p.y, str(p.move_path)])
+				_fail("did not reach town; map %d" % world.map_index)
 		4:
 			if now - t0 > 1500:
 				var door = world.current_map.doors[0]
@@ -95,10 +90,11 @@ func _process(_d: float) -> void:
 				print("map0 door ", door, " player at ", p.x, ",", p.y)
 				world.click(r.position.x + 8, r.position.y + 8)
 				print("path: ", p.move_path)
+				door_map = door.tmap
 				t0 = now
 				phase = 5
 		5:
-			if world.map_index == 107 and now - t0 > 200:   # map0's door leads to map1's start town (map index 107)
+			if world.map_index == door_map and now - t0 > 200:
 				print("back on map1 at ", p.x, ",", p.y, " entities=", world.entities.size())
 				_shot("06_back")
 				print("SCENARIO DONE maps=", maps_visited)

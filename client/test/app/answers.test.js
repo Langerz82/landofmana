@@ -79,9 +79,11 @@ test('every error code the user server sends has an answer', (t) => {
     for (const path of readdirSync(fileURLToPath(server), { recursive: true })) {
         if (!path.endsWith('.js')) continue;
         const code = readFileSync(new URL(path.replaceAll('\\', '/'), server), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-        for (const m of code.matchAll(/UC_ERROR,\s*'(\w+)'/g)) codes.add(m[1]);
+        for (const m of code.matchAll(/(?:UC_ERROR,\s*|\bsendError\(|\brefuse\()'(\w+)'/g)) codes.add(m[1]);
     }
     assert.ok(codes.size > 10);
+    // CrazyGames logins: only the Godot client has them.
+    for (const code of codes) if (code.startsWith('cg')) codes.delete(code);
     codes.delete('legacyname'); // userclientcallbacks.js onError logs in again
     codes.delete('noworldhandler'); // never reached: 'noserver' is sent first (playerhandler.js)
     assert.deepEqual([...codes].filter((code) => !ANSWERS.has(code)), []);

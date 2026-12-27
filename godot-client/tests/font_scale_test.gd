@@ -25,11 +25,11 @@ func run() -> void:
 	check("enter world", await until(func(): return world.started and world.map_status >= 2, 15000))
 	await wait(500)
 	var old = Config.get_setting("ui", "fontscale", null)
-	# With nothing saved, the game starts at the default scale (1.2).
+	# With nothing saved, the game starts at the default scale (1.25).
 	if Config.settings.has_section_key("ui", "fontscale"):
 		Config.settings.erase_section_key("ui", "fontscale")
 	UiStyle.load_settings()
-	check("default font scale is 1.2", is_equal_approx(UiStyle.font_scale, 1.2), str(UiStyle.font_scale))
+	check("default font scale is 1.25", is_equal_approx(UiStyle.font_scale, 1.25), str(UiStyle.font_scale))
 	var sw: GameWindow = hud.window("uisettings")
 	sw.open()
 	await wait(200)
@@ -53,7 +53,7 @@ func run() -> void:
 		await wait(150)
 		var dl: Label = sk._detail
 		check("x%.2f: window opened later" % scale, dl.get_theme_font_size("font_size") == roundi(13 * scale), str(dl.get_theme_font_size("font_size")))
-		hud.show_dialogue("Old Man", "Font size test line.", old_man())
+		hud.show_dialogue("Old Man", "Font size test line.", guide_aria())
 		await wait(150)
 		await wait(100)
 		var vp := get_viewport().get_visible_rect().size

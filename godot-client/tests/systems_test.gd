@@ -19,7 +19,7 @@ extends Node
 ## End-to-end test of the ported game systems against running servers:
 ## shops, inventory, equipment, drop/loot, bank, gold, enchant, repair,
 ## auction, craft, looks, stats, skills, shortcuts, quests, achievements,
-## settings. The account needs some gold (see README "Tests").
+## settings.
 ## Run: godot --headless res://tests/systems_test.tscn -- --user=NAME --pass=PW [--shots=DIR]
 
 var uc: UserClient
@@ -30,16 +30,59 @@ var pw := "pw12345"
 var shots := ""
 var results: Array = []
 var failures := 0
+# What to change of the character before it logs in (TestDb.change_character()), so a test
+# doesn't depend on what earlier runs did with it. Set it in _init().
+var reset := {}
+var _world_layer: CanvasLayer
+
+# How long the servers keep a character in the game after it disconnects
+# ("disconnect_linger_seconds", 10), and save it, before it can be changed.
+const LINGER_MS := 13000
+
+
+func _init() -> void:
+	reset = {"gold_0": 5000000, "gold_1": 0, "inventory": [], "equipment": [], "map": {}}
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--user="): user = a.substr(7)
+		if a.begins_with("--user="):
+			user = a.substr(7)
+			reset = {}   # somebody's own character
 		if a.begins_with("--pass="): pw = a.substr(7)
 		if a.begins_with("--shots="): shots = a.substr(8)
 	get_tree().create_timer(240).timeout.connect(func():
 		print("TIMEOUT")
 		_report())
+	if not reset.is_empty():
+		var exists = TestDb.has_character(player_name())
+		if exists == null:
+			print("No redis on %s:%d: using the character as it is." % [TestDb.HOST, TestDb.PORT])
+		else:
+			if not exists:
+				await _make_character()
+			await wait(LINGER_MS)   # it may have just been in the game
+			TestDb.change_character(player_name(), reset)
+	_log_in(_enter)
+
+
+func player_name() -> String:
+	return user.capitalize().replace(" ", "")
+
+
+## Makes the account and character, and leaves the game again.
+func _make_character() -> void:
+	_log_in(_enter_world)
+	await until(func(): return world != null and world.started and world.map_status >= 2, 20000)
+	world.client.close()
+	for n in [world, _world_layer, hud, uc]:
+		n.queue_free()
+	world = null
+	hud = null
+	await get_tree().process_frame
+
+
+func _log_in(entered: Callable) -> void:
 	uc = UserClient.new()
 	add_child(uc)
 	uc.ready_for_login.connect(func(): uc.send_login_user(user, pw))
@@ -47,17 +90,23 @@ func _ready() -> void:
 		if c == "invalidlogin":
 			uc.send_create_user(user, pw))
 	uc.players_received.connect(func(p):
-		if p.is_empty(): uc.send_create_player(0, user.capitalize().replace(" ", ""))
+		if p.is_empty(): uc.send_create_player(0, player_name())
 		else: uc.send_login_player(0, p[0].index))
-	uc.world_ready.connect(_enter)
+	uc.world_ready.connect(entered)
 	uc.connect_to_server()
 
 
 func _enter(info: Dictionary) -> void:
+	_enter_world(info)
+	run()
+
+
+func _enter_world(info: Dictionary) -> void:
 	world = World.new()
 	add_child(world)
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	_world_layer = layer
 	var ov := Overlay.new()
 	ov.world = world
 	layer.add_child(ov)
@@ -67,7 +116,6 @@ func _enter(info: Dictionary) -> void:
 	add_child(hud)
 	world.hud = hud
 	world.start(info)
-	run()
 
 
 func check(name: String, ok: bool, detail := "") -> void:
@@ -328,7 +376,8 @@ func run() -> void:
 	actions.install_shortcut(1, 2, 0)
 	check("install skill shortcut", int(data.shortcuts[1].type) == 2)
 	check("execute self skill via shortcut", actions.exec_shortcut(1))
-	check("skill cooldown running", actions.skill_cooldown_left(0) > 0)
+	# it starts when the server confirms the cast
+	check("skill cooldown running", await until(func(): return actions.skill_cooldown_left(0) > 0, 2000))
 	hud.window("skills").close()
 	# ------------------------------------------------ other windows
 	for n in ["quests", "achievements", "party", "guild", "settings", "gemshop"]:

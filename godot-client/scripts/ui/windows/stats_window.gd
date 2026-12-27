@@ -70,7 +70,9 @@ func refresh() -> void:
 
 
 static func _ratio(xp: int, lvl: int, table: Array) -> String:
-	if xp == 0 or lvl <= 0 or lvl >= table.size():
+	if lvl >= table.size():
+		return "100%"   # the last level
+	if xp == 0 or lvl <= 0:
 		return "0%"
 	var lo := float(table[lvl - 1])
 	var hi := float(table[lvl])

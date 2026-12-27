@@ -279,32 +279,33 @@ With redis, the user server and the game server running locally:
 ```
 godot --headless --path godot-client res://tests/compile_all.tscn
 godot --headless --path godot-client res://tests/net_smoke_test.tscn
+godot --headless --path godot-client res://tests/delay_test.tscn
 godot --headless --path godot-client res://tests/play_test.tscn     -- --user=tester1 --pass=secret1
 godot --headless --path godot-client res://tests/scenario_test.tscn -- --user=tester2 --pass=secret1
 godot --headless --path godot-client res://tests/death_test.tscn    -- --user=tester1 --pass=secret1
 godot --headless --path godot-client res://tests/ui_flow_test.tscn
-godot --headless --path godot-client res://tests/systems_test.tscn  -- --user=systest1 --pass=pw12345
+godot --headless --path godot-client res://tests/systems_test.tscn
 godot --path godot-client res://tests/npc_dialogue_test.tscn
-godot --path godot-client res://tests/npc_noquest_test.tscn  -- --user=npcdlg2 --pass=secret1
+godot --path godot-client res://tests/npc_noquest_test.tscn
 godot --path godot-client res://tests/menu_layout_test.tscn
 godot --path godot-client res://tests/flash_capture_test.tscn -- --shots=/some/dir
 godot --headless --path godot-client res://tests/health_bar_test.tscn
 ```
 
 They create the account/character when it does not exist, then log in, walk,
-attack, chat, talk to the Old Man, use the map doors and so on.
+attack, chat, talk to Guide Aria, use the map doors and so on.
 
-`npc_dialogue_test` talks to the Old Man with real mouse clicks and the Space
-key: speech bubble, dialogue box, advancing lines, quest acceptance. It needs
-a fresh character for the quest part (change `user` in the script).
-`npc_noquest_test` checks the reward and "no more quests, head EAST and
-look for …" lines once the Old Man's quests are done (see the script header
-for the redis command that prepares the character).
+`npc_dialogue_test` talks to Guide Aria with real mouse clicks and the Space
+key: speech bubble, dialogue box, advancing lines, quest acceptance.
+`npc_noquest_test` checks her reward and last lines once her quests are done.
+
+These two, `systems_test` and the tests based on them (`extends`) first put
+their character in the state they need (quests, gold, place) in redis on
+127.0.0.1:6379 (`tests/test_db.gd`), after waiting for it to have left the game.
+With `--user=NAME` they use that character as it is and change nothing.
 
 `systems_test` drives the town NPCs end to end: buy, equip/unequip, split,
 sell, drop & loot, bank items and gold, enchant, repair, auction list/delete,
-craft, looks, stat points, skills and shortcuts, and every other window. Its
-character needs gold (each run spends some, and enchanting gets more
-expensive), for example `redis-cli hset p:Systest1 gold_0 500000`. Add
+craft, looks, stat points, skills and shortcuts, and every other window. Add
 `--shots=/some/dir` (run with a display, e.g. under `xvfb-run` with
 `--rendering-driver opengl3`) to save a screenshot of each window.

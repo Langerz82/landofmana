@@ -69,6 +69,7 @@ func _process(_d: float) -> void:
 				l._show_register()
 				l._reg_pass.text = pw
 				l._reg_pass2.text = pw
+				l._reg_agree.button_pressed = true
 				l._try_register()
 		2:
 			if main.world and main.world.started and main.world.map_status >= 2:

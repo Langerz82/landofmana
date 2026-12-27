@@ -275,6 +275,11 @@ export default class Player extends Character {
         harvest();
         clearInterval(this.harvestTimeout);
         this.harvestTimeout = setInterval(function () {
+            // another player who died or left the screen
+            if (self !== game.player && (self.isDying || self.isDead || game.getEntityById(self.id) !== self)) {
+                self.endHarvest();
+                return;
+            }
             if (!self.harvestTimeout) {
                 self.forceStop();
                 return;
@@ -288,6 +293,19 @@ export default class Player extends Character {
         this.startHarvestTime = Date.now();
     }
 
+    // Another player's harvest is over (WC_HARVEST action 2, or they're gone). Not in
+    // forceStop(): that also ends the walk up to a tree, which can still be
+    // going on here when their harvest starts.
+    endHarvest() {
+        if (!this.harvestTimeout) return;
+        clearInterval(this.harvestTimeout);
+        this.harvestTimeout = null;
+        this.startHarvestTime = 0;
+        this.hideWeapon = false;
+        if (this.fsm === 'HARVEST') this.fsm = 'IDLE';
+    }
+
+    // Our own player's.
     harvestOff() {
         if (this.fsm === 'HARVEST') {
             clearInterval(this.harvestTimeout);

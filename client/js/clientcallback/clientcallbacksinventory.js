@@ -121,6 +121,8 @@ export function installClientCallbacksInventory(proto) {
             if (p === game.player) p.harvestDuration = Number(data.shift());
         }
         if (action === 2) {
+            // (our own player's forceStop() ends its harvest itself)
+            if (p !== game.player) p.endHarvest();
             p.forceStop();
         }
     };

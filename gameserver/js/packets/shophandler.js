@@ -26,6 +26,10 @@ import { canAfford, trade } from './trade.js';
 // What a repair takes off an item's maximum durability.
 const REPAIR_WEAR = 50;
 
+// How long a request made on reaching an NPC waits for the player to get there.
+const ARRIVAL_RETRIES = 10;
+const ARRIVAL_RETRY_MS = 50;
+
 // Shops, crafting, repairs, enchanting and the auction house. Each handler checks
 // the request and leaves the paying and giving to trade() (trade.js).
 class ShopHandler {
@@ -133,8 +137,21 @@ class ShopHandler {
         }
     }
 
-    handleAuctionOpen(message) {
-        if (!isNearServiceNpc(this.player, 'Auction')) return;
+    handleAuctionOpen(message, retries = ARRIVAL_RETRIES) {
+        clearTimeout(this.auctionOpenTimer);
+        if (this.ph.connection.isClosed) return;
+        const p = this.player;
+        if (!isNearServiceNpc(p, 'Auction')) {
+            // The client asks as soon as its player reaches the NPC, when they can
+            // still be on their last steps here. Unanswered, its window
+            // would stay empty.
+            if (retries > 0 && (p.isMoving() || p.isMovingPath()))
+                this.auctionOpenTimer = setTimeout(
+                    () => this.handleAuctionOpen(message, retries - 1),
+                    ARRIVAL_RETRY_MS
+                );
+            return;
+        }
 
         const type = parseInt(message[0]);
         if (type >= 0 && type <= 3) this.auction.list(this.player, type);

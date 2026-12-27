@@ -182,8 +182,9 @@ export function installGameUI(proto) {
             return;
         }
 
-        let message = lang.data[text];
-        if (message && data.length > 0) message = lang.data[text].format(data);
+        // a text this client doesn't have shows as its key, not as a blank line
+        let message = lang.data[text] || String(text);
+        if (data.length > 0) message = message.format(data);
 
         if (group.indexOf('GLOBAL') === 0) {
             message = text;

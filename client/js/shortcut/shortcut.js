@@ -109,6 +109,11 @@ export default class Shortcut {
             const slot = self.jqBody.data('slot');
             DragShortcut = { slot: slot };
         });
+        // Also when it's dropped outside the bar: the next thing dropped on the
+        // bar isn't this shortcut.
+        this.jqBody.on('dragend', function (e) {
+            DragShortcut = null;
+        });
 
         this.jqBackground.on('drop', function (e) {
             const slot = self.jqBody.data('slot');
@@ -116,16 +121,8 @@ export default class Shortcut {
             let oldShortcut = null;
             if (DragShortcut)
                 oldShortcut = self.parent.shortcuts[DragShortcut.slot];
-            const tmp = Object.assign({}, newShortcut);
             if (newShortcut && oldShortcut) {
-                if (newShortcut.isCoolingDown) return;
-                if (oldShortcut.isCoolingDown) return;
-                newShortcut.install(
-                    oldShortcut.slot,
-                    oldShortcut.type,
-                    oldShortcut.shortcutId
-                );
-                oldShortcut.install(tmp.slot, tmp.type, tmp.shortcutId);
+                newShortcut.swapWith(oldShortcut);
             } else if (newShortcut && !oldShortcut) {
                 self.setup(slot);
             }
@@ -161,6 +158,22 @@ export default class Shortcut {
         if (this.shortcutId > -1)
             game.client.sendShortcut(this.slot, this.type, this.shortcutId);
         this.display();
+    }
+
+    // Trades places with another slot's shortcut (either may be empty).
+    swapWith(other) {
+        if (other === this || this.isCoolingDown || other.isCoolingDown) return;
+        const { type, shortcutId } = this;
+        this.install(this.slot, other.type, other.shortcutId);
+        other.install(other.slot, type, shortcutId);
+        this.save();
+        other.save();
+    }
+
+    // The server keeps it for the next login. Type 0 empties the slot.
+    save() {
+        if (this.shortcutId > -1) game.client.sendShortcut(this.slot, this.type, this.shortcutId);
+        else game.client.sendShortcut(this.slot, 0, 0);
     }
 
     install(slot, type, id) {

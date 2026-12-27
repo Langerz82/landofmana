@@ -30,11 +30,7 @@ func run() -> void:
 	await watch_teleport("sync_to_town", func(): world.warp_to_town())
 	check("no loader thread used", world.teleport.loading_thread == null)
 	check("map drawn", world.current_map != null and world.current_map.loaded and world.map_renderer.used_cell_count() > 0)
-	var door = null
-	for d in world.current_map.doors:
-		if d.tmap != world.map_index:
-			door = d
-			break
+	var door = await walk_to_door()
 	if door:
 		world.teleport.map_cache.clear()
 		await watch_teleport("sync_door", func(): world.teleport_maps(door.tmap, door.tx, door.ty, door.id))

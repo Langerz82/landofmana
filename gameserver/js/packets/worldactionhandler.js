@@ -66,6 +66,12 @@ class WorldActionHandler {
             const spaceIdx = msg.indexOf(' ');
             const cmdName = spaceIdx === -1 ? msg : msg.substring(0, spaceIdx);
             switch (cmdName) {
+                case '/s':
+                    // SECURITY: clients up to v148.1 send "/w Bob hi" as
+                    // "/s <own name>: Bob hi". It's private: never let it
+                    // reach world chat.
+                    this.handleWhisper(msg.replace(/^\/s\s+\S+:\s*/, '/w '));
+                    break;
                 case '/w':
                 case '/whisper':
                     this.handleWhisper(msg);

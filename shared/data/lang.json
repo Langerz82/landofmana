@@ -1,6 +1,11 @@
 {
 	"EN": {
 		"BANK_FULL": "Bank is full.",
+		"ITEMSTORE_FULL": "There is no more space.",
+		"INSUFFICIENT_GOLD": "You don't have that much gold.",
+		"MAX_TRANSFER": "That is too much gold to move at once.",
+		"WHISPER_USAGE": "Usage: /w <player> <message>",
+		"WHISPER_SELF": "You can't whisper to yourself.",
 		"EQUIPMENT_FULL": "Equipment is full.",
 		"INVENTORY_FULL": "Inventory is full.",
 		"ITEM_ADDED": "{0} added",
@@ -28,6 +33,7 @@
 		"LOGIN_INVALID": "The username or password you entered is incorrect.",
 		"LOGIN_INVALID_TRIES": "The username or password you entered is incorrect. {0} attempt{1} remaining.",
 		"LOGIN_LOCKED_OUT": "You have been disconnected: too many incorrect login attempts.",
+		"USERNAME_TAKEN": "That username is not available. Please choose another one.",
 		"USERNAME_TAKEN_TRIES": "The username you entered is not available. {0} attempt{1} remaining.",
 		"USERNAME_LOCKED_OUT": "You have been disconnected: too many attempts with an unavailable username.",
 		"PLAYERNAME_TAKEN": "The playername you entered is not available.",

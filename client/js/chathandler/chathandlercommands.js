@@ -24,23 +24,13 @@
 
 import { game } from '../context.js';
 import lang from '../data/langdata.js';
-import log from '../log.js';
 
 export function installChatHandlerCommands(proto) {
-    proto.handleAddSpawn = function (data) {
-        log.info('sendAddSpawn');
-        const m = game.getMouseGridPosition();
-        if (data.length === 2)
-            game.client.sendAddSpawn(parseInt(data[1]), m.x, m.y);
-    };
-
-    proto.handleSaveSpawns = function (data) {
-        game.client.sendSaveSpawns();
-    };
-
     proto.handleIdEntity = function (data) {
+        // getEntityAt() takes map pixels, not tiles
+        const pos = game.getMousePosition();
         const m = game.getMouseGridPosition();
-        const entity = game.getEntityAt(m.x, m.y);
+        const entity = game.getEntityAt(pos.x, pos.y);
         if (entity) {
             // addToChatLog() shows plain text (no escaping needed)
             this.addToChatLog(
@@ -191,7 +181,13 @@ export function installChatHandlerCommands(proto) {
     };
 
     proto.handleAutoPotion = function (data) {
-        game.useAutoPotion = parseInt(data[0]);
+        // used by InventoryHandler.checkAutoPotion()
+        game.useAutoPotion = Math.max(0, parseInt(data[0], 10) || 0);
+        this.addNotification(
+            game.useAutoPotion > 0
+                ? 'Auto potion at ' + game.useAutoPotion + '% health.'
+                : 'Auto potion off.'
+        );
     };
 
     proto.handleGuildCommand = function (message) {
@@ -257,13 +253,13 @@ export function installChatHandlerCommands(proto) {
     proto.processSenders = function (entityId, message) {
         const data = message.split(' ', 5);
         if (!data) data[0] = message;
+        const command = data.shift();
 
-        switch (data.shift()) {
+        switch (command) {
             case '/as':
-                this.handleAddSpawn(data);
-                return true;
             case '/savespawns':
-                this.handleSaveSpawns(data);
+                // Old admin commands, kept from being sent as chat.
+                this.addNotification(command + ' was replaced by /spawn, which saves what it adds.');
                 return true;
             case '/id':
                 this.handleIdEntity(data);
@@ -315,26 +311,8 @@ export function installChatHandlerCommands(proto) {
                     }
                     return true;
                 },
-                '/w ': function (message) {
-                    let name = game.player.name,
-                        rights = game.player.rights;
-
-                    //'hacking' this will cause no issues
-                    //as they grant no advantages
-                    switch (rights) {
-                        case 2:
-                            name = '[Admin]' + name;
-                            break;
-
-                        case 1:
-                            name = '[Moderator]' + name;
-                            break;
-                        //no default needed.
-                    }
-
-                    game.client.sendChat('/s ' + name + ': ' + message);
-                    return true;
-                },
+                // "/w <player> <message>" isn't here: it goes to the server as
+                // typed (gameserver worldactionhandler.js handleWhisper()).
                 '// ': function (message) {
                     game.client.sendChat(
                         '// ' + game.player.name + ': ' + message
@@ -388,16 +366,8 @@ export function installChatHandlerCommands(proto) {
                     return true;
                 },
                 '///': function (entityId, message) {
-                    let i = 0;
-                    const splitMsg = message.split(' ');
-                    let msg = '';
-                    for (i = 0; i < splitMsg.length; i++) {
-                        if (i !== 3) {
-                            msg += splitMsg[i] + ' ';
-                        }
-                    }
                     // plain text: addToChatLog() never parses HTML
-                    self.addToChatLog(msg, '#FFA500');
+                    self.addToChatLog(message.trim(), '#FFA500');
                     return true;
                 }
             };

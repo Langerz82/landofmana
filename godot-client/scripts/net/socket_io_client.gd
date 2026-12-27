@@ -139,6 +139,7 @@ func _handle_sio(p: String) -> void:
 		"1": # DISCONNECT
 			_sio_connected = false
 			_closing = true
+			_open = false   # or STATE_CLOSED would report this disconnect again, without its reason
 			disconnected.emit("io server disconnect")
 			_ws.close()
 		"2": # EVENT

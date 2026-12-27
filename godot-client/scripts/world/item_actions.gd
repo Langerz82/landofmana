@@ -346,10 +346,17 @@ func swap_shortcuts(a: int, b: int) -> void:
 	var sb: Dictionary = data.shortcuts[b]
 	data.set_shortcut(a, int(sb.type), int(sb.id))
 	data.set_shortcut(b, int(sa.type), int(sa.id))
-	if int(sb.id) > -1:
-		client().send([Types.Messages.CW_SHORTCUT, a, int(sb.type), int(sb.id)])
-	if int(sa.id) > -1:
-		client().send([Types.Messages.CW_SHORTCUT, b, int(sa.type), int(sa.id)])
+	_save_shortcut(a)
+	_save_shortcut(b)
+
+
+## The server keeps it for the next login. Type 0 empties the slot.
+func _save_shortcut(slot: int) -> void:
+	var sc: Dictionary = data.shortcuts[slot]
+	if int(sc.id) > -1:
+		client().send([Types.Messages.CW_SHORTCUT, slot, int(sc.type), int(sc.id)])
+	else:
+		client().send([Types.Messages.CW_SHORTCUT, slot, 0, 0])
 
 
 ## Shortcut.exec()

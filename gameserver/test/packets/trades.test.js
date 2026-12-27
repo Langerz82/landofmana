@@ -197,3 +197,33 @@ test('a trade that falls through leaves the gold and says nothing about it', (t)
     assert.equal(offer({ give: () => assert.equal(p.items.gold[0], 400) }), true);
     assert.deepEqual([p.items.gold[0], p.has(FLASK)], [400, 3]);
 });
+
+test('the auction list still comes when asked for on the last steps to the NPC', async (t) => {
+    const { join } = setup(t);
+    const lists = (p) => {
+        let count = 0;
+        const list = p.world.auction.list;
+        t.mock.method(p.world.auction, 'list', function (...args) {
+            count++;
+            return list.apply(this, args);
+        });
+        return () => count;
+    };
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const p = join('Hero', 0);
+    const { x, y } = p;
+    const listed = lists(p);
+    p.isMovingPath = () => true;
+    p.setPosition(x + 160, y);
+    p.does(M.CW_AUCTIONOPEN, 0);
+    assert.equal(listed(), 0, 'not there yet');
+    p.setPosition(x, y);
+    await wait(120);
+    assert.equal(listed(), 1);
+    // standing somewhere else: never
+    p.isMovingPath = () => false;
+    p.setPosition(x + 160, y);
+    p.does(M.CW_AUCTIONOPEN, 0);
+    await wait(120);
+    assert.equal(listed(), 1);
+});

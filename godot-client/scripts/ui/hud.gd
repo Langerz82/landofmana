@@ -557,7 +557,8 @@ func update_bars(p) -> void:
 		xp = int(p.stats.exp.get("base", 0))
 	var r := Types.exp_range_for_level(p.level)
 	_xp_bar.max_value = maxi(1, r.y - r.x)
-	_xp_bar.value = clampi(xp - r.x, 0, r.y - r.x)
+	# The last level has no next one: a full bar.
+	_xp_bar.value = clampi(xp - r.x, 0, r.y - r.x) if r.y > r.x else _xp_bar.max_value
 	_gold_label.text = "Gold: %d    Gems: %d" % [int(p.gold[0]), int(p.gems)]
 
 

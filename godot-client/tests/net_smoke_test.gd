@@ -75,7 +75,7 @@ func _on_world_ready(info: Dictionary) -> void:
 	gc.on(Types.Messages.WC_PLAYER, func(d):
 		got_player = true
 		print("[WC_PLAYER] id=", d[2], " name=", d[3], " map=", d[4], " pos=", d[5], ",", d[6])
-		gc.send_teleport_map(1, 0, -1, -1, -1))
+		gc.send_teleport_map(int(d[4]), 0, -1, -1, -1))   # the map the server names
 	gc.on(Types.Messages.WC_TELEPORT_MAP, func(d):
 		print("[WC_TELEPORT_MAP] ", d)
 		teleport_states.append(int(d[1]))

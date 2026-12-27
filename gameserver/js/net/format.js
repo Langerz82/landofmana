@@ -64,7 +64,7 @@ const playerGemMax = 99999;
 const playerStatMax = 5;
 const playerSkillMax = 50;
 const playerShortcutsMax = 5;
-const playerShortcutsTypeMin = 1;
+const playerShortcutsTypeMin = 0; // 0 empties the slot
 const playerShortcutsTypeMax = 2;
 
 const serverDateMin = 1730000000000;

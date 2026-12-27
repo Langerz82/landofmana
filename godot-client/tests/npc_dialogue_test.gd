@@ -22,10 +22,11 @@ extends "res://tests/systems_test.gd"
 ## Run: godot res://tests/npc_dialogue_test.tscn -- --user=NAME --pass=PW [--shots=DIR]
 
 
-func _ready() -> void:
+func _init() -> void:
 	user = "npcdlg3"
 	pw = "secret1"
-	super._ready()
+	# the start map, with no quests taken or done
+	reset = {"map": {}, "newquests": [], "completeQuests": {}}
 
 
 func push_key(code: Key, pressed: bool) -> void:
@@ -62,9 +63,9 @@ func world_to_screen(x: int, y: int) -> Vector2:
 	return world.get_canvas_transform() * Vector2(x, y)
 
 
-func old_man():
+func guide_aria():
 	for n in world.npcs.values():
-		if n.ename == "Old Man":
+		if n.ename == "Guide Aria":
 			return n
 	return null
 
@@ -73,9 +74,9 @@ func run() -> void:
 	var p: Player
 	check("enter world", await until(func(): return world.started and world.map_status >= 2, 15000))
 	p = world.player
-	await until(func(): return old_man() != null, 5000)
-	var npc = old_man()
-	check("old man spawned", npc != null)
+	await until(func(): return guide_aria() != null, 5000)
+	var npc = guide_aria()
+	check("Guide Aria spawned", npc != null)
 	if npc == null:
 		_report()
 		return

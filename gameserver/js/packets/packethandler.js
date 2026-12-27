@@ -617,15 +617,20 @@ class PacketHandler {
         const type = parseInt(message[1]);
         const shortcutId = parseInt(message[2]);
 
-        // A shortcut's type is always 1 (item) or 2 (skill) -- there is no
-        // type 0. format.js's CW_SHORTCUT schema already enforces this same
-        // [1, 2] range, so this is a second explicit guard, not the source
-        // of truth for it.
-        if (type < 1 || type > 2) return;
+        // A shortcut's type is 1 (item) or 2 (skill); 0 empties the slot (its
+        // shortcut was moved to another one). format.js's CW_SHORTCUT schema
+        // already enforces this same [0, 2] range, so this is a second
+        // explicit guard, not the source of truth for it.
+        if (!(type >= 0 && type <= 2)) return;
 
         // Slots are 0-5, whatever the shortcut's type (format.js checks it
         // too).
         if (slot < 0 || slot > 5) return;
+
+        if (type === 0) {
+            delete this.player.shortcuts[slot];
+            return;
+        }
 
         // type === 1 (item): shortcutId is an item kind, already bounded
         // against itemKindMax by format.js's CW_SHORTCUT schema, so no extra
