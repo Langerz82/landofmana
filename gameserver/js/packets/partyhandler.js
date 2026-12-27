@@ -248,21 +248,13 @@ class PartyHandler {
         }
 
         party.removeName(this.player.name);
+        party.sendPlayers(
+            new Messages.Notify('CHAT', 'PARTY_PLAYER_LEFT', [this.player.name])
+        );
         this.handleAbandoned(party);
-
-        const leaderPlayer = this.world.getPlayerByName(leaderName);
-        if (leaderPlayer)
-            this.player.sendToPlayer(
-                leaderPlayer,
-                new Messages.Notify('CHAT', 'PARTY_PLAYER_LEFT', [
-                    this.player.name
-                ])
-            );
-
-        if (this.player.name !== leaderName)
-            this.player.sendPlayer(
-                new Messages.Notify('CHAT', 'PARTY_YOU_LEFT', [leaderName])
-            );
+        this.player.sendPlayer(
+            new Messages.Notify('CHAT', 'PARTY_YOU_LEFT', [leaderName])
+        );
     }
 
     handleAbandoned(party) {

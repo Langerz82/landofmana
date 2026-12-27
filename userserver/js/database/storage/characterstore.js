@@ -73,13 +73,13 @@ export default class CharacterStore {
     }
 
     // The character record for a gameserver load, decoded, with the staged
-    // "goldoffline" credit taken out (cleared) and the account's bank gold.
+    // "goldoffline" credit and the account's bank gold.
     async readPlayerInfo(username, playerName) {
         const [, [name, map, stats, exps, gold], bankGold, goldOffline, rest] = await this.db.batch([
             ['deleteFields', 'player', playerName, ['skillSlots']], // no longer used
             ['getFields', 'player', playerName, ['name', 'map', 'stats', 'exps', 'gold_0']],
             ['getField', 'user', username, 'bank_gold'],
-            ['takeField', 'player', playerName, 'goldoffline'],
+            ['getField', 'player', playerName, 'goldoffline'],
             ['getFields', 'player', playerName, ['skills', 'pStats', 'sprites', 'colors', 'shortcuts', 'completeQuests', 'daily']]
         ]);
         const [skills, pStats, sprites, colors, shortcuts, completeQuests, daily] = rest;
@@ -185,6 +185,15 @@ export default class CharacterStore {
 
     writePlayerGold(playerName, type, value) {
         return this.db.setFields('player', playerName, { ['gold_' + type]: value });
+    }
+
+    // `credit` of the staged gold is in the carried `gold` now: both or neither.
+    // (Taken off, not cleared: more may have been staged since it was read.)
+    moveOfflineGold(playerName, gold, credit) {
+        return this.db.batch([
+            ['setFields', 'player', playerName, { gold_0: gold }],
+            ['incrementField', 'player', playerName, 'goldoffline', -credit]
+        ]);
     }
 
     // Staged gold credit (an auction sale while the seller was away), folded

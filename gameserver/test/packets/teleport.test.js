@@ -113,6 +113,13 @@ test('without a door only the town map can be reached, or this one again', (t) =
     assert.equal(p.map, map);
 });
 
+test('a player stays where they are when the other map has no room at its start', (t) => {
+    const { world, map, p, go, here } = setup(t);
+    world.maps[0].getRandomStartingPosition = () => null;
+    assert.deepEqual(go(0), [here]);
+    assert.deepEqual([p.map === map, map.entities.players.has(p.id), p.teleportPending], [true, true, false]);
+});
+
 test('an admin can warp to a map or a tile of it, but not into a wall', (t) => {
     const { world, p, go, arrive, here } = setup(t);
     p.isAdmin = true;

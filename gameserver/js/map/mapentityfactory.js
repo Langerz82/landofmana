@@ -52,8 +52,7 @@ export default class MapEntityFactory {
         let entity = null;
         if (data.type === Types.EntityTypes.MOB) {
             entity = this.addMob(data.kind, data.x, data.y, null);
-            if (data.level)
-                entity.level = data.level;
+            if (data.level) entity.setLevel(data.level);
             if (data.spriteName) entity.spriteOverride = data.spriteName;
         }
         else if (data.type === Types.EntityTypes.ITEM ||

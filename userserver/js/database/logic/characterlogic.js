@@ -103,24 +103,27 @@ export default class CharacterLogic {
     }
 
     // The character's record for the gameserver, with its gold as numbers and any
-    // credit staged by addPlayerGoldOffline() added.
-    async loadPlayerInfo(username, playerName) {
-        const { goldOffline, ...data } = await this.readPlayerInfo(username, playerName);
-        let credit = parseInt(goldOffline, 10) || 0;
-        if (credit !== 0) {
+    // credit staged by addPlayerGoldOffline() added. credits: told how much
+    // (world/loadcredits.js). If it can't be added it waits for the next load.
+    loadPlayerInfo(username, playerName, credits) {
+        return lockPlayer(playerName, async () => {
+            const { goldOffline, ...data } = await this.readPlayerInfo(username, playerName);
+            const credit = storedInt(goldOffline) || 0;
+            const current = storedInt(data.gold);
+            data.gold = clamp(parseInt(data.gold, 10) || 0, PLAYER_GOLD_MAX);
+            data.bankGold = parseInt(data.bankGold, 10) || 0;
+            if (credit === 0) return data;
             try {
-                await this.modifyGold(playerName, credit, 0);
+                if (current === null) throw new Error('its gold is not a whole number');
+                const total = clamp(current + credit, PLAYER_GOLD_MAX);
+                await this.moveOfflineGold(playerName, total, credit);
+                credits?.addedGold(credit);
+                data.gold = total;
             } catch (err) {
-                // Back to where it was taken from, for the next load: this one may
-                // never get as far as a save.
                 console.warn('loadPlayerInfo: offline gold of ' + playerName + ' not added: ' + err);
-                await this.addPlayerGoldOffline(playerName, credit).catch(() => {}); // (logged)
-                credit = 0;
             }
-        }
-        data.gold = clamp((parseInt(data.gold, 10) || 0) + credit, PLAYER_GOLD_MAX);
-        data.bankGold = parseInt(data.bankGold, 10) || 0;
-        return data;
+            return data;
+        });
     }
 
     // A whole character save from a gameserver: data is [account, player, quests,

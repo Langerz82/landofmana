@@ -24,6 +24,7 @@ import { Types } from '../core/common.js';
 import { MainConfig, DBLogic, users, worldHandlers } from '../core/context.js';
 import { inBackground } from '../core/background.js';
 import { clearReservation, whileSaving } from './reservations.js';
+import { enteredWithOlderCopy } from './loadcredits.js';
 import { rewardInviteIfDue } from '../services/invites.js';
 import { funnelEnterWorld, funnelSave } from '../services/funnel.js';
 
@@ -137,6 +138,7 @@ export default class PlayerSaving {
                 return;
             }
             clearReservation(username);
+            enteredWithOlderCopy(username, playerName);
             // Another load for the account that hasn't been answered: it read
             // the data this session is about to change.
             for (const wh of worldHandlers) {

@@ -25,6 +25,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { setMainConfig, users } from '../../js/core/context.js';
 import { withDefaults } from '../../js/app/config.js';
+import { rewardInviteIfDue } from '../../js/services/invites.js';
 import { UM, PASSWORD, sha1, until, settle, setup } from '../helpers/sessions.js';
 
 const HOUR = 3600 * 1000;
@@ -498,6 +499,23 @@ test('SAVE ACCOUNT gives a guest its gems and its invite counts', async (t) => {
     assert.equal(db.ops.exists('invite', invite), false);
     c.hangUp();
     assert.ok((await login('newbie')).loggedIn());
+});
+
+test('an invite reward the database refuses to look up is tried again at the next save', async (t) => {
+    const { db, addAccount } = setup(t);
+    await addAccount('friend');
+    await addAccount('newbie', { invitedBy: 'friend' });
+    const gems = () => db.ops.getField('user', 'friend', 'gemsoffline');
+    db.fail = (name) => name === 'takeField';
+    rewardInviteIfDue('newbie', 50);
+    await settle();
+    assert.ok(!gems());
+    db.fail = () => false;
+    for (let i = 0; i < 2; i++) { // paid once
+        rewardInviteIfDue('newbie', 50);
+        await settle();
+    }
+    assert.equal(Number(gems()), withDefaults({}).invite_reward_gems);
 });
 
 test('invites stop at the hourly limit', async (t) => {

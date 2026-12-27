@@ -29,6 +29,8 @@ import MobCallback from '../../js/callbacks/mobcallback.js';
 import EntityQuests from '../../js/quests/entityquests.js';
 import QuestData from '../../js/data/questdata.js';
 import BanManager from '../../js/world/banmanager.js';
+import ItemRoom from '../../js/items/itemroom.js';
+import ItemData from '../../js/data/itemdata.js';
 import { runCommand } from '../../js/console/commands.js';
 
 const M = Types.Messages;
@@ -242,4 +244,105 @@ test('console bans find the account whatever the case it is typed in', (t) => {
     assert.equal(world.ban.isUserBanned('hero'), true);
     runCommand('unbanuser HERO', { world });
     assert.equal(world.ban.isUserBanned('hero'), false);
+});
+
+// A placed mob first gets a random level: its gear was that level's.
+test('a placed mob drops the gear of the level it was given', (t) => {
+    const { world, map } = makeWorld(t);
+    world.mobCallback = new MobCallback();
+    const gearOf = (mob) => Object.keys(mob.drops).filter((k) => ItemTypes.isEquipment(k));
+    const levels = (mob) => gearOf(mob).map((k) => ItemData.Kinds[k].level);
+    for (let i = 0; i < 20; i++) {
+        const mob = map.entities.addMob(4, 168, 168, null);
+        mob.setLevel(20);
+        assert.ok(gearOf(mob).length > 0);
+        assert.ok(levels(mob).every((level) => level >= 10 && level < 25));
+        const before = { ...mob.drops };
+        mob.respawner.createBoss(10);
+        assert.ok(gearOf(mob).every((k) => mob.drops[k] === before[k] * 10));
+    }
+    const { EntityTypes } = Types;
+    const mob = map.entities.createEntity({ type: EntityTypes.MOB, kind: 4, x: 168, y: 168, level: 20 });
+    assert.deepEqual([mob.level, mob.stats.hp, mob.stats.attack], [20, mob.getHpMax(), mob.data.attack * 20]);
+});
+
+test('others see a weapon that breaks go', (t) => {
+    const { join } = makeWorld(t);
+    const [a, b] = [join('Aa'), join('Bb')];
+    const kill = (durability) => {
+        a.items.equipment.rooms[4] = durability ? new ItemRoom([SWORD, 1, durability, 30, 0]) : null;
+        b.map.entities.broadcaster.packets.get(b.id).length = 0;
+        a.onKillEntity({ stats: { hpMax: 5000 }, level: 1, getXP: () => 0 }, 5000, 0);
+        return [!!a.items.getWeapon(), queued(b, M.WC_SET_SPRITE).length];
+    };
+    assert.deepEqual(kill(2), [true, 0]);
+    assert.deepEqual(kill(1), [false, 1]);
+    assert.equal(a.sprites[1], 0);
+    assert.deepEqual(kill(0), [false, 0]); // bare hands
+});
+
+test('an old auction list never leads to a listing that came later', (t) => {
+    const { world, map, join } = makeWorld(t);
+    const { auction } = world;
+    addNpc(map, 'Auction');
+    auction.load([]);
+    const swords = [0, 1, 2, 3].map((slot) => item(slot, SWORD));
+    const seller = join('Hero', { inventory: swords });
+    const buyer = join('Buyer', { info: { gold: 5000 } });
+    const add = (slot, price) => auction.add(seller, seller.items.inventory.rooms[slot], price, slot);
+    const notices = () => queued(buyer, M.WC_NOTIFY).filter((m) => m[1] === 'SHOP').map((m) => m[2]);
+    add(0, 100);
+    send(buyer, M.CW_AUCTIONOPEN, 2);
+    auction.remove(0); // sold to someone else
+    add(1, 4000);
+    // Two clicks on the listing they still see; the first gets them a new list.
+    send(buyer, M.CW_AUCTIONBUY, 0, 2);
+    assert.deepEqual(notices(), ['SHOP_MISMATCH']);
+    send(buyer, M.CW_AUCTIONBUY, 0, 2);
+    assert.deepEqual([notices().length, buyer.items.gold[0]], [1, 5000]);
+    send(buyer, M.CW_AUCTIONBUY, 1, 2);
+    assert.equal(buyer.items.gold[0], 1000);
+
+    // At the last index a client can name, it starts again, past those in use.
+    add(2, 100);
+    auction.nextIndex = 9999;
+    auction.auctions = [auction.auctions[2], ...new Array(9999).fill(null)];
+    add(3, 100);
+    assert.deepEqual([!!auction.auctions[9999], auction.nextIndex], [true, 0]);
+    seller.items.inventory.rooms[0] = new ItemRoom([SWORD, 1, 900, 900, 0]);
+    add(0, 100);
+    assert.deepEqual([!!auction.auctions[1], auction.auctions.length], [true, 10000]);
+});
+
+test('everyone left in a party hears who has gone', (t) => {
+    const { join } = makeWorld(t);
+    const [a, b, c] = [join('Aa'), join('Bb'), join('Cc')];
+    for (const p of [b, c]) {
+        a.packetHandler._lastInviteTime = 0;
+        send(a, M.CW_PARTY, 1, p.name, 0);
+        send(p, M.CW_PARTY, 1, 'Aa', 1);
+    }
+    const leave = (p) => {
+        for (const o of [a, b, c]) o.map.entities.broadcaster.packets.get(o.id).length = 0;
+        send(p, M.CW_PARTY, 4, null, 0);
+        return [a, b, c].map((o) => queued(o, M.WC_NOTIFY).map((m) => m.slice(2).join(' ')));
+    };
+    assert.deepEqual(leave(a), [['PARTY_YOU_LEFT Aa'], ['PARTY_PLAYER_LEFT Aa'], ['PARTY_PLAYER_LEFT Aa']]);
+    assert.deepEqual(leave(c), [[], ['PARTY_PLAYER_LEFT Cc', 'PARTY_ALL_LEFT'], ['PARTY_ALL_LEFT', 'PARTY_YOU_LEFT Bb']]);
+});
+
+test('modgold and modgems say what they did', (t) => {
+    const { world, join } = makeWorld(t);
+    const p = join('Hero');
+    const says = (cmd) => {
+        console.info.mock.resetCalls();
+        runCommand(cmd, { world });
+        return console.info.mock.calls.at(-1).arguments[0];
+    };
+    assert.match(says('modgold hero 50'), /Hero has 50 gold/);
+    assert.match(says('modgold hero -60'), /not changed.*50 gold/);
+    assert.match(says('modgems Hero 5'), /Hero has 5 gems/);
+    assert.match(says('modgems Hera 5'), /Hera is not online/);
+    assert.match(says('modgold hero'), /how much gold/);
+    assert.deepEqual([p.items.gold[0], p.user.gems], [50, 5]);
 });

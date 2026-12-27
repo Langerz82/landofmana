@@ -27,6 +27,7 @@ import { DBLogic } from '../core/context.js';
 import { inBackground } from '../core/background.js';
 import UserMessages from '../net/usermessage.js';
 import { reserveLoaded } from './reservations.js';
+import { trackLoad, loadTaken } from './loadcredits.js';
 
 // Every new character starts with STARTER_FLASK_COUNT small health flasks
 // ("Flask +500 HP", shared/data/items2.json id 34) on shortcut 1.
@@ -95,11 +96,11 @@ export default class PlayerLoading {
     sendPlayerToWorld(user, username, playername) {
         console.info('sendPlayerToWorld');
         inBackground(
-            this.loadIntoWorld(user, username, playername, () =>
+            this.loadIntoWorld(user, username, playername, (credits) =>
                 Promise.all([
                     // `username` is needed too: the account's shared bank gold is
                     // part of the character's data.
-                    DBLogic.loadPlayerInfo(username, playername),
+                    DBLogic.loadPlayerInfo(username, playername, credits),
                     DBLogic.loadQuests(playername),
                     DBLogic.loadAchievements(playername),
                     DBLogic.loadItems(playername, 'inventory'),
@@ -157,12 +158,14 @@ export default class PlayerLoading {
         }
         console.info('loading ' + username + ' / ' + playername);
 
+        const credits = trackLoad(username, playername);
         let data;
         try {
-            const account = await DBLogic.loadPlayerUserInfo(username, { gems: user.gems, looks: user.looks });
+            const fallback = { gems: user.gems, looks: user.looks };
+            const account = await DBLogic.loadPlayerUserInfo(username, fallback, credits);
             if (!isCurrent()) return; // a newer attempt (or none) is pending
             // The username and session key travel at the front of the account's part.
-            data = [[username, user.sessionHash, ...account], ...(await loadRest())];
+            data = [[username, user.sessionHash, ...account], ...(await loadRest(credits))];
         } catch (err) {
             if (isCurrent()) this.failPendingLogin(user, playername, 'database error: ' + err);
             return;
@@ -171,6 +174,7 @@ export default class PlayerLoading {
         // From here the character can be entered on that world.
         if (this.world) reserveLoaded(username, this.world.key);
         this.sendMessage(new UserMessages.SendLoadPlayerData(playername, data));
+        user.loginAttempt.sent = true;
         this.expectAnswer(user, playername, isCurrent);
     }
 
@@ -185,6 +189,7 @@ export default class PlayerLoading {
     rejoinPlayer(user, username, playername) {
         const isCurrent = this.startLoginAttempt(user, playername);
         this.send([Types.UserMessages.UW_PLAYER_REJOIN, username, playername, user.sessionHash]);
+        user.loginAttempt.sent = true;
         this.expectAnswer(user, playername, isCurrent);
     }
 
@@ -211,7 +216,10 @@ export default class PlayerLoading {
             );
             return;
         }
+        // The answer to an earlier login's load: this one is still being read.
+        if (!user.loginAttempt.sent) return;
         this.pendingLogins.delete(playerName);
+        loadTaken(user.name);
         user.createdPlayer = null; // theirs, from the first save on
 
         this.sendClient(

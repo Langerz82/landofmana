@@ -315,7 +315,9 @@ class MovementHandler {
         if (back && portalId === -1 && map === back.map) return { at: { x: back.x, y: back.y } };
         if (!map.hasStartingPosition())
             return { refused: 'Map ' + mapId + ' has no starting checkpoint to land on.' };
-        return { at: null };
+        const at = map.getRandomStartingPosition();
+        if (!at) return { refused: 'Map ' + mapId + ' has no free ground at its starting checkpoint.' };
+        return { at };
     }
 
     // "/warp <map> <gx> <gy>" (admins): a tile of the target map, which must be
@@ -377,7 +379,7 @@ class MovementHandler {
 
         p.map.entities.removePlayer(p, false);
         p.setMap(map);
-        const { x, y } = at || map.getRandomStartingPosition();
+        const { x, y } = at;
         map.entities.addPlayer(p);
         p.setPosition(x, y);
         p.forceStop();

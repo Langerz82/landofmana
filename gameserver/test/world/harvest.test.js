@@ -75,7 +75,10 @@ test('no harvest on other tiles or out of reach', (t) => {
 });
 
 test('no harvest without an axe', (t) => {
-    assert.equal(setup(t, 'sword').chop(184, 168), false);
+    const { map, p, chop } = setup(t, 'sword');
+    assert.equal(chop(184, 168), false);
+    const told = map.entities.broadcaster.packets.get(p.id).filter((m) => m[2] === 'HARVEST_WRONG_TYPE');
+    assert.deepEqual(told.map((m) => m[3]), ['axe']); // not the sword they hold
 });
 
 // Walking with the keys: the harvest is kept until the player has stopped.

@@ -92,12 +92,12 @@ export default class AccountStore {
         return data;
     }
 
-    // [gems, looks, admin] as stored, for a gameserver load.
+    // [gems, looks, admin, gemsoffline] as stored, for a gameserver load.
     async readPlayerUserInfo(username) {
-        const [gems, looks, admin, legacyLooks] = await this.db.getFields('user', username, [
-            'gems', appearancesField, 'admin', legacyLooksField
+        const [gems, looks, admin, offline, legacyLooks] = await this.db.getFields('user', username, [
+            'gems', appearancesField, 'admin', 'gemsoffline', legacyLooksField
         ]);
-        return [gems, userLooksFromStored(looks, legacyLooks), admin];
+        return [gems, userLooksFromStored(looks, legacyLooks), admin, offline];
     }
 
     savePassword(username, hash) {
@@ -145,8 +145,15 @@ export default class AccountStore {
     }
 
     // False if newName has a record already.
-    renameUserRecord(oldName, newName) {
-        return this.db.rename('user', oldName, newName);
+    async renameUserRecord(oldName, newName, fields) {
+        // (the fields would be written even if the rename found nothing to do)
+        const [found, taken] = await this.db.batch([['exists', 'user', oldName], ['exists', 'user', newName]]);
+        if (!found || taken) return false;
+        const [renamed] = await this.db.batch([
+            ['rename', 'user', oldName, newName],
+            ['setFields', 'user', newName, fields]
+        ]);
+        return renamed;
     }
 
     // The names of the account's characters.
@@ -200,9 +207,13 @@ export default class AccountStore {
         return this.db.setFields('user', username, { gems: value });
     }
 
-    // Reads and clears the staged credit, together: the value or null.
-    takeUserGemsOffline(username) {
-        return this.db.takeField('user', username, 'gemsoffline');
+    // `credit` of the staged gems is in `gems` now: both or neither. (Taken off,
+    // not cleared: more may have been staged since it was read.)
+    moveOfflineGems(username, gems, credit) {
+        return this.db.batch([
+            ['setFields', 'user', username, { gems }],
+            ['incrementField', 'user', username, 'gemsoffline', -credit]
+        ]);
     }
 
     // Staged gems credit/debit (added to gems at the next character load): one

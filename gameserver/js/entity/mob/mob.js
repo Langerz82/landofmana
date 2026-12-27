@@ -136,7 +136,8 @@ class Mob extends Character {
 
     // ADMIN: lets an admin-placed mob (see map/mapentitystore.js) use a
     // fixed level instead of a random roll. Recomputes every level-scaled
-    // stat exactly the way the constructor does, then refills HP/EP.
+    // stat and the drops exactly the way the constructor does, then refills
+    // HP/EP. Before MobRespawn.createBoss(), which multiplies the drops.
     setLevel(level) {
         level = parseInt(level, 10);
         if (!(level > 0)) return;
@@ -147,6 +148,8 @@ class Mob extends Character {
         // getHpMax() already applies creatureMulti (boss scaling).
         this.stats.hpMax = this.getHpMax();
         this.stats.epMax = this.getEpMax();
+        this.drops = {};
+        this.respawner.setDrops();
         this.resetHp();
         this.resetEp();
     }

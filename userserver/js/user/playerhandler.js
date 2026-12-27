@@ -172,11 +172,17 @@ class PlayerHandler {
     // SECURITY: a login is let through while a lost player is still in the world;
     // if they leave it before a character is picked, their last save may still be
     // on its way to the database, and loading before that would bring back old
-    // data.
+    // data. The link to the world they are in may also drop meanwhile: they are
+    // still in it (reservations.js inGame). When it is back, the gameserver says
+    // who is there just after, so a wait only ends at the second look in a row
+    // that finds them out.
     async waitOutOfGame() {
+        let wasOut = true;
         for (let tries = 0; ; tries++) {
             if (this.connection.isClosed) return false;
-            if (!this.isInAnyWorld()) return true;
+            const isOut = !this.isInAnyWorld() && !findReservation(this.name)?.inGame;
+            if (isOut && wasOut) return true;
+            wasOut = isOut;
             if (tries >= OUT_OF_GAME_TRIES) {
                 this.backToChoosing();
                 this.sendError('servererror');

@@ -188,8 +188,10 @@ class PlayerCombat {
         // Degrade weapon if over threshold.
         const weaponDamage = Math.min(5, Math.ceil(damage / 2000));
         if (weaponDamage > 0) {
-            if (entity.items.equipment.degradeItem(weaponSlot, 1))
-                entity.items.equipment.addExperience(weaponSlot, weaponDamage);
+            const kept = entity.items.equipment.degradeItem(weaponSlot, 1);
+            if (kept) entity.items.equipment.addExperience(weaponSlot, weaponDamage);
+            // It broke: everyone near sees them without it.
+            else if (kept === false) entity.broadcastSprites();
         }
         entity.weaponDamage = 0;
     }

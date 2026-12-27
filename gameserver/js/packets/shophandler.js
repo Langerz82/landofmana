@@ -44,9 +44,15 @@ class ShopHandler {
         );
     }
 
-    _isListingCurrent(index, auction) {
+    // The listing at `index`, or null if it isn't the one the player was shown
+    // there: they are told, and sent the list as it is now.
+    _shownListing(index, type) {
+        const auction = this.auction.auctions[index];
         const view = this.player.auctionView;
-        return !!view && view.get(index) === auction;
+        const shown = view && view.get(index);
+        if (auction && shown === auction) return auction;
+        if (auction || shown) this._sendListingChanged(shown || auction, type);
+        return null;
     }
 
     _sendListingChanged(auction, type) {
@@ -148,12 +154,8 @@ class ShopHandler {
         if (type < 0 || type > 3) return;
 
         const auctions = this.auction;
-        const auction = this.auction.auctions[auctionIndex];
+        const auction = this._shownListing(auctionIndex, type);
         if (!auction) return;
-        if (!this._isListingCurrent(auctionIndex, auction)) {
-            this._sendListingChanged(auction, type);
-            return;
-        }
         if (auction.playerName === p.name) return;
 
         const { price, item, playerName } = auction;
@@ -192,12 +194,8 @@ class ShopHandler {
         if (type < 0 || type > 3) return;
 
         const auctions = this.auction;
-        const auction = auctions.auctions[auctionIndex];
+        const auction = this._shownListing(auctionIndex, type);
         if (!auction) return;
-        if (!this._isListingCurrent(auctionIndex, auction)) {
-            this._sendListingChanged(auction, type);
-            return;
-        }
 
         if (auction.playerName !== p.name) {
             return;

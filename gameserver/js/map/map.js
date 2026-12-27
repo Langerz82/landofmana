@@ -777,6 +777,11 @@ class GameMap {
         );
     }
 
+    // The tool the tile at grid position `pos` is harvested with, or null.
+    harvestToolAt(pos) {
+        return Object.keys(HARVEST_TILE_TYPES).find((type) => this.isHarvestTile(pos, type)) || null;
+    }
+
     isHarvestTile(pos, type) {
         if (G_DEBUG) console.info('isHarvestTile');
         if (this.isOutOfBounds(pos.gx, pos.gy)) return false;

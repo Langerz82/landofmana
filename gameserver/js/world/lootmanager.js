@@ -110,8 +110,7 @@ class LootManager {
                 target.y,
                 1
             );
-            lootItem.count = 1;
-            lootItem.experience = 0;
+                lootItem.experience = 0;
 
             target.map.entities.sendNeighbours(target, lootItem.spawn());
             return target.map.entities.addItem(lootItem);
@@ -189,8 +188,9 @@ class LootManager {
                 );
             return itemRoom;
         } else {
-            if (target.data && target.data.dropBonus)
-                item.count += target.data.dropBonus;
+            // On equipment itemNumber is the enchant level, not a count.
+            if (target.data && target.data.dropBonus && !ItemTypes.isEquippable(itemId2))
+                itemRoom.itemNumber += target.data.dropBonus;
 
             target.map.entities.sendNeighbours(target, item.spawn());
             item.enemyDrop = true;

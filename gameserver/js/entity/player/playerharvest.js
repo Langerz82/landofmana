@@ -214,13 +214,9 @@ class PlayerHarvest {
 
         let res = true;
         const type = p.items.getWeaponType();
-        if (!type) {
-            res = false;
-        }
-        if (res && !p.map.isHarvestTile(gp, type)) {
-            p.sendPlayer(
-                new Messages.Notify('CHAT', 'HARVEST_WRONG_TYPE', type)
-            );
+        const tool = p.map.harvestToolAt(gp);
+        if (type !== tool || !tool) {
+            if (tool) p.sendPlayer(new Messages.Notify('CHAT', 'HARVEST_WRONG_TYPE', tool));
             res = false;
         }
 

@@ -47,9 +47,17 @@ class AuctionRecord {
     }
 }
 
+// A client names a listing by its index here, 0 to auctionEntriesMax
+// (net/format.js).
+const INDEXES = auctionEntriesMax + 1;
+
 class Auction {
     constructor(world = null) {
+        // A listing that is gone leaves null. Its index is only given out again
+        // once every other one has been (add()), so a click on an old list
+        // never names a listing that came later.
         this.auctions = [];
+        this.nextIndex = 0;
         this.world = world;
     }
 
@@ -98,7 +106,8 @@ class Auction {
             );
             auctions.push(record);
         }
-        if (auctions) this.auctions = auctions;
+        this.auctions = auctions;
+        this.nextIndex = auctions.length % INDEXES;
     }
 
     save(world) {
@@ -146,7 +155,10 @@ class Auction {
         }
 
         const auction = new AuctionRecord(player.name, price, item);
-        this.auctions.push(auction);
+        // One is free: fewer than auctionEntriesMax are in use.
+        while (this.auctions[this.nextIndex]) this.nextIndex = (this.nextIndex + 1) % INDEXES;
+        this.auctions[this.nextIndex] = auction;
+        this.nextIndex = (this.nextIndex + 1) % INDEXES;
         player.items.inventory.setItem(invIndex, null);
         this.persist(player);
         player.sendPlayer(new Messages.Notify('AUCTION', 'AUCTION_ADDED'));
@@ -157,18 +169,12 @@ class Auction {
         if (index < 0 || index >= this.auctions.length) return;
 
         this.auctions[index] = null;
-
-        let end = this.auctions.length;
-        while (end > 0 && this.auctions[end - 1] === null) --end;
-
-        if (end < this.auctions.length) this.auctions.length = end;
     }
 
     // UW_PLAYERS_DELETED (user/userserverlink.js): an account was deleted.
     // Listings are keyed by character name and character names are freed on
     // deletion, so without this a new character that took the name would own
-    // them (withdraw the items, collect the sale gold). Indices aren't reused
-    // (remove() only trims the tail), so open auction views stay valid.
+    // them (withdraw the items, collect the sale gold).
     removeBySellers(names) {
         if (!Array.isArray(names) || names.length === 0) return;
         const gone = new Set(names.map((n) => String(n).toLowerCase()));
@@ -180,11 +186,7 @@ class Auction {
                 changed = true;
             }
         }
-        if (!changed) return;
-        let end = this.auctions.length;
-        while (end > 0 && this.auctions[end - 1] === null) --end;
-        this.auctions.length = end;
-        if (this.world) this.save(this.world);
+        if (changed && this.world) this.save(this.world);
     }
 
     putItem(player, item) {

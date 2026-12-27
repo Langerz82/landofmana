@@ -125,6 +125,56 @@ test('an account in game on two worlds is put out of the older one', (t) => {
     clearReservation('alice');
 });
 
+// The wait for the world they are in must not end because its link did.
+test('an account waiting to leave one world stays out of another while the link is down', async (t) => {
+    const { addAccount, addWorld, login } = setup(t);
+    const one = addWorld('w1', 1342);
+    const two = addWorld('w2', 1343);
+    await addAccount('alice');
+    // The key for world one is used only after a second login.
+    const first = await login('alice');
+    first.deliver([UM.CU_LOGIN_PLAYER, one.wh.worldId, 0]);
+    await until('the load', () => one.loads().length === 1);
+    one.deliver([UM.WU_PLAYER_LOADED, 'Hero', 'http', '127.0.0.1', 1342]);
+    first.hangUp();
+    const c = await login('alice');
+    one.deliver([UM.WU_PLAYER_LOGGED_IN, 1, 'alice', 'Hero']);
+    c.deliver([UM.CU_LOGIN_PLAYER, two.wh.worldId, 0]);
+    await settle();
+    one.wh.release('transport close');
+    removeWorldHandler(one.wh);
+    await settle(250);
+    assert.equal(two.loads().length, 0);
+    // Back, and the player is still in it; then they leave.
+    const back = addWorld('w1', 1342);
+    await settle(40);
+    back.deliver([UM.WU_PLAYER_LOGGED_IN, 1, 'alice', 'Hero']);
+    await settle(250);
+    assert.equal(two.loads().length, 0);
+    back.deliver([UM.WU_PLAYER_LOGGED_IN, 0, 'alice', 'Hero']);
+    await until('the load into world two', () => two.loads().length === 1);
+});
+
+test('SAVE ACCOUNT the database refuses leaves the guest account as it was', async (t) => {
+    const { db, addAccount, addWorld, login } = setup(t);
+    addWorld('w1');
+    await addAccount('guestaaaa1111', { guest: 1, bank_gold: 500 });
+    const before = db.ops.getRecord('user', 'guestaaaa1111');
+    const c = await login('guestaaaa1111');
+    const upgrade = () => c.deliver([UM.CU_UPGRADE_GUEST, 'realname', c.password('realname'), '']);
+    db.fail = (name, args) => JSON.stringify([name, args]).includes('"guest":0');
+    upgrade();
+    await until('an answer', () => c.errors().length === 1);
+    await settle();
+    assert.deepEqual([c.errors()[0], db.ops.exists('user', 'realname')], ['upgradefail', false]);
+    assert.equal(db.ops.getRecord('user', 'guestaaaa1111').hash, before.hash);
+    db.fail = () => false;
+    upgrade();
+    await until('the upgrade', () => c.errors().length === 2);
+    assert.equal(c.errors()[1], 'guestupgraded');
+    assert.equal(db.ops.getField('user', 'realname', 'bank_gold'), '500');
+});
+
 test('a full world refuses players', async (t) => {
     const { addAccount, addWorld, login } = setup(t);
     const world = addWorld('w1');
@@ -145,7 +195,7 @@ test('waiting gems survive a wrong password and arrive with the character', asyn
     c.deliver([UM.CU_LOGIN_PLAYER, 0, 0]);
     await until('the load', () => world.loads().length === 1);
     assert.equal(world.loads()[0][2][0][2], '1100');
-    assert.equal(db.ops.getField('user', 'alice', 'gemsoffline'), null);
+    assert.equal(db.ops.getField('user', 'alice', 'gemsoffline'), '0');
 });
 
 test('sign-ups sent together stop at the limit; a taken name is not counted', async (t) => {
@@ -540,13 +590,84 @@ test('offline gold that can not be added at a load waits for the next one', asyn
     const { db, addAccount } = setup(t);
     await addAccount('alice');
     db.ops.setFields('player', 'Hero', { goldoffline: 40 });
-    db.fail = (name, args) => name === 'getField' && args[2] === 'gold_0';
+    db.fail = (name, args) => name === 'batch' && JSON.stringify(args).includes('"gold_0":');
     assert.equal((await DBLogic.loadPlayerInfo('alice', 'Hero')).gold, 5);
     assert.equal(db.ops.getField('player', 'Hero', 'goldoffline'), '40');
     db.fail = () => false;
     assert.equal((await DBLogic.loadPlayerInfo('alice', 'Hero')).gold, 45);
     assert.equal(db.ops.getField('player', 'Hero', 'gold_0'), '45');
-    assert.equal(db.ops.getField('player', 'Hero', 'goldoffline'), null);
+    assert.equal(db.ops.getField('player', 'Hero', 'goldoffline'), '0');
+});
+
+// The key of the first login stays good until the gameserver has the copy that
+// the second one loads.
+for (const [when, late] of [['after', false], ['while', true]]) {
+    test('offline gold and gems are kept when the player enters with an older copy ' + when + ' they are added', async (t) => {
+        const { db, addAccount, addWorld, login } = setup(t);
+        const world = addWorld('w1');
+        await addAccount('alice');
+        const enter = async (loads) => {
+            const c = await login('alice');
+            c.deliver([UM.CU_LOGIN_PLAYER, world.wh.worldId, 0]);
+            await until('a load', () => world.loads().length === loads || late);
+            return c;
+        };
+        const waiting = () => [
+            db.ops.getField('player', 'Hero', 'goldoffline'), db.ops.getField('user', 'alice', 'gemsoffline')
+        ].map(Number);
+        const first = await enter(1);
+        await until('the first load', () => world.loads().length === 1);
+        world.deliver([UM.WU_PLAYER_LOADED, 'Hero', 'http', '127.0.0.1', 1342]);
+        first.hangUp();
+        // sold, and rewarded, meanwhile
+        await DBLogic.addPlayerGoldOffline('Hero', 45);
+        await DBLogic.addUserGemsOffline('alice', 7);
+        const moved = t.mock.method(DBLogic, 'moveOfflineGold');
+        await enter(2);
+        if (late) await until('the gold on its way', () => moved.mock.callCount() === 1);
+        world.deliver([UM.WU_PLAYER_LOGGED_IN, 1, 'alice', 'Hero']);
+        await settle();
+        assert.deepEqual(waiting(), [45, 7]);
+        // Out again; its save wrote what the first copy had.
+        db.ops.setFields('player', 'Hero', { gold_0: 5 });
+        db.ops.setFields('user', 'alice', { gems: 100 });
+        world.deliver([UM.WU_PLAYER_LOGGED_IN, 0, 'alice', 'Hero']);
+        const before = world.loads().length;
+        await enter(before + 1);
+        await until('the last load', () => world.loads().length === before + 1);
+        const [, , [account, player]] = world.loads().at(-1);
+        assert.deepEqual([player.gold, Number(account[2])], [50, 107]);
+        world.deliver([UM.WU_PLAYER_LOADED, 'Hero', 'http', '127.0.0.1', 1342]);
+        world.deliver([UM.WU_PLAYER_LOGGED_IN, 1, 'alice', 'Hero']);
+        await settle();
+        assert.deepEqual(waiting(), [0, 0]); // the newest copy: not given twice
+    });
+}
+
+test('the answer to an earlier load does not count for one still being read', async (t) => {
+    const { addAccount, addWorld, login } = setup(t);
+    const world = addWorld('w1');
+    await addAccount('alice');
+    const first = await login('alice');
+    first.deliver([UM.CU_LOGIN_PLAYER, world.wh.worldId, 0]);
+    await until('the first load', () => world.loads().length === 1);
+    first.hangUp();
+    const c = await login('alice');
+    const ready = () => c.sent.filter((m) => m[0] === UM.UC_WORLD_READY).length;
+    let read;
+    const { loadQuests } = DBLogic;
+    t.mock.method(DBLogic, 'loadQuests', async (name) => {
+        await new Promise((resolve) => (read = resolve));
+        return loadQuests.call(DBLogic, name);
+    });
+    c.deliver([UM.CU_LOGIN_PLAYER, world.wh.worldId, 0]);
+    await until('the second load under way', () => read);
+    world.deliver([UM.WU_PLAYER_LOADED, 'Hero', 'http', '127.0.0.1', 1342]);
+    assert.equal(ready(), 0);
+    read();
+    await until('the second load', () => world.loads().length === 2);
+    world.deliver([UM.WU_PLAYER_LOADED, 'Hero', 'http', '127.0.0.1', 1342]);
+    assert.equal(ready(), 1);
 });
 
 test('a refused save that a newer one replaced does not count as a failed one', async (t) => {

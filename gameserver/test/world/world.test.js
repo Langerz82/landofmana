@@ -74,7 +74,7 @@ test('listings already in use are not replaced when the userserver link returns'
     auction.load([rec]);
     auction.remove(0); // sold while the link was down
     auction.load([rec]);
-    assert.equal(auction.auctions.length, 0);
+    assert.equal(auction.auctions.filter(Boolean).length, 0);
     assert.deepEqual(saved, [[]]);
 });
 

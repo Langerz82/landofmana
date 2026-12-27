@@ -20,22 +20,43 @@
 // prompt.js): notify/say/announce, banplayer, banuser, unbanuser, modgems,
 // modgold, reloadauction, save, exit/quit, forcequit.
 
+// These change a character in the world, not one in the database.
+function onlinePlayer(cmd, world, playerName) {
+    const player = world.getPlayerByName(playerName);
+    if (!player) console.info(cmd + ' - ' + playerName + ' is not online, nothing changed.');
+    return player;
+}
+
 function modgems(args, { world }) {
     const playerName = args[0];
     const gems = parseInt(args[1], 10);
-    if (isNaN(gems)) return;
-
-    const player = world.getPlayerByName(playerName);
-    if (player && player.items) player.items.modifyGems(gems);
+    if (!playerName || isNaN(gems)) {
+        console.info('modgems - provide the character name and how many gems to add.');
+        return;
+    }
+    const player = onlinePlayer('modgems', world, playerName);
+    if (!player) return;
+    const done = player.items.modifyGems(gems);
+    console.info(
+        'modgems - ' + player.name + (done ? '' : ' not changed, too few gems:') +
+            ' has ' + player.user.gems + ' gems.'
+    );
 }
 
 function modgold(args, { world }) {
     const playerName = args[0];
     const gold = parseInt(args[1], 10);
-    if (isNaN(gold)) return;
-
-    const player = world.getPlayerByName(playerName);
-    if (player && player.items) player.items.modifyGold(gold);
+    if (!playerName || isNaN(gold)) {
+        console.info('modgold - provide the character name and how much gold to add.');
+        return;
+    }
+    const player = onlinePlayer('modgold', world, playerName);
+    if (!player) return;
+    const done = player.items.modifyGold(gold);
+    console.info(
+        'modgold - ' + player.name + (done ? '' : ' not changed, too little gold:') +
+            ' has ' + player.items.gold[0] + ' gold.'
+    );
 }
 
 function banplayer(args, { world }) {

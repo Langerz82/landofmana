@@ -169,7 +169,7 @@ test('an auction sale moves the item to the buyer and the gold to the seller', (
     seller.does(M.CW_AUCTIONSELL, 0, 300);
     seller.connection.drop();
     buyer.does(M.CW_AUCTIONOPEN, 2);
-    buyer.does(M.CW_AUCTIONBUY, 0, 2);
+    buyer.does(M.CW_AUCTIONBUY, 2, 2);
     assert.deepEqual([buyer.items.gold[0], listed()], [100, 0]);
     assert.deepEqual(sent.filter((m) => m[0] === Types.UserMessages.WU_ADD_PLAYER_GOLD), [[Types.UserMessages.WU_ADD_PLAYER_GOLD, 'Seller', 300]]);
 });

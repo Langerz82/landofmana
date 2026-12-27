@@ -93,9 +93,12 @@ export default class AccountLogic {
     async upgradeGuest(oldName, newName, hash, email) {
         if (await this.ExistsUsername(newName)) return false;
         if (!(await this.reserveUsername(newName))) return false;
+        // All at once: renamed without the rest, the account would be under a name
+        // its player was told they didn't get, with the guest's password.
+        const fields = { username: newName, hash, salt: '', email: email || '', guest: 0 };
         let renamed = false;
         try {
-            renamed = await this.renameUserRecord(oldName, newName);
+            renamed = await this.renameUserRecord(oldName, newName, fields);
         } finally {
             if (!renamed) inBackground(this.unreserveUsername(newName), 'upgradeGuest - unreserve ' + newName);
         }
@@ -103,13 +106,6 @@ export default class AccountLogic {
         dropFailedSaves(failedSavesOf(oldName), 'the account is called ' + newName + ' now.');
         inBackground(this.unreserveUsername(oldName), 'upgradeGuest - unreserve ' + oldName);
         inBackground(this.relinkCrazyGames(newName), 'upgradeGuest - CrazyGames link of ' + newName);
-        await this.setUserFields(newName, {
-            username: newName,
-            hash,
-            salt: '',
-            email: email || '',
-            guest: 0
-        });
         inBackground(
             this.keepGemsIfLost(newName, NEW_ACCOUNT_GEMS, () => this.modifyGems(newName, NEW_ACCOUNT_GEMS)),
             'upgradeGuest - gems of ' + newName
@@ -187,10 +183,26 @@ export default class AccountLogic {
     // Gems credited while the account was away ("gemsoffline": invite rewards,
     // admin credits) are added first -- here and not at login, because only a
     // character load is sure that the account isn't in game, where the next save
-    // would write the old balance back.
-    async loadPlayerUserInfo(username, fallback) {
-        await this.addOfflineGems(username);
-        const [gems, looks, admin] = await this.readPlayerUserInfo(username);
+    // would write the old balance back. credits: told how many
+    // (world/loadcredits.js). If they can't be added they wait for the next
+    // load: it must not keep the character from loading.
+    async loadPlayerUserInfo(username, fallback, credits) {
+        const [gems, looks, admin] = await lockUser(username, async () => {
+            const [stored, looks, admin, offline] = await this.readPlayerUserInfo(username);
+            const credit = storedInt(offline) || 0;
+            if (credit === 0) return [stored, looks, admin];
+            const current = storedInt(stored);
+            try {
+                if (current === null) throw new Error('its gems are not a whole number');
+                const total = clamp(current + credit, GEMS_MAX);
+                await this.moveOfflineGems(username, total, credit);
+                credits?.addedGems(credit);
+                return [String(total), looks, admin];
+            } catch (err) {
+                console.warn('loadPlayerUserInfo: offline gems of ' + username + ' not added: ' + err);
+                return [stored, looks, admin];
+            }
+        });
         // SECURITY: a number, always: the gameserver sends it back with every
         // save, and one without a number is refused.
         const hasGems = gems !== null && storedInt(gems) !== null;
@@ -200,23 +212,6 @@ export default class AccountLogic {
             // null / "0" / "1" -> a plain 0/1, so the gameserver never has to guess.
             String(admin) === '1' ? 1 : 0
         ];
-    }
-
-    // Moves the account's "gemsoffline" credit into its gems. An error is only
-    // logged: it must not keep the character from loading.
-    async addOfflineGems(username) {
-        try {
-            const gems = parseInt(await this.takeUserGemsOffline(username), 10) || 0;
-            if (gems === 0) return;
-            try {
-                await this.modifyGems(username, gems);
-            } catch (err) {
-                await this.addUserGemsOffline(username, gems); // for next time
-                throw err;
-            }
-        } catch (err) {
-            console.warn('addOfflineGems ' + username + ': ' + err);
-        }
     }
 
     // ADMIN: sets (flag truthy) or clears (flag falsy) the account's admin

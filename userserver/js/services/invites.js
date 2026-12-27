@@ -176,7 +176,14 @@ export function rewardInviteIfDue(username, level) {
     if (!username || !(level >= MainConfig.invite_reward_level)) return;
     if (inviteChecked.has(username)) return;
     inviteChecked.add(username);
-    inBackground(reward(username), 'Invite reward for ' + username);
+    inBackground(
+        reward(username).catch((err) => {
+            // The inviter may still be owed it: look again at the next save.
+            inviteChecked.delete(username);
+            throw err;
+        }),
+        'Invite reward for ' + username
+    );
 }
 
 async function reward(username) {
