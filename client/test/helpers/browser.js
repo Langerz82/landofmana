@@ -90,7 +90,7 @@ jQuery.each = (items, fn) => {
 };
 define('$', jQuery);
 
-for (const name of ['Modernizr', 'JSZip', 'JSZipUtils', 'PIXI', 'CryptoJS', 'WebFont', 'VirtualJoystick', 'PxGamepad'])
+for (const name of ['JSZip', 'JSZipUtils', 'PIXI', 'CryptoJS', 'WebFont', 'VirtualJoystick', 'PxGamepad'])
     define(name, anything());
 
 // socket.io: every io() call is kept in `sockets`, with what was sent on it.

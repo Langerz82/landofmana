@@ -44,7 +44,9 @@ const CONFIG_FILE = /(^|\/)debug\.html$/i.test(location.pathname)
 // Loaded before any module that imports this one runs (top-level await), so
 // config.build is always set for them unless the file failed to load.
 try {
-    const response = await fetch('./config/' + CONFIG_FILE);
+    // (no-cache: the browser asks whether its copy is still the newest, or a
+    // player could keep an old "version" and be told to update)
+    const response = await fetch('./config/' + CONFIG_FILE, { cache: 'no-cache' });
     const json = await response.json();
     config.build = json;
     G_DEBUG = !!json.debug;

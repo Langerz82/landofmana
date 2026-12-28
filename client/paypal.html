@@ -142,7 +142,7 @@
       }
 
       async function start() {
-        const response = await fetch('config/' + (local ? 'config_build.json' : 'config_build_live.json'));
+        const response = await fetch('config/' + (local ? 'config_build.json' : 'config_build_live.json'), { cache: 'no-cache' });
         const { protocol, host, port } = await response.json();
         server = protocol + '://' + host + ':' + port;
         const shop = await ask('/shop').catch(() => { throw new Error('closed'); });

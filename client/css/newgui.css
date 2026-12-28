@@ -93,7 +93,7 @@ div.frame-heading {
     /*height:102px;*/
 }
 
-div.frame-heading div {
+div.frame-heading :is(div, button) {
     z-index: 15;
     color: white;
     text-align: center;
@@ -214,7 +214,23 @@ div.frame-panel {
     cursor: default;
 }
 
-div.frame-new-button {
+/* The start screens' buttons are real <button>s, so Tab and Enter reach them; the
+   game's are <div>s, as a focused <button> would take Space and Enter from the
+   game's own keys. This undoes the browser's own look for the <button>s. */
+button.frame-new-button,
+button.frame-close-button,
+button.link-button {
+    box-sizing: content-box;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+}
+
+:is(div, button).frame-new-button {
     display: block;
 
     width: 120px;
@@ -255,7 +271,7 @@ div.frame-new-button-ok.active {
     color: #fff !important;
 }
 
-div.frame-close-button {
+:is(div, button).frame-close-button {
     position: absolute;
     right: -8px;
     top: -19px;

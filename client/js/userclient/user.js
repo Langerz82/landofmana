@@ -22,7 +22,7 @@
 // same reasoning as lib/localforage.js in app.js. It was previously loaded as a classic <script>
 // but never actually imported anywhere, leaving the bare `jsSHA` call below broken under ES
 // modules (ReferenceError: jsSHA is not defined). CryptoJS comes from a separate vendor bundle
-// outside js/ (javascripts/crypto/index.min.js) and is expected to still be loaded via its own
+// outside js/ (javascripts/crypto/crypto-js.min.js) and is expected to still be loaded via its own
 // classic <script> tag.
 import '../lib/sha1.js';
 import Player from '../entity/player/player.js';

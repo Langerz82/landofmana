@@ -73,10 +73,6 @@ Detect.isFirefox = function () {
     return Detect.userAgentContains('Firefox');
 };
 
-Detect.canPlayMP3 = function () {
-    return Modernizr.audio.mp3;
-};
-
 Detect.isSafari = function () {
     return (
         Detect.userAgentContains('Safari') &&

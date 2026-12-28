@@ -50,9 +50,16 @@ export default class Screen {
         return true;
     }
 
+    // Enter on a button or link reached with Tab presses that one, not the
+    // window's main button.
+    static pressesFocused(e) {
+        return e.which === 13 && $(e.target).is('button, a');
+    }
+
     // What Enter and Escape do in this window.
     onKeys({ enter, escape }) {
         this.jqWindow.keydown((e) => {
+            if (Screen.pressesFocused(e)) return;
             if (e.which === 13 && enter) {
                 enter();
                 return false;

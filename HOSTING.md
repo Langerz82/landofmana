@@ -48,7 +48,7 @@ The two pages load different settings and code:
 
 To connect the client to your own server, edit `config/config_build_live.json` (and `config_build.json` for debug.html): set `host` to your userserver's public hostname or IP, and `port`, `protocol` and `version` to match the userserver's config (see [Client settings to match](#client-settings-to-match)).
 
-The browser only lets the client connect to servers listed in the Content-Security-Policy at the top of the page. Add your server to the `connect-src` line in `debug.html` and rebuild, e.g. `https://game.example.com:* wss://game.example.com:*`. Without it the connection is blocked and the browser console shows a Content-Security-Policy error.
+The browser only lets the client connect to servers listed in the Content-Security-Policy at the top of the page. Add your server to the `connect-src` line in `debug.html` and rebuild, e.g. `https://game.example.com:* wss://game.example.com:*`. Without it the connection is blocked and the browser console shows a Content-Security-Policy error. `127.0.0.1` is already there for debug.html; the build only keeps it in index.html if `host` in `config/config_build_live.json` is `127.0.0.1`, so rebuild after changing that too.
 
 ### Building the web client
 One command builds everything index.html needs. Run it after changing debug.html, the CSS, anything in `client/js` or the shared code it imports:
@@ -61,6 +61,8 @@ Run `npm install` in the client folder first: once, and again whenever its packa
 - `index.html`, from debug.html, with its `build:` blocks swapped for the two files below.
 - `js/compress.js`: `js/home.js` and everything it imports, bundled and minified with esbuild.
 - `css/min.css`: the stylesheets debug.html links, in the same order. Link a new stylesheet there, or the build stops and names it.
+
+index.html links the other two with a `?v=` that changes whenever they do, so upload all three together. Players then get the new code without pressing Ctrl+F5, provided your web server doesn't tell browsers to keep index.html itself (send it with `Cache-Control: no-cache`).
 
 `npm run build -- --check` only reports whether they're up to date.
 

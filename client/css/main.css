@@ -127,6 +127,12 @@ q:after {
 :focus {
     outline: 0;
 }
+/* Shows where Tab has got to. Not after a click, nor in the text fields, which
+   have a cursor. */
+:is(a, button, select, input[type="checkbox"]):focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+}
 ins {
     text-decoration: none;
 }

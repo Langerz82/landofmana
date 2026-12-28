@@ -83,6 +83,9 @@
     opacity: 1 !important;
 }
 
+#remove_window label {
+    display: block;
+}
 #remove_window * {
     font-family: "GraphicPixel";
 }
@@ -864,16 +867,29 @@
     max-width: 92vw;
     max-height: 80vh;
     overflow-y: auto;
-    padding: 12px;
+    box-sizing: border-box;
+    padding: 16px 20px !important; /* over .frame-panel's */
     z-index: 1000;
     text-align: center;
+}
+/* Inside the panel, above the text: a .frame-heading is otherwise a tab placed
+   over the top of its window, and covered the text here. */
+#account_notice .frame-heading {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-bottom: 14px;
+    background: none;
+    box-shadow: none;
 }
 #account_notice[hidden] {
     display: none;
 }
 #account_notice_text p {
     color: #fff;
-    font-size: 16px;
+    font-family: "GraphicPixel";
+    font-size: 18px;
+    line-height: 1.3;
     margin: 10px 0;
     text-align: left;
 }
@@ -941,7 +957,7 @@
     border-color: #f84444;
 }
 #invite_window input[hidden],
-#invite_window div[hidden] {
+#invite_window :is(div, button)[hidden] {
     display: none;
 }
 #invite_text,

@@ -158,7 +158,7 @@ export default class SettingsHandler {
             changeMColor(this.value);
         });
 
-        const jqFrameNewButton = $('div.frame-new-button');
+        const jqFrameNewButton = $('.frame-new-button');
         const changeBColor = function (val) {
             jqFrameNewButton.css('background-color', val);
         };

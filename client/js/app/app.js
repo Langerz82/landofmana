@@ -88,7 +88,7 @@ export default class App {
     // The colours chosen in the game's settings (settingshandler.js, which only
     // runs once the game starts), for the login screens too.
     applySavedColors() {
-        const jqButtons = $('div.frame-new-button');
+        const jqButtons = $('.frame-new-button');
         localforage.getItem('menucolor', (err, color) => {
             if (!color) return;
             $(':root').css('--pixel-bg', color);

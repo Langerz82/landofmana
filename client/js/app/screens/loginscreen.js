@@ -87,12 +87,12 @@ export default class LoginScreen extends Screen {
         this.jqContinueOther.click(() => this.leaveContinue());
 
         this.jqContinueWindow.keydown((e) => {
-            if (e.which !== 13) return;
+            if (e.which !== 13 || Screen.pressesFocused(e)) return;
             this.continue();
             return false;
         });
         this.jqWindow.keydown((e) => {
-            if (e.which !== 13 || !app.userReady) return;
+            if (e.which !== 13 || !app.userReady || Screen.pressesFocused(e)) return;
             this.leaveInputs();
             // Enter on the three buttons means PLAY NOW; on the login form, log in.
             if (this.jqWindow.hasClass('login-mode')) this.submit();

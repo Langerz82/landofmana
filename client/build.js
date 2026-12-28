@@ -24,10 +24,12 @@
 //
 // All three are generated: don't edit them by hand. debug.html itself runs the
 // unbuilt code, so it needs no build. Its "build:" comments mark what
-// index.html gets one built file in place of.
+// index.html gets one built file in place of. index.html links the built files
+// with a "?v=" that changes when they do, so players get new ones straight away.
 //
 // npm run build -- --check only reports whether they're up to date.
 
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -36,18 +38,30 @@ const read = (path) => readFileSync(file(path), 'utf8');
 
 const BLOCK = /<!-- build:(css|js) (\S+) -->([\s\S]*?)<!-- endbuild -->/g;
 const NOTICE = '<!-- Generated from debug.html by "npm run build": edit that file, not this one. -->';
+const LOCAL_SERVERS = ' http://127.0.0.1:* ws://127.0.0.1:*'; // in debug.html's connect-src
 const TAGS = {
     css: (path) => '<link rel="stylesheet" href="' + path + '" type="text/css">',
     js: (path) => '<script type="module" src="' + path + '"></script>'
 };
 
-// index.html's text, from debug.html's.
-export function releasePage(html) {
+// "css/min.css?v=1a2b3c4d5e": a file's address, which changes whenever the file
+// does, so that browsers don't go on using an old copy of it. Line ends don't
+// count: they depend on where it was built.
+export function versioned(path, text) {
+    const hash = createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
+    return path + '?v=' + hash.slice(0, 10);
+}
+
+// index.html's text, from debug.html's. `built` has the built files' contents
+// by path, and `localServer` is whether it's for a server on 127.0.0.1, which
+// the page otherwise isn't allowed to connect to.
+export function releasePage(html, { built = {}, localServer = false } = {}) {
     const kinds = [...html.matchAll(BLOCK)].map((m) => m[1]).sort();
     if (kinds.join() !== 'css,js')
         throw new Error('debug.html needs one "build:css" and one "build:js" block, found: ' + (kinds.join() || 'none'));
+    if (!localServer) html = html.replace(LOCAL_SERVERS, '');
     return html
-        .replace(BLOCK, (block, kind, path) => TAGS[kind](path))
+        .replace(BLOCK, (block, kind, path) => TAGS[kind](path in built ? versioned(path, built[path]) : path))
         // debug.html's own notice at the top, swapped for this one
         .replace(/^(<!DOCTYPE html>)(\s*<!--[\s\S]*?-->)?/i, (m, doctype) => doctype + '\n' + NOTICE);
 }
@@ -98,11 +112,9 @@ async function generate() {
         css += result.code;
     }
 
-    return {
-        'index.html': releasePage(html),
-        'js/compress.js': bundle.outputFiles[0].text,
-        'css/min.css': css
-    };
+    const built = { 'js/compress.js': bundle.outputFiles[0].text, 'css/min.css': css };
+    const { host } = JSON.parse(read('config/config_build_live.json')); // index.html's server
+    return { 'index.html': releasePage(html, { built, localServer: host === '127.0.0.1' }), ...built };
 }
 
 async function main() {

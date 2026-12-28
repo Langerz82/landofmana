@@ -10,7 +10,9 @@
     <meta http-equiv="X-UA-Compatible" content="IE=Edge;chrome=1">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no">
-    <link rel="icon" type="image/png" href="img/common/favicon.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/common/favicon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="img/common/favicon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="img/common/apple-touch-icon.png">
     <meta name="description" content="Free browser MMORPG inspired by Secret of Mana and classic Zelda. Real-time combat, quests, crafting and an online world - play instantly with friends, no download.">
     <meta property="og:title" content="Land of Mana - Free Browser MMORPG">
     <meta property="og:type" content="website">
@@ -26,12 +28,14 @@
     <meta name="twitter:description" content="Free browser MMORPG inspired by Secret of Mana and classic Zelda. Real-time combat, quests, crafting and an online world - play instantly with friends, no download.">
     <meta name="twitter:image" content="https://www.landofmana.com/play/img/common/og-image.jpg">
     <link rel="canonical" href="https://www.landofmana.com/play/index.html">
+    <!-- 127.0.0.1 is for local servers: build.js leaves it out of index.html unless
+         config/config_build_live.json's host is 127.0.0.1. PixiJS needs 'unsafe-eval'. -->
     <meta http-equiv="Content-Security-Policy" content="
-      default-src 'self' ms-appx://*;
+      default-src 'self';
       connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* https://www.landofmana.com:* wss://www.landofmana.com:*;
-      style-src 'self' 'unsafe-inline' fonts.googleapis.com;
-      script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net ms-appx://* 'unsafe-inline' 'unsafe-eval';
-      font-src 'self' fonts.gstatic.com fonts.googleapis.com data:;
+      style-src 'self' 'unsafe-inline';
+      script-src 'self' 'unsafe-inline' 'unsafe-eval';
+      font-src 'self' data:;
       img-src 'self' data:;
     ">
     <!-- build:css css/min.css -->
@@ -57,36 +61,21 @@
     <link rel="stylesheet" href="css/storedialog.css" type="text/css">
     <!-- endbuild -->
 
-    <link href="img/common/apple-touch-icon-57x57.png" rel="apple-touch-icon-precomposed" sizes="57x57">
-    <link href="img/common/apple-touch-icon-72x72.png" rel="apple-touch-icon-precomposed" sizes="72x72">
-    <link href="img/common/apple-touch-icon-114x114.png" rel="apple-touch-icon-precomposed" sizes="114x114">
-    <link href="img/common/apple-touch-icon-144x144.png" rel="apple-touch-icon-precomposed" sizes="144x144">
 
-    <script type="text/javascript" src="js/lib/jquery.js"></script>
-    <script type="text/javascript" src="js/lib/modernizr.js"></script>
-    <script type="text/javascript" src="javascripts/jszip.min.js"></script>
-    <script type="text/javascript" src="javascripts/jszip-utils.js"></script>
-    <script type="text/javascript" src="javascripts/precache.js"></script>
-    <script type="text/javascript" src="javascripts/fastclick.js"></script>
-    <script type="text/javascript" src="javascripts/pixi.min.js"></script>
-    <script type="text/javascript" src="javascripts/crypto/index.min.js"></script>
-    <script type="text/javascript" src="javascripts/pixi-tilemap.js"></script>
-    <script type="text/javascript" src="javascripts/webfontloader.js"></script>
-    <script>
-		document.addEventListener('DOMContentLoaded', function () {
-				FastClick.attach(document.body);
-		});
-    </script>
-    <!--<script src="../cordova.js" type="text/javascript"></script>-->
-
+    <!-- "defer": downloaded alongside the page, so the start screen shows sooner, and run in this
+         order once it's read. The game's own code, at the end of the page, needs them all: keep it last. -->
+    <script defer src="js/lib/jquery.js"></script>
+    <script defer src="javascripts/jszip.min.js"></script>
+    <script defer src="javascripts/jszip-utils.js"></script>
+    <script defer src="javascripts/precache.js"></script>
+    <script defer src="javascripts/pixi.min.js"></script>
+    <script defer src="javascripts/crypto/crypto-js.min.js"></script>
+    <script defer src="javascripts/pixi-tilemap.js"></script>
+    <script defer src="javascripts/webfontloader.js"></script>
     <title>Land of Mana - Free Browser MMORPG in the style of Secret of Mana</title>
 </head>
 <body class="intro">
-<!--<script>if (typeof module === 'object') {window.module = module; module = undefined;}</script>-->
 <script>
-	//if (typeof process === 'object' && process.env)
-		//process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = true;
-
 	if ('addEventListener' in document) {
 		document.addEventListener('DOMContentLoaded', function () {
 
@@ -110,7 +99,6 @@
   }
 
 </script>
-<!--<script>if (window.module) module = window.module;</script>-->
 <noscript>
     <div class="alert">
 	    <article class="error">
@@ -121,16 +109,16 @@
 </noscript>
 <div id="intro">
   <div id="game-heading"></div>
-  <div class="frame" id="about_window" tabindex="0">
-		<div class="frame-heading" id="aboutHeading">ABOUT<div class="frame-close-button" id="aboutclose"></div></div>
+  <div class="frame" id="about_window" tabindex="-1">
+		<div class="frame-heading" id="aboutHeading">ABOUT<button type="button" class="frame-close-button" id="aboutclose" aria-label="Close"></button></div>
 		<div class="frame-content">
 			<article id="aboutgame">
         <div id="about">
           <p>Project Page</p>
-      		<a href="https://github.com/Langerz82/landofmana" target="new">Github - LandOfMana</a>
+      		<a href="https://github.com/Langerz82/landofmana" target="_blank" rel="noopener">Github - LandOfMana</a>
       	</div>
       	<div id="about2">
-      		Copyright <a href="https://github.com/Langerz82/" target="new">Joshua Langley</a> 2024
+      		Copyright <a href="https://github.com/Langerz82/" target="_blank" rel="noopener">Joshua Langley</a> 2026
       	</div>
 			</article>
 		</div>
@@ -139,13 +127,13 @@
 	     with its remember-me token - CU_LOGIN_TOKEN) or has a guest account (CONTINUE plays it).
 	     "Not you?" / "Sign in or create an account" opens #user_window. See
 	     js/app/screens/loginscreen.js. -->
-	<div class="frame" id="start_window" tabindex="0">
+	<div class="frame" id="start_window" tabindex="-1">
 		<div class="frame-heading" id="startHeading">WELCOME</div>
 		<div class="frame-content">
 			<article id="startchoices">
 			<div class="frame-stroke1" id="start_text"></div>
-			<div class="frame-new-button loading" id="start_continue">CONTINUE</div>
-			<div class="frame-stroke1" id="start_other">Not you?</div>
+			<button type="button" class="frame-new-button loading" id="start_continue">CONTINUE</button>
+			<button type="button" class="frame-stroke1 link-button" id="start_other">Not you?</button>
 			<div class="validation-summary frame-stroke1" id="startInfo">Loading, Please wait..</div>
 			</article>
 		</div>
@@ -154,40 +142,39 @@
 	     no sign-up), LOGIN (shows the login form in this window: class "login-mode", with
 	     BACK and the forgot-password (#forgot_window) link) and REGISTER (the
 	     create-account window, #register_window). See js/app/screens/loginscreen.js. -->
-	<div class="frame" id="user_window" tabindex="0">
+	<div class="frame" id="user_window" tabindex="-1">
 		<div class="frame-heading" id="userHeading">WELCOME</div>
 		<div class="frame-content">
 			<article id="loadcharacter">
-			<div class="frame-new-button loading" id="user_guest">PLAY NOW</div>
+			<button type="button" class="frame-new-button loading" id="user_guest">PLAY NOW</button>
 			<div class="frame-stroke1" id="user_guest_hint">No sign-up needed</div>
-			<div class="frame-new-button" id="user_login_open">LOGIN</div>
-			<div class="frame-new-button" id="user_register">REGISTER</div>
-			<div class="newFieldName" id="lbl_user_name">Username</div>
-			<div class="newFieldName" id="lbl_user_password">Password</div>
-			<div class="newFieldName" id="lbl_user_remember">Remember me</div>
+			<button type="button" class="frame-new-button" id="user_login_open">LOGIN</button>
+			<button type="button" class="frame-new-button" id="user_register">REGISTER</button>
+			<label class="newFieldName" id="lbl_user_name" for="user_name">Username</label>
+			<label class="newFieldName" id="lbl_user_password" for="user_password">Password</label>
+			<label class="newFieldName" id="lbl_user_remember" for="user_remember">Remember me</label>
 			<form action="none" method="get" accept-charset="utf-8" autocomplete="off">
 				<input type="text" id="user_name" class="stroke" name="player-name" placeholder="Username" maxlength="16" autocomplete="username" />
 				<input type="password" id="user_password" class="stroke" name="player-loginpw" placeholder="Password" maxlength="32" autocomplete="current-password"/><br>
         <input type="checkbox" id="user_remember" value="Save"/>
-				<input type="hidden" id="user_hash" />
 			</form>
-			<div class="frame-new-button play loading" id="user_load">LOG IN</div>
-			<div class="frame-stroke1" id="user_forgot">Forgot password?</div>
-			<div class="frame-new-button" id="user_login_back">BACK</div>
+			<button type="button" class="frame-new-button play loading" id="user_load">LOG IN</button>
+			<button type="button" class="frame-stroke1 link-button" id="user_forgot">Forgot password?</button>
+			<button type="button" class="frame-new-button" id="user_login_back">BACK</button>
 			<div class="validation-summary frame-stroke1" id="loginInfo">Loading, Please wait..</div>
 			</article>
 		</div>
 	</div>
 	<!-- Create account: opened by REGISTER on #user_window (js/app/screens/registerscreen.js). -->
-	<div class="frame" id="register_window" tabindex="0">
+	<div class="frame" id="register_window" tabindex="-1">
 		<div class="frame-heading" id="registerHeading">NEW ACCOUNT</div>
 		<div class="frame-content">
 			<article id="registeraccount">
-			<div class="newFieldName" id="lbl_register_name">Username</div>
-			<div class="newFieldName" id="lbl_register_password">Password</div>
-			<div class="newFieldName" id="lbl_register_password2">Confirm</div>
-			<div class="newFieldName" id="lbl_register_email">E-mail</div>
-			<div class="newFieldName" id="lbl_register_invite">Invite code</div>
+			<label class="newFieldName" id="lbl_register_name" for="register_name">Username</label>
+			<label class="newFieldName" id="lbl_register_password" for="register_password">Password</label>
+			<label class="newFieldName" id="lbl_register_password2" for="register_password2">Confirm</label>
+			<label class="newFieldName" id="lbl_register_email" for="register_email">E-mail</label>
+			<label class="newFieldName" id="lbl_register_invite" for="register_invite">Invite code</label>
 			<form action="none" method="get" accept-charset="utf-8" autocomplete="off">
 				<input type="text" id="register_name" class="stroke" name="register-name" placeholder="Username" maxlength="16" autocomplete="off" />
 				<input type="password" id="register_password" class="stroke" name="register-pw" placeholder="Password" maxlength="32" autocomplete="new-password"/>
@@ -199,29 +186,29 @@
 			</form>
 			<!-- Shown instead of the invite code row unless there's a code from a link
 			     (registerscreen.js updateInviteRow). -->
-			<div class="frame-stroke1" id="register_invite_link">Have an invite code?</div>
+			<button type="button" class="frame-stroke1 link-button" id="register_invite_link">Have an invite code?</button>
 			<!-- Must be ticked to create (or save) an account: registerscreen.js. -->
 			<label class="frame-stroke1 legal-line" id="register_legal"><input type="checkbox" id="register_agree" name="register-agree"/><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>, and confirm I am 13 or older.</span></label>
-			<div class="frame-new-button" id="register_back">BACK</div>
-			<div class="frame-new-button" id="register_submit">CREATE</div>
+			<button type="button" class="frame-new-button" id="register_back">BACK</button>
+			<button type="button" class="frame-new-button" id="register_submit">CREATE</button>
 			<div class="validation-summary frame-stroke1" id="registerInfo"></div>
 			</article>
 		</div>
 	</div>
 	<!-- Forgot password: opened by "Forgot password?" on the login window (js/app/screens/
 	     forgotscreen.js). E-mails a temporary password if the username and e-mail match. -->
-	<div class="frame" id="forgot_window" tabindex="0">
+	<div class="frame" id="forgot_window" tabindex="-1">
 		<div class="frame-heading" id="forgotHeading">FORGOT</div>
 		<div class="frame-content">
 			<article id="forgotpassword">
-			<div class="newFieldName" id="lbl_forgot_name">Username</div>
-			<div class="newFieldName" id="lbl_forgot_email">E-mail</div>
+			<label class="newFieldName" id="lbl_forgot_name" for="forgot_name">Username</label>
+			<label class="newFieldName" id="lbl_forgot_email" for="forgot_email">E-mail</label>
 			<form action="none" method="get" accept-charset="utf-8" autocomplete="off">
 				<input type="text" id="forgot_name" class="stroke" name="forgot-name" placeholder="Username" maxlength="16" autocomplete="username"/>
 				<input type="email" id="forgot_email" class="stroke" name="forgot-email" placeholder="E-mail" maxlength="254" autocomplete="email"/>
 			</form>
-			<div class="frame-new-button" id="forgot_back">BACK</div>
-			<div class="frame-new-button" id="forgot_submit">SEND</div>
+			<button type="button" class="frame-new-button" id="forgot_back">BACK</button>
+			<button type="button" class="frame-new-button" id="forgot_submit">SEND</button>
 			<div class="validation-summary frame-stroke1" id="forgotInfo"></div>
 			</article>
 		</div>
@@ -230,27 +217,27 @@
 	     screen (js/app/screens/settingsscreen.js). E-mail and new password, saved together by SAVE
 	     (enabled once something has changed), and delete
 	     account (#remove_window). -->
-	<div class="frame" id="settings_window" tabindex="0">
+	<div class="frame" id="settings_window" tabindex="-1">
 		<div class="frame-heading" id="settingsHeading">SETTINGS</div>
 		<div class="frame-content">
 			<article id="accountsettings">
-			<div class="newFieldName" id="lbl_settings_email">E-mail</div>
-			<div class="newFieldName" id="lbl_settings_password">New password</div>
-			<div class="newFieldName" id="lbl_settings_password2">Confirm password</div>
+			<label class="newFieldName" id="lbl_settings_email" for="settings_email">E-mail</label>
+			<label class="newFieldName" id="lbl_settings_password" for="settings_password">New password</label>
+			<label class="newFieldName" id="lbl_settings_password2" for="settings_password2">Confirm password</label>
 			<form action="none" method="get" accept-charset="utf-8" autocomplete="off">
 				<input type="email" id="settings_email" class="stroke" name="settings-email" placeholder="(none)" maxlength="254" autocomplete="email"/>
 				<input type="password" id="settings_password" class="stroke" name="settings-pw" placeholder="(unchanged)" maxlength="32" autocomplete="new-password"/>
 				<input type="password" id="settings_password2" class="stroke" name="settings-pw2" placeholder="(unchanged)" maxlength="32" autocomplete="new-password"/>
 			</form>
-			<div class="frame-new-button" id="settings_save">SAVE</div>
+			<button type="button" class="frame-new-button" id="settings_save">SAVE</button>
 			<div class="newFieldName" id="lbl_settings_delete">Account</div>
-			<div class="frame-new-button" id="settings_delete">DELETE</div>
+			<button type="button" class="frame-new-button" id="settings_delete">DELETE</button>
 			<div class="validation-summary frame-stroke1" id="settingsInfo"></div>
-			<div class="frame-new-button" id="settings_back">BACK</div>
+			<button type="button" class="frame-new-button" id="settings_back">BACK</button>
 			</article>
 		</div>
 	</div>
-  <div class="frame-new-button" id="aboutbutton">ABOUT</div>
+  <button type="button" class="frame-new-button" id="aboutbutton">ABOUT</button>
   <!-- Footer of the start screens (hidden with #intro once in the world). -->
   <div class="frame-stroke1" id="intro_footer">&copy; 2026 <a href="https://github.com/Langerz82" target="_blank" rel="noopener">Langerz82</a> &middot; <a href="https://github.com/Langerz82/landofmana" target="_blank" rel="noopener">Open source (GPLv3)</a> &middot; <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a> &middot; <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a></div>
 
@@ -258,64 +245,64 @@
 	     the character-select screen (js/app/screens/invitescreen.js). SEND asks the user server for
 	     a one-time invite link (CU_SEND_INVITE), e-mailed to the friend if an e-mail is given;
 	     the inviter gets gems when the friend creates an account with it. -->
-	<div class="frame" id="invite_window" tabindex="0">
+	<div class="frame" id="invite_window" tabindex="-1">
 		<div class="frame-heading" id="inviteHeading">INVITE</div>
 		<div class="frame-content">
 			<article id="invitefriend">
 			<div class="frame-stroke1" id="invite_text"></div>
-			<div class="newFieldName" id="lbl_invite_email">Friend's e-mail</div>
+			<label class="newFieldName" id="lbl_invite_email" for="invite_email">Friend's e-mail</label>
 			<form action="none" method="get" accept-charset="utf-8" autocomplete="off">
 				<input type="email" id="invite_email" class="stroke" name="invite-email" placeholder="(optional)" maxlength="254" autocomplete="off"/>
-				<input type="text" id="invite_link" class="stroke" name="invite-link" readonly hidden/>
+				<input type="text" id="invite_link" aria-label="Invite link" class="stroke" name="invite-link" readonly hidden/>
 			</form>
-			<div class="frame-new-button" id="invite_send">SEND</div>
-			<div class="frame-new-button" id="invite_copy" hidden>COPY</div>
+			<button type="button" class="frame-new-button" id="invite_send">SEND</button>
+			<button type="button" class="frame-new-button" id="invite_copy" hidden>COPY</button>
 			<div class="validation-summary frame-stroke1" id="inviteInfo"></div>
 			<div class="frame-stroke1" id="invite_more"></div>
-			<div class="frame-new-button" id="invite_back">BACK</div>
+			<button type="button" class="frame-new-button" id="invite_back">BACK</button>
 			</article>
 		</div>
 	</div>
 
-  <div class="frame" id="remove_window" tabindex="0">
-    <div class="frame-heading" id="accountHeading">ACCOUNT<div class="frame-close-button" id="user_close"></div></div>
+  <div class="frame" id="remove_window" tabindex="-1">
+    <div class="frame-heading" id="accountHeading">ACCOUNT<button type="button" class="frame-close-button" id="user_close" aria-label="Close"></button></div>
     <div class="frame-content">
-      <div class="newFieldName">Current Password</div><br>
+      <label class="newFieldName" for="remove_password">Current Password</label><br>
       <input type="password" id="remove_password" class="stroke" name="player-loginpw" placeholder="Password" maxlength="32" autocomplete="off"/><br><br>
       Type in "YES" exactly to PERMANENTLY remove all your PLAYERS and ACCOUNT.<br><br>
-      <input type="text" id="remove_confirm" class="stroke" maxlength="3" autocomplete="off"/><br><br>
-      <div class="frame-new-button" id="user_remove_back">BACK</div>
-      <div class="frame-new-button" id="user_remove_confirm">REMOVE</div>
+      <input type="text" id="remove_confirm" aria-label="Type YES to confirm" class="stroke" maxlength="3" autocomplete="off"/><br><br>
+      <button type="button" class="frame-new-button" id="user_remove_back">BACK</button>
+      <button type="button" class="frame-new-button" id="user_remove_confirm">REMOVE</button>
     </div>
   </div>
 
-	<div class="frame" id="player_window" tabindex="0">
+	<div class="frame" id="player_window" tabindex="-1">
 		<div class="frame-heading">CHARACTERS</div>
 		<div class="frame-content">
 			<article id="createcharacter">
-      <div class="newFieldName" id="lbl_player_select">Character</div>
-      <div class="newFieldName" id="lbl_player_server">World</div>
+      <label class="newFieldName" id="lbl_player_select" for="player_select">Character</label>
+      <label class="newFieldName" id="lbl_player_server" for="player_server">World</label>
 			<form action="none" method="get" accept-charset="utf-8">
         <select id="player_select">
         </select>
         <div id="player_create_form">
-          <div class="newFieldName" id="lbl_player_name">Name</div>
+          <label class="newFieldName" id="lbl_player_name" for="player_name">Name</label>
     			<!--<div class="newFieldName" id="lbl_player_class">Class</div>-->
 
           <input type="text" id="player_name" class="stroke" name="player_name" placeholder="Character Name" maxlength="16"/>
         </div>
-        <select id="player_server" class="needsclick">
+        <select id="player_server">
 				</select>
 			</form>
-			<div class="frame-new-button" id="player_create">CREATE</div>
-			<div class="frame-new-button" id="player_load">PLAY</div>
+			<button type="button" class="frame-new-button" id="player_create">CREATE</button>
+			<button type="button" class="frame-new-button" id="player_load">PLAY</button>
 			<!-- BACK from "create another character" to the character list (js/app/screens/characterscreen.js). -->
-			<div class="frame-new-button" id="player_cancel">BACK</div>
+			<button type="button" class="frame-new-button" id="player_cancel">BACK</button>
 			<!-- SAVE ACCOUNT, guest accounts only (characterscreen.js updateGuest). -->
-			<div class="frame-new-button" id="player_save">SAVE ACCOUNT</div>
+			<button type="button" class="frame-new-button" id="player_save">SAVE ACCOUNT</button>
 			<!-- Account buttons, non-guest accounts (characterscreen.js updateGuest). -->
-			<div class="frame-new-button" id="user_settings">SETTINGS</div>
-			<div class="frame-new-button" id="user_invite">INVITE</div>
+			<button type="button" class="frame-new-button" id="user_settings">SETTINGS</button>
+			<button type="button" class="frame-new-button" id="user_invite">INVITE</button>
 			<div class="validation-summary frame-stroke1"></div>
 			</article>
 		</div>
@@ -325,7 +312,7 @@
 	<div class="frame-panel" id="account_notice" hidden>
 		<div class="frame-heading">NOTICE</div>
 		<div class="frame-stroke1" id="account_notice_text"></div>
-		<div class="frame-new-button" id="account_notice_ok">OK</div>
+		<button type="button" class="frame-new-button" id="account_notice_ok">OK</button>
 	</div>
 </div>
 
@@ -385,11 +372,11 @@
 				<div class="frame-stroke1" id="settingchat">Chat</div><div id="buttonchat" class="frame-new-button-ok active">On</div><br>
 				<div class="frame-stroke1" id="settingsound">Sound</div><div id="buttonsound" class="frame-new-button-ok active">On</div><br>
 				<div class="frame-stroke1" id="settingjoystick">Joystick</div><div id="buttonjoystick" class="frame-new-button-ok">Off</div><br>
-        <div class="frame-stroke1" id="settingmenucolor">Menu Color</div><input type="color" id="buttonmenucolor" value="#38A7DF"/><br>
-        <div class="frame-stroke1" id="settingbuttoncolor">Button Color</div><input type="color" id="buttonbuttoncolor" value="#F7B132"/><br>
+        <div class="frame-stroke1" id="settingmenucolor">Menu Color</div><input type="color" id="buttonmenucolor" aria-labelledby="settingmenucolor" value="#38A7DF"/><br>
+        <div class="frame-stroke1" id="settingbuttoncolor">Button Color</div><input type="color" id="buttonbuttoncolor" aria-labelledby="settingbuttoncolor" value="#F7B132"/><br>
         <div id="divzoom">
   				<div class="frame-stroke1" id="settingzoom">Zoom</div>
-          <select id="gamezoom" size="1" class="needsclick cgamezoom">
+          <select id="gamezoom" aria-labelledby="settingzoom" size="1" class="cgamezoom">
             <option value="0.6">Closest</option>
   					<option value="0.8">Closer</option>
             <option value="1.0" selected>Normal</option>
@@ -399,7 +386,7 @@
         </div>
         <div id="divshortcut">
           <div class="frame-stroke1" id="settingshortcut">Shortcuts</div>
-          <select id="shortcutstyle" size="1" class="needsclick cshortcutstyle">
+          <select id="shortcutstyle" aria-labelledby="settingshortcut" size="1" class="cshortcutstyle">
             <option value="vertical-asc">Vertical ascending</option>
   					<option value="vertical-desc" selected>Vertical descending</option>
             <option value="horizontal-asc">Horizontal ascending</option>
@@ -511,13 +498,13 @@
       </div>
         <div id="chatbox">
             <form action="none" method="get" accept-charset="utf-8">
-                <input id="chatinput" class="gp" type="text" maxlength="256">
+                <input id="chatinput" aria-label="Chat" class="gp" type="text" maxlength="256">
             </form>
         </div>
         <div id="auctionSellDialog" class="frame-panel">
             <div id="auctionSellTitle">Sell Value.</div>
             <div>
-                <input type="number" id="auctionSellCount">
+                <input type="number" id="auctionSellCount" aria-labelledby="auctionSellTitle">
                 <div id="auctionSellAccept" class="frame-new-button">ACCEPT</div>
                 <div id="auctionSellCancel" class="frame-new-button">CANCEL</div>
             </div>
@@ -525,7 +512,7 @@
         <div id="dropDialog" class="frame-panel" tabindex="0">
             <div id="dropTitle">Input transfer count.</div>
             <div>
-                <input type="number" id="dropCount">
+                <input type="number" id="dropCount" aria-labelledby="dropTitle">
                 <div id="dropAccept" class="frame-new-button">ACCEPT</div>
                 <div id="dropCancel" class="frame-new-button">CANCEL</div>
             </div>
@@ -550,14 +537,14 @@
 			<div class="frame-heading">RANKINGS<div class="frame-close-button" id="leaderboardclose"></div></div>
 			<div class="frame-content">
         <div>
-				<label class="newFieldName">CATEGORY</label>
+				<label class="newFieldName" for="lbselect">CATEGORY</label>
 				<select id="lbselect">
 					<option value="xp">Player Level</option>
 					<option value="pk">Pvp Kills</option>
 					<option value="pd">Pvp Deaths</option>
 					<option value="pkd">Pvp Kills/Deaths</option>
 				</select>
-				<label class="newFieldName">PAGE</label>
+				<label class="newFieldName" for="lbindex">PAGE</label>
 				<select id="lbindex"></select>
 				<div class="frame-stroke1" id="lbdata">&nbsp;</div>
         </div>
@@ -708,7 +695,7 @@
             <input type="text" id="shopUsername" aria-label="Username" class="stroke" name="shopUsername" placeholder="Username" maxlength="16" autocomplete="off" />
             <!-- Only the pack's name is sent. The userserver decides the prices and gems (shared/server/gempacks.js):
                  change them there too, and in the Godot client's gem_shop_window.gd. -->
-            <select id="shopSKU" aria-label="Gems" class="needsclick" name="shopSKU" >
+            <select id="shopSKU" aria-label="Gems" name="shopSKU" >
               <option value="GEMS10">2,000 GEMS - $10.00 USD</option>
               <option value="GEMS30">6,500 GEMS - $30.00 USD</option>
               <option value="GEMS50">13,500 GEMS - $50.00 USD</option>
@@ -869,17 +856,12 @@
 </div>
 </div>
 
-<footer>
-</footer>
-
 <div id="resize-check"></div>
-<script src="js/lib/socket.io.js"></script>
+<script defer src="js/lib/socket.io.js"></script>
+<script defer src="js/lib/virtualjoystick.js"></script>
+<script defer src="js/lib/pxgamepad.js"></script>
 <!-- build:js js/compress.js -->
 <script type="module" src="js/home.js"></script>
 <!-- endbuild -->
-<script src="js/lib/cookie.js"></script>
-<script src="js/lib/virtualjoystick.js"></script>
-<script src="js/lib/pxgamepad.js"></script>
-<script src="js/lib/jquery.jcryption.3.0.1.js"></script>
 </body>
 </html>
