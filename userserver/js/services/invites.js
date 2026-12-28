@@ -42,7 +42,7 @@
 // inviter is in game right now (the game server's own saves of "gems" can't
 // overwrite a staged credit).
 //
-// Settings (app/config.js): invite_url (the page the invite link points at),
+// Settings (app/config.js): client_url (the page the invite link points at),
 // invites_per_hour, invite_reward_gems, invite_reward_level, invite_expire_days.
 
 
@@ -59,7 +59,7 @@ export const INVITE_CODE_LEN = 10;
 export const INVITE_CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/;
 
 export function inviteLink(code) {
-    const base = MainConfig.invite_url;
+    const base = MainConfig.client_url;
     return base + (base.includes('?') ? '&' : '?') + 'invite=' + code;
 }
 

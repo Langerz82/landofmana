@@ -35,7 +35,7 @@
   "smtp_password": "",
   "mail_from": "",
   "password_reset_cooldown_minutes": 15,
-  "invite_url": "https://www.landofmana.com/play/index.html",
+  "client_url": "https://www.landofmana.com/play-godot/index.html",
   "invites_per_hour": 5,
   "invite_reward_gems": 1000,
   "invite_expire_days": 14,

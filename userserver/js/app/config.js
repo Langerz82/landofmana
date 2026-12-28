@@ -35,6 +35,8 @@ const flag = z.preprocess(textToNumber, z.union([z.number(), z.boolean()])).defa
 
 const REQUIRED = ['port'];
 
+const DEFAULT_CLIENT_URL = 'https://www.landofmana.com/play-godot/index.html';
+
 const SETTINGS = {
     // where players connect
     protocol: z.string().default('http'),
@@ -69,8 +71,10 @@ const SETTINGS = {
     smtp_user: z.string().default(''),
     smtp_password: z.string().default(''),
     mail_from: z.string().default(''),
+    // the page players open to play: the link in invites and e-mails
+    client_url: text, // DEFAULT_CLIENT_URL if not set
+    invite_url: text, // its name in older config files
     // invites (services/invites.js)
-    invite_url: z.string().min(1).default('https://www.landofmana.com/play/index.html'),
     invites_per_hour: count(1).default(5),
     invite_reward_gems: count(0).default(1000),
     // The client text in shared/data/lang.json (INVITE_INFO) says level 10 --
@@ -93,6 +97,7 @@ const SETTINGS = {
 const finish = (config) => {
     // SECURITY: config.json is in the repository, so the secret can come from here.
     if (process.env.LOM_PAYPAL_CLIENT_SECRET) config.paypal_client_secret = process.env.LOM_PAYPAL_CLIENT_SECRET;
+    config.client_url ||= config.invite_url || DEFAULT_CLIENT_URL;
     config.world_port ||= config.port + 1;
     config.world_protocol ||= config.protocol;
     return config;

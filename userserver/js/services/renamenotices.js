@@ -24,12 +24,14 @@
 // after login (which they can still reach by typing their old name, since the
 // clients strip the disallowed characters as it's typed) is all they get.
 //
+// The link to the game in it is the page invites open (client_url).
+//
 // If e-mail isn't set up (smtp_host / mail_from in config.json) or sending
 // fails, the account stays queued and is retried at the next start.
 
 
 import { mailConfigured, sendMail } from './mailer.js';
-import { DBLogic } from '../core/context.js';
+import { DBLogic, MainConfig } from '../core/context.js';
 
 const SUBJECT = 'Land of Mana: your username has changed';
 
@@ -41,7 +43,7 @@ function body(username, notices) {
         notices.map((n) => '  - ' + n).join('\n') +
         '\n\nYour username is now: ' + username +
         '\nYour password has not changed.\n\n' +
-        'Play: https://www.landofmana.com/play/index.html\n\n' +
+        'Play: ' + MainConfig.client_url + '\n\n' +
         'If you did not create this account, you can ignore this e-mail.\n'
     );
 }

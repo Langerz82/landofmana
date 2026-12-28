@@ -154,6 +154,7 @@ userserver ──► Redis  redis_host:redis_port
 |---|---|---|
 | `version` | Client version the server expects. Clients with a different version are told to update. | Must equal `version` in the web client's `config/config_build_live.json` and `config_build.json` (and the Godot client's). Raise them together when you release a client that needs the new server. |
 | `server_name` | Name used in invite e-mails and metrics keys. | Your server's name, e.g. `"RRO2"`. |
+| `client_url` | Page players open to play: the link in invites and in the e-mail about a changed username. Either client works, as both read an invite's code from the link. Restart the userserver after changing it. | The address of your game, e.g. `"https://example.com/play-godot/index.html"` for the Godot web build (the default is the one on www.landofmana.com), or `"https://example.com/play/index.html"` for the web client. Older config files call it `invite_url`, which still works. |
 | `max_username_attempts` | Times a player may pick a taken username when registering before being disconnected. | `5`. `0` disconnects on the first try. |
 | `max_password_attempts` | Wrong passwords allowed before the connection is closed. | `3`. |
 | `max_accounts_per_ip_per_hour` | Accounts one IP address can create per hour. | `5`. Raise it if many players share one IP (a school, a café). |
@@ -174,7 +175,6 @@ userserver ──► Redis  redis_host:redis_port
 
 | Field | What it does | What to use |
 |---|---|---|
-| `invite_url` | Page the invite link opens. | The address of your web client, e.g. `"https://example.com/play/index.html"`. |
 | `invites_per_hour` | Invites one account can send per hour. | `5`. |
 | `invite_reward_gems` | Gems given to the inviter once a character on the invited account reaches `invite_reward_level`. No reward if the new account signs up from the inviter's own IP. | `1000`. |
 | `invite_reward_level` | Not in the file by default. Level the invited player must reach before the reward is paid. | `10` (default). The in-game text in `shared/data/lang.json` (`INVITE_INFO`) says level 10, so change both together. |
