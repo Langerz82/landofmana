@@ -119,6 +119,22 @@ export function recordLoginFailure(key) {
     }
 }
 
+// Gem shop requests (app/shoproutes.js): each one is a call to PayPal, and says
+// whether an account name exists.
+const SHOP_LIMIT = 30;
+const SHOP_WINDOW_MS = 10 * 60 * 1000;
+const shopByIp = new Map(); // ip -> [request times]
+
+// True (and the request counted) if this IP may make another one now.
+export function allowShopRequestFrom(ip) {
+    const now = Date.now();
+    const times = (shopByIp.get(ip) || []).filter((t) => now - t < SHOP_WINDOW_MS);
+    shopByIp.set(ip, times);
+    if (times.length >= SHOP_LIMIT) return false;
+    times.push(now);
+    return true;
+}
+
 // Drop expired entries so the map can't grow without bound.
 setInterval(() => {
     const now = Date.now();
@@ -136,6 +152,9 @@ setInterval(() => {
     }
     for (const [ip, times] of resetByIp) {
         if (!times.some((t) => now - t < RESET_IP_WINDOW_MS)) resetByIp.delete(ip);
+    }
+    for (const [ip, times] of shopByIp) {
+        if (!times.some((t) => now - t < SHOP_WINDOW_MS)) shopByIp.delete(ip);
     }
     const resetCooldownMs = MainConfig.password_reset_cooldown_minutes * 60 * 1000;
     for (const [name, last] of resetByName) {

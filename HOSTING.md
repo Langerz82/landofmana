@@ -178,6 +178,14 @@ userserver ──► Redis  redis_host:redis_port
 | `invite_reward_level` | Not in the file by default. Level the invited player must reach before the reward is paid. | `10` (default). The in-game text in `shared/data/lang.json` (`INVITE_INFO`) says level 10, so change both together. |
 | `invite_expire_days` | Days before an unused invite expires. | `14`. |
 
+**Gem shop** (gems bought with PayPal). Closed while the ID or secret is empty. See [Gem shop](#gem-shop).
+
+| Field | What it does | What to use |
+|---|---|---|
+| `paypal_mode` | Which PayPal the shop uses: `"sandbox"` (test payments) or `"live"` (real money). | `"live"` on a public server. **Never leave `"sandbox"` on a public server with the shop open**: anyone can make test payments, and they give real gems. |
+| `paypal_client_id` | The Client ID of your PayPal app, for that mode. | From the PayPal Developer Dashboard. |
+| `paypal_client_secret` | The same app's secret. | Keep it out of `config.json`, which is in the repository: set the `LOM_PAYPAL_CLIENT_SECRET` environment variable, which overrides this field, or use the git-ignored `config_local.json`. |
+
 **Optional extras**
 
 | Field | What it does | What to use |
@@ -188,6 +196,22 @@ userserver ──► Redis  redis_host:redis_port
 | `metrics_enabled`, `memcached_host`, `memcached_port`, `nb_worlds` | Writes player counts to memcached for an external dashboard. | Leave `metrics_enabled` as `false` unless you run memcached for that. |
 | `production` | Name of an optional override file, `userserver/production_hosts/<name>.js`, merged over the config when it exists. | Leave as is. There's no `production_hosts` folder, so it does nothing. |
 | `address`, `nb_players_per_world`, `world_id`, `use_one_port`, `debug_level` | Not used by the userserver. | Leave as is. |
+
+### Gem shop
+
+Players buy gems on the web client's `paypal.html`, which the shop window of both clients opens. The userserver sets the price, takes the payment from PayPal and gives the gems, so nothing a player changes in their browser counts. The packs are in `shared/server/gempacks.js`; the clients' shop windows list them too (`client/debug.html` and `godot-client/scripts/ui/windows/gem_shop_window.gd`), and the client's `npm test` checks that they agree.
+
+To open it:
+1. In the [PayPal Developer Dashboard](https://developer.paypal.com/dashboard/), make an app under **Sandbox** and set `paypal_client_id` and `paypal_client_secret` (`paypal_mode` is `"sandbox"`). Restart the userserver.
+2. If your userserver isn't on www.landofmana.com, add it to the `connect-src` line in `client/paypal.html`. Opened from `localhost` or `127.0.0.1`, that page uses `config/config_build.json`, otherwise `config/config_build_live.json`.
+3. Buy a pack with one of the dashboard's sandbox test accounts and check that the gems arrive: they are added when a character next enters the game.
+4. For real payments, make an app under **Live**, and set its ID and secret and `"paypal_mode": "live"`. Your userserver must use `https`.
+
+The userserver's `port` answers the page's requests, so nothing else has to be opened in the firewall.
+
+If PayPal's answer to a payment is lost, or the payment takes days to clear, the userserver keeps asking PayPal, also after a restart, and gives the gems once it is paid. Type `gemorders` at its console to list the payments that aren't settled. One marked `NEEDS ATTENTION` was paid but couldn't be given, for example because the account has been deleted: refund it in PayPal, then type `gemorders done <id>`.
+
+Refunds and chargebacks made later in PayPal don't take the gems back. Guest accounts have to be saved before gems can be bought for them.
 
 ### gameserver/config.json
 

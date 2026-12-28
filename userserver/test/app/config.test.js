@@ -115,3 +115,13 @@ test('the config.json in the repository is accepted as it is', () => {
         if (name !== 'user_password') assert.deepEqual(config[name], value, name);
     assert.equal(console.warn.mock.callCount(), 0);
 });
+
+test('the PayPal secret can come from the environment, and the mode is one of two', (t) => {
+    t.after(() => delete process.env.LOM_PAYPAL_CLIENT_SECRET);
+    write('config.json', { ...VALID, paypal_client_secret: 'file', paypal_mode: 'production' });
+    process.env.LOM_PAYPAL_CLIENT_SECRET = 'from-the-environment';
+    const config = loadConfig();
+    assert.equal(config.paypal_client_secret, 'from-the-environment');
+    assert.equal(config.paypal_mode, 'sandbox');
+    assert.ok(console.warn.mock.calls.some((c) => /paypal_mode/.test(c.arguments[0])));
+});

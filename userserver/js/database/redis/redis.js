@@ -34,7 +34,8 @@
 //                                                     worldAuctionsLegacy
 //   sorted sets   members with a numeric score        inviteLog
 //   (drop-off counters, ../../services/funnel.js: records funnelDay, funnelAccount;
-//   set funnelVisitors)
+//   set funnelVisitors. Gem shop, ../../services/gemshop.js: records gemOrder, set
+//   openGemOrders)
 // Collections with a single entry (usernames, bans...) ignore the id.
 //
 // Every call returns a promise of its result, rejected on a database error.
@@ -126,7 +127,9 @@ const KEYS = {
     // one set per day of hashed visitor addresses.
     funnelDay: (id) => 'fun:d:' + id,
     funnelAccount: (id) => 'fun:a:' + id,
-    funnelVisitors: (id) => 'fun:v:' + id
+    funnelVisitors: (id) => 'fun:v:' + id,
+    gemOrder: (id) => 'gemorder:' + id,
+    openGemOrders: () => 'gemorders:open'
 };
 
 const keyOf = (collection, id) => {

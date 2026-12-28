@@ -20,8 +20,10 @@ extends GameWindow
 ## STORE button (storehandler.js + #shopDialog): buy gems through the web
 ## page of the official site. Opens the system browser.
 
-const SKUS := [["2,000 GEMS - $10.00 USD", "GEMS10_10.00"], ["6,500 GEMS - $30.00 USD", "GEMS30_30.00"],
-	["13,500 GEMS - $50.00 USD", "GEMS50_50.00"]]
+## Only the pack's name is sent: the userserver decides the prices and gems
+## (shared/server/gempacks.js). Change them there too, and in the web client's debug.html.
+const SKUS := [["2,000 GEMS - $10.00 USD", "GEMS10"], ["6,500 GEMS - $30.00 USD", "GEMS30"],
+	["13,500 GEMS - $50.00 USD", "GEMS50"]]
 
 var _user: LineEdit
 var _sku: OptionButton
@@ -46,7 +48,7 @@ func build() -> void:
 		_sku.add_item(s[0])
 	content.add_child(_sku)
 	content.add_child(UiStyle.button("Checkout", _checkout))
-	var n := UiStyle.label("It may take up to 24-hours for your gems to show up in your account.", 12, Color(1, 1, 1, 0.7))
+	var n := UiStyle.label("The gems are added as soon as PayPal confirms the payment. Log out and back in to get them.", 12, Color(1, 1, 1, 0.7))
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	n.custom_minimum_size = Vector2(380, 0)
 	content.add_child(n)

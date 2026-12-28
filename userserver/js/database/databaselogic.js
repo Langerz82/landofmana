@@ -31,7 +31,7 @@
 //   storage/  which collections and fields hold what, and how values are
 //             encoded (storageformat.js)
 //     accountstore.js, characterstore.js, worldstore.js, accessstore.js,
-//     funnelstore.js
+//     funnelstore.js, shopstore.js
 //
 // logic/ reaches the database only through storage/, and storage/ uses only
 // the generic calls of the database handler (redis/redis.js: records, values,
@@ -45,10 +45,10 @@
 // is told. Work nobody waits for goes through core/background.js.
 //
 // Collections: user, player, invite, worldLooks, bans, funnelDay,
-// funnelAccount (records); worldAuctions, worldGuilds, loginToken,
+// funnelAccount, gemOrder (records); worldAuctions, worldGuilds, loginToken,
 // playerNameLock, crazyGamesUser (values); usernames, playerNames,
-// userLoginTokens, renameEmailQueue, worldAuctionsLegacy, funnelVisitors
-// (sets); inviteLog (sorted set).
+// userLoginTokens, renameEmailQueue, worldAuctionsLegacy, funnelVisitors,
+// openGemOrders (sets); inviteLog (sorted set).
 //
 // Instantiated once, in app/bootstrap.js, with the database handler.
 
@@ -63,6 +63,7 @@ import CharacterStore from './storage/characterstore.js';
 import WorldStore from './storage/worldstore.js';
 import AccessStore from './storage/accessstore.js';
 import FunnelStore from './storage/funnelstore.js';
+import ShopStore from './storage/shopstore.js';
 
 class DatabaseLogic {
     constructor(db) {
@@ -88,7 +89,8 @@ mixin(
     CharacterStore,
     WorldStore,
     AccessStore,
-    FunnelStore
+    FunnelStore,
+    ShopStore
 );
 
 export default DatabaseLogic;

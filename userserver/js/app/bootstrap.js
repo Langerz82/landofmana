@@ -31,7 +31,9 @@ import SaveLog from '../database/savelog.js';
 import Leaderboard from '../world/leaderboard.js';
 import Metrics from '../services/metrics.js';
 import { sendRenameEmails } from '../services/renamenotices.js';
+import { startGemShop } from '../services/gemshop.js';
 import { attachPlayerListener, attachWorldListener } from './connections.js';
+import { shopRoutes } from './shoproutes.js';
 
 // In the userserver folder, next to console.log.
 const logFile = (name) => fileURLToPath(new URL('../../' + name, import.meta.url));
@@ -112,6 +114,8 @@ export async function startUserServer(config, lifecycle) {
     // migrated: no gameserver can be online yet, so they are told 'noserver'
     // and disconnected.
     attachPlayerListener(server, config, lifecycle);
+    // (closed until startGemShop(), below)
+    server.onHttpRequest(shopRoutes(lifecycle));
     // Connects to memcached when enabled; nothing reads from it yet.
     if (config.metrics_enabled) new Metrics(config);
 
@@ -123,6 +127,7 @@ export async function startUserServer(config, lifecycle) {
     // E-mail the new username to accounts renamed by the startup name
     // cleanup (database/redis/migrations/names.js sanitizeNames).
     inBackground(sendRenameEmails(), 'sendRenameEmails');
+    inBackground(startGemShop(), 'startGemShop');
 
     // The gameserver port only opens now, with the data migrated: a gameserver
     // keeps retrying a closed port, but would wait forever on an open one that

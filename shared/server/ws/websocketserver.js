@@ -85,7 +85,12 @@ export default class WebsocketServer extends sServer {
             self.addConnection(c);
         };
 
-        this._protoServer = protocol.createServer(app);
+        // Plain web requests: socket.io answers its own and passes on the rest.
+        this._protoServer = protocol.createServer(app, (req, res) => {
+            if (this.httpCallback && this.httpCallback(req, res)) return;
+            res.writeHead(404);
+            res.end();
+        });
         // A failed listen (most often EADDRINUSE: an earlier instance is
         // still running) stops the process with a clear message.
         this._protoServer.on('error', (err) => {
@@ -175,6 +180,12 @@ export default class WebsocketServer extends sServer {
         this.forEachConnection((connection) => {
             connection.send(message);
         });
+    }
+
+    // callback(req, res): answers a web request that isn't socket.io's, or returns
+    // false (it is then a 404).
+    onHttpRequest(callback) {
+        this.httpCallback = callback;
     }
 
     onRequestStatus(statusCallback) {

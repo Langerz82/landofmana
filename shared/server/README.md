@@ -16,6 +16,7 @@ from the server instead -- e.g. `configureWs({ IoServer })` in
 |---|---|
 | `redact.js` | Strips player password material out of log text. |
 | `logging.js` | Tees console output to `console.log` (redacted) and builds the `log` object. |
+| `gempacks.js` | The gem packs sold in the shop: their prices and gems. |
 | `ids.js` | The id ranges for connections (players) and other map entities. |
 | `timer.js` | Simple interval timer. |
 | `config.js` | Loads a server's settings, checks them and fills in the defaults, from the list in that server's `js/app/config.js`. |

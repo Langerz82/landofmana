@@ -41,5 +41,8 @@
   "invite_expire_days": 14,
   "leaderboard_file": "",
   "leaderboard_file_top": 100,
+  "paypal_mode": "sandbox",
+  "paypal_client_id": "",
+  "paypal_client_secret": "",
   "crazygames_game_id": ""
 }

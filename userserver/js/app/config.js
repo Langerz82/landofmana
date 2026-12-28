@@ -80,6 +80,10 @@ const SETTINGS = {
     // the public page of rankings (world/leaderboard.js); '' for none
     leaderboard_file: z.string().default(''),
     leaderboard_file_top: count(1).default(100),
+    // the gem shop (services/gemshop.js); closed while the id or secret is ''
+    paypal_mode: z.enum(['sandbox', 'live']).default('sandbox'),
+    paypal_client_id: z.string().default(''),
+    paypal_client_secret: z.string().default(''),
     crazygames_game_id: z.union([z.string(), z.number()]).default(''),
     metrics_enabled: flag,
     debug: flag,
@@ -87,6 +91,8 @@ const SETTINGS = {
 };
 
 const finish = (config) => {
+    // SECURITY: config.json is in the repository, so the secret can come from here.
+    if (process.env.LOM_PAYPAL_CLIENT_SECRET) config.paypal_client_secret = process.env.LOM_PAYPAL_CLIENT_SECRET;
     config.world_port ||= config.port + 1;
     config.world_protocol ||= config.protocol;
     return config;

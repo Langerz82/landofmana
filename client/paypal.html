@@ -1,99 +1,184 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Gem Shop - Land of Mana</title>
+    <link rel="icon" type="image/png" href="img/common/favicon.png">
+    <!-- connect-src: add your own userserver here, as in debug.html. The PayPal and Venmo
+         addresses are those PayPal asks for: https://developer.paypal.com/sdk/js/csp/ -->
     <meta http-equiv="Content-Security-Policy" content="
-    default-src 'self' ms-appx://* https://www.sandbox.paypal.com/;
-    connect-src 'self' http://192.168.1.12:1340 http://192.168.1.12:8080 http://127.0.0.1 http://127.0.0.1:1340 http://localhost:1340 ws://127.0.0.1:1340 ws://192.168.1.12:1340 ws://localhost:1340 https://www.sandbox.paypal.com;
-    style-src 'self' 'unsafe-inline' fonts.googleapis.com;
-    script-src https://www.paypal.com https://www.sandbox.paypal.com/ 'self' ms-appx://* 'unsafe-inline' 'unsafe-eval';
-    font-src 'self' fonts.gstatic.com fonts.googleapis.com data:;
-    img-src 'self' data: https://www.paypalobjects.com/;
+      default-src 'self';
+      connect-src 'self' http://127.0.0.1:* https://www.landofmana.com:* https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com;
+      frame-src https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com;
+      script-src 'self' 'unsafe-inline' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com;
+      style-src 'self' 'unsafe-inline' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com;
+      img-src 'self' data: https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com;
     ">
+    <style>
+      @font-face { font-family: "GraphicPixel"; src: url("fonts/graphicpixel-webfont.woff") format("woff"); }
+      body { margin: 0; min-height: 100vh; background: linear-gradient(#0095ff, #003a66) fixed; color: #fff; font: 20px/1.4 "GraphicPixel", sans-serif; text-align: center; }
+      main { box-sizing: border-box; max-width: 480px; margin: 0 auto; padding: 24px 16px; }
+      h1 { font-size: 26px; }
+      #pack { font-size: 24px; }
+      #paypal-button-container { margin: 24px 0; padding: 16px; border-radius: 12px; background: #fff; }
+      [hidden] { display: none; }
+    </style>
   </head>
   <body>
-    <!-- Replace "test" with your own sandbox Business account app client ID -->
-    <script src="https://www.paypal.com/sdk/js?client-id=AR56XinELDvNqzsrQoPPLIQYNfeYGMJ7G-1GLK7eQJtf5QZ4xuzrxQxcqryybcSVt5xB7_-kJyNzfWY5&currency=USD"></script>
-    <!-- Set up a container element for the button -->
-    <div id="paypal-button-container"></div>
-    <script>
-      let params = new URL(document.location).searchParams;
-      paypal.Buttons({
-        // Order is created on the server and the order id is returned
-        /*createOrder() {
-          return fetch("/my-server/create-paypal-order", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            // use the "body" param to optionally pass additional order information
-            // like product skus and quantities
-            body: JSON.stringify({
-              cart: [
-                {
-                  username: params.get("shopUsername"),
-                  sku: params.get("shopSKU"),
-                  quantity: "1",
-                },
-              ],
-            }),
-          })
-          .then((response) => response.json())
-          .then((order) => order.id);
-        },
-        // Finalize the transaction on the server after payer approval
-        onApprove(data) {
-          return fetch("/my-server/capture-paypal-order", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              orderID: data.orderID
-            })
-          })
-          .then((response) => response.json())
-          .then((orderData) => {
-            // Successful capture! For dev/demo purposes:
-            console.log('Capture result', orderData, JSON.stringify(orderData, null, 2));
-            const transaction = orderData.purchase_units[0].payments.captures[0];
-            alert(`Transaction ${transaction.status}: ${transaction.id}\n\nSee console for all available details`);
-            // When ready to go live, remove the alert and show a success message within this page. For example:
-            // const element = document.getElementById('paypal-button-container');
-            // element.innerHTML = '<h3>Thank you for your payment!</h3>';
-            // Or go to another URL:  window.location.href = 'thank_you.html';
+    <main>
+      <img src="img/common/landofmana.png" alt="Land of Mana" width="380" height="60" style="max-width: 100%; height: auto">
+      <h1>Gem Shop</h1>
+      <p id="pack"></p>
+      <div id="paypal-button-container" hidden></div>
+      <p id="message" role="status">Loading, please wait...</p>
+      <noscript><p>You need to enable JavaScript to buy gems.</p></noscript>
+    </main>
+    <script type="module">
+      // Opened by the shop windows of both clients, with ?shopUsername= and ?shopSKU=. This
+      // page only says who the gems are for and which pack: the userserver sets the price,
+      // takes the payment and gives the gems (userserver/js/services/gemshop.js).
+      const CONTACT = ' If you need help, please e-mail mmoprogaming (at) gmail.com';
+      const ERRORS = {
+        closed: 'The gem shop is closed at the moment. Please try again later.',
+        unknownpack: 'Please go back to the game and choose a gem pack.',
+        unknownuser: 'There is no account with that username. Please go back to the game and check it.',
+        guest: 'This is a guest account, which can be lost. Please choose SAVE ACCOUNT in the game first, then buy gems for your new username.',
+        toomany: 'Too many tries. Please wait a few minutes and try again.',
+        failed: 'PayPal could not be reached. You have not been charged. Please try again later.'
+      };
+      const params = new URL(location.href).searchParams;
+      const username = (params.get('shopUsername') || '').trim();
+      const sku = params.get('shopSKU') || '';
+      const pack = sku.split('_')[0]; // (older clients add a price, which counts for nothing)
+
+      const show = (text) => { document.getElementById('message').textContent = text; };
+      const buttons = document.getElementById('paypal-button-container');
+
+      // Testing on this computer uses the same userserver as debug.html, a public page the
+      // one index.html uses.
+      const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+      let server;
+
+      // The server's answer. Throws an Error whose message is one of its error codes.
+      async function ask(path, body) {
+        let answer;
+        try {
+          const response = await fetch(server + path, body && {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
           });
-        }*/
-        createOrder: function(data, actions) {
-          // This function sets up the details of the transaction, including the amount and line item details.
-          var sku = params.get("shopSKU").split('_')[0];
-          var price = params.get("shopSKU").split('_')[1];
-          return actions.order.create({
-            purchase_units: [{
-              amount: {
-                value: price,
-                currency_code: 'USD',
-                breakdown: {
-                  item_total: { currency_code: "USD", value: price}
-                }
-              },
-              items: [{
-                name: params.get("shopUsername"),
-                sku: sku,
-                quantity: 1,
-                unit_amount: { currency_code: "USD", value: price}
-              }],
-            }],
-          });
-        },
-        onApprove: function(data, actions) {
-          // This function captures the funds from the transaction.
-          return actions.order.capture().then(function(details) {
-            // This function shows a transaction success message to your buyer.
-            alert('Transaction completed by ' + details.payer.name.given_name);
-          });
+          answer = await response.json();
+        } catch (err) {
+          throw new Error('failed');
         }
-      }).render('#paypal-button-container');
+        if (answer.error) throw new Error(answer.error);
+        return answer;
+      }
+
+      // Asks for the approved order to be completed. The answer may get lost on the way: it is
+      // safe to ask again, the payment is only taken once.
+      async function complete(id) {
+        for (let tries = 1; ; tries++) {
+          try {
+            return await ask('/shop/orders/' + encodeURIComponent(id) + '/complete', {});
+          } catch (err) {
+            if (tries === 4) throw err;
+            await new Promise((resolve) => setTimeout(resolve, tries * 2000));
+          }
+        }
+      }
+
+      async function onApprove(data, actions) {
+        buttons.hidden = true;
+        show('Completing your payment. Please keep this page open...');
+        let result;
+        try {
+          result = await complete(data.orderID);
+        } catch (err) {
+          show('We could not check your payment. Please do not pay again: look in the game and in your PayPal account first.' + CONTACT);
+          return;
+        }
+        const gems = result.gems.toLocaleString('en-US') + ' gems';
+        switch (result.status) {
+          case 'credited':
+            show('Thank you! ' + gems + ' have been added to ' + result.username +
+              '. If you are in the game now, log out and back in to get them.');
+            break;
+          case 'pending':
+            show('Thank you! PayPal is still clearing your payment. ' + gems + ' will be added to ' + result.username +
+              ' as soon as it has. You do not need to do anything.');
+            break;
+          case 'checking':
+          case 'paying':
+            show('PayPal has not confirmed your payment yet. Please do not pay again: if it went through, ' + gems +
+              ' will be added to ' + result.username + ' automatically.');
+            break;
+          case 'declined':
+          case 'notapproved':
+            buttons.hidden = false;
+            show('PayPal did not accept that way of paying, and you have not been charged. Please try another one.');
+            return actions.restart();
+          case 'review':
+            show('We have your payment, but could not add the gems.' + CONTACT + ' and give this order number: ' + data.orderID);
+            break;
+          default:
+            show('This order was not paid, and you have not been charged. Please go back to the game to try again.');
+        }
+      }
+
+      function loadPayPal(shop) {
+        return new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://www.paypal.com/sdk/js?' + new URLSearchParams({
+            'client-id': shop.clientId, currency: shop.currency, intent: 'capture', components: 'buttons'
+          });
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('failed'));
+          document.head.append(script);
+        });
+      }
+
+      async function start() {
+        const response = await fetch('config/' + (local ? 'config_build.json' : 'config_build_live.json'));
+        const { protocol, host, port } = await response.json();
+        server = protocol + '://' + host + ':' + port;
+        const shop = await ask('/shop').catch(() => { throw new Error('closed'); });
+        if (!Object.hasOwn(shop.packs, pack)) throw new Error('unknownpack');
+        if (!username) throw new Error('unknownuser');
+        const { price, gems } = shop.packs[pack];
+        document.getElementById('pack').textContent =
+          gems.toLocaleString('en-US') + ' gems for ' + username + ': $' + price + ' ' + shop.currency;
+        await loadPayPal(shop);
+        let failure = null; // why the server made no order; onError() says so
+        await window.paypal.Buttons({
+          createOrder: async () => {
+            failure = null;
+            show('');
+            try {
+              return (await ask('/shop/orders', { username, sku })).id;
+            } catch (err) {
+              failure = err.message;
+              throw err;
+            }
+          },
+          onApprove,
+          onCancel: () => show('The payment was cancelled. You have not been charged.'),
+          onError: (err) => {
+            console.error(err);
+            show(ERRORS[failure] || 'Something went wrong with PayPal. Please look in your PayPal account before you try again.');
+          }
+        }).render('#paypal-button-container');
+        buttons.hidden = false;
+        show('The gems are added as soon as PayPal confirms the payment.');
+      }
+
+      start().catch((err) => {
+        console.error(err);
+        show(ERRORS[err.message] || ERRORS.closed);
+      });
     </script>
   </body>
 </html>

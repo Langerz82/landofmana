@@ -7,14 +7,14 @@ that talks to the database. The folders follow the gameserver's (`gameserver/js`
 | Folder | What is in it |
 |---|---|
 | `main.js` | Entry point: `node ./js/main [config file]`. |
-| `app/` | `config.js` lists the settings and their defaults, `bootstrap.js` starts the server, `connections.js` handles whatever connects, `lifecycle.js` saves and shuts down. |
-| `console/` | The admin console: `prompt.js` reads lines, `commands.js` runs them, `replay.js` re-runs a rejected packet, `failedsaves.js` stores saves the database refused. |
+| `app/` | `config.js` lists the settings and their defaults, `bootstrap.js` starts the server, `connections.js` handles whatever connects, `shoproutes.js` answers the gem shop's web requests, `lifecycle.js` saves and shuts down. |
+| `console/` | The admin console: `prompt.js` reads lines, `commands.js` runs them, `replay.js` re-runs a rejected packet, `failedsaves.js` stores saves the database refused, `gemorders.js` lists unsettled gem orders. |
 | `core/` | Used everywhere: `context.js` (config, database, connected worlds, logged-in users), `background.js` (work nobody waits for), `common.js`, `sanitize.js`. |
 | `net/` | Messages: `format.js` (checks what arrives), `protocol.js`, `usermessage.js` (messages sent), `rejectlog.js` (reject.log). |
 | `ws/` | The socket.io transport, set up for this server. |
 | `user/` | One player connection (`user.js`) and its handlers: accounts, logins, characters, CrazyGames; plus `sessionstate.js` (what a connection may do when), `credentials.js` (is this password right?) and rate limits. |
 | `world/` | One gameserver connection (`worldhandler.js`) and its handlers: loading and saving characters, world data, whole-world saves; plus the leaderboard. |
-| `services/` | Features used from several places: invites, e-mail, rename notices, drop-off counters, metrics. |
+| `services/` | Features used from several places: invites, e-mail, rename notices, the gem shop (`gemshop.js`, and PayPal's API in `paypal.js`), drop-off counters, metrics. |
 | `database/` | See below. |
 
 ## Database

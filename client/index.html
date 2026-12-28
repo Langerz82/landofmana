@@ -680,15 +680,17 @@
       <div class="frame-content-padding">
           <div>Please select your username or gift to another username and enter it below.</div>
           <form target="_blank" action="paypal.html" method="get" accept-charset="utf-8" autocomplete="off">
-            <input type="text" id="shopUsername" class="stroke" name="shopUsername" placeholder="Username" maxlength="16" autocomplete="off" />
-            <select id="shopSKU" class="needsclick" name="shopSKU" >
-              <option value="GEMS10_10.00">2,000 GEMS - $10.00 USD</option>
-              <option value="GEMS30_30.00">6,500 GEMS - $30.00 USD</option>
-              <option value="GEMS50_50.00">13,500 GEMS - $50.00 USD</option>
+            <input type="text" id="shopUsername" aria-label="Username" class="stroke" name="shopUsername" placeholder="Username" maxlength="16" autocomplete="off" />
+            <!-- Only the pack's name is sent. The userserver decides the prices and gems (shared/server/gempacks.js):
+                 change them there too, and in the Godot client's gem_shop_window.gd. -->
+            <select id="shopSKU" aria-label="Gems" class="needsclick" name="shopSKU" >
+              <option value="GEMS10">2,000 GEMS - $10.00 USD</option>
+              <option value="GEMS30">6,500 GEMS - $30.00 USD</option>
+              <option value="GEMS50">13,500 GEMS - $50.00 USD</option>
             </select>
             <input type="submit" value="checkout" />
           </form>
-          <div>It may take up to 24-hours for your gems to show up in your account.<br>If it has been longer please e-mail mmoprogaming (at) gmail.com</div>
+          <div>The gems are added as soon as PayPal confirms the payment. Log out and back in to get them.<br>If they have not come after a day please e-mail mmoprogaming (at) gmail.com</div>
           <div class="inventoryGemsFrame"><div class="gemsicon"></div><div class="inventoryGems frame-stroke1">0</div></div>
       </div>
     </div>
