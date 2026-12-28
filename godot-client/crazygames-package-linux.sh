@@ -37,8 +37,7 @@ rm -rf build/crazygames-upload
 mkdir -p build/crazygames-upload
 (cd build/crazygames-upload && unzip -q ../crazygames-upload.zip)
 # index.pck stays in $OUT too (for testing locally); a self-hosted server only
-# needs index.pck.gz (.htaccess serves it for index.pck), and tools/makezips
-# leaves index.pck out of crazygames.zip.
+# needs index.pck.gz (.htaccess serves it for index.pck).
 echo "Upload every file in $OUT except index.pck -- including .htaccess and index.pck.gz -- to the game's folder on the web server"
 echo "To let CrazyGames host it (recommended), upload build/crazygames-upload (Select folder) or build/crazygames-upload.zip as a Godot game."
 for f in crazygames-upload/index.pck crazygames/index.pck.gz crazygames/index.wasm; do

@@ -48,8 +48,7 @@ if exist build\crazygames-upload rmdir /s /q build\crazygames-upload
 mkdir build\crazygames-upload
 tar -x -f build\crazygames-upload.zip -C build\crazygames-upload
 rem index.pck stays in %OUT% too (for testing locally); a self-hosted server only
-rem needs index.pck.gz (.htaccess serves it for index.pck), and tools\makezips
-rem leaves index.pck out of crazygames.zip.
+rem needs index.pck.gz (.htaccess serves it for index.pck).
 echo Upload every file in %OUT% except index.pck -- including .htaccess and index.pck.gz -- to the game folder on the web server,
 echo or, to let CrazyGames host it (recommended), upload the build\crazygames-upload folder (Select folder) as a Godot game.
 endlocal
