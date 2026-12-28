@@ -246,9 +246,10 @@ The **CrazyGames** preset (`export_presets.cfg`) is the Web preset plus:
 * Head Include: the CrazyGames HTML5 SDK v3 script, `user-select: none`, and
   arrow / Space / Page keys kept from scrolling the CrazyGames page,
 * single-threaded (no SharedArrayBuffer / cross-origin isolation needed in their iframe),
-* left out of the .pck: the music, and art nothing uses (`img/common/tilesets/`,
-  `ts-1-2/3.png`, `og-image.jpg`, the Android icons) -- about 35 MB to download
-  (gzipped) instead of about 55 MB; CrazyGames' limit is 50 MB.
+* left out of the .pck: the music, and (in every preset) art nothing uses
+  (`crazygames/`, `img/common/tilesets/`, `img/2/sprites/misc/old/`,
+  `img/2/misc/skillicons.png`, `ts-1-2/3.png`, `og-image.jpg`) -- about 21 MB to
+  download (gzipped); CrazyGames' limit is 50 MB.
 
 Build the upload with `crazygames-package-linux.sh` / `crazygames-package-win.bat`
 (set `GODOT` to the Godot 4.7 editor to export too, or export the preset to
