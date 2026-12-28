@@ -11,9 +11,11 @@ rem
 rem   set GODOT=C:\path\to\Godot_v4.7-stable_win64.exe
 rem   web-package-win.bat
 rem or export the Web preset in the editor first and just run this.
+rem When this does the export, it also pushes it to itch.io (itch-push-win.bat).
 setlocal
 cd /d "%~dp0"
 set OUT=build\web
+set EXPORTED=
 if not exist %OUT% mkdir %OUT%
 rem Keep Godot from importing build\ (the music copied there would be packed again).
 type nul > build\.gdignore
@@ -24,6 +26,7 @@ if "%~1"=="--no-export" goto package
 if defined GODOT (
     set LOM_PACKAGING=1
     "%GODOT%" --headless --path . --export-release Web %OUT%\index.html
+    if not errorlevel 1 set EXPORTED=1
 )
 :package
 if not exist %OUT%\index.html (
@@ -40,4 +43,5 @@ if errorlevel 1 (
 copy /Y web\htaccess %OUT%\.htaccess >nul
 echo Upload every file in %OUT% except index.pck -- including .htaccess, index.pck.gz and music\ -- to the game folder on the web server
 echo   (or upload web.zip from tools\makezips, which already leaves index.pck out).
+if defined EXPORTED call itch-push-win.bat --auto
 endlocal

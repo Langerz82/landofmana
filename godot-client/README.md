@@ -206,6 +206,31 @@ Plugins; `-win.bat` on Windows, `-linux.sh` elsewhere) when the preset is
 exported to its default `build/web/index.html` / `build/crazygames/index.html`.
 The output appears in the editor's Output panel.
 
+### itch.io
+
+A **release** export of the Web preset is then pushed to
+[itch.io](https://landofmana.itch.io/landofmana) with
+[butler](https://itch.io/docs/butler/), by `itch-push-win.bat` /
+`itch-push-linux.sh`. Only what changed is uploaded, under the version in
+`project.godot`. The editor waits while it uploads. Debug exports ("Export With
+Debug" ticked) are not pushed, and nothing is pushed when butler isn't installed
+or logged in.
+
+Setting it up, once:
+
+1. Get butler from https://itchio.itch.io/butler and unzip it to `C:\butler`
+   (Linux: anywhere on the PATH), then run `butler login`.
+2. Run `itch-push-win.bat` / `itch-push-linux.sh` for the first push.
+3. On the itch.io page's Edit game screen, tick "This file will be played in the
+   browser" for the new `html5` upload, delete the old zip and save.
+
+A client only connects to servers of its own version (`"version"` in
+`config_build_live.json`), so players on itch.io can't log in between the push
+and the server's update, or the other way round. To choose the moment, set the
+environment variable `LOM_ITCH=0` (no push after an export) and run the push
+script by hand when the server is updated. `LOM_ITCH_TARGET` and `LOM_BUTLER`
+set another page (`user/game:channel`) and the path to butler.
+
 The page itself is `web/shell.html` (Custom HTML Shell of both the Web and
 CrazyGames presets): the loading screen with the logo, a progress bar and the
 time left while `index.wasm` and `index.pck` download, and a "Try again" button

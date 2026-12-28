@@ -10,9 +10,11 @@
 #
 #   GODOT=/path/to/Godot_v4.7-stable_linux.x86_64 ./web-package-linux.sh
 #   ./web-package-linux.sh        (after exporting the preset in the editor)
+# When this does the export, it also pushes it to itch.io (itch-push-linux.sh).
 set -e
 cd "$(dirname "$0")"
 OUT=build/web
+EXPORTED=
 mkdir -p "$OUT"
 # Keep Godot from importing build/ (the music copied there would be packed again).
 : > build/.gdignore
@@ -21,6 +23,7 @@ mkdir -p "$OUT"
 # plugin packaging again during the headless export below.
 if [ -n "$GODOT" ] && [ "$1" != "--no-export" ]; then
     LOM_PACKAGING=1 "$GODOT" --headless --path . --export-release Web "$OUT/index.html"
+    EXPORTED=1
 fi
 if [ ! -f "$OUT/index.html" ]; then
     echo "No $OUT/index.html: export the Web preset first (or set GODOT)." >&2
@@ -35,3 +38,4 @@ echo "  (or upload web.zip from tools/makezips, which already leaves index.pck o
 for f in index.pck index.pck.gz; do
     [ -f "$OUT/$f" ] && echo "  $f: $(( $(stat -c%s "$OUT/$f") / 1048576 )) MB"
 done
+if [ -n "$EXPORTED" ]; then bash ./itch-push-linux.sh --auto; fi
