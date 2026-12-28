@@ -226,6 +226,19 @@ function loadCompleteQuests(player, saved) {
     player.quests.completeQuests = complete;
 }
 
+// ---- Tutorial tips seen ----
+
+// ["TUTORIAL_1", ...] (quests/tutorial.js). A userserver from before this field
+// sends none, and would refuse a whole save that had it: the tips are then only
+// remembered until the player leaves.
+function loadTutorialTips(player, saved) {
+    player.tips.seen = new Set(listOf(saved).filter((key) => typeof key === 'string'));
+    player.tips.saved = saved !== undefined;
+}
+
+const saveTutorialTips = (player) =>
+    player.tips.saved ? { tutorialTips: [...player.tips.seen] } : {};
+
 // ---- Achievements ----
 
 // [{ index, total, xpPaid }] -- running totals and the XP given for each so
@@ -312,6 +325,7 @@ function loadInfo(player, info) {
     player.pStats = [int(pvpKills), int(pvpDeaths)];
     loadStats(player, info.stats);
     loadCompleteQuests(player, info.completeQuests);
+    loadTutorialTips(player, info.tutorialTips);
 
     player.setHpMax();
     player.setEpMax();
@@ -348,6 +362,7 @@ function saveInfo(player) {
         colors: player.colors.slice(0, 2),
         shortcuts: player.shortcuts,
         completeQuests: player.quests.completeQuests,
+        ...saveTutorialTips(player),
         // Today's daily tasks and their progress (world/dailytasks.js).
         daily: player.daily.toSave()
     };

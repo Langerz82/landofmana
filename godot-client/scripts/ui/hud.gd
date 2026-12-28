@@ -94,17 +94,22 @@ var _flyout_group := ""            # MENU_LAYOUT id of the open group ("" = clos
 var _flyout_button: Control        # the group button the flyout belongs to
 # Alarm box (quest / achievement alerts): same size and place as the NPC
 # dialogue box, one at a time, never together with a dialogue.
-const ALARM_DELAY_MS := 2000   # wait before each alert (and after a dialogue closes)
+const ALARM_GAP_MS := 500      # wait before each alert
+const ALARM_DELAY_MS := 1000   # the same after a dialogue closes
 const ALARM_SHOW_MS := 4000    # how long an alert stays up
+const ALARM_BUSY_MS := 2500    # the same for news with more news waiting
+const ALARM_STALE_MS := 10000  # news that has waited this long is old
 const ALARM_FADE_MS := 400     # fade-out at the end
 var _alarm: PanelContainer
 var _alarm_icon: TextureRect
 var _alarm_title: Label
 var _alarm_text: Label
-var _alarm_queue: Array = []   # [title, text, kind, ms, icon, tag]
+# News first: [title, text, kind, ms (left to show), icon, tag, total ms, queued at]
+var _alarm_queue: Array = []
 var _alarm_current: Array = []
 var _alarm_until := 0          # >0 while an alert is showing
 var _alarm_ready_at := 0       # earliest time the next alert may show
+var _alarm_blocked_at := 0     # last time alerts were held back (_alarm_blocked)
 var _player_menu: PopupMenu
 var _sheet: Control = null   # open action sheet (its full-screen tap catcher)
 const SHEET_WIDTH := 260.0
@@ -1376,24 +1381,52 @@ func _build_alarm(root: Control) -> void:
 ## `kind` picks the icon ("quest", "achievement", "levelup" = the menu
 ## bar's player icon); `ms` 0 = ALARM_SHOW_MS. `icon`, when given, replaces the
 ## icon picked by `kind` (e.g. a skill's icon). `tag` names the alert so
-## remove_alarms(tag) can take it away again.
-## Alerts show one at a time, ALARM_DELAY_MS apart, never while an NPC
-## dialogue (or a map change) is on screen.
+## remove_alarms(tag) can take it away again; one with the same tag and text as
+## an alert still waiting or showing isn't added again.
+## News (an alert with no tag: a level up, a quest completed...) is shown while
+## it is news. It goes before the tagged ones, which stay true until something
+## replaces them (tips, where the story goes next). While it waits, the alert
+## showing goes early: other news after ALARM_BUSY_MS, a tagged one after half its
+## time. News still waiting after ALARM_STALE_MS isn't shown at all (time under a
+## dialogue or a map change doesn't count).
+## Alerts show one at a time, ALARM_GAP_MS apart, never while an NPC
+## dialogue (or a map change) is on screen. Either one takes a showing alert away;
+## it comes back for the time it had left, unless it was already up for half its
+## time: starting over each time, a tip came back after every NPC talked to.
+## Same in the web client (useralarm.js).
 func alarm(text: String, ms := 0, kind := "", icon: Texture2D = null, tag := "") -> void:
 	var lines := text.split("\n", false, 1)
 	var title: String = lines[0] if lines.size() > 1 else ""
 	var body: String = lines[1] if lines.size() > 1 else text
-	_alarm_queue.append([title, body, kind, ms if ms > 0 else ALARM_SHOW_MS, icon, tag])
+	var same := func(a: Array) -> bool: return a.size() > 5 and str(a[5]) == tag and str(a[1]) == body
+	if tag != "" and (same.call(_alarm_current) or _alarm_queue.any(same)):
+		return
+	var total := ms if ms > 0 else ALARM_SHOW_MS
+	_queue_alarm([title, body, kind, total, icon, tag, total, Time.get_ticks_msec()])
 
 
-## Takes away the alerts tagged `tag`: waiting ones, and the one showing.
-func remove_alarms(tag: String) -> void:
+func _is_news(a: Array) -> bool:
+	return str(a[5]) == ""
+
+
+## Behind the rest of its kind, news before the tagged alerts; `back`: the alert
+## that was showing, in front of the rest of its kind.
+func _queue_alarm(a: Array, back := false) -> void:
+	var at := 0
+	if not (back and _is_news(a)):
+		while at < _alarm_queue.size() and (_is_news(_alarm_queue[at]) or not (back or _is_news(a))):
+			at += 1
+	_alarm_queue.insert(at, a)
+
+
+## Takes away the alerts tagged `tag`: waiting ones, and (unless `waiting_only`) the one showing.
+func remove_alarms(tag: String, waiting_only := false) -> void:
 	if tag == "":
 		return
 	_alarm_queue = _alarm_queue.filter(func(a): return a.size() <= 5 or str(a[5]) != tag)
-	if _alarm_until > 0 and _alarm_current.size() > 5 and str(_alarm_current[5]) == tag:
+	if not waiting_only and _alarm_until > 0 and _alarm_current.size() > 5 and str(_alarm_current[5]) == tag:
 		_hide_alarm()
-		_alarm_ready_at = Time.get_ticks_msec() + ALARM_DELAY_MS
+		_alarm_ready_at = Time.get_ticks_msec() + ALARM_GAP_MS
 
 
 func is_alarm_showing() -> bool:
@@ -1439,28 +1472,41 @@ func _process(_d: float) -> void:
 	if _alarm == null:
 		return
 	var now := Time.get_ticks_msec()
+	var blocked := _alarm_blocked()
+	if blocked:
+		_alarm_blocked_at = now
+	elif not _alarm_queue.is_empty():
+		_alarm_queue = _alarm_queue.filter(func(a): return not _is_news(a) or now - maxi(int(a[7]), _alarm_blocked_at) < ALARM_STALE_MS)
 	if _alarm_until > 0:
-		if _alarm_blocked():
-			# A dialogue started: put this alert back and show it afterwards.
-			_alarm_queue.push_front(_alarm_current)
+		var left := _alarm_until - now
+		if blocked:
+			# A dialogue started: show the rest of this alert afterwards, unless
+			# there was time to read it (see alarm()).
+			if left > int(_alarm_current[6]) / 2.0:
+				_alarm_current[3] = left
+				_queue_alarm(_alarm_current, true)
 			_hide_alarm()
 			_alarm_ready_at = 0
 			return
-		var left := _alarm_until - now
+		var total := int(_alarm_current[6])
+		var enough: float = float(ALARM_BUSY_MS) if _is_news(_alarm_current) else total / 2.0
+		if not _alarm_queue.is_empty() and _is_news(_alarm_queue[0]) and total - left >= enough:
+			left = mini(left, ALARM_FADE_MS)
+			_alarm_until = now + left
 		_alarm.modulate.a = clampf(float(left) / ALARM_FADE_MS, 0.0, 1.0)
 		if left <= 0:
 			_hide_alarm()
-			_alarm_ready_at = now + ALARM_DELAY_MS
+			_alarm_ready_at = now + ALARM_GAP_MS
 		return
 	if _alarm_queue.is_empty():
 		if now >= _alarm_ready_at:
 			_alarm_ready_at = 0
 		return
-	if _alarm_blocked():
+	if blocked:
 		_alarm_ready_at = now + ALARM_DELAY_MS   # count the delay from when it closes
 		return
 	if _alarm_ready_at == 0:
-		_alarm_ready_at = now + ALARM_DELAY_MS
+		_alarm_ready_at = now + ALARM_GAP_MS
 	if now >= _alarm_ready_at:
 		_show_alarm(_alarm_queue.pop_front())
 

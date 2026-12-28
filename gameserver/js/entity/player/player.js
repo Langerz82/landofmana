@@ -28,6 +28,7 @@ import PlayerItems from './playeritems.js';
 import PlayerCombat from './playercombat.js';
 import PlayerProgression from './playerprogression.js';
 import DailyTasks from '../../world/dailytasks.js';
+import Tutorial from '../../quests/tutorial.js';
 import Timer from '../../../shared/server/timer.js';
 import Utils from '../../../shared/server/serverutils.js';
 import { Types, ItemTypes } from '../../core/common.js';
@@ -137,6 +138,11 @@ class Player extends Character {
         // Today's daily tasks (world/dailytasks.js), loaded with the character.
         this.daily = new DailyTasks(this);
 
+        // Tutorial tips (quests/tutorial.js): the lang keys of those seen, saved
+        // with the character if the userserver takes them (`saved`), the timers
+        // of those still to come, and whether the welcome has been looked at.
+        this.tips = { seen: new Set(), saved: false, timers: [], welcomed: false };
+
         this.pStats = [];
         this.sprites = [];
         this.colors = [];
@@ -197,6 +203,7 @@ class Player extends Character {
         this.mapIndex = map.index;
         this.returnTo = { map, x, y };
         this.rejoined = true;
+        this.tips.welcomed = false; // the rest of the welcome, if any
         this.connection.sendUTF8(buildPlayerPacket(this).join(','));
         this.sendLoginInfo();
         if (this.world.guilds) this.world.guilds.sendMembersTo(this);
@@ -220,6 +227,7 @@ class Player extends Character {
         // PlayerQuests.setPendingOffer()) so its timer can't fire for a
         // player who has left.
         this.quests.clearPendingOffer();
+        Tutorial.stop(this);
         // Same for an attack held until it was due
         // (packets/combathandler.js handleAttack).
         clearTimeout(this.pendingAttack);

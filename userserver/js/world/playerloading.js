@@ -67,6 +67,7 @@ function newPlayerInfo(playername, bankGold) {
             1: [1, 2, STARTER_SKILL]
         },
         completeQuests: {},
+        tutorialTips: [],
         // Tells the gameserver this character is brand new, so it can
         // drop a guild place left by a deleted character of the same name
         // (guildmanager.js dropStaleMembership). Not saved.

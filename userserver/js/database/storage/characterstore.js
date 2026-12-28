@@ -29,7 +29,8 @@ import {
     expsCodec,
     itemsCodec,
     pStatsCodec,
-    shortcutsCodec
+    shortcutsCodec,
+    tutorialTipsCodec
 } from '../storageformat.js';
 import { keepIfLost } from '../failedsaves.js';
 
@@ -80,9 +81,9 @@ export default class CharacterStore {
             ['getFields', 'player', playerName, ['name', 'map', 'stats', 'exps', 'gold_0']],
             ['getField', 'user', username, 'bank_gold'],
             ['getField', 'player', playerName, 'goldoffline'],
-            ['getFields', 'player', playerName, ['skills', 'pStats', 'sprites', 'colors', 'shortcuts', 'completeQuests', 'daily']]
+            ['getFields', 'player', playerName, ['skills', 'pStats', 'sprites', 'colors', 'shortcuts', 'completeQuests', 'daily', 'tutorialTips']]
         ]);
-        const [skills, pStats, sprites, colors, shortcuts, completeQuests, daily] = rest;
+        const [skills, pStats, sprites, colors, shortcuts, completeQuests, daily, tutorialTips] = rest;
         return {
             name,
             map: readPlayerField('map', map),
@@ -98,6 +99,9 @@ export default class CharacterStore {
             completeQuests: completeQuestsCodec.read(completeQuests),
             // null: none saved -- the gameserver starts a new day
             daily: dailyCodec.read(daily),
+            // Always there, [] when none are saved: it tells the gameserver that
+            // this userserver takes them in a save (playerpersistence.js).
+            tutorialTips: tutorialTipsCodec.read(tutorialTips) || [],
             goldOffline
         };
     }
@@ -171,6 +175,8 @@ export default class CharacterStore {
                 // Daily tasks (gameserver world/dailytasks.js); an older
                 // gameserver sends none -- keep what is stored then.
                 ...(info.daily ? { daily: dailyCodec.write(info.daily) } : {}),
+                // Tutorial tips seen: the same.
+                ...(info.tutorialTips ? { tutorialTips: tutorialTipsCodec.write(info.tutorialTips) } : {}),
                 newquests: writePlayerField('newquests', quests),
                 achievements: writePlayerField('achievements', achievements),
                 inventory: writePlayerField('inventory', inventory),

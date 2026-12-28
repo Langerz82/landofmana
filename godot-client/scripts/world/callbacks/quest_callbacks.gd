@@ -142,7 +142,8 @@ func on_story(d: Array) -> void:
 	if type == 2:
 		if hud:
 			var text := GameData.tr_lang("STORY_CHAPTER_REWARD", [Story.chapter_title(Types.to_int(d[1]), str(d[2])), Types.to_int(d[3])])
-			hud.alarm(GameData.tr_lang("STORY_CHAPTER_DONE") + "\n" + text, 0, "achievement")
+			# tagged: nothing else tells of the reward, so it's shown however late
+			hud.alarm(GameData.tr_lang("STORY_CHAPTER_DONE") + "\n" + text, 0, "achievement", null, "chapter")
 		return
 	if type != 1:
 		return

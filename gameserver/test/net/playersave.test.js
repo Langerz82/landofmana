@@ -69,7 +69,7 @@ test('holding more than 99 quest items, and many open quests, can be saved', () 
 test('a save with bad fields is put right and keeps everything else', (t) => {
     t.mock.method(console, 'error', () => {});
     const message = save(
-        { gold: 1e12, shortcuts: { 0: [0, 1, 99999], 1: ['x', 1, 5], 2: [2, 1, 34] }, daily: { day: 5 } },
+        { gold: 1e12, shortcuts: { 0: [0, 1, 99999], 1: ['x', 1, 5], 2: [2, 1, 34] }, daily: { day: 5 }, tutorialTips: [5] },
         [quest(1, 1e9), { nonsense: true }]
     );
     message[2][4].push({ ...item(1), kind: null });
@@ -80,6 +80,7 @@ test('a save with bad fields is put right and keeps everything else', (t) => {
     assert.equal(info.gold, protocol.LIMITS.playerGoldMax);
     assert.deepEqual(info.shortcuts, { 0: [0, 1, 2000], 2: [2, 1, 34] });
     assert.equal(info.daily, undefined);
+    assert.equal(info.tutorialTips, undefined);
     assert.equal(quests.length, 1);
     assert.deepEqual(inventory, [item(0)]);
 });

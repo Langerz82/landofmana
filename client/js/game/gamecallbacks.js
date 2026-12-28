@@ -97,28 +97,6 @@ export function installGameCallbacks(proto) {
         }
 
         player.attackTime = game.currentTime;
-
-        // START TUTORIAL SHOW CODE.
-        // New players get a few chat tips pointing them at Guide Aria, whose
-        // quests teach the rest (the server sends those tips as WC_NOTIFY
-        // group "TUTORIAL" -- gameserver tutorial.js). Levels start at 1
-        // (Types.getLevel), so the old `level === 0` check never showed
-        // anything.
-        // Only for a brand-new character (no exp yet, checked now, before the
-        // tips' delay), so they don't come back on every login. Each tip shows
-        // in the alert box too (gameui.js showTutorialTip), one at a time.
-        const exp = player.stats && player.stats.exp;
-        const brandNew = !!exp && (Number(exp.base) || 0) === 0;
-        if (brandNew) {
-            const tutKeys = ['TUTORIAL_WELCOME', 'TUTORIAL_1', 'TUTORIAL_TALK'];
-            // Kept so talking to the beginner NPC can cancel the ones not shown
-            // yet (gameui.js onTalkTo).
-            game.tutorialTipTimers = tutKeys.map(function (key, i) {
-                return setTimeout(function () {
-                    game.showTutorialTip(key, true);
-                }, 3000 + 6000 * i);
-            });
-        }
     };
 
     proto.addPlayerCallbacks = function (player) {

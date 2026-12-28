@@ -76,7 +76,7 @@ class Delay:
 	var callable: Callable
 	# Whose code it is. Asked for when the delay starts: once a lambda's object is
 	# freed, its is_valid() reads that memory and can take whatever is there now
-	# for it (e.g. a new player who leaves the game before the last tutorial tip).
+	# for it (e.g. a player who leaves the game before it's over).
 	var owner_id := 0
 	var cancelled := false
 

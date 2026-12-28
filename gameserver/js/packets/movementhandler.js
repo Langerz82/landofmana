@@ -17,6 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Messages from '../net/message.js';
+import Tutorial from '../quests/tutorial.js';
 import { Types } from '../core/common.js';
 import { G_TILESIZE, G_DEBUG, G_MOVE_DELAY } from '../core/constants.js';
 import { tryMoveTo, tryStartPath } from './movevalidator.js';
@@ -404,6 +405,7 @@ class MovementHandler {
         if (p.rejoined) p.sendRejoinState();
 
         this._sendTeleportMap(mapId, 2, portalId);
+        Tutorial.welcome(p);
     }
 }
 

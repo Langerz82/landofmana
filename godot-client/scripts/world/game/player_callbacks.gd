@@ -115,11 +115,7 @@ func on_player_load() -> void:
 	# start map (gameserver config.json "start_map").
 	world.teleport.teleport_maps(player.map_index)
 	player.idle(player.orientation)
-	# New players get a few chat tips pointing them at Guide Aria, whose quests teach the rest (the
-	# server sends those tips as WC_NOTIFY group "TUTORIAL" -- gameserver tutorial.js).
-	# Only for a brand-new character (no exp yet, checked now, before the tips'
-	# delay), so they don't come back on every login. Each tip shows in the
-	# alarm box too (show_tip), one at a time.
+	# A brand-new character: no exp yet.
 	var exps = player.stats.get("exp", {})
 	var brand_new: bool = exps is Dictionary and Types.to_int(exps.get("base", 0)) == 0
 	# The legal notice: shown once the map is revealed (legal_notice_once).
@@ -127,11 +123,3 @@ func on_player_load() -> void:
 	world.tutorial.legal_notice_pending = brand_new and not bool(Config.get_setting("legal_notice", notice_key, false))
 	if world.tutorial.legal_notice_pending:
 		Config.set_setting("legal_notice", notice_key, true)
-	if brand_new and hud:
-		var tut_keys := ["TUTORIAL_WELCOME", "TUTORIAL_1", "TUTORIAL_TALK"]
-		world.tutorial.cancel_tips()
-		for i in range(tut_keys.size()):
-			var key: String = tut_keys[i]
-			# Kept so talking to the beginner NPC can cancel the ones not shown yet
-			# (on_talk_to).
-			world.tutorial.show_tip_after(3000 + 6000 * i, key)

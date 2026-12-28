@@ -125,7 +125,7 @@ const initGame = function () {
     game.useServer = 'world';
 
     // On entering the world with a brand-new character (0 exp, like the
-    // welcome tutorial tips in gamecallbacks.js -- a new account's first
+    // welcome tips, gameserver tutorial.js -- a new account's first
     // login): chat log messages with the Terms of Service and Privacy Policy
     // links and a password-safety tip (godot-client: tutorial.gd legal_notice_once).
     // Once per character on this device: its name is kept in localStorage

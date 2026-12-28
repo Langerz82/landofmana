@@ -113,7 +113,10 @@ export function installClientCallbacksQuest(proto) {
             game.userAlarm.alert(
                 lang.data['STORY_CHAPTER_DONE'],
                 String(lang.data['STORY_CHAPTER_REWARD']).format([chapterTitle(Number(data[1]), data[2]), Number(data[3])]),
-                'achievement'
+                'achievement',
+                0,
+                null,
+                'chapter' // nothing else tells of the reward: shown however late
             );
             return;
         }

@@ -77,7 +77,7 @@ func on_notify(pkt: Array) -> void:
 	var text := str(d.pop_front())
 	# Tutorial tips from the server (gameserver tutorial.js): a lang key.
 	if group == "TUTORIAL":
-		world.tutorial.show_tip(text)
+		world.tutorial.show_tip(text, str(d[0]) if d.size() > 0 else "")
 		return
 	var msg := GameData.tr_lang(text)
 	if not d.is_empty():

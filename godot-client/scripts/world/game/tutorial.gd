@@ -18,11 +18,12 @@
 class_name Tutorial
 extends WorldModule
 ## What a new player is told: the legal notice, the welcome tips that send them
-## to the beginner NPC, and the server's tutorial tips. Port of showTutorialTip()
+## to the beginner NPC, and the other tutorial tips. Port of showTutorialTip()
 ## in client/js/game/gameui.js.
 
 ## The beginner NPC (gameserver/data/maps/map1/entity.json), whom the welcome
-## tips point new players to. Same in the web client (gameui.js).
+## tips point new players to. Same in the web client (gameui.js) and the
+## gameserver (tutorial.js).
 const GUIDE_NAME := "Guide Aria"
 
 ## Set on entering the world (PlayerCallbacks.on_player_load) for a brand-new character (0 exp,
@@ -30,8 +31,6 @@ const GUIDE_NAME := "Guide Aria"
 ## had the notice on this device yet (user://settings.cfg [legal_notice]
 ## <name> = true), so logging in again before earning exp doesn't repeat it.
 var legal_notice_pending := false
-## The welcome tips waiting to show (Game.after delays).
-var _tip_delays: Array = []
 
 
 ## Once the map is revealed after entering the world: a notice that playing
@@ -63,38 +62,26 @@ func _legal_text(key: String, fallback: String, args = null) -> String:
 	return Types.format(text, args) if args != null else text
 
 
-## Shows a welcome tip in `ms`, unless cancel_tips() comes first.
-func show_tip_after(ms: int, key: String) -> void:
-	_tip_delays.append(Game.after(ms, func(): show_tip(key, true)))
-
-
-func cancel_tips() -> void:
-	for d in _tip_delays:
-		if d:
-			d.cancel()
-	_tip_delays.clear()
-
-
 ## A conversation with `entity` started (show_dialogue): if it's the beginner
-## NPC, the welcome is done -- take away the welcome alert (showing or waiting)
-## and the welcome tips not shown yet, which tell the player to go and find her.
+## NPC, the welcome is done -- take away the welcome alert (showing or waiting),
+## which tells the player to go and find her. The server sends no more of them.
 func on_talk_to(entity) -> void:
 	if entity == null or str(entity.ename) != GUIDE_NAME:
 		return
 	if hud:
 		hud.remove_alarms("welcome")
-	cancel_tips()
 
 
 ## One tutorial tip (a lang.json key): shown in the alarm box, like an achievement, so it can't be
 ## missed, and as a yellow "[TUTORIAL]: ..." chat line, to read again later. Same in the web client
 ## (gameui.js showTutorialTip). Phones and tablets get the "<key>_TOUCH" version when there is one
 ## (Quest.lang_variant).
-## `welcome`: one of the welcome tips for a character with 0 exp (see the tips on entering the
-## world), which point to Guide Aria -- tagged "welcome", so talking to her takes away the ones
-## still waiting (on_talk_to). The first one is titled "Welcome!". The server's tips (quest
-## steps, gameserver tutorial.js) are tagged "tutorial".
-func show_tip(key: String, welcome := false) -> void:
+## The server decides who gets which tip, and when (gameserver tutorial.js).
+## `part`: "WELCOME", one of a new character's welcome tips, which point to Guide Aria -- tagged
+## "welcome", so talking to her takes them away (on_talk_to); the first one is titled "Welcome!".
+## "STEP" / "MORE", the first and the other tips of a quest step -- tagged "tutorial", and a new
+## step takes away the last one's still waiting. "": a tip on its own, "tip".
+func show_tip(key: String, part := "") -> void:
 	if hud and is_instance_valid(hud):
 		var lang_key := key
 		if Quest.is_touch_ui() and GameData.lang.has(key + "_TOUCH"):
@@ -105,7 +92,10 @@ func show_tip(key: String, welcome := false) -> void:
 		var title := GameData.tr_lang(title_key)
 		if title == title_key:   # cached shared data older than this key
 			title = "Welcome!" if key == "TUTORIAL_WELCOME" else "Tutorial"
-		hud.alarm(title + "\n" + text, _alarm_ms(text), "quest", null, "welcome" if welcome else "tutorial")
+		if part == "STEP":
+			hud.remove_alarms("tutorial", true)
+		var tag := "welcome" if part == "WELCOME" else ("tutorial" if part != "" else "tip")
+		hud.alarm(title + "\n" + text, _alarm_ms(text), "quest", null, tag)
 
 
 ## How long a tutorial tip stays in the alarm box: long enough to read it (about 15 characters a

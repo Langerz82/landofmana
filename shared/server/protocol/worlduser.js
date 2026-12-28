@@ -85,6 +85,9 @@ export const LIMITS = {
     questsOpenMax: 1000,
     questProgressMax: 99999,
     completeQuestsMax: 20000,
+    // Tutorial tips seen (lang.json keys): far more than there are.
+    tutorialTipsMax: 200,
+    tutorialTipLenMax: 60,
     questIdMax: 999999999999999,
     questTypeMax: 9,
     questStatusMax: 5,
@@ -278,6 +281,8 @@ export function createWorldUserProtocol(z) {
         )
     });
 
+    const tutorialTipsSchema = arrayField(stringField(1, L.tutorialTipLenMax), 0, L.tutorialTipsMax);
+
     // The player record (WU_SAVE_PLAYER_DATA message[1][1]).
     const playerInfoSchema = z.strictObject({
         name: stringField(L.playerNameLenMin, L.playerNameLenMax),
@@ -326,7 +331,10 @@ export function createWorldUserProtocol(z) {
         ),
         // Today's daily tasks (gameserver world/dailytasks.js). Optional: a
         // gameserver from before daily tasks sends none.
-        daily: dailySchema.optional()
+        daily: dailySchema.optional(),
+        // The tutorial tips they have seen (gameserver quests/tutorial.js).
+        // Optional: a gameserver from before this field sends none.
+        tutorialTips: tutorialTipsSchema.optional()
     });
 
     // [{ index, total, xpPaid }]: one running total per achievement (the rank
@@ -646,6 +654,7 @@ export function createWorldUserProtocol(z) {
         info.shortcuts = keepEntries(info.shortcuts, shortcutSchema, L.shortcutIndexMax);
         info.completeQuests = keepEntries(info.completeQuests, completeQuestSchema, L.completeQuestsMax);
         if (info.daily && !clampTo(dailySchema, info.daily)) delete info.daily;
+        if (!tutorialTipsSchema.optional().safeParse(info.tutorialTips).success) delete info.tutorialTips;
         clampTo(playerInfoSchema, info);
         data[2] = keepValid(data[2], questSchema, L.questsOpenMax);
         data[3] = keepValid(data[3], achievementSchema, L.achievementIndexMax);

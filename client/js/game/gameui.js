@@ -124,12 +124,13 @@ export function installGameUI(proto) {
     // client (tutorial.gd show_tip).
     // Phones and tablets get the "<key>_TOUCH" version when there is one
     // (quest.js langVariant).
-    // welcome: one of the welcome tips for a character with 0 exp
-    // (gamecallbacks.js), which point to Guide Aria -- tagged 'welcome', so
-    // talking to her takes away the ones still waiting (onTalkTo). The first
-    // one is titled "Welcome!". The server's tips (quest steps, gameserver
-    // tutorial.js) are tagged 'tutorial'.
-    proto.showTutorialTip = function (key, welcome) {
+    // The server decides who gets which tip, and when (gameserver tutorial.js).
+    // part: 'WELCOME', one of a new character's welcome tips, which point to
+    // Guide Aria -- tagged 'welcome', so talking to her takes them away
+    // (onTalkTo); the first one is titled "Welcome!". 'STEP' / 'MORE', the first
+    // and the other tips of a quest step -- tagged 'tutorial', and a new step
+    // takes away the last one's still waiting. None: a tip on its own, 'tip'.
+    proto.showTutorialTip = function (key, part) {
         const tip = langVariant(lang.data, key);
         if (!tip || !this.chathandler) return;
         this.chathandler.addGameNotification(
@@ -137,6 +138,7 @@ export function installGameUI(proto) {
             tip
         );
         if (!this.userAlarm) return;
+        if (part === 'STEP') this.userAlarm.remove('tutorial', true);
         const title =
             key === 'TUTORIAL_WELCOME'
                 ? lang.data['TUTORIAL_WELCOME_TITLE'] || 'Welcome!'
@@ -147,7 +149,7 @@ export function installGameUI(proto) {
             'quest',
             tutorialAlarmMs(tip),
             null,
-            welcome ? 'welcome' : 'tutorial'
+            part === 'WELCOME' ? 'welcome' : part ? 'tutorial' : 'tip'
         );
     };
 
@@ -158,18 +160,17 @@ export function installGameUI(proto) {
     }
 
     // The beginner NPC (gameserver/data/maps/map1/entity.json), whom the welcome
-    // tips point new players to. Same in the Godot client (world.gd).
+    // tips point new players to. Same in the Godot client (tutorial.gd) and the
+    // gameserver (tutorial.js).
     const TUTORIAL_GUIDE_NAME = 'Guide Aria';
 
     // A conversation with `entity` started (gamedialogue.js createMessage): if
     // it's the beginner NPC, the welcome is done -- take away the welcome alert
-    // (showing or waiting) and the welcome tips not shown yet, which tell the
-    // player to go and find her.
+    // (showing or waiting), which tells the player to go and find her. The
+    // server sends no more of them.
     proto.onTalkTo = function (entity) {
         if (!entity || entity.name !== TUTORIAL_GUIDE_NAME) return;
         if (this.userAlarm) this.userAlarm.remove('welcome');
-        (this.tutorialTipTimers || []).forEach((t) => clearTimeout(t));
-        this.tutorialTipTimers = [];
     };
 
     proto.showNotification = function (data) {
@@ -178,7 +179,7 @@ export function installGameUI(proto) {
 
         // Tutorial tips from the server (gameserver tutorial.js).
         if (group === 'TUTORIAL') {
-            this.showTutorialTip(text);
+            this.showTutorialTip(text, data.shift());
             return;
         }
 

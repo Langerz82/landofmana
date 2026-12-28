@@ -60,3 +60,17 @@ test('an account without a shared bank saves the bank with the character', async
     assert.equal(db.ops.getField('user', 'alice', 'bank'), null);
     assert.deepEqual(JSON.parse(db.ops.getField('player', 'Hero', 'bank')), [item(1)]);
 });
+
+test('tutorial tips seen are kept with the character, and loaded as a list even with none', async (t) => {
+    const db = await save(t, true);
+    const logic = new DatabaseLogic(db);
+    const tips = async () => (await logic.readPlayerInfo('alice', 'Hero')).tutorialTips;
+    assert.deepEqual(await tips(), []); // how the gameserver knows it may send them
+    const data = structuredClone(DATA);
+    data[1].tutorialTips = ['TUTORIAL_1'];
+    await logic.savePlayer('alice', 'Hero', data);
+    assert.deepEqual(await tips(), ['TUTORIAL_1']);
+    // a gameserver from before this field: what is stored stays
+    await logic.savePlayer('alice', 'Hero', structuredClone(DATA));
+    assert.deepEqual(await tips(), ['TUTORIAL_1']);
+});

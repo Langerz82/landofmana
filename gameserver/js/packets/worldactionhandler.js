@@ -24,6 +24,7 @@ import Utils from '../../shared/server/serverutils.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
 import { logChat } from '../core/chatlog.js';
 import AdminCommands from './admincommands.js';
+import Tutorial from '../quests/tutorial.js';
 import { censor } from '../../shared/server/profanity.js';
 
 // What players do with the world around them: chat, quests, talking to NPCs,
@@ -190,6 +191,7 @@ class WorldActionHandler {
             return;
         }
 
+        Tutorial.talkedTo(p, npc);
         npc.talk(p);
     }
 
