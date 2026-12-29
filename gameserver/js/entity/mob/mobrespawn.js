@@ -22,7 +22,6 @@ import ItemData from '../../data/itemdata.js';
 import ItemLootData from '../../data/itemlootdata.js';
 import { ItemTypes } from '../../core/common.js';
 import { mobState, G_DEBUG, G_TILESIZE } from '../../core/constants.js';
-import Utils from '../../../shared/server/serverutils.js';
 
 // Starter gear (equipment needing a level below STARTER_GEAR_MAX_LEVEL, e.g.
 // the Cloth Cap and Squire's Sword the Intro quests give out) drops from mobs
@@ -38,8 +37,7 @@ const STARTER_GEAR_ABOVE = 3;
 
 // A mob's life cycle (mob.respawner): what it can drop, boss scaling, dying ->
 // waiting to respawn -> back on the map, and returning home after losing its
-// target (with the RETURNING-DEBUG logging for the "mob permanently
-// stuck/unattackable" bug).
+// target.
 class MobRespawn {
     constructor(entity) {
         this.entity = entity;
@@ -142,27 +140,7 @@ class MobRespawn {
         entity.aggro.forgetEveryone();
         entity.invincible = true;
         entity.freeze = false;
-        // TEMP-DEBUG: for the "mob permanently stuck/unattackable" bug report.
-        // grep the server log for "RETURNING-DEBUG" to see the full lifecycle
-        // of every RETURNING transition. Remove once the cause is found.
-        if (G_DEBUG)
-            console.info(
-                'RETURNING-DEBUG enter id=' +
-                    entity.id +
-                    ' x=' +
-                    entity.x +
-                    ' y=' +
-                    entity.y +
-                    ' spawnX=' +
-                    entity.spawnX +
-                    ' spawnY=' +
-                    entity.spawnY
-            );
         if (entity.x === entity.spawnX && entity.y === entity.spawnY) {
-            if (G_DEBUG)
-                console.info(
-                    'RETURNING-DEBUG already-at-spawn id=' + entity.id
-                );
             this.returnedToSpawn();
             return;
         }
@@ -193,51 +171,13 @@ class MobRespawn {
             }
         }
         entity.go(entity.spawnX, entity.spawnY);
-        if (G_DEBUG)
-            console.info(
-                'RETURNING-DEBUG path-requested id=' +
-                    entity.id +
-                    ' pathLen=' +
-                    (entity.path ? entity.path.length : 0)
-            );
         if (!entity.path || entity.path.length === 0) {
-            if (G_DEBUG) {
-                console.error(Utils.captureStack());
-                console.info(
-                    'RETURNING-DEBUG no-path-fallback id=' + entity.id
-                );
-            }
             this.returnedToSpawn();
         }
     }
 
     returnedToSpawn() {
         const entity = this.entity;
-        // TEMP-DEBUG: pairs with the "RETURNING-DEBUG enter" log in
-        // returnToSpawn() -- every "enter" should be followed by an "exit"
-        // shortly after. A mob id that shows "enter" but never "exit" is the
-        // stuck-mob bug caught in the act.
-        if (G_DEBUG) {
-            console.info('mob.returnedToSpawn');
-            console.info(
-                'st - id=' +
-                    entity.id +
-                    ',x=' +
-                    entity.spawnX +
-                    ',y=' +
-                    entity.spawnY
-            );
-            console.info(
-                'RETURNING-DEBUG exit id=' +
-                    entity.id +
-                    ' aiState=' +
-                    entity.aiState +
-                    ' x=' +
-                    entity.x +
-                    ' y=' +
-                    entity.y
-            );
-        }
         const moved = !(entity.x === entity.spawnX && entity.y === entity.spawnY);
         entity.resetHp();
         this.resetPosition();

@@ -28,46 +28,33 @@
 // at runtime, and dynamic import() is always async).
 
 import { createRequire } from 'module';
+import fs from 'fs';
 import path from 'path';
 
 const require = createRequire(import.meta.url);
 
-class ProductionConfig {
-    constructor(config, hostsDir) {
-        this.config = config;
+// The settings to merge over `config`, or null for none. Without a
+// production_hosts folder there are none, whatever the name. A file that is
+// there but doesn't work throws, naming it: the server would otherwise run on
+// config.json's settings with nobody knowing.
+export function loadProductionSettings(config, hostsDir) {
+    const name = config.production;
+    if (!name || !fs.existsSync(hostsDir)) return null;
 
-        // Only plain file-name characters, so a config value can never
-        // require() something outside production_hosts/.
-        const isSafeProductionName =
-            typeof config.production === 'string' &&
-            /^[A-Za-z0-9_-]+$/.test(config.production);
+    // Only plain file-name characters, so a config value can never
+    // require() something outside production_hosts/.
+    if (typeof name !== 'string' || !/^[A-Za-z0-9_-]+$/.test(name))
+        throw new Error('"production" is not a valid name: ' + JSON.stringify(name));
 
-        try {
-            if (!isSafeProductionName)
-                throw new Error(
-                    'Invalid config.production value: ' + config.production
-                );
-
-            this.production = require(
-                path.join(hostsDir, config.production + '.js')
-            );
-        } catch (err) {
-            this.production = null;
-        }
+    const file = path.join(hostsDir, name + '.js');
+    if (!fs.existsSync(file)) {
+        console.warn('"production" is "' + name + '", but there is no ' + file + ': its settings are not used.');
+        return null;
     }
-
-    inProduction() {
-        if (this.production !== null) {
-            return this.production.isActive();
-        }
-        return false;
-    }
-
-    getProductionSettings() {
-        if (this.inProduction()) {
-            return this.production;
-        }
+    try {
+        const production = require(file);
+        return production.isActive() ? production : null;
+    } catch (err) {
+        throw new Error('Could not load ' + file + ' (it must export isActive()): ' + err.message, { cause: err });
     }
 }
-
-export default ProductionConfig;

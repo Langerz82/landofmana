@@ -196,7 +196,7 @@ userserver ──► Redis  redis_host:redis_port
 | `leaderboard_file_top` | Players per category written to that file. | `100`. |
 | `crazygames_game_id` | Your game's ID on CrazyGames, needed to accept CrazyGames logins. | `""` unless you publish on CrazyGames. |
 | `metrics_enabled`, `memcached_host`, `memcached_port`, `nb_worlds` | Writes player counts to memcached for an external dashboard. | Leave `metrics_enabled` as `false` unless you run memcached for that. |
-| `production` | Name of an optional override file, `userserver/production_hosts/<name>.js`, merged over the config when it exists. | Leave as is. There's no `production_hosts` folder, so it does nothing. |
+| `production` | Name of an optional override file, `userserver/production_hosts/<name>.js`, merged over the config when it exists. The server won't start if that file is broken. | Leave as is. There's no `production_hosts` folder, so it does nothing. |
 | `address`, `nb_players_per_world`, `world_id`, `use_one_port`, `debug_level` | Not used by the userserver. | Leave as is. |
 
 ### Gem shop

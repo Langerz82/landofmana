@@ -29,7 +29,7 @@
 // listed are passed through unchecked.
 
 import fs from 'fs';
-import ProductionConfig from './productionconfig.js';
+import { loadProductionSettings } from './productionconfig.js';
 
 const DEFAULT_CONFIG_PATH = './config.json';
 const LOCAL_CONFIG_PATH = './config_local.json';
@@ -114,8 +114,12 @@ export function loadServerConfig({ customPath, hostsDir, settings, required }) {
         process.exit(1);
     }
 
-    const production = new ProductionConfig(config, hostsDir);
-    if (production.inProduction()) Object.assign(config, production.getProductionSettings());
+    try {
+        Object.assign(config, loadProductionSettings(config, hostsDir));
+    } catch (err) {
+        console.error(err.message + ' -- not starting.');
+        process.exit(1);
+    }
     applySecrets(config);
 
     let fatal = false;

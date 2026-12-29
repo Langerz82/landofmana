@@ -27,6 +27,10 @@ export const PLAYER_GOLD_MAX = 999999999;
 // server-side increments (modifyGems()), each clamped into [0, GEMS_MAX].
 export const GEMS_MAX = 999999999;
 
+// How many of the addresses an account has logged in from are kept, the latest
+// ones (accountlogic.js recordLogin()).
+export const ACCOUNT_IPS_MAX = 20;
+
 // Free gems a new account starts with. Guest accounts get them when they're
 // saved as a real account instead (accountlogic.js upgradeGuest()).
 export const NEW_ACCOUNT_GEMS = 2000;

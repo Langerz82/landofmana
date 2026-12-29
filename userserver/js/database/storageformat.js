@@ -66,7 +66,7 @@ import { toAchievementTotal, toAchievementRankCount } from '../../shared/js/achi
 //                migrations/achievementtotals.js rewrites them.
 // u:<username>:
 //   players      ["Alice","Bob"]
-//   ipAddresses  ["1.2.3.4","5.6.7.8"]
+//   ipAddresses  ["1.2.3.4","5.6.7.8"]   the last 20 logged in from, latest last
 //   appearances  [0,50,77,151]   owned appearance indices (format 1: the
 //                                 base64 "looks_b64", as still on the wire)
 //   bank         item list as above

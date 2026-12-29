@@ -115,3 +115,15 @@ test('every kill quest has its monsters on its own map', async () => {
         );
     }
 });
+
+test('quest gold that no longer fits in the bag goes to the bank', (t) => {
+    const MAX = 999999999;
+    const { map, join } = makeWorld(t);
+    const p = join('Hero', { info: { gold: MAX - 10 } });
+    const [id, quest] = Object.entries(QuestData.Data).find(([, q]) => QuestData.rewardGold(q, p) > 10 && !q.repeatable);
+    const gold = QuestData.rewardGold(quest, p);
+    const npc = map.entities.addNpcStatic(Number(Object.keys(NpcData.Kinds)[0]), 168, 184);
+    p.quests.completeQuests[id] = { npcid: 1 };
+    assert.equal(npc.entityQuests.giveReward(p, quest), true);
+    assert.deepEqual(p.items.gold, [MAX, gold - 10]);
+});

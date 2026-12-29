@@ -110,8 +110,6 @@ func play_sound(sound_name: String) -> void:
 		if not v.playing:
 			v.stream = stream
 			v.volume_db = sound_volume_db(sound_name) + linear_to_db(sfx_volume)
-			print("sound_name: ", sound_name)
-			print("volume_db: ", v.volume_db)
 			v.play()
 			return
 

@@ -22,6 +22,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { loadConfig } from '../../js/app/config.js';
+import { loadProductionSettings } from '../../shared/server/productionconfig.js';
 
 const VALID = { port: 1342, user_address: '127.0.0.1', user_port: 1341, world_id: 1, user_password: 'x'.repeat(32) };
 let dir, cwd;
@@ -122,4 +123,26 @@ test('the public default password is warned about', () => {
     write('config.json', { ...VALID, user_password: 'thisisatest' });
     loadConfig();
     assert.ok(console.warn.mock.calls.some((c) => /public default/.test(c.arguments[0])));
+});
+
+test('a production_hosts file is used, and a broken one is not passed over', () => {
+    const hosts = path.join(dir, 'production_hosts');
+    const settings = (production) => loadProductionSettings({ production }, hosts);
+    assert.equal(settings('live'), null); // no folder
+    assert.equal(console.warn.mock.callCount(), 0);
+
+    fs.mkdirSync(hosts);
+    write('package.json', { type: 'module' });
+    write('production_hosts/live.js', 'export const isActive = () => true; export const port = 9999;');
+    write('production_hosts/off.js', 'export const isActive = () => false; export const port = 9999;');
+    write('production_hosts/broken.js', 'export const port = 9999 }');
+    write('production_hosts/empty.js', 'export const port = 9999;');
+    assert.equal(settings('live').port, 9999);
+    assert.equal(settings('off'), null);
+    assert.equal(settings(undefined), null);
+    assert.equal(console.warn.mock.callCount(), 0);
+    assert.equal(settings('typo'), null);
+    assert.match(console.warn.mock.calls[0].arguments[0], /typo/);
+    for (const name of ['broken', 'empty']) assert.throws(() => settings(name), new RegExp(name + '\\.js'));
+    assert.throws(() => settings('../live'), /not a valid name/);
 });

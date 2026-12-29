@@ -23,7 +23,7 @@
 // Nothing here knows about connections: what the client is told, and who is
 // logged in, is up to user/*.js.
 
-import { GEMS_MAX, NEW_ACCOUNT_GEMS } from '../limits.js';
+import { ACCOUNT_IPS_MAX, GEMS_MAX, NEW_ACCOUNT_GEMS } from '../limits.js';
 import { inBackground } from '../../core/background.js';
 import { lockUser, lockTokens } from './locks.js';
 import { dropFailedSaves, listingOf } from '../failedsaves.js';
@@ -141,10 +141,14 @@ export default class AccountLogic {
         };
     }
 
-    // knownIps: the addresses already on the account's record.
+    // knownIps: the addresses already on the account's record, the latest last.
+    // Only the last ACCOUNT_IPS_MAX are kept.
     async recordLogin(username, ip, knownIps) {
         const writes = [this.setUserLastLoginTime(username, Date.now())];
-        if (!knownIps.includes(ip)) writes.push(this.setUserIpAddresses(username, knownIps.concat(ip)));
+        if (knownIps.at(-1) !== ip || knownIps.length > ACCOUNT_IPS_MAX) {
+            const ips = [...knownIps.filter((known) => known !== ip), ip].slice(-ACCOUNT_IPS_MAX);
+            writes.push(this.setUserIpAddresses(username, ips));
+        }
         await Promise.all(writes);
     }
 

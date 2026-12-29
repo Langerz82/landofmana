@@ -287,7 +287,7 @@ test('the character list: in the order of the account, without missing ones', as
     assert.deepEqual((await login('empty')).sent.at(-1), [UM.UC_PLAYER_SUM, '0']);
 });
 
-test('a login is recorded: the address and the time', async (t) => {
+test('a login is recorded: the address, the latest last, and the time', async (t) => {
     const { db, addAccount, addWorld, connectClient } = setup(t);
     addWorld('w1');
     await addAccount('alice', { ipAddresses: '["10.1.1.1"]' });
@@ -298,7 +298,7 @@ test('a login is recorded: the address and the time', async (t) => {
         c.hangUp();
     }
     await settle();
-    assert.deepEqual(JSON.parse(db.ops.getField('user', 'alice', 'ipAddresses')), ['10.1.1.1', '10.2.2.2']);
+    assert.deepEqual(JSON.parse(db.ops.getField('user', 'alice', 'ipAddresses')), ['10.2.2.2', '10.1.1.1']);
     assert.ok(Number(db.ops.getField('user', 'alice', 'lastLoginTime')) > Date.now() - 60000);
 });
 
@@ -468,6 +468,24 @@ test('an account whose client left while it was made exists, but is not logged i
     await settle();
     assert.equal(users.size, 0);
     assert.ok((await login('newbie')).loggedIn());
+});
+
+test('only the latest 20 addresses an account logged in from are kept', async (t) => {
+    const { db, addAccount, addWorld, connectClient } = setup(t);
+    addWorld('w1');
+    const old = Array.from({ length: 30 }, (_, i) => '10.1.1.' + i);
+    await addAccount('alice', { ipAddresses: JSON.stringify(old) });
+    const saved = async (ip) => {
+        const c = connectClient(ip);
+        c.deliver([UM.CU_LOGIN_USER, 'alice', c.password('alice')]);
+        await until('the login', () => c.loggedIn());
+        c.hangUp();
+        await settle();
+        return JSON.parse(db.ops.getField('user', 'alice', 'ipAddresses'));
+    };
+    assert.deepEqual(await saved('10.1.1.29'), old.slice(-20)); // the latest already: the rest still goes
+    assert.deepEqual(await saved('10.2.2.2'), [...old.slice(-19), '10.2.2.2']);
+    assert.deepEqual(await saved('10.1.1.11'), [...old.slice(-18), '10.2.2.2', '10.1.1.11']); // one in use stays
 });
 
 test('SAVE ACCOUNT gives a guest its gems and its invite counts', async (t) => {

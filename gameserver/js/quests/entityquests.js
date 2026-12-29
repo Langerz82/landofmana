@@ -214,7 +214,7 @@ class EntityQuests {
             ]);
             player.sendPlayer(msg);
 
-            if (gold > 0) player.items.modifyGold(gold);
+            if (gold > 0) player.items.receiveGold(gold);
 
             for (const reward of rewards) {
                 const durability = parseInt(reward.itemDurability, 10);
