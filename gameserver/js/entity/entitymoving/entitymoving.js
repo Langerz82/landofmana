@@ -21,8 +21,7 @@
 //   entitymovingspatial.js     free spots, neighbours, the next tile
 //   entitymovingorientation.js which way it faces
 import Entity from '../entity.js';
-import Scheduler from '../../core/scheduler.js';
-import Transition from './transition.js';
+import Transition from '../../../shared/js/transition.js';
 import Utils from '../../../shared/server/serverutils.js';
 import { mixin } from '../../../shared/server/mixin.js';
 import EntityMovingPath from './entitymovingpath.js';
@@ -56,19 +55,6 @@ class EntityMoving extends Entity {
     /*******************************************************************************
      * BEGIN - Misc Functions.
      ******************************************************************************/
-
-    setFreeze(ms, callback) {
-        const self = this;
-        if (ms <= 0) {
-            self.freeze = false;
-            return;
-        }
-        this.freeze = true;
-        this.freeze_callback = Scheduler.schedule(function () {
-            self.freeze = false;
-            if (callback) callback(self);
-        }, ms);
-    }
 
     /*******************************************************************************
      * END - Misc Functions.

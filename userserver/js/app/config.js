@@ -89,7 +89,6 @@ const SETTINGS = {
     paypal_client_id: z.string().default(''),
     paypal_client_secret: z.string().default(''),
     crazygames_game_id: z.union([z.string(), z.number()]).default(''),
-    metrics_enabled: flag,
     debug: flag,
     production: text
 };

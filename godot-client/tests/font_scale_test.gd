@@ -38,7 +38,7 @@ func run() -> void:
 		if c.tooltip_text.begins_with("1 = normal size"):   # font size, not UI scale
 			spin = c
 	check("font size control in UI settings", spin != null)
-	var name_label: Label = hud._name_label
+	var name_label: Label = hud.status._name_label
 	var base := int(name_label.get_meta("base_font_size", name_label.get_theme_font_size("font_size")))
 	for scale in [1.5, 2.0, 0.75]:
 		spin.value = scale

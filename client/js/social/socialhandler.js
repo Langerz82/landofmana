@@ -16,8 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-
 // How long an invite waits for its answer.
 const INVITE_SHOW_MS = 10 * 1000;
 
@@ -85,8 +83,7 @@ export default class SocialHandler {
         this.jqSocialConfirmTitle.text('Party ' + invitee.name + '?');
 
         this.jqSocialConfirm.show();
-        // FIX: missing .off() before rebinding meant repeated party invites stacked duplicate click handlers on #socialconfirmyes,
-        // sending sendPartyInvite() multiple times per click; unbind first like #socialconfirmno already does
+        // Take off the last invite's handler.
         this.jqSocialConfirmYes.off().on('click', function (event) {
             self.game.client.sendPartyInvite(invitee.name, 1);
             self.jqSocialConfirm.hide();
@@ -121,8 +118,7 @@ export default class SocialHandler {
         this.jqSocialConfirmTitle.text('Join Guild ' + guildName + '?');
 
         this.jqSocialConfirm.show();
-        // FIX: missing .off() before rebinding meant repeated guild invites stacked duplicate click handlers,
-        // sending sendGuildInviteReply() multiple times per click
+        // Take off the last invite's handler.
         this.jqSocialConfirmYes.off().on('click', function (event) {
             self.game.client.sendGuildInviteReply(guildId, true);
             self.guildInvite = null;
@@ -229,21 +225,5 @@ export default class SocialHandler {
             );
         });
         return table;
-    }
-
-    isPartyLeader(name) {
-        return name === this.partymembers[0];
-    }
-
-    isPartyMember(name) {
-        return this.partymembers.indexOf(name) > -1;
-    }
-
-    isGuildLeader(name) {
-        return name === this.guildmembers[0];
-    }
-
-    isGuildMember(name) {
-        return this.guildmembers.indexOf(name) > -1;
     }
 }

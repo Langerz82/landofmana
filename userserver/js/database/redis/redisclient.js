@@ -133,11 +133,6 @@ export function catchCallbackErrors(handler, fn) {
     return callbackErrors.run(handler, fn);
 }
 
-// The catchCallbackErrors() handler in force here, or undefined.
-export function currentCallbackErrors() {
-    return callbackErrors.getStore();
-}
-
 // Returns run(fn, ...args), which calls fn with the handler in force now --
 // for a loop helper's final done(), which is called from inside the last
 // item's callback but belongs to the code that started the loop.
@@ -325,20 +320,6 @@ export class RedisClient {
 
     multi() {
         return new Multi(this);
-    }
-
-    // hget for one field, or (with an array of fields) every field in one
-    // MULTI -> array of values. Optional callback(err, value).
-    hgetarray(hash, key, callback) {
-        let p;
-        if (Array.isArray(key)) {
-            const m = this.multi();
-            for (const k of key) m.hget(hash, k);
-            p = m._exec();
-        } else {
-            p = this.command('hget', [hash, key]);
-        }
-        return settle(p, callback);
     }
 
     // Every key matching `pattern`, using SCAN in batches rather than KEYS

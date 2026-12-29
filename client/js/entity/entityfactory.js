@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) to a native ES6 module.
 import Item from './item.js';
 import Mob from './mob.js';
 import NpcStatic from './npcstatic.js';

@@ -16,8 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from renderer.js: Zoom/scale/layout math: calcScreenSize, getGameZoom/getGuiZoom, rescale/centerStage/guiResize/resizeCanvases, camera<->screen offset helpers, tile grid scroll offsets.
-// Applied onto Renderer.prototype via install*(...) call in renderer.js; not a standalone class.
+// Zoom/scale/layout math: calcScreenSize, getGameZoom/getGuiZoom,
+// rescale/centerStage/guiResize/resizeCanvases, camera<->screen offset helpers, tile grid scroll
+// offsets. Added to Renderer.prototype by renderer.js.
 import { game } from '../context.js';
 import { G_TILESIZE } from '../constants.js';
 import Container from './container.js';
@@ -99,15 +100,8 @@ export function installRendererScaling(proto) {
         const rw = ~~this.renderer.width;
         const rh = ~~this.renderer.height;
 
-        // FIX: width/height were passed as "Npx !important" through jQuery's .css(), which
-        // sets them via elem.style[prop] = value - assigning a value containing "!important"
-        // that way is invalid per CSSOM and the browser silently drops the whole declaration,
-        // so #canvas's box was never actually resized to match the renderer's buffer size.
-        // Also missing transform-origin: with the default "50% 50%", scaling a box whose
-        // actual (stale) size didn't match rw/rh pushed the canvas off-center and partially
-        // off-screen instead of scaling from the top-left corner where left/top:0 assumed it
-        // would. #gui (styled in main.css) already sets transform-origin: top left for the
-        // same reason - #canvas needs it too.
+        // No "!important" here: jQuery's .css() would silently drop the value. The transform origin
+        // has to be the top left, as #gui's is in main.css, because left/top 0 assumes it.
         this.jqCanvas.css({
             left: '0px',
             top: '0px',
@@ -154,13 +148,6 @@ export function installRendererScaling(proto) {
         return [cv[0], cv[1]];
     };
 
-    proto.getScreenOffset = function () {
-        const c = this.camera;
-        const cv = this.getCameraView();
-
-        return [cv[0] + c.wOffX, cv[1] + c.wOffY];
-    };
-
     proto.getCameraView = function () {
         const c = this.camera;
 
@@ -196,19 +183,11 @@ export function installRendererScaling(proto) {
         x = -x;
         y = -y;
 
-        // FIX: this rx/sx "rubber-band" term nudges the tile layer by the gap between
-        // the player's raw desired camera position (rx, unclamped) and the actual
-        // clamped/centered camera position (sx), so the map eases smoothly as a large
-        // map's edge is approached instead of snapping. That smoothing must stay gated
-        // on c.canScrollX/canScrollY (whether the map is big enough to scroll on this
-        // axis at all - set once in camera.js's setRealCoords()), NOT on the per-frame
-        // c.scrollX/scrollY flag: scrollX/scrollY also goes false while a normal large
-        // map is merely *currently* clamped at an edge, and this smoothing is exactly
-        // what's needed there for a smooth stop instead of a jump. It only needs to be
-        // skipped when the axis can never scroll (map smaller than the screen grid),
-        // where sx is pinned constant while rx keeps tracking the player across the
-        // whole map - there the gap grows unboundedly and desyncs the tile layer from
-        // entities (positioned directly off the fixed camera.x, with no such offset).
+        // Move the tile layer by the gap between where the player wants the camera (rx) and where
+        // it is (sx), so the map eases to a stop at its edge. Depends on canScrollX/canScrollY
+        // (whether the map can scroll on this axis at all), not scrollX/scrollY, which are also
+        // false while a large map is at its edge - just when this is needed. On an axis that never
+        // scrolls, sx is fixed and the gap would only grow.
         const mx = c.canScrollX ? Math.abs(c.rx - c.sx) : 0;
         const my = c.canScrollY ? Math.abs(c.ry - c.sy) : 0;
 
@@ -221,27 +200,9 @@ export function installRendererScaling(proto) {
         if (c.canScrollY && c.ry < c.sy) {
             offY = Math.min(offY + my, 0);
         }
-        // FIX (freeze-then-jump at the far edge): this used to have symmetric
-        // `rx > sx`/`ry > sy` branches that ramped offX/offY further, from the
-        // baseline -wOffX/-wOffY down to -2*wOffX/-2*wOffY, as the player approached
-        // the FAR (right/bottom) edge - mirroring the near-edge branches above. That
-        // made sense against the OLD gcex/gcey (map/mapcamera.js), which didn't yet
-        // include the wOffX/wOffY buffer compensation, so this.x/this.y froze later
-        // than the tile-window sampler and needed that extra ramp to bridge the gap.
-        // Now that gcex/gcey are computed to already include that compensation (see
-        // mapcamera.js's _updateScrollBounds()), this.x/this.y and the tile-window
-        // sampler freeze at the exact same instant at the far edge, with sox/soy
-        // zeroing at that same instant too (camera.js's scrollX/scrollY now use
-        // gcex/gcey directly for that side) - there's no gap left to bridge. Keeping
-        // this branch was actively harmful: for a stretch of player movement right at
-        // the far edge, this.x/this.y/sox/soy were all already correctly frozen (a
-        // stable, aligned frame), but this branch kept ramping offX/offY anyway,
-        // sliding the tile layer a further tile's width out from under the
-        // already-static entities before capping - a visible freeze-then-jump. The
-        // near-edge branches above are still needed and correct: gcsx/gcsy (the near
-        // bound) is still plain 0, unadjusted, so that side still relies on this ramp
-        // staying in sync with camera.js's scrollX/scrollY (which still uses
-        // tMinX/tMinY, not gcsx/gcsy, for that same reason - see the comment there).
+        // Only at the near edges. At the far ones gcex/gcey already include the wOffX/wOffY buffer,
+        // so camera and tiles stop at the same moment; easing here too would slide the tiles on
+        // under entities that have stopped.
 
         x += offX;
         y += offY;

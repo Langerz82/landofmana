@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from clientcallbacks.js: entity spawn/despawn/destroy
-// (onSpawnItem, spawnEntity, onSpawnCharacter, onDespawnEntity).
-// Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
+// Entity spawn/despawn/destroy (onSpawnItem, spawnEntity, onSpawnCharacter, onDespawnEntity). Added
+// to ClientCallbacks.prototype by clientcallbacks.js.
 import EntityMoving from '../entity/entitymoving/entitymoving.js';
 import Item from '../entity/item.js';
 import ItemLoot from '../data/itemlootdata.js';
@@ -126,11 +125,7 @@ export function installClientCallbacksSpawn(proto) {
         const orientation = Number(data[7]);
         entity.level = Number(data[8]);
         if (data.length > 10 && entity instanceof Character) {
-            // FIX: setHpMax() (character.js) unconditionally sets stats.hp = hpMax as well
-            // (it's the "just learned the max, default current to full" init path) - calling
-            // it after setHp() clobbered the real spawned hp value with the max, so every
-            // spawned character/mob visually appeared at full health regardless of the
-            // server-sent current hp. Set the max first, then apply the real current hp.
+            // setHpMax() also fills hp up to the maximum, so the real hp comes after it.
             entity.setHpMax(Number(data[10]));
             entity.setHp(Number(data[9]));
         }
@@ -161,30 +156,15 @@ export function installClientCallbacksSpawn(proto) {
         } else if (entity.type === Types.EntityTypes.TRAP) {
             setSpawnSprite(entity, data);
 
-            // FIX: missing var, was an implicit global in the old non-strict build (silently undefined, so animName
-            // was always "on"); under ES module strict mode this threw a ReferenceError, crashing all TRAP spawns.
-            // Declared locally to preserve original behavior.
-            // FLAG (not fixed): `spriteId` is still never assigned from `data`, so
-            // `spriteId === 0` is always false and every trap spawns/animates 'on' regardless
-            // of its real armed/disarmed state - trap entities can never visually show as
-            // disarmed. Left unresolved rather than guessing which `data[n]` field carries
-            // this: unlike the other fields read in this function (level, hp, sprite index),
-            // there's no existing read of a trap on/off flag anywhere else in the client to
-            // infer the correct index from, and the server-side spawn payload isn't visible
-            // from this repo. Confirm the field with whoever owns the gameserver spawn
-            // encoding before wiring this up.
+            // spriteId is never set: the spawn message has no on/off state for traps that we know
+            // of, so every trap shows as 'on'.
             let spriteId;
             const animName = spriteId === 0 ? 'off' : 'on';
             entity.animate(animName, entity.idleSpeed);
         } else if (entity instanceof NpcStatic) {
             setSpawnSprite(entity, data);
-            // FIX: NpcMove registered itself here (npcQuestId + game.npc) but
-            // NpcStatic never did, so game.getNpcByQuestKind() (used by
-            // onQuest -> questSpeech to auto-show the "quest in progress"
-            // dialogue) could never find a static NPC. Now that
-            // gameserver/js/entity/npcstatic.js's getState() sends
-            // npcQuestId as field 8 too (matching NpcMove), mirror the same
-            // registration here.
+            // game.getNpcByQuestKind() finds NPCs by this, to show the "quest in progress"
+            // dialogue.
             entity.npcQuestId = Number(data[8]);
             game.npc[entity.id] = entity;
         } else if (entity instanceof NpcMove) {
@@ -219,10 +199,6 @@ export function installClientCallbacksSpawn(proto) {
         );
 
         if (entity instanceof Character) {
-            entity.onBeforeStep(function () {});
-
-            entity.onStep(function () {});
-
             entity.onStopPathing(function (x, y) {});
 
             entity.onRequestPath(function (x, y) {
@@ -248,8 +224,6 @@ export function installClientCallbacksSpawn(proto) {
                 }
                 return path;
             });
-
-            entity.onHasMoved(function (entity) {});
         }
 
         if (
@@ -349,7 +323,6 @@ export function installClientCallbacksSpawn(proto) {
             } else if (entity.type === Types.EntityTypes.NODE) {
                 game.removeEntity(entity);
             }
-            entity.clean();
         }
     };
 }

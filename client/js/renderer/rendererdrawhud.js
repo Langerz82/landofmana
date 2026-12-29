@@ -16,11 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from renderer.js/rendererdraw.js: debug/combat HUD text, terrain tile
-// pass, FPS/coordinate readouts, cursor, announcement banner, and the letterbox
-// cutscene bars (drawDebugInfo, drawCombatInfo, drawTerrain, drawCursor, drawAnnouncement,
-// showCutScene/startCutScene/endCutScene).
-// Applied onto Renderer.prototype via install*(...) call in renderer.js; not a standalone class.
+// Debug/combat HUD text, terrain tile pass, FPS/coordinate readouts, cursor, announcement banner,
+// and the letterbox cutscene bars (drawDebugInfo, drawCombatInfo, drawTerrain, drawCursor,
+// drawAnnouncement, showCutScene/startCutScene/endCutScene). Added to Renderer.prototype by
+// renderer.js.
 /* global PIXI */
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
@@ -606,19 +605,6 @@ export function installRendererDrawHud(proto) {
         self.tilesetwidth = tilesetwidth;
 
         if (game.started) {
-            // PERF: drawTile() used to take a single `[isHigh, id, x, y]`
-            // array -- see the PERF comment on drawTile() itself
-            // (rendererdrawsprites.js) for why passing the same four values
-            // as plain arguments instead removes a per-tile, per-frame
-            // array allocation on this loop.
-            //
-            // isHighTile()/high live directly on `mc` (map/mapobjects.js) - it's a
-            // plain Map instance now (map/mapcamera.js's own render-grid/camera
-            // logic is merged onto Map.prototype, see its own header comment). No
-            // getMap(0)/null-map guard needed: `high` defaults to an empty object
-            // until the map's own data has loaded (see map.js's constructor), so
-            // isHighTile() naturally returns undefined (falsy, same as the old
-            // `false` fallback) rather than throwing.
             game.camera.forEachVisibleValidPosition(
                 function (x, y) {
                     if (mc.tileGrid[y][x] instanceof Array) {
@@ -703,58 +689,5 @@ export function installRendererDrawHud(proto) {
                 anim.height
             );
         }
-    };
-
-    proto.showCutScene = function () {
-        const width = ~~(this.jqContainer.width() * this.gameZoom);
-        const height = ~~(this.jqContainer.height() * this.gameZoom);
-
-        const w = width;
-        const h = Math.floor(height / 8);
-        const y2 = height;
-        const y2max = y2 - h;
-        const y = -h;
-        const ymax = 0;
-
-        let sprite = this.pxSprite['cutscene_1'];
-        let sprite2 = this.pxSprite['cutscene_2'];
-        if (!sprite) {
-            const gfx = new PIXI.Graphics();
-            gfx.beginFill(0x000000).drawRect(0, 0, w, h).endFill();
-
-            const texture = this.renderer.generateTexture(gfx);
-            sprite = new PIXI.Sprite(texture);
-            Container.HUD.addChild(sprite);
-            this.pxSprite['cutscene_1'] = sprite;
-
-            sprite2 = new PIXI.Sprite(texture);
-            Container.HUD.addChild(sprite2);
-            this.pxSprite['cutscene_2'] = sprite2;
-
-            sprite.y = y;
-            sprite2.y = y2;
-        }
-
-        if (this.cutSceneActive) {
-            if (sprite.y < ymax) sprite.y++;
-            if (sprite2.y > y2max) sprite2.y--;
-        } else {
-            sprite.y--;
-            sprite2.y++;
-            if (sprite.y <= y && sprite2.y >= y2) {
-                // Bars are fully retracted offscreen - tear them down so a future
-                // startCutScene() rebuilds them cleanly instead of reusing stale sprites.
-                this.removeSprite(Container.HUD, 'cutscene_1');
-                this.removeSprite(Container.HUD, 'cutscene_2');
-            }
-        }
-    };
-
-    proto.startCutScene = function () {
-        this.cutSceneActive = true;
-    };
-
-    proto.endCutScene = function () {
-        this.cutSceneActive = false;
     };
 }

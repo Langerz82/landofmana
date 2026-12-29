@@ -16,17 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from entitymoving.js: pathfinding/movement-state functions -- the file's
-// original 'Movement Functions' BEGIN/END blocks (moveTo_/followPath/nextStep/movePath/
-// stop/idle/walk and related state and callback registration). Installed directly onto
-// EntityMoving.prototype via install*(...) call in entitymoving.js, not composed as a
-// separate sub-object/standalone class, so every existing call site (`entity.moveTo_(...)`,
-// `entity.stop()`, etc., throughout character.js/mob.js/player.js and the per-tick
-// movement/AI update loops -- updater.js on both sides, plus mobai.js on the server)
-// keeps working unchanged -- Character (and everything that extends it) inherits this
-// exactly as if it were still written directly in the class body.
+// Movement: pathfinding, following a path, stopping, idling and walking. Added to
+// EntityMoving.prototype by entitymoving.js.
 import Timer from '../../timer.js';
-import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../constants.js';
+import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../../shared/js/transition.js';
 import Types from '../../../shared/js/gametypes.js';
 import log from '../../log.js';
 
@@ -50,24 +43,8 @@ export function installEntityMovingPath(proto) {
         }
     };
 
-    // FIX: mirrors the gameserver's identical fix (entity/entitymoving/
-    // entitymovingpath.js) -- the `Array.isArray(this.path) && this.path.length
-    // > 0` branch used to short-circuit here and just hand back the *existing*
-    // `this.path` unchanged, without ever calling the real pathfinder
-    // (request_path_callback) for the requested `x, y`. There are exactly two
-    // callers of this method: _moveTo()'s `else` branch below only reaches
-    // this function when `!this.isMovingPath()`, i.e. `this.path` is already
-    // empty there, so that branch could never actually fire from that call
-    // site. The other caller is nextStep()'s `hasChangedItsPath()` redirect
-    // (this file, further down) -- reached whenever continueTo() retargets an
-    // entity that's *currently mid-path* toward a new destination (e.g. the
-    // server-driven mob returning to spawn once its target dies). That's
-    // precisely when `this.path` is guaranteed non-empty (it's still the old
-    // path), so this branch fired on every one of those redirects and handed
-    // back the stale path -- computed for the old destination, not the new
-    // one -- instead of ever pathfinding to the actual new `x, y`. Always
-    // calling the real pathfinder here means every redirect gets a fresh path
-    // to the actual requested destination.
+    // Always asks the pathfinder, even mid-path: nextStep() calls this when the destination has
+    // changed, and the old path leads somewhere else.
     proto.requestPathfindingTo = function (x, y) {
         if (this.request_path_callback) {
             return this.request_path_callback(x, y);
@@ -133,9 +110,7 @@ export function installEntityMovingPath(proto) {
 
         const spot = this.getClosestSpot(entity, min, max);
 
-        // FIX: `spot.x && spot.y` treated a legitimate walkable spot at world coordinate
-        // x===0 or y===0 as falsy, silently refusing to move there (map-edge case). Check for
-        // presence, not truthiness.
+        // 0 is a valid coordinate, so test for presence.
         if (spot && spot.x != null && spot.y != null) {
             this.moveTo_(spot.x, spot.y);
             return true;
@@ -215,17 +190,6 @@ export function installEntityMovingPath(proto) {
         this.movestop_callback = callback;
     };
 
-    proto.onHasMoved = function (callback) {
-        this.hasmoved_callback = callback;
-    };
-
-    proto.hasMoved = function () {
-        this.setDirty();
-        if (this.hasmoved_callback) {
-            this.hasmoved_callback(this);
-        }
-    };
-
     proto.setMoveRate = function (rate) {
         this.moveSpeed = rate;
         this.walkSpeed = ~~(rate / 4);
@@ -239,18 +203,6 @@ export function installEntityMovingPath(proto) {
                 ? ((this.moveSpeed / 1000) * MOVE_FRAME_MS) / MOVE_SPEED_SCALE
                 : 0;
         if (this.movement) this.movement.setDelay(this.moveDelay);
-    };
-
-    // New function to make coding easier.
-    proto.getPathIndex = function (step) {
-        // FIX (carried over): was `if (!this.path === null || ...)` - operator precedence
-        // bug (!this.path evaluated first, then compared to null) made the null-path check
-        // effectively dead, and `this.path.length` would throw if this.path really were
-        // null; fixed to `this.path === null`. No current callers exercise this path
-        // (dead code either way), but fixed for correctness.
-        if (this.path === null || this.path.length === 0) return null;
-        if (step < 0 || step >= this.path.length) return null;
-        return this.path[step];
     };
 
     proto.updateMovement = function () {
@@ -302,10 +254,6 @@ export function installEntityMovingPath(proto) {
             if (this.step >= this.path.length) {
                 stop = true;
             }
-
-            if (this.step_callback) {
-                this.step_callback();
-            }
         }
 
         if (this.hasChangedItsPath()) {
@@ -317,16 +265,8 @@ export function installEntityMovingPath(proto) {
 
             this.newDestination = null;
 
-            // FIX: followPath(null) is a silent no-op (see its own `if
-            // (!path) return;` above) when requestPathfindingTo() can't find
-            // a route to the new destination -- this used to leave
-            // `this.path`/`this.step` exactly as they were left by
-            // nextStepPath() above (a partially-consumed *old* path toward a
-            // destination this entity is no longer trying to reach), so the
-            // entity kept walking out the rest of a stale route instead of
-            // stopping. Mirrors the `stop` branch below ("no path to
-            // continue on" -> forceStop()) for the same situation reached via
-            // a redirect instead of path completion/interruption.
+            // followPath(null) does nothing, so without a route stop here - otherwise the entity
+            // would walk out the rest of its old path.
             if (path) {
                 this.followPath(path);
             } else {
@@ -343,28 +283,12 @@ export function installEntityMovingPath(proto) {
         return res;
     };
 
-    proto.onBeforeMove = function (callback) {
-        this.before_move_callback = callback;
-    };
-
-    proto.onBeforeStep = function (callback) {
-        this.before_step_callback = callback;
-    };
-
-    proto.onStep = function (callback) {
-        this.step_callback = callback;
-    };
-
     proto.isMoving = function () {
         return this.movement.inProgress;
     };
 
     proto.isMovingPath = function () {
         return this.path && this.path.length > 0;
-    };
-
-    proto.hasNextStep = function () {
-        return this.path && this.path.length - 1 > this.step;
     };
 
     proto.hasChangedItsPath = function () {
@@ -402,13 +326,5 @@ export function installEntityMovingPath(proto) {
 
     proto.canMove = function () {
         return !this.isDead && this.moveCooldown.isOver();
-    };
-
-    proto.getLastPosition = function () {
-        if (this.path) {
-            const lastMove = this.path[this.path.length - 1];
-            return lastMove;
-        }
-        return [this.x, this.y];
     };
 }

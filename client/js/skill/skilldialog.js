@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Dialog from '../dialog/dialog.js';
 import TabPage from '../ui/tabpage.js';
 import SkillData from '../data/skilldata.js';
@@ -53,10 +52,6 @@ class Skill {
             self.parent.clearHighlight();
             self.parent.selectedSkill = self;
             self.jqBody.css('border', self.scale + 'px solid #f00');
-            // NOTE: reuses SkillPage's cached jqSkillDetail (this Skill instance is
-            // recreated on every setSkills()/assign() pass, so caching '#skillDetail'
-            // here on the Skill itself would just re-query the DOM just as often;
-            // the parent SkillPage lives for the dialog's lifetime instead).
             self.parent.jqSkillDetail.html(self.detail);
             uiState.shortcutData = self;
         };
@@ -74,13 +69,8 @@ class Skill {
 
         this.jqBody.data('skillIndex', this.index);
 
-        // FIX: setSkills()/assign() constructs a brand-new Skill for the same
-        // `#skill<i>` DOM node every time it runs (every "player info" response, e.g.
-        // each time the stats/character dialog is opened - see clientcallbacks.js /
-        // statdialog.js). Binding without unbinding first stacked duplicate
-        // dragstart/click handlers on the shared node, so a single click executed the
-        // skill once per past dialog-open. Unbind this element's handlers before
-        // rebinding (mirrors the same fix already applied in dialog.js/socialhandler.js).
+        // A new Skill is made for the same element each time the skills are set, so take off the
+        // last one's handlers.
         this.jqBody.off('dragstart').bind('dragstart', function (event) {
             fnSelectSkill($(this).data('skillIndex'));
             log.info('Began DragStart.');
@@ -162,7 +152,7 @@ class Skill {
 
 class SkillPage extends TabPage {
     constructor(parent) {
-        super(parent, '#frameSkillsPage'); // FIX (conversion): this._super(parent, '#frameSkillsPage') -> super(parent, '#frameSkillsPage')
+        super(parent, '#frameSkillsPage');
         this.skills = [];
         this.selectedSkill = null;
         this.jqSkillDetail = $('#skillDetail');
@@ -212,10 +202,6 @@ class SkillPage extends TabPage {
                     'background-image':
                         'url("../img/' + scale + '/misc/itembackground.png")'
                 });
-                // FIX: .html() with no argument is a getter and had no effect - the
-                // "Lv N" label was never actually cleared. Pass an empty string to clear it.
-                // NOTE: reuses the Skill's own cached jqBackground - `#skill<i>` is the
-                // exact selector Skill's constructor already caches, so no need to re-query.
                 tSkill.skill.jqBackground.attr('title', '');
                 tSkill.skill.jqBackground.html('');
                 tSkill.level = 0;
@@ -250,9 +236,6 @@ class SkillPage extends TabPage {
                     display: 'block'
                 });
                 this.skills[i].skill = skill;
-                // NOTE: reuses skill.jqBackground/jqBody (cached in the Skill
-                // constructor for this exact `#skill<i>` / `#skill<i> .skillbody`
-                // selector) instead of re-querying the DOM here.
                 skill.jqBackground.attr(
                     'title',
                     data.name + ' Lv: ' + tSkill.level
@@ -281,7 +264,7 @@ class SkillPage extends TabPage {
 
 export default class SkillDialog extends Dialog {
     constructor() {
-        super(null, '#skillsDialog'); // FIX (conversion): this._super(null, '#skillsDialog') -> super(null, '#skillsDialog')
+        super(null, '#skillsDialog');
         this.addClose();
         this.page = new SkillPage(this);
 
@@ -298,16 +281,10 @@ export default class SkillDialog extends Dialog {
 
     show() {
         this.page.rescale();
-        super.show(); // FIX (conversion): this._super() -> super.show()
+        super.show();
     }
 
     update(datas) {
-        // FIX: was `this.page.update(datas)` - SkillPage has no `update` method (only
-        // setSkills/setSkill/assign/clear/rescale/clearHighlight), so this threw if ever
-        // called. No current caller invokes SkillDialog.update() (real callers use
-        // game.skillDialog.page.setSkills()/setSkill() directly), so this was unreachable
-        // rather than a live bug - fixed by delegating to setSkills(), the method whose
-        // signature (an array of skill exps) matches this method's `datas` param.
         this.page.setSkills(datas);
     }
 }

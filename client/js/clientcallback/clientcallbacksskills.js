@@ -16,8 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from clientcallbacks.js: Skill load/XP/effects callbacks.
-// Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
+// Skill load/XP/effects callbacks. Added to ClientCallbacks.prototype by clientcallbacks.js.
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 
@@ -26,14 +25,8 @@ export function installClientCallbacksSkills(proto) {
         const skillIndex = Number(datas[0]);
         const skillExp = Number(datas[1]);
 
-        // FIX: missing var - was an implicit global
         const skillLevel = Types.getSkillLevel(skillExp);
-        // FIX: was game.player.skillHandler.setSkill(), which doesn't exist
-        // (SkillHandler has add(); Player.setSkill() calls it) -- it threw.
         game.player.setSkill(skillIndex, skillExp);
-        // FIX: `game.skillsDialog` does not exist (game.js only sets up `game.skillDialog`,
-        // see clientcallbacksplayerstate.js's onPlayer using `game.skillDialog.page.setSkills`)
-        // -- this threw "Cannot read properties of undefined" on every WC_SKILLLOAD packet.
         game.skillDialog.page.setSkill(skillIndex, skillLevel);
     };
 
@@ -46,7 +39,6 @@ export function installClientCallbacksSkills(proto) {
         for (let i = 0; i < skillCount; ++i) {
             const index = Number(data[i * 2]);
             const before = sh.skills[index] ? sh.skills[index].getLevel() : Types.getSkillLevel(0);
-            // FIX: was sh.setSkill(), which doesn't exist -- it threw.
             game.player.setSkill(index, Number(data[i * 2 + 1]));
             const skill = sh.skills[index];
             const after = skill ? skill.getLevel() : 0;

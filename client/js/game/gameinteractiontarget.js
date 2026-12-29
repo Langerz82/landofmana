@@ -16,11 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from game.js/gameinteraction.js: targeting and the tryInteract* chain
-// (makePlayerInteractNextTo, tryInteractFacedEntity/AdjacentEntity/HarvestTiles/
-// ExistingTarget/ClosestEntity, playerInteract, makeNpcTalk, playerTargetClosestEntity,
-// entityTargetClosestEntity, updateCameraEntity).
-// Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
+// Targeting and the tryInteract* chain (makePlayerInteractNextTo,
+// tryInteractFacedEntity/AdjacentEntity/HarvestTiles/ ExistingTarget/ClosestEntity, playerInteract,
+// makeNpcTalk, playerTargetClosestEntity, entityTargetClosestEntity, updateCameraEntity). Added to
+// Game.prototype by game.js.
 import Player from '../entity/player/player.js';
 import NpcMove from '../entity/npcmove.js';
 import NpcStatic from '../entity/npcstatic.js';
@@ -175,44 +174,8 @@ export function installGameInteractionTarget(proto) {
         if (p.hasTarget()) return false;
 
 
-        // FIX: was a plain (non-arrow) function expression, called bare
-        // below (fnProcessTile(...), not this.fnProcessTile(...)) -- in a
-        // class method under strict mode (always true for ES modules/class
-        // bodies), a bare function call has `this === undefined`, so
-        // `this.currentMap` threw a TypeError on every single
-        // invocation. That broke both call sites below equally (the
-        // direct facing-tile check via p.nextTile() and the surrounding-
-        // tiles fallback loop), and since nothing here catches the
-        // exception, it unwound straight out of tryInteractHarvestTiles()
-        // and past its caller's `this.ignorePlayer = true`/`= false` pair
-        // (makePlayerInteractNextTo()), skipping the reset. An arrow
-        // function closes over the enclosing tryInteractHarvestTiles()'s
-        // `this` (the game instance) lexically instead, matching the
-        // `game.processInput` call just below it.
-        //
-        // FIX: this used to call game.processInput(x, y, true) once a tile
-        // was confirmed harvestable -- but processInput() (below in this
-        // file) doesn't act on the (x, y) it's given at all when the
-        // player currently has a target: `entity = p.hasTarget() ?
-        // p.target : this.getEntityAt(px, py)` re-interacts with whatever
-        // p.target already is and never reaches its own isHarvestTile()
-        // branch. makePlayerInteractNextTo() -> tryInteractHarvestTiles()
-        // is reached from onStopPathing() specifically inside its
-        // `if (p.hasTarget())` block, so in exactly the scenario that
-        // drives this whole chain, p.hasTarget() is true - meaning this
-        // never actually harvested the tile it just found, for either the
-        // faced tile or the surrounding ones; it silently re-triggered the
-        // player's existing target instead, while still returning `true`
-        // here (only isHarvestTile() was checked, not what processInput()
-        // did with it) as if it had succeeded. The third `true` argument
-        // never did anything either - processInput(px, py) only declares
-        // two parameters. Calling makePlayerHarvest() directly (it
-        // re-validates weapon/tile itself and doesn't consult p.target at
-        // all) actually harvests the tile regardless of current target.
-        // (Dropped the p.lookAt(x, y) call that used to sit here, too --
-        // makePlayerHarvest() already calls p.lookAtTile(px, py) itself
-        // right before starting the harvest, immediately overwriting
-        // whatever orientation this would have set.)
+        // makePlayerHarvest() directly, not processInput(), which would interact with the current
+        // target instead of this tile.
         const fnProcessTile = (x, y) => {
             // A harvest tile the player holds -- or carries -- the right
             // weapon for (makePlayerHarvest() swaps to it).
@@ -260,20 +223,8 @@ export function installGameInteractionTarget(proto) {
         )
             return this.retargetFromNpc();
 
-        // FIX: this used to check p.isNextTooEntity(target), which is a hardcoded
-        // 1-tile melee check (isWithinDist(G_TILESIZE)) - it ignores attackRange
-        // entirely. For a ranged weapon (attackRange > 1) a target sitting well
-        // within range but more than 1 tile away failed this check, so this
-        // function always returned false for it. That sent every re-run of the
-        // interact chain (onStopPathing, attack retries, the interact
-        // shortcut/key) straight through to tryInteractClosestEntity(), whose
-        // playerTargetClosestEntity(0) call unconditionally overwrites p.target
-        // with whatever on-screen entity is physically nearest - clobbering the
-        // ranged target the player actually clicked, even though it was already
-        // valid and attackable. Use canReachTarget() instead, which defers to
-        // canReach()/attackRange and is true for melee-adjacent targets as well
-        // as ranged targets within attackRange, so a valid target of any range
-        // is re-engaged here before the closest-entity fallback ever runs.
+        // canReachTarget() goes by the weapon's range. A ranged target that is in reach must not be
+        // swapped for the closest entity below.
         if (p.canReachTarget() && !p.isMoving()) p.lookAtEntity(target);
         return this.processTarget();
     };
@@ -322,8 +273,7 @@ export function installGameInteractionTarget(proto) {
         if (p.isNextTooEntity(entity) && !p.movement.inProgress) {
             p.lookAtEntity(entity);
         }
-        // FIX: p.target stays null when the entity was skipped above (already had a target,
-        // or entity.isDying was true), so this unconditional p.target.id threw a TypeError
+        // The entity may have been skipped above.
         if (p.target) {
             log.info('player target: ' + p.target.id);
         }
@@ -421,15 +371,8 @@ export function installGameInteractionTarget(proto) {
             return;
         }
 
-        // FIX/PERF: was re-computing `NpcData.Kinds[npc.kind].title` (an array index + object
-        // property read) on every branch of this chain instead of once. Cached here.
-        //
         const title = NpcData.Kinds[npc.kind].title;
 
-        // FIX: `this.gamepad.isActive() && this.gamepad.dialogNavigate()` was duplicated
-        // inside every dialog-opening branch below (Craft/Beginner shop/Bank/Enchant/Repair/
-        // Auction all mutually exclusive on `title`, so at most one ever fired anyway).
-        // Replaced with a single flag checked once after the chain.
         let openedDialog = false;
 
         if (title === 'Craft') {

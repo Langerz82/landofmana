@@ -16,15 +16,25 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import {
-    MOVE_FRAME_MS,
-    MAX_CATCHUP_MS,
-    EPSILON
-} from '../../constants.js';
+// Fixed simulation frame rate for entity movement, and the length of one frame
+// in ms.
+export const MOVE_FPS = 60;
+export const MOVE_FRAME_MS = 1000 / MOVE_FPS;
+
+// Global movement speed multiplier for every moving entity (players, mobs,
+// NPCs). 1 = original speed; 0.75 = 25% slower.
+export const MOVE_SPEED_SCALE = 0.75;
+
+// Never simulate more than this much missed movement time in one step() (e.g.
+// after a tab was backgrounded for minutes) -- avoids teleport-length bursts.
+export const MAX_CATCHUP_MS = 1000;
+
+// Float tolerance for the fixed-frame / pixel-progress comparisons.
+const EPSILON = 1e-9;
 
 // Fixed-timestep movement transition.
 //
-// Movement is simulated on a fixed MOVE_FPS (constants.js) timeline that is
+// Movement is simulated on a fixed MOVE_FPS timeline that is
 // independent of how often the screen/server loop actually runs. Every fixed
 // frame that has elapsed adds MOVE_FRAME_MS / delay pixels of progress
 // (delay = ms per pixel, the entity's moveDelay), and updateFunction(object,

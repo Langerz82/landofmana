@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from renderer.js/rendererdraw.js: entity name labels and speech bubbles
-// (drawEntityName, removeEntityName, drawBubbles, drawBubble, removeBubble).
-// Applied onto Renderer.prototype via install*(...) call in renderer.js; not a standalone class.
+// Entity name labels and speech bubbles (drawEntityName, removeEntityName, drawBubbles, drawBubble,
+// removeBubble). Added to Renderer.prototype by renderer.js.
 import Item from '../entity/item.js';
 import ItemLoot from '../data/itemlootdata.js';
 import Player from '../entity/player/player.js';
@@ -35,19 +34,8 @@ export function installRendererDrawNames(proto) {
         let color = '#FFFFFF';
         let name = '';
 
-        // FIX: `entity.isMoving` was missing `()` -- isMoving is a method
-        // (entity/entitymoving/entitymovingpath.js), not a boolean property,
-        // so this always evaluated to the function reference (always
-        // truthy), regardless of whether the player was actually moving.
-        // That looks like a bug, but "fixing" it to a real `entity.isMoving()`
-        // call would be a worse regression: this is an if/else-if chain with
-        // no other branch that matches a live Player, so a stationary player
-        // would fall through every branch and get name='' -- every player's
-        // nameplate would blink out the instant they stopped moving, which
-        // isn't how this has ever visibly behaved (the always-truthy
-        // reference is what's made every player's name display continuously
-        // regardless of movement this whole time). Removed the check rather
-        // than "fixing" it into real gating.
+        // Not only while moving: no other branch here matches a player, so a standing one would
+        // lose its name.
         if (entity instanceof Player && !entity.isDead) {
             color =
                 entity.id === this.game.playerId
@@ -106,11 +94,6 @@ export function installRendererDrawNames(proto) {
         }
         const s = this.gameScale;
         const eo = this.getEntityOffset();
-        // FIX: was building "en_"+entity.id twice (once to read, once to write below) - compute
-        // once and reuse. (Left the cross-method duplication where removeEntityName() etc.
-        // rebuild the same key from an id elsewhere as-is - fixing that would mean changing
-        // those methods' signatures to take the entity object everywhere they're called, for a
-        // marginal gain over a cheap string concat; not worth the call-site churn/risk.)
         const spriteKey = 'en_' + entity.id;
         let sprite = this.pxSprite[spriteKey];
 
@@ -135,7 +118,7 @@ export function installRendererDrawNames(proto) {
             this.pxSprite[spriteKey] = sprite;
         }
         if (sprite.style.fill !== color) sprite.style.fill = color;
-        sprite.text = name; // FIX: .text was never reassigned after creation, so name/stack-count changes never rendered (see drawDebugInfo/drawCombatInfo pattern)
+        sprite.text = name;
         sprite.visible = true;
         sprite.zIndex = entity.y * (this.camera.gridW * ts) + entity.x;
         sprite.x = x;

@@ -16,9 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from game.js/gameinteraction.js: click/rightClick/processInput input
-// entry points.
-// Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
+// Click/rightClick/processInput input entry points. Added to Game.prototype by game.js.
 import Item from '../entity/item.js';
 import { game } from '../context.js';
 import Utils from '../utils.js';
@@ -52,18 +50,6 @@ export function installGameInteractionInput(proto) {
         if (this.joystick && this.joystick.isActive()) return;
 
         if (p.dialogueEntity) {
-            // FIX: was `if (game.tryShowDialogue());` - a stray semicolon turned
-            // the if-body into an empty statement, so the `return;` below ran
-            // unconditionally regardless of tryShowDialogue()'s result. That
-            // meant ANY click while p.dialogueEntity was set (which stays set
-            // for the duration of a quest-NPC conversation - see
-            // clientcallbacksquest.js/gamedialogue.js) was swallowed entirely,
-            // even after walking away from the NPC, blocking all
-            // targeting/attacking/looting until the dialogue was formally
-            // closed. gameinteractiontarget.js's own tryShowDialogue() call
-            // site (`if (this.tryShowDialogue()) return;`) shows the intended
-            // form: only short-circuit the click when a dialogue was actually
-            // shown; otherwise fall through to normal click handling below.
             if (game.tryShowDialogue()) return;
         }
 
@@ -116,8 +102,6 @@ export function installGameInteractionInput(proto) {
             if (!p.hasTarget()) {
                 p.setTarget(entity);
                 return;
-                // FIX: was `!=` - inconsistent with the strict `===` check for
-                // the same comparison a few lines below (entity === p.target).
             } else if (entity !== p.target) {
                 p.setTarget(entity);
                 return;
@@ -138,10 +122,6 @@ export function installGameInteractionInput(proto) {
         this.clickMove = true;
         this.processInput(pos.x, pos.y);
         this.clickMove = false;
-    };
-
-    proto.rightClick = function () {
-        // TODO Might have some use later.
     };
 
     proto.processInput = function (px, py) {

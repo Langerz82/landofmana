@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from gamepad.js: the per-UI-context navigation dispatch (funcNavigation's
-// if/else-if chain). Each branch checks which dialog/window is currently visible and moves
-// the on-screen selection accordingly. Called from gamepad.js's funcNavigation() wrapper.
+// Moving the selection with the pad: each branch below is one window that can be open. Called by
+// gamepad.js's funcNavigation().
 import { Navigate } from './gamepad.js';
 import { game } from '../context.js';
 import uiState from '../uistate.js';

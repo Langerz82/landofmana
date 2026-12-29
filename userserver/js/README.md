@@ -14,7 +14,7 @@ that talks to the database. The folders follow the gameserver's (`gameserver/js`
 | `ws/` | The socket.io transport, set up for this server. |
 | `user/` | One player connection (`user.js`) and its handlers: accounts, logins, characters, CrazyGames; plus `sessionstate.js` (what a connection may do when), `credentials.js` (is this password right?) and rate limits. |
 | `world/` | One gameserver connection (`worldhandler.js`) and its handlers: loading and saving characters, world data, whole-world saves; plus the leaderboard. |
-| `services/` | Features used from several places: invites, e-mail, rename notices, the gem shop (`gemshop.js`, and PayPal's API in `paypal.js`), drop-off counters, metrics. |
+| `services/` | Features used from several places: invites, e-mail, rename notices, the gem shop (`gemshop.js`, and PayPal's API in `paypal.js`), drop-off counters. |
 | `database/` | See below. |
 
 ## Database

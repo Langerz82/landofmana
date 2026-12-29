@@ -27,7 +27,7 @@ Open this folder in **Godot 4.7** (`project.godot`) and press **F5**.
 | NPC dialogue & accepting quests | done | `gamedialogue.js`, `clientcallbacksquest.js` |
 | HUD: HP / EP / XP bars, gold, target frame, FPS/coords | done | `renderer/rendererdrawhud.js`, HTML HUD |
 | Sound effects, per-map music (M toggles) | done | `audio.js` |
-| Inventory (50) + equipment (5): use, equip, drag & drop, split stacks, drop on the ground | done | `dialog/inventorydialog/*`, `inventoryhandler.js` |
+| Inventory (30) + equipment (5): use, equip, drag & drop, split stacks, drop on the ground | done | `dialog/inventorydialog/*`, `inventoryhandler.js` |
 | Shortcut bar (6 + ATK): drag items/skills on, keys 1–6, cooldowns, 4 layouts | done | `shortcut/*` |
 | Skills: list, levels, details, self/target/attack skills, cooldowns | done | `dialog/skilldialog.js`, `skillhandler.js` |
 | Player stats: levels, stat points (+), crit/damage formulas | done | `dialog/statdialog.js`, `playercombat.js` |
@@ -43,9 +43,8 @@ Open this folder in **Godot 4.7** (`project.godot`) and press **F5**.
 
 ### Notes on features that were dead in the JS client
 
-* **Leaderboard** – the JS dialog had no data source. Here it downloads JSON
-  from `"leaderboardurl"` in `config_build.json` and is hidden when that key is
-  not set.
+* **Leaderboard** – the JS dialog had no data source. The gameserver now sends
+  the rankings (`gameserver/js/world/leaderboard.js`).
 * **Guilds** – the JS client had a guild panel and `/guild` commands but no
   server support. The gameserver now has guilds (saved by the userserver), and
   here they have their own window (menu: Social → Guild, or G: create,
@@ -148,7 +147,10 @@ scripts/world/game/      World's parts (game/*.js, updater/*.js): movement, tele
 scripts/world/callbacks/ what the game server's messages do, by subject (clientcallback/*.js) -- world.callbacks.spawn, ...
 scripts/world/map/       map list, map data, map renderer, path finder
 scripts/world/entities/  Entity → EntityMoving → Character → Player / Mob / Npc, ItemEntity, StaticEntity, Transition
-scripts/ui/              login screen, HUD, overlay (names, health bars, bubbles, combat text), cursors
+scripts/ui/              LoginScreen, Hud, overlay (names, health bars, bubbles, combat text), gamepad, cursors
+scripts/ui/login/        LoginScreen's parts: guest play, CrazyGames, register, invites, account settings, characters
+scripts/ui/hud/          Hud's parts: status bars, chat, dialogue box, alarms, menu, touch buttons, popups
+scripts/ui/gamepad/      the gamepad's parts: scrolling, fields, dropdowns, color picker, on-screen keyboard, cursor
 scripts/ui/widgets/      GameWindow, ItemSlot (drag & drop), modals, shortcut bar, touch joystick
 scripts/ui/windows/      inventory, bank, store, craft, auction, looks, stats, skills, quests, ...
 assets/                  copies of client/img, audio, fonts, maps/*.json, data and shared/data
@@ -159,6 +161,12 @@ To handle a new game server message: its type in `scripts/core/types.gd`, a line
 `scripts/net/game_messages.gd`, and the function it calls in `scripts/world/callbacks/`. A new part of
 the world extends `WorldModule` and is listed in `world.gd`; state that several parts use goes in `World`,
 the rest stays in the part.
+
+`shared/test/servermessages.json` holds messages the gameserver really sends and what each should lead to. The
+gameserver's tests check that it still sends them, and both clients' tests that they end up the same
+(`gameserver/test/net/`, `client/test/net/`, `tests/server_messages_test.gd`). After changing a message, run
+`UPDATE=1 node --test test/net/servermessages.test.js` in `gameserver/`, look at what changed in the file, and
+run the clients' tests.
 
 The game logic intentionally mirrors the JS client: positions are integer
 pixels, logic runs on the original fixed 16 ms tick, and movement/path rules
@@ -316,6 +324,8 @@ godot --path godot-client res://tests/npc_noquest_test.tscn
 godot --path godot-client res://tests/menu_layout_test.tscn
 godot --path godot-client res://tests/flash_capture_test.tscn -- --shots=/some/dir
 godot --headless --path godot-client res://tests/health_bar_test.tscn
+godot --headless --path godot-client res://tests/login_test.tscn
+godot --headless --path godot-client res://tests/gamepad_test.tscn
 ```
 
 They create the account/character when it does not exist, then log in, walk,
@@ -323,6 +333,9 @@ attack, chat, talk to Guide Aria, use the map doors and so on.
 
 `npc_dialogue_test` talks to Guide Aria with real mouse clicks and the Space
 key: speech bubble, dialogue box, advancing lines, quest acceptance.
+`login_test` goes through the login screen: guest, saved account, settings,
+invite, deleting the account, a new character. `gamepad_test` works the menus
+with a gamepad.
 `npc_noquest_test` checks her reward and last lines once her quests are done.
 
 These two, `systems_test` and the tests based on them (`extends`) first put

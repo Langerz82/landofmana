@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from game.js: Server-driven setup callbacks: version/world-ready handshake, player load, and the big addPlayerCallbacks() event wiring.
-// Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
+// Server-driven setup callbacks: version/world-ready handshake, player load, and the big
+// addPlayerCallbacks() event wiring. Added to Game.prototype by game.js.
 import GameClient from '../gameclient/gameclient.js';
 import NpcMove from '../entity/npcmove.js';
 import NpcStatic from '../entity/npcstatic.js';
@@ -50,10 +50,7 @@ export function installGameCallbacks(proto) {
     proto.onPlayerLoad = function (player) {
         log.info('Received player ID from server : ' + player.id);
 
-        // FIX: this setInterval's handle was never stored, so if onPlayerLoad() ever fires
-        // more than once in a session (e.g. reconnect) each call added another interval that
-        // was never cleared - a growing set of duplicate "who request" pings running forever.
-        // Store the handle and clear any previous one before creating a new one.
+        // onPlayerLoad() runs again after a reconnect.
         if (this.zoneCheckInterval) clearInterval(this.zoneCheckInterval);
 
         // Make zoning possible.
@@ -122,23 +119,13 @@ export function installGameCallbacks(proto) {
             //}
         });
 
-        self.player.onBeforeMove(function () {});
-
-        self.player.onBeforeStep(function () {});
-
-        self.player.onStep(function () {});
 
         self.player.onMoveStop(function () {
             const p = self.player;
             log.info('player.onMoveStop');
 
-            // FIX: this fires whenever movement.stop() runs, including when a manual
-            // key-move step gets blocked (e.g. bumping into an adjacent entity). p.keyMove
-            // is still true at this point (user.js's forceStop() override only clears it
-            // *after* calling _forceStop(), which is what triggers this callback). Without
-            // this check, turning toward a different adjacent entity via movement keys got
-            // silently reverted every tick by snapping orientation back to the old target,
-            // making it look like the player's facing was permanently locked onto it.
+            // movement.stop() also ends up here when a key-move step is blocked by a neighbour.
+            // Facing the target then would undo the player's turn on every tick.
             if (p.keyMove) {
                 log.info(
                     'onMoveStop - blocked key move, keeping player-chosen orientation.'
@@ -172,36 +159,13 @@ export function installGameCallbacks(proto) {
             if (!p.isStunned) self.client.sendMoveEntity(p, 2);
         });
 
-        // FIX (var cleanup): callbacks registered earlier in this method (onKeyMove,
-        // onStopPathing) reference checkTeleport before this declaration textually, but they
-        // only actually run later in response to player events - by then this line has
-        // already executed, so const is safe despite the forward reference.
+        // The callbacks above use this, but only run later.
         const checkTeleport = function (p, x, y) {
-            // FIX: landing tile of a teleport can itself sit on (or inside) another
-            // door's area -- either the same door you just left (same-map teleport
-            // whose destination re-enters its own trigger area) or a genuinely
-            // different one placed nearby by map design. p.forceStop() -- called
-            // multiple times over the course of a teleport's status 0->2 handshake --
-            // calls key_move_callback(0) (user.js's forceStop() override), which
-            // re-enters this exact function via onKeyMove. That meant simply arriving
-            // on a door tile via teleport could immediately re-trigger another
-            // teleport before the player ever took a real movement action.
-            //
-            // This used to be a one-shot flag (checked and cleared right here), on
-            // the assumption that only one spurious re-entry could happen. It can't
-            // be one-shot: entitymoving.js's stop() (reached via forceStop() ->
-            // _forceStop()) unconditionally clears p.freeze as part of what it does,
-            // so even setting p.freeze = true right before teleporting only survives
-            // the *first* of status===1's two forceStop() calls -- that call's own
-            // stop() clears freeze again before the second call runs, so freeze can
-            // never be relied on to stay true across multiple forceStop() calls
-            // within a single transition. suppressTeleportCheck itself isn't touched
-            // by forceStop()/stop() at all, so instead of clearing it after the first
-            // read, leave it true here and let it block every spurious re-entry for
-            // the whole transition -- it's only cleared explicitly once the
-            // transition truly finishes (clientcallbacks.js's fnReady, alongside
-            // p.freeze = false). A genuine subsequent player movement, which only
-            // happens after that point, is unaffected.
+            // Arriving by teleport can put the player on a door (the same one's area, or another
+            // placed nearby), and the forceStop() calls while the teleport completes come back here
+            // through onKeyMove. suppressTeleportCheck blocks those until the teleport is over:
+            // it's set below and cleared by fnReady (clientcallbacksmap.js). p.freeze can't do
+            // this, because stop() clears it.
             if (p.suppressTeleportCheck || p.isStunned || self.isTeleporting()) {
                 return;
             }
@@ -240,9 +204,7 @@ export function installGameCallbacks(proto) {
             // leads (its orientation: up on a north edge, down on a south edge). Walking along the edge row, or
             // standing on it facing elsewhere, doesn't cross.
             if (dest && dest.rel && p.orientation !== dest.orientation) return;
-            // FIX: was gated on !p.hasTarget(), so stopping on a door/portal tile while
-            // targeting something (e.g. a mob) silently skipped the teleport. Door tile
-            // position is what should matter here, not target state.
+            // Whether or not there's a target: only the door matters.
             if (dest) {
                 // Door Level Requirements.
                 let msg;
@@ -301,36 +263,12 @@ export function installGameCallbacks(proto) {
                 // checkTeleport re-entry.
                 p.freeze = true;
 
-                // FIX: this was the missing piece -- suppressTeleportCheck was
-                // checked at the top of this function and cleared in
-                // clientcallbacks.js's fnReady, but nothing ever set it true, so
-                // the guard never actually engaged. Every forceStop() call during
-                // the status 0->2 handshake could re-enter checkTeleport via
-                // onKeyMove, and landing on/near another door (a mirrored teleport
-                // pair, or a door whose destination re-enters its own trigger area)
-                // fired a second real teleport before the first one finished,
-                // producing the infinite back-and-forth loop.
+                // See the check at the top of this function.
                 p.suppressTeleportCheck = true;
 
-                // FIX: if the player was still holding/turning a movement key at the
-                // exact moment they stepped onto this door, user.js's move() can have
-                // queued a direction into p.stopKeyMove (a number, not the plain
-                // `true` a release sets) for forceStop() to resume once the in-flight
-                // tile-step finishes aligning. forceStop() (called repeatedly over the
-                // teleport's status 0->2 handshake) reads that queued orientation and
-                // hands it to scheduleMoveRetry(), which arms a setTimeout that calls
-                // move() again completely on its own, no further key press involved.
-                // That timeout doesn't know a teleport happened -- it fires later,
-                // after the player has already been relocated to the destination tile,
-                // and blindly resumes walking in whatever direction was queued
-                // *before* the teleport. If that direction happens to walk the player
-                // onto another door (easy to hit by accident when two teleport tiles
-                // are placed to mirror each other), checkTeleport fires again for real
-                // with no suppression window active by then, teleporting again with no
-                // player input -- exactly the automatic back-and-forth being reported.
-                // Whatever movement was queued before the teleport has no meaning once
-                // the player's position has been replaced by the teleport itself, so
-                // cancel the pending retry and drop the queued direction here.
+                // A direction queued in p.stopKeyMove, or a move retry already waiting, belongs to
+                // the place the player is leaving. Left alone it would walk them on at the other
+                // side - possibly straight into another door, and back.
                 clearTimeout(p.moveRetryTimeout);
                 p.stopKeyMove = false;
 
@@ -354,12 +292,11 @@ export function installGameCallbacks(proto) {
             return true;
         };
 
-        // Doors used to be checked only when the player stopped (key released, or the end of a
-        // click-to-move path), so a long walk could cross a door without using it: a path running over a
-        // door tile, or walking with the key held over one. This runs every time the local player reaches
-        // the centre of a tile while moving (updater/updatermovement.js). On a click-to-move path, a door
-        // that would fire ends the path on its tile first: that tells the server where the player stopped
-        // (so its "player is at the door" check holds) and the path doesn't carry on after the teleport.
+        // Runs every time the local player reaches the centre of a tile while moving
+        // (updater/updatermovement.js), so a long walk can't cross a door without using it. On a
+        // click-to-move path, a door that would fire ends the path on its tile first: that tells
+        // the server where the player stopped (so its "player is at the door" check holds) and the
+        // path doesn't carry on after the teleport.
         self.checkTeleportOnStep = function () {
             const p = self.player;
             if (!p || p.freeze || p.suppressTeleportCheck || p.isDead || !self.currentMap) return;
@@ -381,10 +318,7 @@ export function installGameCallbacks(proto) {
 
             log.info('onStopPathing - 1');
 
-            // FIX: checkTeleport used to run only after this hasTarget() block, but that
-            // block returns early when the player has a target - so stopping on a door
-            // tile while targeting something (e.g. a mob) never triggered the teleport.
-            // Run it first so doors/portals always fire on stop, regardless of target.
+            // Before the target check below, which returns early: doors work with a target too.
             checkTeleport(p, x, y);
 
             if (p.hasTarget()) {
@@ -454,8 +388,6 @@ export function installGameCallbacks(proto) {
             self.audioManager.fadeOutCurrentMusic();
             self.audioManager.playSound('death');
         });
-
-        self.player.onHasMoved(function (player) {});
     };
 
 }

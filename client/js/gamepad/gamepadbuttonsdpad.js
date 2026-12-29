@@ -16,17 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from gamepad.js/gamepadbuttons.js: shoulder buttons (leftTop/rightTop, plus
-// their shop/looks/craft dialog page-switch helpers) and the dpad direction bindings.
-// Installed once from gamepad.js's constructor via install*(self).
+// The shoulder buttons, which also turn the pages of the shop, looks and craft windows, and the
+// d-pad. Called once, from Gamepad's constructor.
 import { game } from '../context.js';
 
 export function installGamepadButtonsDpad(self) {
-    // Selector lookups checked repeatedly in the shoulder-button handlers below - cached once
-    // here (installGamepadButtonsDpad runs once, from Gamepad's constructor) as properties on
-    // `self` (the Gamepad instance) instead of re-querying the DOM on every button press.
-    // jqBankWindow/jqInventoryWindow are already set on `self` by Gamepad's constructor
-    // (gamepad.js) before this function runs.
+    // Found once rather than on every press. The windows used below are set in Gamepad's
+    // constructor.
     self.jqStoreDialogStore = $('#storeDialogStore');
     self.jqCraftDialog = $('#craftDialog');
 

@@ -17,11 +17,8 @@
   "max_latency": 100,
   "nb_worlds": 1,
   "start_map": "map1",
-  "metrics_enabled": false,
   "use_one_port": true,
 
-  "memcached_host": "127.0.0.1",
-  "memcached_port": 11211,
   "server_name" : "RRO2",
   "world_id": 1,
   "production": "heroku",

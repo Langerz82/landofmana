@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import { game } from '../../context.js';
 
 // The game's alert box (quest found / completed, achievements, level ups, the
@@ -131,10 +130,6 @@ export default class UserAlarm {
     /** Old call: a message with no title (shown as text, not HTML). */
     alarm(str, delay) {
         this.alert('', str, '', delay);
-    }
-
-    alarmQueue(str, delay) {
-        this.alarm(str, delay);
     }
 
     // hide() / show(): called as an NPC dialogue starts / ends (gamedialogue.js).

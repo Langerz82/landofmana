@@ -16,10 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from clientcallbacks.js: initial player-state deserialization from the
-// server (onPlayerInfo, onPlayer -- the big handshake that populates stats/inventory/
-// bank/quests/achievements/skills/shortcuts on login or reconnect).
-// Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
+// Initial player-state deserialization from the server (onPlayerInfo, onPlayer -- the big handshake
+// that populates stats/inventory/ bank/quests/achievements/skills/shortcuts on login or reconnect).
+// Added to ClientCallbacks.prototype by clientcallbacks.js.
 import { ItemRoom } from '../entity/item.js';
 import AppearanceData from '../data/appearancedata.js';
 import Quest from '../quest/quest.js';
@@ -87,18 +86,9 @@ export function installClientCallbacksPlayerState(proto) {
         p.stats.luck = parseInt(data.shift());
         p.stats.free = parseInt(data.shift());
 
-        // TODO fix item inits, and skill functions.
-        // FIX (var cleanup): this method reuses `itemCount` as a scratch variable for three
-        // separate item lists below (equipment/inventory/bank) via three sequential `var
-        // itemCount = ...` redeclarations - legal for var (same function-scoped variable,
-        // reassigned each time) but a SyntaxError if all three became `let`/`const` at this
-        // same scope level. Declared once here with `let`; the other two occurrences below
-        // are now plain reassignments.
         let itemCount = parseInt(data.shift());
         if (itemCount > 0) {
             const items = [];
-            // FIX: parseInt() was an Array.prototype monkey-patch that has
-            // been removed from utils.js; migrated to Utils.ArrayParseInt().
             const itemArray = Utils.ArrayParseInt(
                 data.splice(0, itemCount * 6)
             );
@@ -129,8 +119,6 @@ export function installClientCallbacksPlayerState(proto) {
         itemCount = parseInt(data.shift());
         if (itemCount > 0) {
             const items = [];
-            // FIX: parseInt() was an Array.prototype monkey-patch that has
-            // been removed from utils.js; migrated to Utils.ArrayParseInt().
             const itemArray = Utils.ArrayParseInt(
                 data.splice(0, itemCount * 6)
             );
@@ -153,8 +141,6 @@ export function installClientCallbacksPlayerState(proto) {
         itemCount = parseInt(data.shift());
         if (itemCount > 0) {
             const items = [];
-            // FIX: parseInt() was an Array.prototype monkey-patch that has
-            // been removed from utils.js; migrated to Utils.ArrayParseInt().
             const itemArray = Utils.ArrayParseInt(
                 data.splice(0, itemCount * 6)
             );
@@ -178,16 +164,8 @@ export function installClientCallbacksPlayerState(proto) {
         game.story = null;
         const questCount = parseInt(data.shift());
         if (questCount > 0) {
-            // FIX: `questArray.parseInt();` called the old
-            // Array.prototype.parseInt monkey-patch (since removed)
-            // without capturing its return value -- it was a no-op even
-            // when the method existed, since Quest.update() (called via
-            // `new Quest(...)` below) already runs its own
-            // Utils.ArrayParseInt() on the raw slice. Removed rather than
-            // converted, since keeping a discarded-result call around is
-            // just dead code.
-            // 14 fields per quest: 13 quest fields + the server-resolved
-            // quest text (URI-encoded JSON, decoded in Quest.setText()).
+            // 14 fields per quest: 13 quest fields + the server-resolved quest text (URI-encoded
+            // JSON, decoded in Quest.setText()).
             const QUEST_FIELDS = 14;
             const questArray = data.splice(0, questCount * QUEST_FIELDS);
             for (let i = 0; i < questCount; ++i) {
@@ -201,14 +179,6 @@ export function installClientCallbacksPlayerState(proto) {
         p.achievements = [];
         const achieveCount = parseInt(data.shift());
         if (achieveCount > 0) {
-            // FIX: `achieveArray.parseInt();` called the old
-            // Array.prototype.parseInt monkey-patch (since removed)
-            // without capturing its return value -- it was a no-op even
-            // when the method existed, since Achievement.update() (called
-            // via `new Achievement(...)` below) already runs its own
-            // Utils.ArrayParseInt() on the raw slice. Removed rather than
-            // converted, since keeping a discarded-result call around is
-            // just dead code.
             const achieveArray = data.splice(0, achieveCount * 7);
             let achievement = null;
             for (let i = 0; i < achieveCount; ++i) {
@@ -221,28 +191,15 @@ export function installClientCallbacksPlayerState(proto) {
             game.achievementHandler.achievementReloadLog();
         }
 
-        // FIX: `self` was never declared in this scope, so it resolved to the global
-        // `window.self`, not the intended `game` object - every sibling handler in this
-        // file is constructed with `game` directly
         p.skillHandler = new SkillHandler(game);
 
         const skillCount = parseInt(data.shift());
-        // FIX: `skillExps.parseInt();` called the old
-        // Array.prototype.parseInt monkey-patch without capturing its
-        // return value, so skillExps was never actually converted to
-        // numbers (unlike questArray/achieveArray above, nothing
-        // downstream re-parses this -- Skill level math in
-        // SkillHandler/skilldialog.js just divides these values, which
-        // happens to coerce strings fine, but this was clearly meant to
-        // parse before use). Fixed to capture the parsed result.
         const skillExps = Utils.ArrayParseInt(data.splice(0, skillCount));
         p.setSkills(skillExps);
         game.skillDialog.page.setSkills(skillExps);
 
         const shortcutCount = parseInt(data.shift());
         if (shortcutCount > 0) {
-            // FIX: parseInt() was an Array.prototype monkey-patch that has
-            // been removed from utils.js; migrated to Utils.ArrayParseInt().
             let shortcutArray = data.splice(0, shortcutCount * 3);
             shortcutArray = Utils.ArrayParseInt(shortcutArray);
             const shortcuts = [];

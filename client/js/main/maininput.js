@@ -16,15 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from main.js: touch/mouse input on the game canvas, the keyboard() helper
-// (WASD/arrow movement key press/release), fnKeyAction (shortcut keys, enter/escape
-// dialog routing), and the keydown/focus handlers for the various modal dialogs/inputs
-// that respond to keyboard events.
-// Called once from main.js's initGame(); uses `game`/`app` from context.js, like the rest of
-// the client, rather than taking them as parameters.
-// FIX: Detect.isFirefoxAndroid() is called below but this module never imported Detect,
-// so every chat-input focus event threw "ReferenceError: Detect is not defined" and the
-// placeholder-restore logic that follows it never ran, on any browser.
+// Keyboard, touch and mouse input: the game canvas, the movement keys (keyboard()), the shortcut
+// keys and Enter/Escape (fnKeyAction), and the keys of the dialogs and text fields. Called once
+// from main.js's initGame().
 import Detect from '../detect.js';
 import { game, app } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
@@ -163,12 +157,11 @@ export function installMainInput() {
             }
         };
 
-        //The `upHandler`
-        // FIX: a release used to be dropped whenever fnCondition() was false -- in particular while a
-        // teleport was loading (mapStatus < 2) -- so the key stayed "down" here although it had been let go:
-        // once the teleport finished, app.resumeHeldKeys() started walking with it and no release ever came
-        // to stop the player. A release always counts now (player.move(o, false) is safe at any time, and
-        // only clears the key state while teleporting); it's only consumed when the game has the keyboard.
+        // The `upHandler`
+        // A release always counts, even while fnCondition() is false (a teleport loading):
+        // otherwise the key would stay "down" here, and app.resumeHeldKeys() would start the player
+        // walking with nothing to stop them. player.move(o, false) is safe at any time. It's only
+        // consumed when the game has the keyboard.
         key.upHandler = function (event) {
             const mine = fnCondition();
 
@@ -303,9 +296,6 @@ export function installMainInput() {
         }
 
         if (key === Types.Keys.ESCAPE) {
-            // FIX: copy-paste bug - both branches checked jqDialogModalConfirm, so Escape did nothing while the
-            // notify dialog was visible and wrongly clicked the notify button while the confirm dialog was visible.
-            // First branch now checks jqDialogModalNotify, matching the parallel ENTER-key handler above.
             if (jqDialogModalNotify.is(':visible')) {
                 jqDialogModalNotifyButton1.trigger('click');
                 return false;

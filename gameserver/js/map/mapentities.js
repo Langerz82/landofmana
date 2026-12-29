@@ -184,10 +184,6 @@ class MapEntities {
         return item;
     }
 
-    addSpatial(entity) {
-        this.spatialIndex.add(entity);
-    }
-
     removeSpatial(entity) {
         this.spatialIndex.remove(entity);
     }
@@ -238,15 +234,6 @@ class MapEntities {
         player = null;
     }
 
-    removeNpcPlayer(player) {
-        console.info('removePlayer-called');
-
-        this.sendBroadcast(player.despawn(0));
-        this.removeEntity(player);
-
-        this.npcplayers.delete(player.id);
-    }
-
     // Ids are numbers: entities get them from counters, and packet handlers
     // parseInt() any id they read from a message.
     getEntityById(id) {
@@ -260,38 +247,9 @@ class MapEntities {
         return null;
     }
 
-    setModifyGoldByName(name, mod) {
-        const player = this.getPlayerByName(name);
-        if (player) player.items.modifyGold(mod);
-    }
-
-    forEachEntity(callback) {
-        for (const entity of this.entities.values()) {
-            callback(entity);
-        }
-    }
-
     forEachPlayer(callback) {
         for (const entity of this.players.values()) {
             callback(entity);
-        }
-    }
-
-    forEachMob(callback) {
-        for (const entity of this.mobs.values()) {
-            callback(entity);
-        }
-    }
-
-    forEachCharacter(callback) {
-        for (const entity of this.entities.values()) {
-            if (entity instanceof Character) callback(entity);
-        }
-    }
-
-    forEachNpcPlayer(callback) {
-        for (const entity of this.npcplayers.values()) {
-            if (entity instanceof Character) callback(entity);
         }
     }
 

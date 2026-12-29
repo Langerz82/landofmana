@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from clientcallbacks.js: Combat/stats: damage, level-up (player/attack/item), stat changes, health-change bookkeeping and floating damage numbers.
-// Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
+// Combat/stats: damage, level-up (player/attack/item), stat changes, health-change bookkeeping and
+// floating damage numbers. Added to ClientCallbacks.prototype by clientcallbacks.js.
 import HoveringInfo from '../renderer/hoveringinfo.js';
 import Character from '../entity/character/character.js';
 import Player from '../entity/player/player.js';
@@ -29,12 +29,6 @@ import lang from '../data/langdata.js';
 
 export function installClientCallbacksCombat(proto) {
     proto.onCharacterDamage = function (data) {
-        // FIX: `data.parseInt();` called the old Array.prototype.parseInt
-        // monkey-patch (since removed) without capturing its return value
-        // -- it was a no-op even when the method existed, since every
-        // field below is already explicitly wrapped in Number(). Removed
-        // rather than converted to Utils.ArrayParseInt(), since keeping a
-        // discarded-result call around is just dead code.
         const sEntity = game.getEntityById(Number(data[0])),
             tEntity = game.getEntityById(Number(data[1])),
             orientation = Number(data[2]),
@@ -78,12 +72,9 @@ export function installClientCallbacksCombat(proto) {
         if (hpMod === 0 && (isAttack || data.length <= 10))
             game.infoManager.addDamageInfo('miss', tEntity.x, tEntity.y - 15, 'health');
 
-        // Another character attacked: it turns to its target and swings /
-        // draws. data[10] says whether this was an attack; it used to be
-        // guessed from hpMod < 0, so misses showed no swing (a bow user stood
-        // still while its arrow flew) and DoT ticks made the caster swing
-        // every 2 seconds. Older servers don't send data[10]: keep the old
-        // guess for them.
+        // Another character attacked: it turns to its target and swings / draws. data[10] says
+        // whether this was an attack, so misses show a swing and damage over time doesn't. Older
+        // servers don't send it: guess from hpMod.
         const attacked = data.length > 10 ? isAttack : hpMod < 0;
         if (attacked && sEntity !== game.player && sEntity.hit) {
             // The server's orientation is the attacker's own facing; if it
@@ -123,10 +114,9 @@ export function installClientCallbacksCombat(proto) {
         }
     };
 
-    // Level-up text over the player, and an alert (useralarm.js) -- as the
-    // Godot client does (player_state_callbacks.gd on_level_up). Always shown: the server only
-    // sends this on a level up, and WC_STAT exp.base usually sets p.level
-    // first, which used to hide the "Level N" text.
+    // Level-up text over the player, and an alert (useralarm.js) -- as the Godot client does
+    // (player_state_callbacks.gd on_level_up). Always shown: the server only sends this on a level
+    // up, and by then WC_STAT has usually set p.level already.
     const capitalize = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 
     const levelInfo = function (id, text, ms, kind) {
@@ -199,22 +189,8 @@ export function installClientCallbacksCombat(proto) {
         game.updateBars();
     };
 
-    // FIX (maintainability): was a shared inner closure (`const onPlayerChangeHealth =
-    // function(player, points, crit) {...}`) only reachable from the onCharacterChangePoints
-    // handler below; moved to a method and renamed from `onPlayerChangeHealth` to
-    // `applyPlayerHealthChange` to avoid reading like a registered server-message handler -
-    // every other `onXxx` method in this class is one, and this isn't. Body unchanged.
-    // FIX: `isHurt` was `points <= player.stats.hp` -- comparing the raw
-    // change-in-hp delta (positive for heals/regen, negative for damage,
-    // same convention showDamageInfo() below uses via `points < 0`) against
-    // the player's *post-change* hp. Since onCharacterChangePoints() sets
-    // player.stats.hp before this runs, it is already the
-    // new value -- so `points <= player.stats.hp` was true for virtually
-    // any normal heal or damage tick, not just damage, firing the "hurt"
-    // flash (game.playerhurt_callback -> blinkHealth(), app/hud/playerbars.js) on
-    // regen/heals too. The dead `isRegen` local (computed but never read)
-    // was already the right idea, just not wired to `isHurt` -- a heal/
-    // regen is exactly the case that should NOT trigger the hurt flash.
+    // `points` is the change in hp: negative is damage, positive a heal, which mustn't flash as
+    // hurt.
     proto.applyPlayerHealthChange = function (player, points, crit) {
         if (!player || !(player instanceof Player) || player.isDead) return;
 
@@ -226,8 +202,6 @@ export function installClientCallbacksCombat(proto) {
         game.updateBars();
     };
 
-    // FIX (maintainability): was a shared inner closure only reachable from the
-    // onCharacterChangePoints handler below; moved to a method. Body unchanged.
     proto.showDamageInfo = function (entity, points, x, y, crit) {
         // No change in health: only energy or the maximums changed (a level-up
         // sends several). A miss is onCharacterDamage()'s to show.
@@ -291,25 +265,8 @@ export function installClientCallbacksCombat(proto) {
             entity === game.player.target ||
             entity === game.player.inspecting
         ) {
-            // FIX: was calling game.updatetarget_callback(entity)
-            // unconditionally for ANY entity whose hp/ep changed, not just
-            // whichever entity is actually shown in the target/hover-info GUI
-            // window right now (game.player.target when a real target is
-            // set, game.player.inspecting while hovering-previewing one --
-            // see charactertargeting.js/gamecursor.js's movecursor()).
-            // updatetarget_callback (app/hud/targetframe.js) unconditionally
-            // overwrites the target frame's health with `entity`'s
-            // stats -- so any other mob taking damage/healing anywhere on
-            // screen would clobber the health bar with ITS hp, out from
-            // under whatever was actually being displayed. Concretely: kill
-            // your target, then hover a different entity -- showTarget()
-            // correctly sets the name AND health bar for the new entity once,
-            // but a later change-points packet for the now-dead former
-            // target (e.g. its death packet, hp: 0) would still reach here
-            // and overwrite the health bar back to the dead entity's stats,
-            // while the name stayed showing the newly hovered entity -- the
-            // two visibly went out of sync. Only forward the update when the
-            // changed entity is the one currently on display.
+            // Only for the entity the target frame is showing: the target, or the one being
+            // hovered. Another one's health would overwrite it.
             game.updatetarget_callback(entity);
         }
     };

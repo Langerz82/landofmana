@@ -16,10 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// FIX: `defender instanceof Mob` below referenced a global `Mob` that was never imported here,
-// which would throw ReferenceError the first time baseDamage() is called with a defender arg
-// (currently masked because its only caller passes no defender). Import it properly.
 import Mob from '../mob.js';
 import Types from '../../../shared/js/gametypes.js';
 import ItemTypes from '../../../shared/js/itemtypes.js';
@@ -28,14 +24,6 @@ import Utils from '../../utils.js';
 export default class PlayerCombat {
     constructor(entity) {
         this.entity = entity;
-    }
-
-    baseHit() {
-        return 0;
-    }
-
-    baseHitDef() {
-        return 0;
     }
 
     // BALANCE: mirrors gameserver/js/entity/player/playercombat.js. These

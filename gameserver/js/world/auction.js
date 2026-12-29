@@ -199,7 +199,7 @@ class Auction {
         let msg = [GameTypes.Messages.WC_AUCTIONOPEN, type, 0];
         let recCount = 0;
         // Remember exactly which listing each index pointed at when this
-        // player was shown the list -- see ShopHandler._isListingCurrent().
+        // player was shown the list -- see ShopHandler._shownListing().
         const view = new Map();
         for (let index = 0; index < this.auctions.length; index++) {
             const auction = this.auctions[index];

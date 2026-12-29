@@ -16,30 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from updater.js's Updater class: the low-level per-character/per-player
-// movement-step primitives (checkStopDanger/charPath*/charKey*/playerKey*/playerPath*/
-// stopTransition) plus the four per-tick dispatchers that wire them up
-// (updateCharacterPathMovement/updateCharacterKeyMovement/updatePlayerPathMovement/
-// updatePlayerKeyMovement).
-//
-// NOTE on `self` vs `this`: the movement-step primitives were originally declared as class
-// FIELD arrow functions (`checkStopDanger = (c) => {...}`), not regular prototype methods -
-// deliberately, to survive being invoked as bare function references. Transition.start()/
-// step() (transition.js) stores whatever's passed as `this.updateFunction` and later calls it
-// as `this.updateFunction(this.object, mod)`, i.e. as a method of the Transition instance, not
-// of Updater - an ordinary function assigned the same way would have `this` rebound to
-// Transition and throw. Arrow functions ignore call-site `this` entirely and always close over
-// whatever `this` was lexically in scope when they were defined, which is why the original
-// code used them.
-//
-// Moved out here as an instance-installer (same pattern as gamepad/gamepadbuttons.js /
-// entity/playerlocalmovement.js), the arrow functions no longer have a `this` to close over
-// automatically - `installUpdaterMovement(self)` takes the Updater instance explicitly and
-// every function below closes over that `self` parameter instead of `this`, giving
-// the exact same "always the right instance, regardless of how it's later called" behavior.
-// The four dispatcher methods keep their original `const self = this;` internal aliasing,
-// since they're only ever called via ordinary method-call syntax (`self.updateXxx(entity)`
-// from updateCharacters() in updater.js), which binds `this` correctly on its own.
+// One movement step of a character or player, on a path or on the keys, and the four functions that
+// run them each tick (updateCharacterPathMovement() and so on). Updater installs these on itself.
+// The step functions use `self` (the Updater) rather than `this`: Transition keeps them as its
+// updateFunction and calls them as its own method, so `this` would be the Transition.
 
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
@@ -83,10 +63,6 @@ export function installUpdaterMovement(self) {
         if (c.hasChangedItsPath()) {
             return true;
         }
-        // FIX: `c.map` is never set anywhere on Entity/Character (only game.currentMap
-        // exists), so this mid-path collision guard was permanently dead code - NPC/mob
-        // movement never actually re-checked collision here. Also dropped the leftover
-        // debug try/throw/console.error trace scaffold that sat in the dead branch.
         if (
             self.game.currentMap &&
             self.game.currentMap.isColliding(x, y)
@@ -194,8 +170,6 @@ export function installUpdaterMovement(self) {
             return;
         }
 
-        // TODO - Fix character stuttering thats corrupting the map display and collision.
-
         const canMove = c.movement.inProgress === false && c.isMovingPath();
         if (canMove) {
             if (o === Types.Orientations.LEFT) {
@@ -253,8 +227,6 @@ export function installUpdaterMovement(self) {
         const self = this;
         const delay = c.moveDelay;
         const o = c.orientation;
-
-        // TODO - Fix character stuttering thats corrupting the map display and collision.
 
         const canMove = c.movement.inProgress === false;
         if (canMove) {

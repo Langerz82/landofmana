@@ -166,10 +166,6 @@ class Equipment extends BaseItemRoomStore {
         return this.rooms[this.weaponSlot];
     }
 
-    getArmor() {
-        return this.rooms[1];
-    }
-
     // Every armor slot (all but weaponSlot) that has something in it, with its
     // slot index.
     forEachArmor(callback) {

@@ -28,7 +28,7 @@ class MobAI {
     }
 
     checkHitAggro(mob, sEntity) {
-        if (mob.isStunned || mob.isAttacking()) return;
+        if (mob.isAttacking()) return;
 
         if (mob.aiState !== mobState.IDLE) return;
 
@@ -44,7 +44,7 @@ class MobAI {
         if (now - mob.lastAggroCheck < 1000) return;
         mob.lastAggroCheck = now;
 
-        if (mob.isStunned || mob.isAttacking() || !mob.isAggressive) {
+        if (mob.isAttacking() || !mob.isAggressive) {
             return;
         }
 
@@ -77,7 +77,7 @@ class MobAI {
     checkHit(mob) {
         if (mob.aiState !== mobState.ATTACKING) return;
 
-        if (mob.isStunned || !mob.target || mob.freeze) return;
+        if (!mob.target || mob.freeze) return;
 
         if (!mob.canReach(mob.target)) {
             mob.aiHandler.setAiState(mobState.CHASING);
@@ -234,10 +234,6 @@ class MobAI {
         // 9
 
         if (!mob || !mob.target || mob.freeze) return;
-
-        if (mob.target.isInvincible) {
-            return;
-        }
 
         if (G_DEBUG) console.info('handleHurt.');
 

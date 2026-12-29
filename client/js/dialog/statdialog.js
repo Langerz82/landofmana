@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Dialog from './dialog.js';
 import TabPage from '../ui/tabpage.js';
 import { game } from '../context.js';
@@ -32,7 +31,7 @@ export function levelRatio(xp, lvl, table) {
 
 class StatPage extends TabPage {
     constructor(parent) {
-        super(parent, '#frameStatsPage'); // FIX (conversion): this._super(parent, '#frameStatsPage') -> super(parent, '#frameStatsPage')
+        super(parent, '#frameStatsPage');
         this.parent = parent;
         const self = this;
 
@@ -114,11 +113,9 @@ class StatPage extends TabPage {
                 p.combat.baseDamageDef()[1]
         );
 
-        // Hide the + buttons again once the free points are spent (they
-        // used to stay up, and the server ignores clicks with 0 free).
-        // #charAddEnergy is never shown: energy-point allocation is disabled
-        // (its click handler is commented out above, and gamepad.js leaves
-        // it out of its stat-button list).
+        // Hide the + buttons once the free points are spent (the server ignores clicks with 0
+        // free). #charAddEnergy is never shown: energy-point allocation is disabled (its click
+        // handler is commented out above, and gamepad.js leaves it out of its stat-button list).
         const addDisplay = stats.free > 0 ? 'inline-block' : 'none';
         this.jqCharAddAttack.css('display', addDisplay);
         this.jqCharAddDefense.css('display', addDisplay);
@@ -137,8 +134,6 @@ class StatPage extends TabPage {
             this.scale = 2;
         }
 
-        // FIX: parseInt() was an Array.prototype monkey-patch that has
-        // been removed from utils.js; migrated to Utils.ArrayParseInt().
         data = Utils.ArrayParseInt(data);
 
         const p = game.player;
@@ -176,7 +171,6 @@ class StatPage extends TabPage {
         );
 
         xp = p.stats.exp.bow || 0;
-        // FIX: lvl was never recomputed for bow, so it kept the sword's level; now recomputed from bow's own xp
         lvl = Types.getWeaponLevel(xp);
         fnXP = Types.weaponExp;
         ratio = levelRatio(xp, lvl, fnXP);
@@ -184,7 +178,6 @@ class StatPage extends TabPage {
         this.jqCharacterLevelBow.text('Bow Level\t\t' + lvl + '\t' + ratioFmt);
 
         xp = p.stats.exp.hammer || 0;
-        // FIX: lvl was never recomputed for hammer, so it kept the bow's level; now recomputed from hammer's own xp
         lvl = Types.getWeaponLevel(xp);
         fnXP = Types.weaponExp;
         ratio = levelRatio(xp, lvl, fnXP);
@@ -194,7 +187,6 @@ class StatPage extends TabPage {
         );
 
         xp = p.stats.exp.axe || 0;
-        // FIX: lvl was never recomputed for axe, so it kept the hammer's level; now recomputed from axe's own xp
         lvl = Types.getWeaponLevel(xp);
         fnXP = Types.weaponExp;
         ratio = levelRatio(xp, lvl, fnXP);
@@ -251,14 +243,14 @@ class StatPage extends TabPage {
 
 export default class StatDialog extends Dialog {
     constructor() {
-        super(null, '#statsDialog'); // FIX (conversion): this._super(null, '#statsDialog') -> super(null, '#statsDialog')
+        super(null, '#statsDialog');
 
         this.addClose();
         this.page = new StatPage(this);
     }
 
     show(index, datas) {
-        super.show(); // FIX (conversion): this._super() -> super.show()
+        super.show();
         this.update();
     }
 

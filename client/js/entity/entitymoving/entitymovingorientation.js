@@ -16,10 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from entitymoving.js: the "Orientation Functions" section
-// (facing direction math, look-at helpers, reach/facing checks). Installed
-// directly onto EntityMoving.prototype -- see entitymovingpath.js's
-// header comment for why a mixin rather than a composed sub-object.
+// Facing direction, look-at helpers, and reach/facing checks. Added to EntityMoving.prototype by
+// entitymoving.js.
 import { G_TILESIZE } from '../../constants.js';
 import Types from '../../../shared/js/gametypes.js';
 import Utils from '../../utils.js';
@@ -44,14 +42,7 @@ export function installEntityMovingOrientation(proto) {
         return 0;
     };
 
-    // NOTE: Types.Orientations.NONE is 0, so `if (orientation)` is also the
-    // "was an explicit direction actually passed" check -- calling this with
-    // NONE/0 (or omitting the argument) is a deliberate no-op that leaves the
-    // entity facing whatever direction it already was, not a bug. (The old
-    // trailing `orientation || 0` was dead code either way: inside this `if`,
-    // orientation is already known truthy, so it can never take the `|| 0`
-    // fallback.) If a future caller ever needs to force-reset orientation to
-    // NONE specifically, it'll need a different entry point than this one.
+    // NONE is 0, so passing it (or nothing) deliberately leaves the entity facing the way it was.
     proto.setOrientation = function (orientation) {
         if (orientation) {
             this.orientation = orientation;
@@ -67,11 +58,9 @@ export function installEntityMovingOrientation(proto) {
      */
     proto.lookAt = function (x, y) {
         let o = this.getOrientationTo([x, y]);
-        // FIX: on a perfect diagonal getOrientation() returns NONE, and
-        // setOrientation(NONE) is a no-op, so the entity kept facing wherever
-        // it was - often away from a ranged (bow) target. Either of the two
-        // directions toward it counts as facing it (isFacing() below): keep
-        // ours if it's one of them, else turn sideways.
+        // On a perfect diagonal getOrientation() returns NONE. Either of the two directions toward
+        // the target counts as facing it (isFacing() below): keep ours if it's one of them, else
+        // turn sideways.
         if (!o && (x !== this.x || y !== this.y)) {
             const horiz =
                 x > this.x ? Types.Orientations.RIGHT : Types.Orientations.LEFT;
@@ -114,11 +103,6 @@ export function installEntityMovingOrientation(proto) {
     };
 
     proto.isInReach = function (x, y, o, r, rs) {
-        // NOTE: these three were `var o = o || ...`/`var rs = rs || ...`/
-        // `var r = r || ...` -- redeclaring a parameter with `var` just
-        // reassigns the existing binding (legal); doing the same with
-        // `let`/`const` throws ("already been declared"). All three are
-        // already parameters, so these are just plain reassignments.
         o = o || this.orientation;
         const ts = G_TILESIZE;
         rs = rs || ts >> 1;
@@ -142,15 +126,9 @@ export function installEntityMovingOrientation(proto) {
     };
 
     proto.isFacing = function (x, y) {
-        // NOTE: getOrientation() returns NONE(0) when dx===dy (the target is on
-        // a perfect diagonal), since neither axis "wins" the tie. Comparing
-        // this.orientation straight against getOrientationTo() would then
-        // reject every diagonal target regardless of which way the entity is
-        // actually facing - but 8-directional melee range (isNextTooEntity)
-        // explicitly allows diagonal adjacency, so diagonal attacks need to be
-        // facing-checkable too. On a tie, accept either of the two cardinal
-        // directions that point toward the target (e.g. a target to the
-        // northeast is "faced" by either UP or RIGHT).
+        // getOrientation() returns NONE on a perfect diagonal, but melee range includes diagonals,
+        // so accept either of the two directions that point toward the target (UP or RIGHT for one
+        // to the northeast).
         const dx = x - this.x;
         const dy = y - this.y;
         const absX = Math.abs(dx);

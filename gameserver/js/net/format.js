@@ -332,7 +332,7 @@ class FormatChecker {
         // inventory/equipment/bank sizes).
         const itemSlotBaseSlot = [
             intField(0, 2), // action: 0 eat, 1 swap, 2 drop
-            intField(0, 2), // slot type: 0 inventory, 1 equipment, 2 bank
+            intField(0, 2), // slot type: 0 inventory, 1 bank, 2 equipment
             intField(0, itemBankMax), // slot index
             intField(0, itemNumberMax) // slot count
         ];

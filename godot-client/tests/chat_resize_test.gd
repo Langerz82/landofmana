@@ -42,11 +42,11 @@ func click(at: Vector2) -> void:
 
 
 func box_rect() -> Rect2:
-	return hud._chat_box.get_global_rect()
+	return hud.chat.log_box.get_global_rect()
 
 
 func toggle_center() -> Vector2:
-	return hud._chat_toggle.get_global_rect().get_center()
+	return hud.chat._chat_toggle.get_global_rect().get_center()
 
 
 func run() -> void:
@@ -56,13 +56,13 @@ func run() -> void:
 	hud.set_chat_expanded(false)
 	await wait(100)
 	var vp := get_viewport().get_visible_rect().size
-	var k: float = hud._root.scale.y
+	var k: float = hud.ui_root.scale.y
 	var r0 := box_rect()
 	check("width is 45% of the screen", absf(r0.size.x - vp.x * 0.45) < 3, str(r0))
 	var pad := minf(vp.x, vp.y) * 0.025
 	check("gap from the left edge", absf(r0.position.x - pad) < 2, str(r0))
 	check("same gap from the bottom edge", absf(r0.end.y - (vp.y - pad)) < 2, str(r0))
-	check("closed: 3 lines tall", absf(r0.size.y - hud._chat_closed_height() * k) < 2, "%s vs %.1f" % [r0, hud._chat_closed_height() * k])
+	check("closed: 3 lines tall", absf(r0.size.y - hud.chat._chat_closed_height() * k) < 2, "%s vs %.1f" % [r0, hud.chat._chat_closed_height() * k])
 	var open_h := minf(vp.x, vp.y) * 0.4
 	check("closed is shorter than open", r0.size.y < open_h, str(r0))
 	await shot("chat_closed")

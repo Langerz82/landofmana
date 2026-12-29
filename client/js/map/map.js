@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import fetchJson from '../lib/fetchjson.js';
 import { loadMapText } from '../net/clientdata.js';
 import { installMapObjects } from './mapobjects.js';
@@ -26,21 +25,11 @@ import { game } from '../context.js';
 import log from '../log.js';
 
 
-// Map's own behavior is split across mixin modules for readability - none of these
-// are subclasses/separate instances, just Map's own methods living in separate
-// files, all merged onto Map.prototype below:
-// - installMapObjects (mapobjects.js): doors/checkpoints/camera-area/high-tile/
-//   animated-tile lookups, parsed out of this same map<N>.json payload as the
-//   tile/collision data below (see loadMapData()).
-// - installMapQueries (mapqueries.js): grid/collision/bounds queries, operating
-//   directly on this map's own width/height/tile/collision grids.
-// - installMapCamera (mapcamera.js): the render-grid/scroll-window/camera-bounds
-//   logic formerly on a separate MapCamera class (itself formerly MapContainer,
-//   before this file's own directory move). Does no loading of its own - see its
-//   own header comment - map<N>.json is fetched once, directly by this class (see
-//   _loadMapJson()/loadMapData() below), and mapcamera.js's render-grid setup and
-//   its ready() signal are simply called from loadMapData() once that data has
-//   parsed.
+// Map's methods are spread over several files, all added to Map.prototype below:
+// - mapobjects.js: doors, checkpoints, camera areas, high and animated tiles.
+// - mapqueries.js: grid, collision and bounds queries.
+// - mapcamera.js: the part of the map that is on screen (tile window, scrolling, camera bounds). It
+//   loads nothing itself: loadMapData() below calls it once map<N>.json has been read.
 export default class GameMap {
     constructor(game, mapIndex, mapName) {
         this.game = game;
@@ -75,9 +64,7 @@ export default class GameMap {
         this.currentCameraArea = null;
         this._prevCameraAreas = [];
 
-        // mapcamera.js's own field defaults (render-grid arrays, mapLoaded/
-        // gridReady) - it does no loading of its own anymore, see its own header
-        // comment.
+        // The fields of mapcamera.js.
         this._initCamera();
 
         // Load the map's data. Always finishes asynchronously, so a caller's
@@ -90,12 +77,8 @@ export default class GameMap {
         this._initMap(this.data);
         this._generate();
         this.tileDataLoaded = true;
-        // doors/checkpoints/camera-areas/high/animated-tile data used to come from
-        // a separate map<N>_GO.json zip entry, fetched independently (see
-        // mapobjects.js's own header comment for why that lived here at all). Those
-        // files no longer exist - map<N>.json (this same `data`) now carries that
-        // data too, so this reuses the payload already parsed above instead of a
-        // second fetch.
+        // The same map<N>.json also has the doors, checkpoints, camera areas and high/animated
+        // tiles.
         this.loadMapObjectsData(this.data);
         // mapcamera.js's render-grid setup (scroll bounds/grid allocation) and
         // its early ready() signal - see its own header comment for why both
@@ -203,10 +186,7 @@ export default class GameMap {
         this.height = map.height;
         this.tileData = map.data;
         this.collisionData = map.collision;
-        // mapcamera.js no longer loads any map JSON itself (see its own header
-        // comment) - its widthX/heightY getters read this.tilesize straight off
-        // this same object instead, so it's captured here alongside width/height
-        // even though nothing in this class itself uses the raw tile pixel size.
+        // Used by mapcamera.js.
         this.tilesize = map.tilesize;
         // split map sections: where this file's top-left tile sits in the full map (0 for whole maps);
         // the HUD adds it to the player's tile position
@@ -214,10 +194,7 @@ export default class GameMap {
         this.worldY = map.worldY || 0;
     }
 
-    // doors/checkpoints/camera-areas/high/animated-tile flags - formerly
-    // MapCamera._initMap()'s job (see mapcamera.js's own comment on the
-    // fields it kept). _getDoors/_getCheckpoints/_getCameraArea are mapobjects.js
-    // mixin methods (installed onto Map.prototype below).
+    // Doors, checkpoints, camera areas and high/animated tiles (mapobjects.js).
     _initMapObjects(map) {
         this.high = {};
         for (let h of map.high) {
@@ -229,11 +206,8 @@ export default class GameMap {
         this.checkpoints = this._getCheckpoints(map);
         this.camera = this._getCameraArea(map);
 
-        // Reset rather than carry over from whatever map was loaded before - a new
-        // Map instance is only ever constructed for a genuine map change (a
-        // same-map teleport reuses this same already-loaded instance, see
-        // gamemovement.js's teleportMaps() comment), so this only ever resets on
-        // an actual map change, matching the old MapContainer._initMap() behavior.
+        // A new GameMap is only made for a new map: a teleport on the same map keeps this one
+        // (gamemovement.js's teleportMaps()).
         this.currentCameraArea = null;
         // Paired with currentCameraArea above - getCurrentCameraArea()
         // (mapobjects.js) uses this to tell a freshly-entered cameraArea apart
@@ -243,14 +217,9 @@ export default class GameMap {
         this._prevCameraAreas = [];
     }
 
-    // TODO
     _loadTilesets() {
         this.tilesets = game.renderer.tilesets;
         this.tilesetsLoaded = true;
-    }
-
-    GridPositionToTileIndex(x, y) {
-        return y * this.width + x;
     }
 
     _generateCollisionGrid() {

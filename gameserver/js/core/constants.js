@@ -16,36 +16,12 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Constants used all over the server, and the few settings read so often that
-// they are live bindings here (G_DEBUG, G_MAX_LATENCY).
-export const G_LATENCY = 75;
-export const G_ROUNDTRIP = G_LATENCY * 2;
-
 export const G_TILESIZE = 16;
 
 export const G_FRAME_INTERVALS = 2;
 export const G_FRAME_INTERVAL_EXACT = 1000 / 60;
 export const G_FRAME_INTERVAL = ~~G_FRAME_INTERVAL_EXACT;
 export const G_UPDATE_INTERVAL = ~~(G_FRAME_INTERVAL * G_FRAME_INTERVALS);
-export const G_INTERVAL = G_UPDATE_INTERVAL * G_FRAME_INTERVALS;
-
-// Fixed simulation frame rate for entity movement (transition.js), and the
-// length of one frame in ms. Must match client/js/constants.js.
-export const MOVE_FPS = 60;
-export const MOVE_FRAME_MS = 1000 / MOVE_FPS;
-
-// Global movement speed multiplier for every moving entity (players, mobs,
-// NPCs).
-export const MOVE_SPEED_SCALE = 0.75;
-
-// Never simulate more than this much missed movement time in one
-// Transition.step() (e.g. after a tab was backgrounded for minutes) -- avoids
-// teleport-length bursts.
-export const MAX_CATCHUP_MS = 1000;
-
-// Float tolerance for Transition's fixed-frame / pixel-progress comparisons.
-export const EPSILON = 1e-9;
-
 // PERF: spatial-hash cell size (in tiles) used by map/mapentities.js's spatial
 // grid (getSpatialEntities/addSpatial/removeSpatial), which backs every
 // proximity query in the game -- sendNeighbours()/processWho() (r=64, the most
@@ -68,8 +44,6 @@ export const G_SCREEN_HEIGHT = 18;
 // cooldown the clients use. An attack that arrives early is held until it's
 // due (packets/combathandler.js handleAttack).
 export const ATTACK_INTERVAL = 1000;
-
-export const PLAYER_SAVE_INTERVAL = 1800000;
 
 // STUCK is never set. mobai.js's checkReturn() accepts it, for a state visibly
 // different from chasing (e.g. for its own animation in the clients); a mob

@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from inventorydialog.js: rendering/refreshing inventory slots:
-// refreshInventory, refreshInventoryAll, makeEmptyInventory, makeEmptyInventoryAll, showItems.
-// Applied onto InventoryDialog.prototype via install*(...) call in inventorydialog.js; not a standalone class.
+// Rendering/refreshing inventory slots: refreshInventory, refreshInventoryAll, makeEmptyInventory,
+// makeEmptyInventoryAll, showItems. Added to InventoryDialog.prototype by inventorydialog.js.
 import Items from '../data/items.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
@@ -30,7 +29,7 @@ export function installInventoryDialogDisplay(proto) {
     proto.refreshInventory = function (index) {
         index = index || -1;
         if (index > -1) {
-            const item = this.getItem(0, index); // FIX: missing var, was leaking an implicit global
+            const item = this.getItem(0, index);
             if (item) this.showItems(index);
             else {
                 this.makeEmptyInventory(index);

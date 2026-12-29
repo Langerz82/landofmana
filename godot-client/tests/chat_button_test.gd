@@ -34,29 +34,29 @@ func run() -> void:
 	check("chat input closed at start", not hud.is_chat_open())
 	var p: Player = world.player
 	var pos0 := Vector2i(p.x, p.y)
-	await mouse_click(hud._menu_toggle.get_global_rect().get_center())   # the Menu button
+	await mouse_click(hud.menu._menu_toggle.get_global_rect().get_center())   # the Menu button
 	await wait(150)
 	check("Menu button opens the menu window", mw.visible)
 	await mouse_click(b.get_global_rect().get_center())
 	await wait(100)
 	check("click opens the chat input", hud.is_chat_open())
 	check("choosing closes the menu window", not mw.visible)
-	check("chat input has keyboard focus", hud._chat_input.has_focus())
+	check("chat input has keyboard focus", hud.chat.input_line.has_focus())
 	check("click did not move the player", Vector2i(p.x, p.y) == pos0 and not p.is_moving_path())
 	await shot("chat_button_open")
 	# typing + Enter sends and closes
-	hud._chat_input.text = "hello from the chat button"
-	hud._chat_input.text_submitted.emit(hud._chat_input.text)
+	hud.chat.input_line.text = "hello from the chat button"
+	hud.chat.input_line.text_submitted.emit(hud.chat.input_line.text)
 	await wait(100)
 	check("submitting closes the input", not hud.is_chat_open())
-	check("message shows in the chat log", await until(func(): return "hello from the chat button" in hud._chat_log.get_parsed_text(), 3000))
+	check("message shows in the chat log", await until(func(): return "hello from the chat button" in hud.chat._chat_log.get_parsed_text(), 3000))
 	# toggle
-	await mouse_click(hud._menu_toggle.get_global_rect().get_center())   # the Menu button
+	await mouse_click(hud.menu._menu_toggle.get_global_rect().get_center())   # the Menu button
 	await wait(150)
 	await mouse_click(b.get_global_rect().get_center())
 	await wait(100)
 	check("click opens again", hud.is_chat_open())
-	await mouse_click(hud._menu_toggle.get_global_rect().get_center())   # the Menu button
+	await mouse_click(hud.menu._menu_toggle.get_global_rect().get_center())   # the Menu button
 	await wait(150)
 	await mouse_click(b.get_global_rect().get_center())
 	await wait(100)

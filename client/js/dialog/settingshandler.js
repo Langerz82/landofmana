@@ -16,11 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// NOTE: 'lib/virtualjoystick' is still loaded as a classic (non-module) script via a <script> tag
-// and exposes `VirtualJoystick` as a global, so it is not imported here. `localforage` is now
-// imported (for its window.localforage side effect) once from app.js, which the import graph
-// guarantees runs before this file, so it's still safe to use here as a bare global.
+// VirtualJoystick is a classic <script> global. localforage is one too, set by its import in
+// app.js, which runs before this file.
 /* global localforage, VirtualJoystick */
 import { app } from '../context.js';
 import uiState from '../uistate.js';
@@ -40,15 +37,13 @@ export default class SettingsHandler {
             self.show();
         });
 
-        // FIX: removed dead commented-out #buttonsound click handler (superseded by the buttonSound binding below)
         this.funcSound = function (bSound) {
             if (self.game && self.game.audioManager) {
                 self.game.audioManager.toggle(bSound);
             }
         };
 
-        // FIX: cached on `this` (not a constructor-local const) because apply() also needs
-        // this same element and used to perform a second, redundant $('#buttonsound') lookup.
+        // apply() uses it too.
         this.jqButtonSound = $('#buttonsound');
         this.jqButtonSound.click(function (e) {
             if ($(this).hasClass('active')) {

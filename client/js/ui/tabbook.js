@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 export default class TabBook {
     constructor(id, parent) {
         this.parent = parent;
@@ -24,8 +23,6 @@ export default class TabBook {
         this.jqBody = $(id);
         this.pages = [];
         this.pageIndex = -1;
-
-        this.openHandler = null;
     }
 
     getPageCount() {
@@ -39,13 +36,8 @@ export default class TabBook {
             this.pages[this.pageIndex].setVisible(false);
         }
         if (value >= 0 && value < this.pages.length) {
-            const done = this.openHandler
-                ? this.openHandler(this, value)
-                : true;
-            if (done) {
-                this.pageIndex = value;
-                this.pages[this.pageIndex].setVisible(true);
-            }
+            this.pageIndex = value;
+            this.pages[this.pageIndex].setVisible(true);
         } else {
             this.pageIndex = -1;
         }
@@ -63,9 +55,5 @@ export default class TabBook {
     add(page) {
         page.setParent(this);
         this.pages.push(page);
-    }
-
-    onOpen(handler) {
-        this.openHandler = handler;
     }
 }

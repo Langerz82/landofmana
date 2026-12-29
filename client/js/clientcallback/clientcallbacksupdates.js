@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from clientcallbacks.js: sprite/animation/block state updates
-// (onSetSprite, onSetAnimation, onBlockModify).
-// Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
+// Sprite/animation/block state updates (onSetSprite, onSetAnimation, onBlockModify). Added to
+// ClientCallbacks.prototype by clientcallbacks.js.
 import Player from '../entity/player/player.js';
 import AppearanceData from '../data/appearancedata.js';
 import { game } from '../context.js';

@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from game.js: Pathfinding and movement: findPath, moveCharacter/isOverlapping, teleportMaps, makePlayerGoTo/GoToItem, clickMoveTo.
-// Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
+// Pathfinding and movement: findPath, moveCharacter/isOverlapping, teleportMaps,
+// makePlayerGoTo/GoToItem, clickMoveTo. Added to Game.prototype by game.js.
 import Player from '../entity/player/player.js';
 import GameMap from '../map/map.js';
 import { G_TILESIZE } from '../constants.js';
@@ -115,8 +115,6 @@ export function installGameMovement(proto) {
         } else if (p.moveOrientation) p.move(p.moveOrientation, true);
     };
 
-    proto.teleportFromTown = function (player) {};
-
     /**
      * Moves the current player to a given target location.
      */
@@ -151,8 +149,6 @@ export function installGameMovement(proto) {
         log.info('PATHFINDER CODE - simplified AStar');
 
         if (!this.pathfinder || !character) {
-            // FIX: was unconditionally reading character.id even in the !character branch
-            // this exists to guard against, throwing a TypeError instead of logging cleanly
             log.error(
                 'game.findPath - Error while finding the path to ' +
                     x +
@@ -212,13 +208,6 @@ export function installGameMovement(proto) {
         const fpS = [Math.floor(pS[0]), Math.floor(pS[1])];
         const fpE = [Math.floor(pE[0]), Math.floor(pE[1])];
 
-        // Apply ignore/include lists if provided (support for entities)
-        if (ignoreList || includeList) {
-            // Note: current Pathfinder methods modify grid in place - clone if needed for safety
-            this.pathfinder.applyIgnoreList_(grid, true); // temporarily mark as walkable
-            this.pathfinder.applyIncludeList_(grid, true);
-        }
-
         let gridExtra = Math.max(
             Math.abs(fpS[0] - fpE[0]),
             Math.abs(fpS[1] - fpE[1])
@@ -236,7 +225,6 @@ export function installGameMovement(proto) {
         // below); the A* paths are already exact decimal grid coords.
         let gridPathExact = false;
 
-        // FIX: missing var - was an implicit global
         let gridPath = this.pathfinder.findDirectPath(sgrid, fspS, fspE);
 
         if (!gridPath) {
@@ -250,9 +238,6 @@ export function installGameMovement(proto) {
             );
             gridPathExact = !!gridPath;
             if (gridPath)
-                // FIX: logged `path`, which is still null at this point (`path` isn't assigned
-                // until the long-path fallback branch further below) - should log `gridPath`,
-                // the value just computed by the short-path finder above.
                 log.info(
                     'game.findPath - validpath-mp4:' + JSON.stringify(gridPath)
                 );
@@ -261,9 +246,6 @@ export function installGameMovement(proto) {
         if (!gridPath) {
             log.info('game.findPath - using long path finder.');
             path = this.pathfinder.findPath(grid, pS, pE, false);
-            // FIX: checked the still-falsy `gridPath` instead of the just-computed `path`, and never wrote the
-            // result back to `gridPath` - the long-path fallback branch never ran and its result was discarded,
-            // so any destination that needed the long path finder was reported as unreachable.
             if (path) {
                 gridPath = path;
                 gridPathExact = true;
@@ -273,14 +255,6 @@ export function installGameMovement(proto) {
                     'game.findPath - validpath-mp5:' + JSON.stringify(path)
                 );
             }
-        }
-
-        // Use AStar
-
-        // Restore grid if we modified it
-        if (ignoreList || includeList) {
-            this.pathfinder.clearIgnoreList(grid);
-            this.pathfinder.clearIncludeList(grid);
         }
 
         if (!gridPath || gridPath.length < 1) {

@@ -16,17 +16,12 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Button2 from '../ui/button2.js';
 
-// FIX (conversion): 'InventoryMode' used to be a bare cross-script global; see game.js for the
-// full explanation. Aliased from Types.InventoryMode now that gametypes.js is a real ES module.
 const InventoryMode = Types.InventoryMode;
 
-// InventoryDialog's own behavior is split across these mixin modules for readability
-// (inventorydialog.js had grown to ~677 lines). Each install* call below merges plain-
-// function methods onto InventoryDialog.prototype; they're not subclasses/separate
-// instances, just InventoryDialog's own methods living in separate files.
+// InventoryDialog's methods are spread over several files; each install* call below adds one file's
+// methods to InventoryDialog.prototype.
 import { installInventoryDialogSelection } from './inventorydialogselection.js';
 import { installInventoryDialogEvents } from './inventorydialogevents.js';
 import { installInventoryDialogDisplay } from './inventorydialogdisplay.js';
@@ -91,12 +86,8 @@ export default class InventoryDialog {
         this.jqInventorySellGoldFrame = $('.inventorySellGoldFrame');
         this.jqInventorySellGold = $('.inventorySellGold');
 
-        // Equipment slot elements (#equipment{i} / #equipBackground{i}) belong to
-        // EquipmentHandler, which isn't constructed yet at this point (see game.js -
-        // `equipmentHandler` is created after `inventoryDialog`), so `game.equipment`
-        // isn't available here. These are cached on first use instead, in
-        // loadInventoryEvents() (inventorydialogevents.js), which itself only runs
-        // once $(document).ready fires from main.js.
+        // Filled in by loadInventoryEvents() (inventorydialogevents.js): the equipment slots belong
+        // to EquipmentHandler, which game.js creates after this.
         this.jqEquipmentSlots = null;
         this.jqEquipmentBackgrounds = null;
 
@@ -123,22 +114,9 @@ export default class InventoryDialog {
             this.jqInventoryItemBackgrounds[i] = jqInventoryBackground;
             this.jqInventoryItems[i] = $('#inventoryitem' + i);
             this.jqInventoryHighlights[i] = $('#inventoryHL' + i);
-            // TODO: '#slot{i}' isn't created anywhere in this codebase (only
-            // referenced from makeEmptyInventory in inventorydialogdisplay.js);
-            // may be an orphaned leftover from an older UI. Cached here regardless
-            // since caching an (empty) selection is behavior-equivalent to
-            // re-querying it each time.
+            // Nothing in the page has these ids any more, so each is an empty selection.
             this.jqSlots[i] = $('#slot' + i);
         }
-    }
-
-    showInventoryButton() {
-        const scale = this.scale;
-        this.inventorybutton.setBackground({
-            left: 196 * scale,
-            top: 314 * scale,
-            width: 17 * scale
-        });
     }
 
     setCurrency(gold, gems) {

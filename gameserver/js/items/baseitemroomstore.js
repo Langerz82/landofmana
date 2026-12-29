@@ -63,10 +63,6 @@ class BaseItemRoomStore {
         this._occupiedCount = this.rooms.filter(Boolean).length;
     }
 
-    hasItem(itemKind) {
-        return this.hasItems(itemKind, 1);
-    }
-
     hasItems(itemKind, itemCount) {
         let a = 0;
         for (const item of this.rooms) {
@@ -98,26 +94,6 @@ class BaseItemRoomStore {
 
     makeEmptyItem(index) {
         this.setItem(index, null);
-    }
-
-    // The first room holding a matching itemKind, as its index and item.
-    _findFirstByKind(itemKind) {
-        for (let index = 0; index < this.rooms.length; index++) {
-            const item = this.rooms[index];
-            if (item && item.itemKind === itemKind) {
-                return { index, item };
-            }
-        }
-        return null;
-    }
-
-    getItemIndex(itemKind) {
-        const found = this._findFirstByKind(itemKind);
-        return found ? found.index : -1;
-    }
-
-    getItemCount(itemKind) {
-        return this.hasItemCount(itemKind);
     }
 
     getEmptyIndex(start, end) {

@@ -16,23 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// Was: define(['./entity', '../transition', '../timer'], function(Entity, Transition, Timer) {
-//        var EntityMoving = Entity.extend({ init: function(...) { this._super(...); ... }, ... });
-//        return EntityMoving;
-//      });
-// this._super(...) inside init() -> super(...) inside constructor() (the only _super call in this file).
-// Split (see entitymovingpath.js/entitymovingspatial.js/entitymovingorientation.js):
-// this file used to implement the "Movement Functions"/"Grid Functions"/
-// "Orientation Functions" sections directly in the class body (it had grown
-// to ~733 lines). Those are now installed onto EntityMoving.prototype from
-// sibling files via the same installXxx(proto) mixin pattern used for
-// character.js's split -- external behavior and every
-// `entity.moveTo_(...)`/`entity.stop()`/`entity.isFacing(...)`-style call
-// site throughout character.js/mob.js/player.js/updater.js is unchanged.
-// Only the constructor and "Misc Functions" section remain here.
+// The path, grid and orientation methods are in entitymovingpath.js, entitymovingspatial.js and
+// entitymovingorientation.js, which add them to EntityMoving.prototype.
 import Entity from '../entity.js';
-import Transition from './transition.js';
+import Transition from '../../../shared/js/transition.js';
 import { installEntityMovingPath } from './entitymovingpath.js';
 import { installEntityMovingSpatial } from './entitymovingspatial.js';
 import { installEntityMovingOrientation } from './entitymovingorientation.js';
@@ -72,10 +59,7 @@ export default class EntityMoving extends Entity {
 
     setFreeze(ms, callback) {
         const self = this;
-        // FIX: a previously-scheduled freeze_callback timeout was never cleared, so a second
-        // setFreeze() call while one was already pending left both timers running - the
-        // earlier (shorter) one would still fire and set freeze=false early, undoing the
-        // later call's longer freeze duration.
+        // A pending shorter freeze must not end this one early.
         clearTimeout(this.freeze_callback);
         if (ms <= 0) {
             self.freeze = false;

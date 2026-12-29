@@ -82,7 +82,7 @@ func run() -> void:
 		return
 	await wait(800)
 	# Use the GUI first (menu button + close) so a button may hold keyboard focus.
-	await mouse_click(hud._menu_toggle.get_global_rect().get_center())   # the Menu button
+	await mouse_click(hud.menu._menu_toggle.get_global_rect().get_center())   # the Menu button
 	await wait(150)
 	var inv_btn: Control = hud.menu_window_button("inventory")
 	await mouse_click(inv_btn.get_global_rect().get_center())
@@ -94,8 +94,8 @@ func run() -> void:
 	var started := await until(func(): return p.dialogue_entity == npc, 8000)
 	check("click NPC starts dialogue", started, "pos %d,%d npc %d,%d" % [p.x, p.y, npc.x, npc.y])
 	check("npc bubble shown", world.bubbles.has(npc.id))
-	check("dialogue box visible", hud._dialogue_panel.visible)
-	var dr: Rect2 = hud._dialogue_panel.get_global_rect()
+	check("dialogue box visible", hud.dialogue.box.visible)
+	var dr: Rect2 = hud.dialogue.box.get_global_rect()
 	var sr: Rect2 = hud.shortcut_bar.get_global_rect() if hud.shortcut_bar else Rect2()
 	check("dialogue box not covered by shortcut bar", not dr.intersects(sr), "%s vs %s" % [dr, sr])
 	await shot("npc_01_dialogue")
@@ -114,7 +114,7 @@ func run() -> void:
 				await mouse_click(world_to_screen(npc.x, npc.y - 18))
 			await wait(250)
 		check("dialogue finishes", p.dialogue_entity == null)
-		check("dialogue box hidden at end", not hud._dialogue_panel.visible)
+		check("dialogue box hidden at end", not hud.dialogue.box.visible)
 		check("quest accepted", await until(func(): return not world.data.quests.is_empty(), 4000), "quests=%s" % [world.data.quests.keys()])
 		# The server answers the acceptance with the quest speech.
 		await wait(600)

@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from clientcallbacks.js: Gold, item slots, auctions, store products/appearance shop, harvest results.
-// Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
+// Gold, item slots, auctions, store products/appearance shop, harvest results. Added to
+// ClientCallbacks.prototype by clientcallbacks.js.
 import { ItemRoom } from '../entity/item.js';
 import { game } from '../context.js';
 

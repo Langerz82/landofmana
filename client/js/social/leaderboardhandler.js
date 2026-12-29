@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import lang from '../data/langdata.js';
 
 // RANKINGS window. The data comes from the game server: CW_REQUEST 4 asks,

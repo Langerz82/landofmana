@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Entity from '../entity/entity.js';
 import { game } from '../context.js';
 import { G_TILESIZE } from '../constants.js';
@@ -83,13 +82,8 @@ export default class Camera {
 
         const mc = game.currentMap;
         if (mc) {
-            // FIX: gcex/gcey (map/mapcamera.js) are derived from gridWE/gridHE/wOffX/wOffY
-            // just recomputed above, and everything that keeps entities aligned with the
-            // tile buffer - and edge-scrolling smooth instead of jumping - depends on
-            // gcex/gcey staying in sync with those values. rescale() runs again after the
-            // map's already loaded (window resize, and game.js's unconditional resize call
-            // shortly after start), so gcex/gcey must be refreshed here too, not just once
-            // at map-load time in mapcamera.js's _initMap().
+            // The scroll bounds come from the grid sizes above, and rescale() also runs with the
+            // map loaded (window resize).
             mc._updateScrollBounds();
             mc._initGrids();
             mc.moveGrid(true);
@@ -126,34 +120,14 @@ export default class Camera {
         this.canScrollX = mc.gcex >= mc.gcsx;
         this.canScrollY = mc.gcey >= mc.gcsy;
 
-        // FIX: same inverted-clamp issue as mapcamera.js's _updateGrid() -
-        // mc.gcex/gcey are (map size in px) - (screen size in px), so they go
-        // negative when the map is smaller than the screen. Utils.clamp(min, max, ...)
-        // with max < min always collapses to that (negative) max, pinning the
-        // camera - and therefore every entity positioned relative to it via
-        // getEntityOffset()/getCameraView() - against one edge instead of centering
-        // it on the (too-small) map. Center the camera on that axis instead when the
-        // map doesn't fill the screen grid.
-        //
-        // FIX (half-tile offset): centering this.x as the midpoint of [gcsx, gcex]
-        // (`~~((gcsx+gcex)/2)`) does NOT land on the same pixel as mapcamera.js's
-        // _updateGrid() centers its tile-sample window ox (`~~((width-cgw)/2)`, tile
-        // units) - dividing by 2 before vs. after multiplying by tilesize, with wOffX
-        // inside vs. outside that division, drifts the two apart by roughly wOffX/2
-        // (about half a tile), which is exactly the offset reported. Recompute the
-        // SAME ox/oy mapcamera.js will use, then derive this.x/this.y from it via
-        // the exact entity/tile alignment invariant established below for the normal
-        // (non-centered) case - this.x == ox*ts + wOffX - so both stay pixel-exact.
-        // FIX (cameraArea room-lock sync): the too-narrow branches here used to
-        // always center against the full map (`mc.width`/`mc.height`, with an
-        // implicit origin of tile column/row 0 - true only because mc.gcsx/mc.gcsy
-        // were always exactly 0). mc.gcsx/gcex/gcsy/gcey (mapcamera.js's
-        // _updateScrollBounds()) now describe either the full map or an active
-        // cameraArea's own footprint, so centering has to use that same range's
-        // own column/row count and origin (mc.scrollGx0/scrollGy0) instead of
-        // hardcoding the map's. Reduces to exactly the old formula whenever no
-        // cameraArea is active, since scrollGx0/scrollGy0 are 0 and
-        // scrollGx1-scrollGx0+1/scrollGy1-scrollGy0+1 equal mc.width/mc.height then.
+        // An axis the map (or the active cameraArea's room) doesn't fill is centred rather than
+        // clamped: gcex/gcey are then below gcsx/gcsy, and clamping would pin the camera to one
+        // edge.
+        // Start from the same tile position (ox/oy) as mapcamera.js's _updateGrid(), and keep
+        // this.x == ox * tilesize + wOffX as in the normal case below. Taking the midpoint in
+        // pixels instead drifts half a tile from the tile layer.
+        // The scroll range (scrollGx0..scrollGx1 and its pixel form gcsx..gcex) is the whole map's,
+        // or the active cameraArea's.
         const scrollCols = mc.scrollGx1 - mc.scrollGx0 + 1;
         const scrollRows = mc.scrollGy1 - mc.scrollGy0 + 1;
 
@@ -173,41 +147,18 @@ export default class Camera {
         this.rx = x;
         this.ry = y;
 
-        // FIX (cameraArea room-lock sync): tMinX/tMinY used to be the bare
-        // constant this.wOffX/this.wOffY - correct only because mc.gcsx/mc.gcsy
-        // were always 0 (the map's own origin), same assumption as the centering
-        // branch just above. Now that mc.gcsx/mc.gcsy can be an active
-        // cameraArea's own (nonzero) left/top edge, the near bound has to shift
-        // with it the same way tMaxX/tMaxY already shift with mc.gcex/mc.gcey -
-        // otherwise this near-edge smoothing window (and rendererscaling.js's
-        // setGridOffset(), which is gated on the scrollX/scrollY this produces)
-        // stays keyed to world pixel 0 instead of the area's actual near edge.
-        // Reduces to exactly `this.wOffX`/`this.wOffY` whenever mc.gcsx/mc.gcsy
-        // are 0 (no active cameraArea).
+        // From the near edge of the scroll range, which isn't 0 in a cameraArea.
         const tMinX = mc.gcsx + this.wOffX,
             tMaxX = mc.gcex + this.wOffX,
             tMinY = mc.gcsy + this.wOffY,
             tMaxY = mc.gcey + this.wOffY;
 
-        // FIX (edge jump, take 2): scrollX/scrollY gate whether rendererscaling.js's
-        // setGridOffset() zeroes the sub-tile pixel remainder (sox/soy). A previous
-        // attempt defined these against [gcsx,gcex]/[gcsy,gcey] (this.x/this.y's own
-        // clamp range) uniformly on both ends, reasoning that sox/soy should freeze
-        // exactly when this.x/this.y do. That's only half right, and simulating the
-        // whole pipeline frame-by-frame (walking a player from mid-map to each edge
-        // and comparing where entities land vs. where the tile layer renders) showed
-        // why: gcex/gcey (map/mapcamera.js) were deliberately adjusted to already
-        // include the wOffX/wOffY buffer compensation, so this.x/this.y freezing at
-        // gcex/gcey needs sox/soy to freeze at that SAME point too (no gcex/gcey-side
-        // shift) - but gcsx/gcsy is still plain 0, unadjusted, and the near-gcsx/gcsy
-        // edge still needs the ORIGINAL tMinX/tMinY-based transition window (see the
-        // matching rx<sx/ry<sy smoothing kept in rendererscaling.js) to stay in sync
-        // with sox/soy zeroing over that same window. Using gcsx/gcsy on that end
-        // (like the previous attempt did) made sox/soy zero out immediately rather
-        // than over that window, desyncing it from the smoothing ramp and producing a
-        // sudden multi-pixel snap right as a player leaves the near edge. Hence the
-        // asymmetric thresholds below: tMinX/tMinY (unchanged) on the near side,
-        // gcex/gcey (already buffer-adjusted) directly on the far side.
+        // scrollX/scrollY: whether rendererscaling.js's setGridOffset() keeps the part-tile offset
+        // (sox/soy). The two ends differ on purpose. gcex/gcey already include the wOffX/wOffY
+        // buffer, so at the far edge it stops exactly where this.x/this.y do. gcsx/gcsy don't, so
+        // at the near edge it stops at tMinX/tMinY, together with the rx < sx / ry < sy easing in
+        // setGridOffset(). Using gcsx/gcsy there makes the map jump a few pixels as the player
+        // leaves the edge.
         this.scrollX = x > tMinX && x <= mc.gcex;
         this.scrollY = y > tMinY && y <= mc.gcey;
 
@@ -238,8 +189,6 @@ export default class Camera {
 
     isVisible(entity, extra) {
         extra = extra || 0;
-        // FIX: null-guard ran after dereferencing entity.mapIndex, so a null/undefined entity threw instead of
-        // returning false; check !entity first.
         if (!entity) return false;
         if (entity.mapIndex !== game.mapIndex) return false;
         return this.isVisiblePosition(entity.x, entity.y, extra);
@@ -263,9 +212,6 @@ export default class Camera {
 
     forEachInScreenArray(entity) {
         const entities = [];
-        // FIX (var cleanup): was `var entity = entity || ...`, redeclaring the `entity`
-        // parameter with var - let/const can't redeclare a parameter name, so this is just a
-        // reassignment.
         entity = entity || this.focusEntity;
 
         const tsh = G_TILESIZE >> 1;
@@ -286,15 +232,6 @@ export default class Camera {
     forEachInScreen(callback) {
         for (let id in this.entities) {
             const entity = this.entities[id];
-            if (entity && entity instanceof Entity) {
-                callback(entity, id);
-            }
-        }
-    }
-
-    forEachInOuterScreen(callback) {
-        for (let id in this.outEntities) {
-            const entity = this.outEntities[id];
             if (entity && entity instanceof Entity) {
                 callback(entity, id);
             }

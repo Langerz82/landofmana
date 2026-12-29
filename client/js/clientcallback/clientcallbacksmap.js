@@ -16,8 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from clientcallbacks.js: map transitions (onPlayerTeleportMap).
-// Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
+// Map transitions (onPlayerTeleportMap). Added to ClientCallbacks.prototype by clientcallbacks.js.
 import Pathfinder from '../map/pathfinder.js';
 import { game } from '../context.js';
 import log from '../log.js';
@@ -71,18 +70,10 @@ export function installClientCallbacksMap(proto) {
             game.freezeForTeleport();
             log.info('spawnMap');
 
-            // FIX (same-screen teleport flicker): blankFrame below exists to hide the
-            // pop-in of a *new* screen loading (different map, or the same map scrolled
-            // to a different area) by wiping the BACKGROUND/FOREGROUND tile graphics for
-            // one frame (renderer.js's renderFrame -> clearTiles()). When the door's
-            // destination (x,y) is already inside the current camera viewport - e.g. two
-            // nearby portals on the same screen, or a portal that just nudges the player
-            // a few tiles - nothing about the visible map actually changes, so that wipe
-            // just produces a needless flash-to-black with nothing to redraw it against
-            // (refreshGrid()'s dirty-check often finds the tileGrid unchanged and skips
-            // drawTerrain() entirely - see clearTiles()'s own comment). Must be computed
-            // here, before game.mapIndex is overwritten just below, since it needs the
-            // map the player is *leaving* and the camera's pre-teleport viewport.
+            // blankFrame below wipes the tiles for one frame, to hide a new screen loading in. When
+            // the destination is already on the screen nothing changes, and it would only flash
+            // black. Worked out here because it needs the map the player is leaving, before
+            // game.mapIndex changes below.
             const isSameScreen =
                 game.mapIndex === mapId &&
                 !!game.currentMap &&
@@ -93,27 +84,9 @@ export function installClientCallbacksMap(proto) {
             p.mapIndex = mapId;
             p.clearTarget();
             game.initPlayer();
-            // FIX: this used to run *before* game.initPlayer(), but initPlayer()
-            // -> player.respawn() -> forceStop() -> stop() (entitymoving.js)
-            // unconditionally sets `freeze = false` as part of stopping the
-            // player's movement/animation state -- so setting freeze=true first
-            // just got silently undone one line later, leaving the player
-            // unfrozen for the entire status 0->2 map-transition window.
-            // onKeyMove/onStopPathing's checkTeleport() (game.js) is only gated
-            // on `!p.freeze`, so any movement/stop event firing mid-transition
-            // re-evaluated checkTeleport() while the player's x/y were still
-            // sitting on the origin door tile (setPositionSpawn to the real
-            // destination doesn't happen until status 2). For a cross-map
-            // portal that stale position rarely lines up with a door on the
-            // unrelated destination map, but a same-map portal reuses the same
-            // already-loaded map, which has the identical door at the identical
-            // coordinates,
-            // so getDoor(p) matched the same door again and re-triggered
-            // teleportMaps() -> another full status 0->2 handshake, repeating
-            // indefinitely. Setting freeze=true after initPlayer() (instead of
-            // before) means it survives the internal forceStop() call here and
-            // stays true until the legitimate final forceStop() at status 2
-            // (below) actually completes the transition.
+            // After initPlayer(), whose forceStop() clears freeze. The player has to stay frozen
+            // until the teleport is complete (status 2 below): x/y are still those of the old door,
+            // and on a same-map teleport any movement event would use that door again.
             p.freeze = true;
             // `game.prevMap` is a plain Map instance (map/mapcamera.js's
             // own render-grid/camera logic is merged onto Map.prototype - see its own
@@ -140,8 +113,6 @@ export function installClientCallbacksMap(proto) {
 
             game.renderer.clearEntities();
 
-            // PERF: game.entities is a Map now (see its declaration in
-            // game.js) -- reset to a fresh empty Map instead of an object.
             delete game.entities;
             game.entities = new Map();
             game.npc = {}; // else guide arrows still point at the last map's NPCs
@@ -198,30 +169,12 @@ export function installClientCallbacksMap(proto) {
 
                 p.forceStop();
 
-                // FIX: freeze was only ever cleared as a side effect of forceStop() ->
-                // user.js's override -> this._forceStop() -> entitymoving.js's stop(),
-                // which sets `this.freeze = false` internally. But that override
-                // deliberately *skips* calling _forceStop() whenever
-                // `fsm === "ATTACK"` (so a teleport landing mid-swing doesn't cut off
-                // the attack animation) -- and with no explicit reset here, that left
-                // freeze stuck `true` forever whenever the teleport completed while the
-                // player's fsm hadn't yet settled back from "ATTACK", permanently
-                // blocking movement (updater.js gates updateCharacterKeyMovement/
-                // updatePlayerPathMovement/etc. on `!entity.freeze`). The teleport
-                // transition is genuinely done at this point regardless of fsm state,
-                // so clear it unconditionally here instead of relying on forceStop()'s
-                // internal, conditional path to do it.
+                // Not left to forceStop(): that skips stop(), which clears freeze, while the player
+                // is mid-swing, and the player would never move again.
                 p.freeze = false;
 
-                // FIX: suppressTeleportCheck (game.js's checkTeleport) now stays true
-                // for the whole transition instead of clearing itself after the first
-                // read -- see checkTeleport's comment for why it can't be one-shot
-                // (forceStop()'s internal stop() clears p.freeze as a side effect,
-                // which meant relying on freeze alone let a second forceStop() call
-                // slip a real re-entry through). This is the one place that's supposed
-                // to explicitly clear it again, at the same genuine end-of-transition
-                // point freeze itself gets cleared, so a real subsequent door trigger
-                // (from the player's own later movement) isn't permanently suppressed.
+                // The teleport is over, so doors work again (see checkTeleport() in
+                // gamecallbacks.js).
                 p.suppressTeleportCheck = false;
 
                 // Arrival-door guard (see checkTeleport in gamecallbacks.js): when a door drops the
@@ -259,10 +212,7 @@ export function installClientCallbacksMap(proto) {
             };
 
             game.currentMap.allReady(function () {
-                // NOTE: `this.allready` (bound to currentMap via allReady()'s
-                // all_ready_func.call(this) - not a bug) is write-only; nothing in the
-                // codebase currently reads it. Left in place as a harmless state flag rather
-                // than removed, in case external/debug code relies on inspecting it.
+                // Nothing reads this at the moment.
                 this.allready = true;
                 fnReady();
             });

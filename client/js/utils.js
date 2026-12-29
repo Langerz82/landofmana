@@ -30,7 +30,7 @@ import log from './log.js';
 // grouped separately, below this block.
 // ---------------------------------------------------------------------------
 
-// FIX: XSS - no existing HTML-escaping helper was found in the codebase; added to sanitize server-supplied strings before inserting via .html()/.append()
+// For server or player text that goes into .html()/.append().
 Utils.escapeHtml = function (str) {
     if (str === null || typeof str === 'undefined') return str;
     return String(str)
@@ -46,35 +46,8 @@ Utils.fixed = function (value, length) {
     return buffer.substring(buffer.length - length);
 };
 
-Utils.getOrientationFromPath = function (p1, p2) {
-    const dx = p1[0] - p2[0];
-    const dy = p1[1] - p2[1];
-
-    if (dy > 0) return 1;
-    if (dy < 0) return 2;
-    if (dx > 0) return 3;
-    if (dx < 0) return 4;
-    return 0;
-};
-
 Utils.getTime = function () {
     return Date.now();
-};
-
-// FIX: was using String.replace() purely for its side effect - the callback populated `vars`
-// as a side effect while the actual return value of replace() (`parts`) was thrown away. That
-// works, but it's a fragile way to "iterate" matches (easy to break under refactor, and the
-// unused `parts`/discarded-return-value shape reads like a bug at a glance). Rewritten with
-// matchAll() to make the iteration explicit; same signature and return shape as before.
-Utils.getUrlVars = function () {
-    //from http://snipplr.com/view/19838/get-url-parameters/
-    const vars = {};
-    for (const match of window.location.href.matchAll(
-        /[?&]+([^=&]+)=([^&]*)/gi
-    )) {
-        vars[match[1]] = match[2];
-    }
-    return vars;
 };
 
 Utils.getWorldTime = function () {
@@ -89,46 +62,11 @@ Utils.padding = function (val, size) {
     return String(val).padStart(size, '0');
 };
 
-Utils.RectContains = function (a, b) {
-    // no horizontal overlap
-    if (a.x1 >= b.x2 || b.x1 >= a.x2) return false;
-
-    // no vertical overlap
-    if (a.y1 >= b.y2 || b.y1 >= a.y2) return false;
-
-    return true;
-};
-
-Utils.remainder = function (a, b) {
-    return a - (a / b) * b;
-};
-
-Utils.rgb2hex = function (rgb) {
-    rgb = rgb.match(
-        /^rgba?[\s+]?\([\s+]?(\d+)[\s+]?,[\s+]?(\d+)[\s+]?,[\s+]?(\d+)[\s+]?/i
-    );
-    return rgb && rgb.length === 4
-        ? ('0' + parseInt(rgb[1], 10).toString(16)).slice(-2) +
-              ('0' + parseInt(rgb[2], 10).toString(16)).slice(-2) +
-              ('0' + parseInt(rgb[3], 10).toString(16)).slice(-2)
-        : '';
-};
-
 Utils.setWorldTime = function (localTime, remoteTime) {
     const diff = ~~((Date.now() - localTime) / 2);
     WORLDTIME = parseInt(remoteTime);
     LOCALTIME = parseInt(localTime + diff);
     log.debug('setWorldTime: diff=' + diff + ', local=' + LOCALTIME + ', world=' + WORLDTIME);
-};
-
-Utils._arrayBufferToBase64 = function (buffer) {
-    let binary = '';
-    const bytes = new Uint8Array(buffer);
-    const len = bytes.byteLength;
-    for (let i = 0; i < len; i++) {
-        binary += String.fromCharCode(bytes[i]);
-    }
-    return window.btoa(binary);
 };
 
 Utils._base64ToArrayBuffer = function (base64) {
@@ -146,12 +84,6 @@ Utils._base64ToArrayBuffer = function (base64) {
 // the Utils.* namespace, so not part of the alphabetical ordering above).
 // ---------------------------------------------------------------------------
 
-// FIX: String.prototype.format was defined twice in this file (once near the top, again down
-// here); the second definition silently overwrote the first, leaving that copy dead while `.f`
-// (aliased to the dead copy in the same statement) kept pointing at it - so `.format()` and
-// `.f()` were no longer equivalent despite looking like aliases. The duplicate near the top has
-// been removed; `.f` is aliased to this surviving implementation below.
-
 let WORLDTIME = null;
 let LOCALTIME = null;
 
@@ -165,14 +97,6 @@ if (!Array.prototype.In) {
 
 Number.prototype.mod = function (n) {
     return ((this % n) + n) % n;
-};
-
-Number.prototype.roundupsign = function () {
-    return (this >= 0 || -1) * Math.ceil(Math.abs(this));
-};
-
-Number.prototype.roundUpTo = function (num) {
-    return Math.ceil(this / num) * num;
 };
 
 Number.prototype.roundTo = function (num) {

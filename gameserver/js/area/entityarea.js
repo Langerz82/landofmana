@@ -69,16 +69,6 @@ class EntityArea extends Area {
         this.nbEntities = nb;
     }
 
-    isEmpty() {
-        return !this.entities.some(function (entity) {
-            return !entity.isDead;
-        });
-    }
-
-    isFull() {
-        return !this.isEmpty() && this.nbEntities === this.entities.length;
-    }
-
     respawn(entity, delay) {
         const self = this;
         delay = entity.spawnDelay || delay;

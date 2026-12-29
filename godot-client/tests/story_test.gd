@@ -68,7 +68,7 @@ func run() -> void:
 	check("dialogue starts", await until(func(): return p.dialogue_entity == npc, 8000))
 	var said: Array = []
 	while p.dialogue_entity == npc and said.size() < 12:
-		said.append(hud._dialogue_text.text)
+		said.append(hud.dialogue._dialogue_text.text)
 		await press_space()
 		await wait(300)
 	var sign_off: Array = GameData.lang["NO_MORE_QUESTS"]["100"][str(HALIUS)]

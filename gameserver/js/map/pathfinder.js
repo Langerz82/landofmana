@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import astar from '../lib/astar.js';
+import astar from '../../shared/js/astar.js';
 import Utils from '../../shared/server/serverutils.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
 import { log } from '../core/context.js';
@@ -52,22 +52,6 @@ class Pathfinder {
         this.width = width;
         this.height = height;
         this.grid = null;
-        this.blankGrid = [];
-        this.initBlankGrid_();
-        this.ignored = [];
-        this.included = [];
-    }
-
-    initBlankGrid_() {
-        // findIncompletePath_() can't work yet: it also reads this.grid, which
-        // nothing sets (map/pathfindingservice.js passes its grid to every
-        // method it calls).
-        for (let i = 0; i < this.height; i += 1) {
-            this.blankGrid[i] = [];
-            for (let j = 0; j < this.width; j += 1) {
-                this.blankGrid[i][j] = 0;
-            }
-        }
     }
 
     /*
@@ -271,24 +255,6 @@ class Pathfinder {
         };
     }
 
-    findNeighbourPath(start, end) {
-        const ts = G_TILESIZE;
-
-        // If its one space just return the start, end path.
-        if (
-            (Math.abs(start[0] - end[0]) <= ts &&
-                Math.abs(start[1] - end[1]) === 0) ||
-            (Math.abs(start[1] - end[1]) <= ts &&
-                Math.abs(start[0] - end[0]) === 0)
-        )
-            return [
-                [start[0], start[1]],
-                [end[0], end[1]]
-            ];
-
-        return null;
-    }
-
     getFullFromShortPath(subpath, offsetX, offsetY) {
         const ts = G_TILESIZE;
         if (subpath && subpath.length > 0) {
@@ -340,38 +306,6 @@ class Pathfinder {
         return result;
     }
 
-    _popAndPushNewNodeInPath(node, result) {
-        result.shift();
-        result.unshift([node[0], node[1]]);
-        let it2 = null;
-        for (const it of result) {
-            if (it2) {
-                if (~~it2[0] === ~~it[0]) it[0] = it2[0];
-                else if (~~it2[1] === ~~it[1]) it[1] = it2[1];
-                else {
-                    break;
-                }
-            }
-            it2 = it;
-        }
-    }
-
-    convertPathToRealPath(result, start, end) {
-        let temp = Utils.copy2DArray(result);
-
-        if (temp.length === 2) {
-            temp = Utils.copy2DArray([start, end]);
-        } else {
-            this._popAndPushNewNodeInPath(start, temp);
-            temp.reverse();
-            this._popAndPushNewNodeInPath(end, temp);
-            temp.reverse();
-        }
-
-        temp = this.makeNodesMidPoints(temp);
-        return temp;
-    }
-
     dropUneededNodes(path) {
         if (!Array.isArray(path) || path.length < 2) return path;
 
@@ -407,7 +341,7 @@ class Pathfinder {
         return result;
     }
 
-    // start/end are decimal grid coordinates. lib/astar.js returns a finished
+    // start/end are decimal grid coordinates. shared/js/astar.js returns a finished
     // path: starting/ending exactly at start/end, axis-aligned, turn nodes
     // only.
     AStar(grid, start, end) {
@@ -430,99 +364,11 @@ class Pathfinder {
     }
 
     findPath(grid, start, end, findIncomplete) {
-        this.applyIgnoreList_(grid, true);
-        this.applyIncludeList_(grid, true);
-
         const path = this.AStar(grid, start, end);
         if (path && G_DEBUG) {
             console.info('pathfinder.findPath - path: ' + JSON.stringify(path));
         }
         return path;
-    }
-
-    /**
-     * Finds a path which leads the closest possible to an unreachable x, y position.
-     *
-     * Whenever A* returns an empty path, it means that the destination tile is unreachable.
-     * We would like the entities to move the closest possible to it though, instead of
-     * staying where they are without moving at all. That's why we have this function which
-     * returns an incomplete path to the chosen destination.
-     *
-     * @private
-     * @returns {Array} The incomplete path towards the end position
-     */
-    findIncompletePath_(start, end) {
-        let perfect,
-            x,
-            y,
-            incomplete = [];
-
-        perfect = astar.AStar(this.blankGrid, start, end);
-
-        for (let i = perfect.length - 1; i > 0; i -= 1) {
-            x = perfect[i][0];
-            y = perfect[i][1];
-
-            if (this.grid[y][x] === 0) {
-                incomplete = astar.AStar(this.grid, start, [x, y]);
-                break;
-            }
-        }
-        return incomplete;
-    }
-
-    /**
-     * Removes colliding tiles corresponding to the given entity's position in the pathing grid.
-     */
-    ignoreEntity(entity) {
-        if (entity) {
-            this.ignored.push(entity);
-        }
-    }
-    includeEntity(entity) {
-        if (entity) {
-            this.included.push(entity);
-        }
-    }
-
-    applyIgnoreList_(grid, ignored) {
-        for (const entity of this.ignored) {
-            const x = entity.isMoving() ? entity.nextGridX : entity.gx;
-            const y = entity.isMoving() ? entity.nextGridY : entity.gy;
-
-            if (x >= 0 && y >= 0) {
-                grid[y][x] = ignored ? 0 : 1;
-            }
-        }
-    }
-
-    applyIncludeList_(grid, included) {
-        for (const entity of this.included) {
-            const x = entity.isMoving()
-                ? entity.path.length > 0
-                    ? entity.path[entity.path.length - 1][0]
-                    : entity.nextGridX
-                : entity.gx;
-            const y = entity.isMoving()
-                ? entity.path.length > 0
-                    ? entity.path[entity.path.length - 1][1]
-                    : entity.nextGridY
-                : entity.gy;
-
-            if (x >= 0 && y >= 0) {
-                grid[y][x] = included ? 1 : 0;
-            }
-        }
-    }
-
-    clearIgnoreList(grid) {
-        this.applyIgnoreList_(grid, false);
-        this.ignored = [];
-    }
-
-    clearIncludeList(grid) {
-        this.applyIncludeList_(grid, false);
-        this.included = [];
     }
 }
 

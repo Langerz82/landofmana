@@ -16,9 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from shortcuthandler.js: Cooldown (tracks/ticks down a shared cooldown timer across
-// every shortcut slot bound to the same item/skill). Previously one of three classes
-// (Shortcut/Cooldown/ShortcutHandler) declared in that one file.
+// The cooldown timer shared by every shortcut slot with the same item or skill.
 
 export default class Cooldown {
     constructor(shortcut) {
@@ -81,6 +79,5 @@ export default class Cooldown {
         }
         this.cooldown = null;
         this.shortcut.cooldown = null;
-        // FIX: `delete this;` is a no-op (delete cannot remove a local/this binding); removed dead code, cleanup is already handled above
     }
 }

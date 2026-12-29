@@ -16,9 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + top-level bootstrap globals to a native ES6 module.
-// 'dialog/dialog' (Dialog) is not referenced directly by identifier anywhere in this file, so it
-// is not imported here (consumers that need it already import dialog/dialog.js themselves).
 // PIXI, $ and StatusBar are globals (see eslint.globals.js).
 import App from '../app/app.js';
 import { G_DEBUG } from '../config.js';
@@ -67,9 +64,6 @@ const initApp = function (server) {
         const jqBarButton = $('.barbutton');
         const jqAboutButton = $('#aboutbutton');
         const jqAboutClose = $('#aboutclose');
-        // Hoisted above both click handlers below (was previously re-queried fresh inside
-        // each one, on every click) since #about_window is a single static element shared by
-        // both the open (aboutbutton) and close (aboutclose) handlers.
         const jqAboutWindow = $('#about_window');
         const jqPopulation = $('#population');
         const jqAttackShortcut = $('#attack-shortcut');
@@ -88,14 +82,6 @@ const initApp = function (server) {
             app.togglePopulationInfo();
         });
 
-        // REMOVED: a jqClickable ($('.clickable')) click handler that called
-        // fnClickFunc() -- defined inside initGame() below, out of this
-        // scope, so it would have thrown a ReferenceError. It never fired:
-        // nothing has the "clickable" class when this runs (the game canvas
-        // is made later, in initGame(), and PIXI ignores the renderer's
-        // `class` option). Game clicks are handled by the #game click/touch
-        // handlers in maininput.js instead.
-
         jqAttackShortcut.click(function () {
             game.makePlayerInteractNextTo();
         });
@@ -108,10 +94,6 @@ const initApp = function (server) {
     });
 };
 
-// FIX (var cleanup): initGame() is called (line ~132) from inside a deferred callback that
-// only runs after the whole module has finished evaluating, so by the time it's actually
-// invoked this declaration has long since run - safe as const despite the call site appearing
-// earlier in the file.
 const initGame = function () {
     const input = document.getElementById('chatinput');
 
@@ -121,7 +103,6 @@ const initGame = function () {
 
     app.setGame(game);
 
-    // FIX: was a no-op comparison (===) instead of an assignment
     game.useServer = 'world';
 
     // On entering the world with a brand-new character (0 exp, like the
@@ -221,9 +202,6 @@ const initGame = function () {
     // (top-level await), so that event has usually fired already.
     if (screen.lockOrientation) screen.lockOrientation('landscape');
 
-    // FIX (conversion): was a bare 'console = {}' fallback assignment; console is a host global
-    // that always exists in browser/NW.js contexts, so this branch is unreachable in practice,
-    // but the assignment is made explicit for ES module strict mode in case it ever is.
     if (typeof console === 'undefined') {
         window.console = {};
     }

@@ -50,48 +50,6 @@ export default class MapEntityQueries {
             entity2.x <= maxX
         );
     }
-    getEntitiesByPosition(x, y) {
-        const entities = [];
-        this.forEachEntity(function (e) {
-            if (e.x === x && e.y === y) entities.push(e);
-        });
-        return entities;
-    }
-    isCharacterAt(x, y) {
-        return this.entitygrid[y][x] === 1;
-    }
-    isMobAt(x, y) {
-        let result = false;
-        this.forEachMob(function (mob) {
-            const pos = mob.getLastPosition();
-            if (x === pos[0] && y === pos[1]) result = true;
-        });
-        return result;
-    }
-    getEntitySpatialCount(entity, range, conditional) {
-        return this.getEntityAroundSpatial(entity, range, conditional).length;
-    }
-    getEntityAroundSpatial(entity, range, conditional) {
-        const r = range || 1;
-        const gx = ~~(entity.x / G_TILESIZE);
-        const gy = ~~(entity.y / G_TILESIZE);
-
-        const entities = [];
-        const def_conditional = function (e1, e2) {
-            return e1 !== e2;
-        };
-        conditional = conditional || def_conditional;
-        const group = this.getSpatialEntities([gx - r, gy - r, gx + r, gy + r]);
-        for (const e2 of group) {
-            if (conditional(entity, e2)) {
-                entities.push(e2);
-            }
-        }
-        return entities;
-    }
-    getEntityCount(group, e1, range, conditional) {
-        return this.countEntityAround(group, e1, range, conditional);
-    }
     countEntityAround(group, e1, range, conditional) {
         range *= G_TILESIZE;
         conditional =
@@ -178,16 +136,6 @@ export default class MapEntityQueries {
     }
     getAroundCount(entities, entity, range) {
         return this.countEntityAround(entities, entity, range);
-    }
-    getEntityAroundCount(entity, range) {
-        return this.getEntitiesAround(entity, range).length;
-    }
-    getPlayerAroundCount(entity, range) {
-        return this.getPlayerAround(entity, range).length;
-    }
-    getPartyAround(entity, range) {
-        if (!entity.party) return [];
-        return this.getEntityAround(entity.party.players, entity, range);
     }
     spaceEntityRandomApart(dist, callback_func, entities, entity, threshold) {
         entities = entities || this.entities;

@@ -203,8 +203,7 @@ export default class CharacterScreen extends Screen {
         if (!this.canCreate()) return;
         const name = this.jqName.val();
         this.app.clearFormErrors();
-        // FIX: checked only after marking the buttons busy, so a name that's too
-        // short left PLAY, CREATE and BACK dead until the page was reloaded.
+        // Before the buttons are marked busy, so they still work after a refused name.
         const problem = playerNameProblem(name);
         if (problem) {
             this.fail(this.jqName, problem);

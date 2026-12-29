@@ -49,16 +49,6 @@ class CharacterCombat {
         this.stats.ep = max;
     }
 
-    setHp(val) {
-        val = val == null ? this.getHpMax() : val;
-        this.stats.hp = val;
-    }
-
-    setEp(val) {
-        val = val == null ? this.getEpMax() : val;
-        this.stats.ep = val;
-    }
-
     setHpMax(val) {
         val = val == null ? this.getHpMax() : val;
         this.stats.hpMax = val;
@@ -203,10 +193,6 @@ class CharacterCombat {
         );
     }
 
-    isAttacked() {
-        return this.attackers.size !== 0;
-    }
-
     /**
      * Registers a character as a current attacker of this one.
      * @param {Character} character The attacking character.
@@ -246,26 +232,6 @@ class CharacterCombat {
         for (const attacker of this.attackers.values()) {
             callback(attacker);
         }
-    }
-
-    /**
-     * Marks this character as waiting to attack a target.
-     * By sending an "attack" message, the server will later confirm (or not)
-     * that this character is allowed to acquire this target.
-     *
-     * @param {Character} character The target character
-     */
-    waitToAttack(character) {
-        this.unconfirmedTarget = character;
-    }
-
-    /**
-     * Returns true if this character is currently waiting to attack the target character.
-     * @param {Character} character The target character.
-     * @returns {Boolean} Whether this character is waiting to attack.
-     */
-    isWaitingToAttack(character) {
-        return this.unconfirmedTarget === character;
     }
 
     canAttack() {

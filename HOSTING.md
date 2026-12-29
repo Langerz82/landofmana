@@ -22,7 +22,7 @@ The engine began as BrowserQuest and the extended BrowserQuest-Asky engine, and 
 ## Host your own server
 
 ### Requirements
-- **Node.js 22.19 or newer** (with npm), e.g. the current LTS. The userserver's `memcache` package, which it always loads, requires 22.19.
+- **Node.js 22.19 or newer** (with npm), e.g. the current LTS.
 - **Redis**, for the userserver's database.
 - **tmux** on Linux, which the start and stop scripts use.
 - A web server (nginx, Apache, IIS, …) to serve the web client.
@@ -153,7 +153,7 @@ userserver ──► Redis  redis_host:redis_port
 | Field | What it does | What to use |
 |---|---|---|
 | `version` | Client version the server expects. Clients with a different version are told to update. | Must equal `version` in the web client's `config/config_build_live.json` and `config_build.json` (and the Godot client's). Raise them together when you release a client that needs the new server. |
-| `server_name` | Name used in invite e-mails and metrics keys. | Your server's name, e.g. `"RRO2"`. |
+| `server_name` | Name used in invite e-mails. | Your server's name, e.g. `"RRO2"`. |
 | `client_url` | Page players open to play: the link in invites and in the e-mail about a changed username. Either client works, as both read an invite's code from the link. Restart the userserver after changing it. | The address of your game, e.g. `"https://example.com/play-godot/index.html"` for the Godot web build (the default is the one on www.landofmana.com), or `"https://example.com/play/index.html"` for the web client. Older config files call it `invite_url`, which still works. |
 | `max_username_attempts` | Times a player may pick a taken username when registering before being disconnected. | `5`. `0` disconnects on the first try. |
 | `max_password_attempts` | Wrong passwords allowed before the connection is closed. | `3`. |
@@ -195,7 +195,7 @@ userserver ──► Redis  redis_host:redis_port
 | `leaderboard_file` | If set, the rankings are also written to this JSON file, so `client/leaderboard.html` can show them without logging in. | A path inside your web server's document root, e.g. `"/var/www/html/play/leader.json"`. `""` = off. |
 | `leaderboard_file_top` | Players per category written to that file. | `100`. |
 | `crazygames_game_id` | Your game's ID on CrazyGames, needed to accept CrazyGames logins. | `""` unless you publish on CrazyGames. |
-| `metrics_enabled`, `memcached_host`, `memcached_port`, `nb_worlds` | Writes player counts to memcached for an external dashboard. | Leave `metrics_enabled` as `false` unless you run memcached for that. |
+| `nb_worlds` | Not used. | Leave as is. |
 | `production` | Name of an optional override file, `userserver/production_hosts/<name>.js`, merged over the config when it exists. The server won't start if that file is broken. | Leave as is. There's no `production_hosts` folder, so it does nothing. |
 | `address`, `nb_players_per_world`, `world_id`, `use_one_port`, `debug_level` | Not used by the userserver. | Leave as is. |
 
@@ -252,7 +252,7 @@ Run one gameserver per world. Each world needs its own `port`, `world_name` and 
 | `client_data.shared_dir` | Folder of shared data sent to clients. | `"shared"`. |
 | `debug` | `1` turns on detailed logging. | `0`. |
 | `production` | Same as the userserver's: an optional `gameserver/production_hosts/<name>.js` override. | Leave as is (does nothing without that folder). |
-| `memcached_host`, `memcached_port`, `metrics_enabled`, `nb_worlds`, `server_name`, `use_one_port`, `debug_level` | Not used by the gameserver. | Leave as is. |
+| `nb_worlds`, `server_name`, `use_one_port`, `debug_level` | Not used by the gameserver. | Leave as is. |
 
 ### Client settings to match
 

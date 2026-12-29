@@ -16,14 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// FIX (maintainability): the chat-command dispatchers (processSenders/processRecievers, the
-// big "/command" switch/pattern-match blocks) and their small handleXxx() helpers moved to
-// chathandlercommands.js as a mixin, same pattern used throughout this codebase (see
-// entity/character.js, game/gameinteraction.js, etc.) - installed onto ChatHandler.prototype
-// right after the class declaration below. This file now keeps the chat-log UI utilities
-// (constructor, show, the two thin process*Message delegators, bumpOffLog, and the addXxx
-// chat-log-rendering methods).
+// The /commands are in chathandlercommands.js, which adds its methods to ChatHandler.prototype
+// below.
 import { installChatHandlerCommands } from './chathandlercommands.js';
 
 export default class ChatHandler {
@@ -46,16 +40,11 @@ export default class ChatHandler {
     }
 
     bumpOffLog(delay) {
-        // FIX (var cleanup): was `var delay = delay || ...`, redeclaring the `delay` parameter
-        // with var - let/const can't redeclare a parameter name, so this is just a reassignment.
         delay = delay || this.bumpOffDelay;
         const self = this;
         this.jqChatLog.scrollTop(999999);
         setTimeout(function () {
-            // FIX: `this` inside a plain setTimeout callback is undefined (strict-mode ES module), so `this.chatLog` threw;
-            // use the captured `self` instead, which was declared for this purpose but never used
-            // ADMIN: an admin's chat log keeps its old lines (it scrolls
-            // instead, see setAdminLog)
+            // ADMIN: an admin's chat log keeps its old lines (it scrolls instead, see setAdminLog).
             if (self.game && self.game.adminMode) return;
             self.jqChatLog.find('p:first').remove();
         }, delay);

@@ -186,18 +186,6 @@ class EntityMovingSpatial {
         }
     }
 
-    isNear(character, distance) {
-        const dx = Math.abs(this.x - character.x);
-        const dy = Math.abs(this.y - character.y);
-
-        return dx <= distance * G_TILESIZE && dy <= distance * G_TILESIZE;
-    }
-
-    isNextToo(x, y) {
-        const ts = G_TILESIZE;
-        return Math.abs(this.x - x) <= ts && Math.abs(this.y - y) <= ts;
-    }
-
     nextDist(x, y, o, dist) {
         x = x ?? this.x;
         y = y ?? this.y;
@@ -215,11 +203,6 @@ class EntityMovingSpatial {
                 return [x + dist, y];
         }
         return [x, y];
-    }
-
-    nextMove(x, y, o, dist) {
-        dist = dist || 1;
-        return this.nextDist(x, y, o, dist);
     }
 
     nextTile(x, y, o, dist) {
@@ -240,35 +223,6 @@ class EntityMovingSpatial {
         const next = [c.x, c.y];
         if (this.isColliding(next[0], next[1])) return here;
         return next;
-    }
-
-    // Nothing calls this, and it has no test: check that it works with today's
-    // paths before using it.
-    isWithinPath(coords) {
-        let tCoords = null;
-        if (typeof coords === 'object' && coords.x > 0 && coords.y > 0) {
-            tCoords = [coords.x, coords.y];
-        } else if (Array.isArray(coords) && coords.length === 2) {
-            tCoords = [coords[0], coords[1]];
-        }
-        if (!tCoords) return null;
-
-        if (this.path === null || this.path.length === 0) return null;
-
-        const pathLen = this.path.length;
-        for (let i = 0; i < pathLen; ++i) {
-            if (
-                this.path[i][0] === tCoords[0] &&
-                this.path[i][1] === tCoords[1]
-            )
-                return {
-                    x: tCoords[0],
-                    y: tCoords[1],
-                    step: i
-                };
-        }
-
-        return null;
     }
 }
 

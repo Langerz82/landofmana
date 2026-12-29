@@ -21,7 +21,7 @@
 // methods of every moving entity and share its fields.
 
 import Timer from '../../../shared/server/timer.js';
-import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../core/constants.js';
+import { MOVE_FRAME_MS, MOVE_SPEED_SCALE } from '../../../shared/js/transition.js';
 import { Types } from '../../core/common.js';
 import Utils from '../../../shared/server/serverutils.js';
 import { effectTotal } from '../character/effectstats.js';
@@ -188,10 +188,6 @@ class EntityMovingPath {
         }
     }
 
-    stopPath() {
-        this._stopPath();
-    }
-
     _stopPath() {
         if (!this.isMovingPath()) return;
 
@@ -217,10 +213,6 @@ class EntityMovingPath {
         this.movestop_callback = callback;
     }
 
-    hasMoved() {
-        this.setDirty();
-    }
-
     setMoveRate(rate) {
         this.moveSpeed = rate;
         this.walkSpeed = ~~(rate / 4);
@@ -234,13 +226,6 @@ class EntityMovingPath {
                 ? ((this.moveSpeed / 1000) * MOVE_FRAME_MS) / MOVE_SPEED_SCALE
                 : 0;
         if (this.movement) this.movement.setDelay(this.moveDelay);
-    }
-
-    // New function to make coding easier.
-    getPathIndex(step) {
-        if (this.path === null || this.path.length === 0) return null;
-        if (step < 0 || step >= this.path.length) return null;
-        return this.path[step];
     }
 
     updateMovement() {
@@ -292,10 +277,6 @@ class EntityMovingPath {
             if (this.step >= this.path.length) {
                 stop = true;
             }
-
-            if (this.step_callback) {
-                this.step_callback();
-            }
         }
 
         if (this.hasChangedItsPath()) {
@@ -322,20 +303,12 @@ class EntityMovingPath {
         return res;
     }
 
-    onStep(callback) {
-        this.step_callback = callback;
-    }
-
     isMoving() {
         return this.movement.inProgress;
     }
 
     isMovingPath() {
         return this.path && this.path.length > 0;
-    }
-
-    hasNextStep() {
-        return this.path && this.path.length - 1 > this.step;
     }
 
     hasChangedItsPath() {
@@ -374,14 +347,6 @@ class EntityMovingPath {
 
     canMove() {
         return !this.isDead && this.moveCooldown.isOver();
-    }
-
-    getLastPosition() {
-        if (this.path) {
-            const lastMove = this.path[this.path.length - 1];
-            return lastMove;
-        }
-        return [this.x, this.y];
     }
 }
 

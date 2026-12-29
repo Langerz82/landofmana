@@ -16,10 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from renderer.js/rendererdraw.js: PIXI sprite/texture primitives and
-// tile/item drawing (getTexture, createSprite, changeSprite, drawSprite*, drawTile, drawItem)
-// plus the generic removeSprite() helper used by the other rendererdraw* mixins.
-// Applied onto Renderer.prototype via install*(...) call in renderer.js; not a standalone class.
+// PIXI sprite/texture primitives and tile/item drawing (getTexture, createSprite, changeSprite,
+// drawSprite*, drawTile, drawItem) plus the generic removeSprite() helper used by the other
+// rendererdraw* mixins. Added to Renderer.prototype by renderer.js.
 import ItemLoot from '../data/itemlootdata.js';
 import { game } from '../context.js';
 import { G_TILESIZE } from '../constants.js';
@@ -27,8 +26,7 @@ import ItemTypes from '../../shared/js/itemtypes.js';
 import log from '../log.js';
 /* global PIXI */
 
-// Helper used only by drawTile() below (moved out of module scope in renderer.js since
-// drawTile is the only caller).
+// For drawTile() below.
 const getX = function (num, w) {
     if (num === 0) {
         return 0;
@@ -144,26 +142,9 @@ export function installRendererDrawSprites(proto) {
         sprite.anchor.y = data[13] || 0;
 
         sprite.visible = data.length > 14 ? data[14] : true;
-        sprite.alpha = data[15] || 1; // FIX: PIXI.Sprite has no "opacity" property (that's a no-op DOM-style name); the transparency setter is "alpha"
+        sprite.alpha = data[15] || 1;
     };
 
-    // PERF: took a single `[isHigh, id, gx, gy]` array instead of four plain
-    // arguments. Its only two callers (rendererdrawhud.js's drawTerrain())
-    // built a fresh array literal for every single tile drawn -- and
-    // drawTerrain() calls this once per visible tile, every frame (a
-    // ~20x15 screen is a few hundred tiles/frame at 60fps), so this was a
-    // few-hundred-to-low-thousands short-lived array allocations per
-    // second purely for argument passing, same class of GC churn as the
-    // gameserver's map.js isColliding()/pathfinder.js fixes. Plain
-    // positional args carry the same four values with no allocation.
-    // Deliberately NOT touching the `new PIXI.Rectangle(...)` a few lines
-    // below despite it being a bigger per-call allocation than the array
-    // was: PIXI's Texture.frame setter may rely on object-identity dirty-
-    // checking internally (skipping its own update work when the assigned
-    // Rectangle reference doesn't change), which isn't something to guess
-    // at without being able to actually run this PIXI version and watch
-    // tiles render -- reusing one Rectangle instance across calls could
-    // silently break tile updates instead of speeding them up. Left as-is.
     proto.drawTile = function (isHigh, id, gx, gy) {
         const ts = G_TILESIZE;
 

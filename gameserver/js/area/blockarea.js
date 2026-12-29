@@ -27,23 +27,6 @@ class BlockArea extends EntityArea {
         this.players = {};
     }
 
-    initArea(kind, width, height) {
-        this.numX = width;
-
-        let blockName;
-        for (let j = 0; j < height; ++j) {
-            for (let i = 0; i < width; ++i) {
-                blockName = 'block' + kind + '-' + j + '_' + i;
-
-                const x = this.x + i * G_TILESIZE;
-                const y = this.y + j * G_TILESIZE;
-                let block = this.map.entities.addBlock(kind, x, y, this, blockName);
-                this.blocks.push(block);
-            }
-        }
-        this.map.entities.entityCount += width * height;
-    }
-
     randomizeBlocks(distApart) {
         const self = this;
         const nearby = self.getNearbyEntities(distApart);

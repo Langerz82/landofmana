@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 function isUndefined(value) {
     return typeof value === 'undefined';
 }
@@ -112,12 +111,6 @@ export default class Button2 {
         }
     }
 
-    setBackground(background) {
-        this.background = background;
-        this.kind = this.kind ? this.kind : 0;
-        this.setBackgroundPosition(this.kind);
-    }
-
     getBackgroundPosition(kind) {
         const left = isUndefined(this.background.left)
                 ? 0
@@ -168,15 +161,6 @@ export default class Button2 {
 
     enable() {
         this.enabled = true;
-        this.refresh();
-    }
-
-    disable() {
-        if (this.blinked) {
-            this.blink(false);
-        }
-
-        this.enabled = false;
         this.refresh();
     }
 

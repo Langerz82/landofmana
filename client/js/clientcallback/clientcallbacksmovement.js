@@ -16,22 +16,15 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from clientcallbacks.js: entity movement sync (onEntityMove, onEntityMovePath).
-// Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
+// Entity movement sync (onEntityMove, onEntityMovePath). Added to ClientCallbacks.prototype by
+// clientcallbacks.js.
 import { game } from '../context.js';
 import { G_ROUNDTRIP, G_LATENCY, G_UPDATE_INTERVAL } from '../constants.js';
 import Utils from '../utils.js';
 import log from '../log.js';
 
-// FIX: game.unknownEntityDrops (below) is only ever cleaned up per-id when
-// that entity actually spawns (see clientcallbacksspawn.js) -- an id that
-// gets its MOVE/MOVEPATH packets dropped repeatedly but never spawns on this
-// client (e.g. it's simply never in range/interest for this player) leaked
-// an entry forever, growing unbounded over a long session. This is
-// temporary DEBUG-VERIFY instrumentation for tracking down the "monster
-// teleport" bug, not something worth a bigger structural fix, but it should
-// still be bounded rather than leak indefinitely -- prune the oldest entries
-// whenever the table grows past MAX_UNKNOWN_ENTITY_DROPS.
+// An entity that never spawns here would keep its entry in game.unknownEntityDrops forever, so drop
+// the oldest ones above this many.
 const MAX_UNKNOWN_ENTITY_DROPS = 200;
 
 function recordUnknownEntityDrop(id, entry) {
@@ -71,15 +64,8 @@ export function installClientCallbacksMovement(proto) {
         const entity = game.getEntityById(id);
         if (!entity) {
             log.info('UNKNOWN ENTITY');
-            // FIX: removed dead `game.unknownEntities.push(id)` -- that array was
-            // never read anywhere, just grew unbounded for the whole session.
-            // DEBUG-VERIFY (monster teleport bug): record the position this dropped MOVE
-            // packet wanted to set, so spawnEntity() can later compare it against where the
-            // entity actually gets spawned and reveal the gap that reads as a teleport.
-            // FIX: was an unconditional console.warn - fires on every dropped move packet,
-            // which is exactly what happens under packet loss/high latency, flooding the
-            // console. Everything else in this file already went through this same gated
-            // log.debug migration; this one was added afterward and left ungated.
+            // Diagnostic: where this dropped move wanted the entity, for spawnEntity() to compare
+            // with where it appears.
             log.debug(
                 '[teleport-debug] onEntityMove dropped id=' +
                     id +
@@ -109,16 +95,11 @@ export function installClientCallbacksMovement(proto) {
             if (!p || p.isDying || p.isDead) return;
 
             if (!(p.x === x && p.y === y)) {
-                // FIX: was an unconditional console.warn - desync corrections aren't rare
-                // under normal latency, so this could flood the console; gated like the rest
-                // of this file's diagnostic logging.
                 log.debug('PLAYER NOT IN CORRECT POSITION.');
                 // Dirty hack to avoid sending a incorrect packet in forcestop.
                 p.resetPosition(x, y);
                 p.setFreeze(G_ROUNDTRIP);
                 game.client.sendSyncTime(Date.now());
-                // FIX: was a bare property reference (no-op); this is clearly meant to force a
-                // redraw after resetPosition() corrects a desynced player position
                 game.renderer.forceRedraw = true;
             }
             return;
@@ -126,12 +107,6 @@ export function installClientCallbacksMovement(proto) {
 
         clearTimeout(entity.movePathTimer);
         entity.setMoveRate(moveSpeed);
-        // FIX: removed a dead pre-call (`entity.move(time, orientation, false, x, y)`)
-        // that ran before this one whenever `state` was truthy. EntityMoving's move()
-        // (entitymovingpath.js) only branches on `state === 1`/`=== 0`/`=== 2` (strict
-        // equality), so passing the literal boolean `false` never matched any branch --
-        // that call only re-set orientation, which this real call does again anyway.
-        // Net effect was identical with or without it; removed as dead code.
         entity.move(time, orientation, state, x, y);
     };
 
@@ -157,11 +132,7 @@ export function installClientCallbacksMovement(proto) {
         if (id === game.player.id) return;
 
         if (!entity) {
-            // FIX: removed dead `game.unknownEntities.push(id)` -- see onEntityMove above.
-            // DEBUG-VERIFY (monster teleport bug): same recording as onEntityMove, but for
-            // a dropped path packet - path[0] is where it would have first snapped to.
-            // FIX: was an unconditional console.warn - same flooding risk as onEntityMove
-            // above, gated the same way.
+            // Diagnostic, as in onEntityMove. path[0] is where the entity would have been first.
             log.debug(
                 '[teleport-debug] onEntityMovePath dropped id=' +
                     id +

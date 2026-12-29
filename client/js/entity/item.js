@@ -16,13 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Entity from './entity.js';
 import ItemTypes from '../../shared/js/itemtypes.js';
 
-// This helper was a bare top-level global before (not part of the AMD define() below),
-// referenced elsewhere in the codebase (clientcallbacks.js, dialog/shop/shoprack.js) as
-// `ItemRoom`. ES module top-level declarations are module-scoped, not global, so it's exported here too and those call sites need to import it once converted.
 export function ItemRoom(
     slot,
     itemKind,
@@ -38,12 +34,6 @@ export function ItemRoom(
     this.itemDurabilityMax = itemDurabilityMax;
     this.itemExperience = itemExperience;
 }
-// FIX: these were assigned onto the constructor function itself
-// (ItemRoom.toArray = ...) instead of ItemRoom.prototype, so
-// `new ItemRoom(...).toArray()` threw "not a function" and `.toString()`
-// silently fell back to Object.prototype.toString ("[object Object]")
-// instead of the intended CSV. Compare user.js's PlayerSummary, which
-// assigns the analogous methods onto .prototype correctly.
 ItemRoom.prototype.toArray = function () {
     return [
         parseInt(this.slot),
@@ -79,18 +69,6 @@ export default class Item extends Entity {
         if (ItemTypes.isLootItem(this.kind)) return 'itemloot';
         const data = ItemTypes.KindData[this.kind];
         return data && data.spriteName ? data.spriteName : null;
-    }
-
-    // FLAG (not fixed): getInfoMsg() passes `this` (the Item entity) into getInfoMsgEx(),
-    // which reads item.itemKind/itemNumber/itemDurability/itemDurabilityMax - none of which
-    // this class's constructor ever sets (it only sets kind/type/wasDropped/count). It would
-    // produce "undefined: Lv undefined..." or throw if ever called. Zero call sites currently
-    // (every real caller uses the static `Item.getInfoMsgEx(itemRoom)` form with an actual
-    // ItemRoom instance instead, e.g. data/items.js, dialog/bank/bankslot.js) - same class of
-    // latent bug as the old _getBaseState() issue. Left unfixed rather than guessing a field
-    // mapping, since the intended instance-method wire format is unclear; wire up or remove.
-    getInfoMsg() {
-        return this.getInfoMsgEx(this);
     }
 
     getInfoMsgEx(item) {

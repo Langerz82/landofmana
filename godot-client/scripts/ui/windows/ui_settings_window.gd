@@ -78,11 +78,11 @@ func build() -> void:
 	_row("Shortcuts", sc)
 	# Chat opacity: fades the whole chat log (background and text together).
 	var cob := SpinBox.new()
-	cob.min_value = Hud.CHAT_OPACITY_MIN
+	cob.min_value = HudChat.CHAT_OPACITY_MIN
 	cob.max_value = 1.0
 	cob.step = 0.05
 	cob.value = hud.chat_opacity()
-	cob.tooltip_text = "Chat log see-through amount: 1 = solid, lower = more transparent (default %.1f)" % Hud.CHAT_OPACITY
+	cob.tooltip_text = "Chat log see-through amount: 1 = solid, lower = more transparent (default %.1f)" % HudChat.CHAT_OPACITY
 	cob.value_changed.connect(func(v: float):
 		Config.set_setting("ui", "chatopacity", snappedf(v, 0.01))
 		hud.set_chat_opacity(v))

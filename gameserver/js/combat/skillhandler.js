@@ -37,12 +37,6 @@ class SkillHandler {
         }
     }
 
-    setSkill(index, exp) {
-        const skill = this.player.skills[index];
-        skill.skillXP = exp;
-        skill.skillLevel = Types.getSkillLevel(exp);
-    }
-
     setXPs() {
         const skillXPs = [];
         for (let i = 0; i < this.skills.length; ++i) {
@@ -73,10 +67,6 @@ class Skill {
             this.skillCooldown = new Timer(this.skillData.recharge);
             this.skillCooldown.lastTime = 0;
         }
-    }
-
-    getSkill() {
-        return this.skillData;
     }
 
     isReady() {

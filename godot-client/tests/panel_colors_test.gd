@@ -53,8 +53,8 @@ func run() -> void:
 	await wait(200)
 	var targets := {
 		"inventory window": inv, "settings window": sw, "shortcut bar": hud.shortcut_bar,
-		"menu bar": hud._menu_panel, "dialogue box": hud._dialogue_panel,
-		"player panel": hud._hp_bar.get_parent().get_parent().get_parent(),
+		"menu bar": hud.menu.bar, "dialogue box": hud.dialogue.box,
+		"player panel": hud.status._hp_bar.get_parent().get_parent().get_parent(),
 		"modal": hud.modals._panel,
 	}
 	for n in targets:

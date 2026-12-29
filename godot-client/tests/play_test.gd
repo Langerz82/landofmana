@@ -133,7 +133,7 @@ func _process(_d: float) -> void:
 					elif e is Npc: npcs += 1
 					elif e is ItemEntity: items += 1
 				print("entities: mobs=", mobs, " players=", players, " npcs=", npcs, " items=", items)
-				print("chat log:\n", hud._chat_lines)
+				print("chat log:\n", hud.chat._chat_lines)
 				print("PLAY TEST DONE")
 				get_tree().quit(0)
 

@@ -44,12 +44,6 @@ class CharacterTargeting {
         }
     }
 
-    showTarget(character) {
-        if (this.inspecting !== character && character !== this) {
-            this.inspecting = character;
-        }
-    }
-
     /**
      * Removes the current attack target.
      */
@@ -67,14 +61,6 @@ class CharacterTargeting {
      */
     hasTarget() {
         return this.target !== null;
-    }
-
-    canReachTarget() {
-        return this.canReach(this.target);
-    }
-
-    canInteract(entity) {
-        return this.isNextTooEntity(entity) && this.isFacingEntity(entity);
     }
 
     canReach(entity) {

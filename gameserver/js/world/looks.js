@@ -68,10 +68,6 @@ class Looks {
         this.prices[index] += modPrice;
     }
 
-    pricesToString() {
-        return this.prices.join(',');
-    }
-
     // Sends the WC_APPEARANCE packet in response to the client's
     // CW_APPEARANCELIST request (packethandler.js's handleAppearanceList) --
     // see Messages.AppearanceList's own comment (message.js) for the wire

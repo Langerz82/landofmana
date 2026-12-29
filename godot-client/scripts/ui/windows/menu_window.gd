@@ -17,7 +17,7 @@
 
 extends GameWindow
 ## Every menu option as a big labelled button, opened from the single Menu
-## button that replaces the icon bar (Hud._compact_menu()).
+## button that replaces the icon bar (HudMenu.is_compact()).
 
 ## Short names for the buttons (the bar's tooltips are longer).
 const LABELS := {
@@ -26,7 +26,7 @@ const LABELS := {
 const COLUMNS := 3
 const BUTTON_SIZE := Vector2(118, 80)
 
-## [window, icon x, icon y, tooltip, hotkey] entries (Hud.MENU), set before
+## [window, icon x, icon y, tooltip, hotkey] entries (HudMenu.MENU), set before
 ## the window is added.
 var entries: Array = []
 ## window name -> its Button

@@ -16,10 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from renderer.js/rendererdraw.js: entity sprite rendering/visibility
-// (drawEntity, drawEntities, drawEntityTile, drawEntityTargetPos, entityVisible,
-// removeEntity, removeEntityStuff, drawCenter).
-// Applied onto Renderer.prototype via install*(...) call in renderer.js; not a standalone class.
+// Entity sprite rendering/visibility (drawEntity, drawEntities, drawEntityTile,
+// drawEntityTargetPos, entityVisible, removeEntity, removeEntityStuff, drawCenter). Added to
+// Renderer.prototype by renderer.js.
 import Item from '../entity/item.js';
 import Entity from '../entity/entity.js';
 import Player from '../entity/player/player.js';
@@ -39,8 +38,6 @@ export function installRendererDrawEntities(proto) {
         if (!(anim && sprite)) return;
 
         const eo = this.getEntityOffset();
-        // FIX (var cleanup): `ey` in this multi-declaration is reassigned below (`ey -= (ts >>
-        // 1)` for NpcMove entities), so the whole group needs `let`, not `const`.
         let c = game.camera,
             frame = anim.currentFrame,
             s = 2,
@@ -141,17 +138,12 @@ export function installRendererDrawEntities(proto) {
         const self = this;
         if (game.player && game.player.startHarvestTime > 0)
             this.showHarvestBar(game.player);
-        // FIX: this else branch unconditionally read game.player.id, which throws if
-        // game.player is falsy; not currently reachable since renderFrame() already gates the
-        // call to drawEntities() on `!game.player`, but one refactor away from a null-deref
         else if (game.player) {
             this.removeHarvestBar(game.player.id);
         }
 
-        // FIX: this used to walk *every* entity in game.entities each frame just to hide it
-        // before re-showing whatever was actually on screen - O(n) over the whole world on
-        // every frame. Instead, track which entity ids were on screen last frame and only
-        // flip visibility for ids that left the screen this frame.
+        // Only hide the entities that left the screen since the last frame, rather than going
+        // through every known one.
         const newlyVisible = {};
 
         // currentCameraArea lives directly on `currentMap` (map/mapobjects.js) -
@@ -170,44 +162,16 @@ export function installRendererDrawEntities(proto) {
 
             if (currentCameraArea)
             {
-                // FIX (player disappears re-entering an overlapping camera
-                // bounds): this used to call getCurrentCameraArea(entity)
-                // again here and compare the two picks for equality. That
-                // method (map/mapobjects.js, installed on Map.prototype - formerly
-                // mapcontainer/mapcontainerdoors.js, whose parent mapcontainer.js has
-                // itself since been renamed map/mapcamera.js) is stateful now - it tracks
-                // history (`this._prevCameraAreas`) so the FOCUS entity's
-                // active bounds switch once and don't flicker back and
-                // forth on an overlap tile (see its own comment) - and that
-                // history is a single, shared, per-Map (per-MapCamera, since
-                // there's only ever one) slot. Every
-                // on-screen entity gets run through it here, once per frame,
-                // in `camera.forEachInScreen` iteration order, which
-                // clobbers the very history _updateGrid() just built up for
-                // the player right before this - so by the time this loop
-                // reached the player entity again, getCurrentCameraArea(player)
-                // could resolve to a DIFFERENT area than the
-                // `currentCameraArea` _updateGrid() had just locked in,
-                // making `res` false and hiding the player entirely. What
-                // this check actually needs isn't "does this entity
-                // independently resolve to the same area" at all - it's
-                // simply "is this entity physically inside the bounds
-                // currently framing the camera", which a stateless
-                // Area.contains() answers directly without touching (or
-                // being confused by) that per-focus-entity history.
+                // Only ask whether it's inside the bounds that frame the camera now.
+                // getCurrentCameraArea() keeps a history for the entity the camera follows; calling
+                // it for every entity here would overwrite that, and could hide the player where
+                // two areas overlap.
                 res = currentCameraArea.contains(entity);
                 self.entityVisible(entity, res);
 
-                // FIX: entityVisible() only toggles entity.pjsSprites (the entity's own
-                // sprite/weapon), not the nameplate (or health bar) text sprites drawn by
-                // drawEntityName()/showHealthBar(). Those live in this.pxSprite keyed by
-                // 'en_'/'healthbar_*' + id and are only ever updated when drawEntityName()/
-                // showHealthBar() run below - which is skipped whenever res is false. Without
-                // this, an entity that becomes hidden by a camera-bounds/area switch (while
-                // still on screen and thus still in newlyVisible) keeps its last-drawn
-                // nameplate floating at its last position indefinitely, since nothing else
-                // clears it. Explicitly tear both down here, same as removeEntityStuff() does
-                // on death/removal.
+                // entityVisible() only hides the entity's own sprites. Its name and health bar are
+                // only updated further down, which is skipped for a hidden entity, so remove them
+                // here or they'd stay floating where it was.
                 if (!res) {
                     self.removeEntityName(entity.id);
                     self.removeHealthBar(entity.id);
@@ -273,22 +237,6 @@ export function installRendererDrawEntities(proto) {
         sprite.y = y;
     };
 
-    proto.drawEntityTargetPos = function (index, x, y) {
-        let sprite = this.pxSprite['etp_' + index];
-        if (!sprite) {
-            const gfx = new PIXI.Graphics();
-            const l = this.tilesize >> 1;
-            this.drawTarget(gfx, 0, 0, 0xff0000, l, 1);
-            const texture = this.renderer.generateTexture(gfx);
-            sprite = new PIXI.Sprite(texture);
-            Container.ENTITIES.addChild(sprite);
-            this.pxSprite['etp_' + index] = sprite;
-            sprite.anchor.set(0.5);
-        }
-        sprite.x = x;
-        sprite.y = y;
-    };
-
     proto.entityVisible = function (entity, flag) {
         for (let pjsSprite of entity.pjsSprites) {
             if (pjsSprite === null) continue;
@@ -316,31 +264,5 @@ export function installRendererDrawEntities(proto) {
             entity.pjsSprites[1].renderable = false;
             entity.pjsSprites[1].visible = false;
         }
-    };
-
-    proto.drawCenter = function () {
-        let sprite = this.pxSprite['center_'];
-        if (!sprite) {
-            const gfx = new PIXI.Graphics();
-            this.drawTarget(gfx, 0, 0, 0xffff00, 16, 3);
-            const texture = this.renderer.generateTexture(gfx);
-            sprite = new PIXI.Sprite(texture);
-            Container.HUD.addChild(sprite);
-            sprite.anchor.set(0.5, 0.5);
-            sprite.zIndex = 999999999;
-
-            this.pxSprite['center_'] = sprite;
-        }
-        let h = window.innerHeight / 2,
-            w = window.innerWidth / 2;
-        const c = game.camera,
-            p = game.player,
-            gs = this.gameScale;
-
-        w = (p.x - c.x) * gs;
-        h = (p.y - c.y) * gs;
-
-        sprite.x = w;
-        sprite.y = h;
     };
 }

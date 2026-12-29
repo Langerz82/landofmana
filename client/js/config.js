@@ -18,7 +18,6 @@
 
 import log from './log.js';
 
-// Converted from AMD (define) to a native ES6 module.
 const config = {};
 
 // Master switch for verbose client-side debug logging -- mirrors the
@@ -56,12 +55,9 @@ try {
     setLogLevel(false);
 }
 
-// Where mobile players get a new client after a version mismatch:
-// "updatepage", else "updatepage-android" (the key the config files have, and
-// the one the Godot client reads on Android), else '' for none.
-// FIX: callers read config.build.updatepage, which the config files don't
-// define, so the link said "undefined" and mobile players were redirected to
-// a page called "undefined".
+// Where mobile players get a new client after a version mismatch: "updatepage", else
+// "updatepage-android" (the key the config files have, and the one the Godot client reads on
+// Android), else '' for none.
 config.updatePage = function () {
     const b = config.build || {};
     return b.updatepage || b['updatepage-android'] || '';

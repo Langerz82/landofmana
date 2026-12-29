@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import log from '../log.js';
@@ -70,11 +69,11 @@ export default class PlayerAnim {
     }
 
     getSprite(index) {
-        return this.sprites[index]; // FIX (carried over): was this.sprite (undefined); array is this.sprites (set in constructor/addSprite)
+        return this.sprites[index];
     }
 
     getSpriteName(index) {
-        return this.sprites[index].name; // FIX (carried over): was this.sprite (undefined); array is this.sprites (set in constructor/addSprite)
+        return this.sprites[index].name;
     }
 
     getAnimationByName(name) {
@@ -116,9 +115,6 @@ export default class PlayerAnim {
                 );
             }
         } else {
-            // FIX: this.log_error doesn't exist anywhere on PlayerAnim/Entity - the
-            // codebase's convention is `log.error(...)` (see log.js).
-            // Calling this branch threw a TypeError instead of logging the warning.
             log.error('Not ready for animation');
         }
     }
@@ -207,7 +203,7 @@ export default class PlayerAnim {
 
         let i = 0;
         for (const html of this.html) {
-            $(html).css('left', parseInt((wmax - dimensions[i][0]) / 2) + 'px'); // FIX: was indexing dimensions[i][1] (height) for the horizontal centering offset instead of dimensions[i][0] (width); copy-paste from the 'top' line below
+            $(html).css('left', parseInt((wmax - dimensions[i][0]) / 2) + 'px');
             $(html).css('top', parseInt((hmax - dimensions[i][1]) / 2) + 'px');
             i++;
         }

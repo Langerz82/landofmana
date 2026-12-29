@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Timer from '../timer.js';
 import { game } from '../context.js';
 
@@ -56,8 +55,6 @@ export default class BubbleManager {
         if (content === undefined || content === '') return;
 
         const id = entity.id;
-        // FIX (var cleanup): was `var time = time || ...`, redeclaring the `time` parameter
-        // with var (legal, a no-op reassignment) - let/const can't redeclare a parameter name.
         time = time || Date.now();
         this.bubbles[id] = new Bubble(id, entity, content, time);
     }
@@ -85,18 +82,5 @@ export default class BubbleManager {
             bubble.destroy();
             delete this.bubbles[id];
         }
-    }
-
-    destroyEntityBubbles(entity) {
-        for (const bubble of Object.values(this.bubbles)) {
-            if (bubble.entity === entity) {
-                bubble.destroy();
-                delete this.bubbles[bubble.id];
-            }
-        }
-    }
-
-    forEachBubble(callback) {
-        Object.values(this.bubbles).forEach(callback);
     }
 }

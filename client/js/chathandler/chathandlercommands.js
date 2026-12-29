@@ -16,11 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from chathandler.js: the chat-command dispatchers (processSenders/
-// processRecievers, the big "/command" switch/pattern-match blocks) plus the small
-// handleXxx() helpers only ever called from within processSenders. Applied onto
-// ChatHandler.prototype via installChatHandlerCommands(...) call in chathandler.js; not a
-// standalone class.
+// The /commands of the chat box: what is typed (processSenders) and what arrives
+// (processRecievers). Added to ChatHandler.prototype by chathandler.js.
 
 import { game } from '../context.js';
 import lang from '../data/langdata.js';
@@ -50,16 +47,7 @@ export function installChatHandlerCommands(proto) {
     };
 
     proto.handleWarp = function (data) {
-        // FIX: was `this.teleportTo(p.warpX, p.warpY)` - teleportTo doesn't
-        // exist anywhere, and p.warpX/p.warpY are never assigned anywhere
-        // either (verified across gameserver/shared/client), so this command
-        // was entirely dead - the guard was always false, and even if it
-        // weren't, the call itself would throw. The warp button (mainui.js's
-        // app.toggleWarp) already does the real thing this command is meant
-        // to trigger: `game.teleportMaps(0)` sends the player to map 0's
-        // default spawn (x/y default to -1 inside teleportMaps, resolved
-        // server-side). Reuse that same, already-working path instead of
-        // inventing new warp-coordinate plumbing.
+        // The same as the warp button (mainui.js's app.toggleWarp): to map 0's spawn point.
         if (!(game && game.ready)) return;
         // "/warp [map]" -- admins only (the server checks; others get "You do not have permission to
         // use that command."). The map is a name from maps/maplist.json with or without its folder

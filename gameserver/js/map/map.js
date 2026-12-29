@@ -111,13 +111,6 @@ class GameMap {
 
         this.generateCollisions = true;
 
-        // zone groups
-        this.zoneWidth = thismap.chunkWidth;
-        this.zoneHeight = thismap.chunkHeight;
-        this.groupWidth = Math.ceil(this.width / this.zoneWidth);
-        this.groupHeight = Math.ceil(this.height / this.zoneHeight);
-
-        this.initConnectedGroups(thismap.doors);
         this.loadTileGrid(thismap.data);
         this.loadCollisionGrid(thismap.collision);
             const areaData = this._readAreaFile();
@@ -229,20 +222,6 @@ class GameMap {
         return out;
     }
 
-    tileIndexToGridPosition(tileNum) {
-        let x = 0;
-        let y = 0;
-
-        x = tileNum % this.width;
-        y = Math.floor(tileNum / this.width);
-
-        return { x: x * G_TILESIZE, y: y * G_TILESIZE };
-    }
-
-    GridPositionToTileIndex(x, y) {
-        return y * this.width + x + 1;
-    }
-
     loadTileGrid(tiles) {
         for (let i = 0; i < tiles.length; ++i) {
             if (tiles[i] instanceof Array) tiles[i] = new Uint32Array(tiles[i]);
@@ -263,101 +242,6 @@ class GameMap {
         }
         collisions = null;
         console.info('Collision grid generated.');
-    }
-
-    GroupIdToGroupPosition(id) {
-        const posArray = id.split('-');
-
-        return pos(parseInt(posArray[0], 10), parseInt(posArray[1], 10));
-    }
-
-    forEachGroup(callback) {
-        const width = this.groupWidth;
-        const height = this.groupHeight;
-
-        for (let x = 0; x < width; ++x) {
-            for (let y = 0; y < height; ++y) {
-                callback(x + '-' + y);
-            }
-        }
-    }
-
-    getGroupIdFromPosition(x, y) {
-        const w = this.zoneWidth;
-        const h = this.zoneHeight;
-        const gx = Math.floor(x / w);
-        const gy = Math.floor(y / h);
-
-        return gx + '-' + gy;
-    }
-
-    getAdjacentGroupPositions(id) {
-        const self = this;
-        const position = this.GroupIdToGroupPosition(id);
-        const x = position.x;
-        const y = position.y;
-        // surrounding groups
-        const list = [
-            pos(x - 1, y - 1),
-            pos(x, y - 1),
-            pos(x + 1, y - 1),
-            pos(x - 1, y),
-            pos(x, y),
-            pos(x + 1, y),
-            pos(x - 1, y + 1),
-            pos(x, y + 1),
-            pos(x + 1, y + 1)
-        ];
-
-        // groups connected via doors
-        Object.values(this.connectedGroups[id] || {}).forEach(function (position) {
-            // don't add a connected group if it's already part of the surrounding ones.
-            if (
-                !list.some(function (groupPos) {
-                    return equalPositions(groupPos, position);
-                })
-            ) {
-                list.push(position);
-            }
-        });
-
-        return list.filter(function (pos) {
-            return !(
-                pos.x < 0 ||
-                pos.y < 0 ||
-                pos.x >= self.groupWidth ||
-                pos.y >= self.groupHeight
-            );
-        });
-    }
-
-    forEachAdjacentGroup(groupId, callback) {
-        if (groupId) {
-            this.getAdjacentGroupPositions(groupId).forEach(function (pos) {
-                callback(pos.x + '-' + pos.y);
-            });
-        }
-    }
-
-    initConnectedGroups(doors) {
-        const self = this;
-
-        this.connectedGroups = {};
-        Object.values(doors || {}).forEach(function (door) {
-            const groupId = self.getGroupIdFromPosition(door.x, door.y);
-            const connectedGroupId = self.getGroupIdFromPosition(
-                door.tx,
-                door.ty
-            );
-            const connectedPosition =
-                self.GroupIdToGroupPosition(connectedGroupId);
-
-            if (groupId in self.connectedGroups) {
-                self.connectedGroups[groupId].push(connectedPosition);
-            } else {
-                self.connectedGroups[groupId] = [connectedPosition];
-            }
-        });
     }
 
     //Waiting Areas
@@ -541,10 +425,6 @@ class GameMap {
         });
     }
 
-    getCheckpoint(id) {
-        return this.checkpoints[id];
-    }
-
     // Where a player lands on this map when nothing more specific is given:
     // a door without a destination tile (no x/y in the map editor), the
     // town warp, or an admin "/warp map". Uses the map's starting
@@ -640,61 +520,9 @@ class GameMap {
         );
     }
 
-    getRandomPositionCollide(collide) {
-        collide = collide || [0, 0, 0, 0];
-        const self = this;
-        const pos = {};
-
-        let tries = 0;
-        do {
-            pos.x = Utils.randomRangeInt(
-                0 - collide[0],
-                self.width - 1 - collide[2]
-            );
-            pos.y = Utils.randomRangeInt(
-                0 - collide[1],
-                self.height - 1 - collide[3]
-            );
-            if (self.isValidPosition(pos.x, pos.y)) break;
-        } while (tries++ < 25);
-
-        if (tries >= 25) {
-            pos.x = -1;
-            pos.y = -1;
-            console.log('getRandomPosition()-tries=' + tries);
-        }
-        return pos;
-    }
-
-    getRandomPositionArea(x1, x2, y1, y2) {
-        const pos = {};
-        const ts = G_TILESIZE;
-
-        x1 = Utils.clamp(0, this.width * ts, x1);
-        x2 = Utils.clamp(0, this.width * ts, x2);
-        y1 = Utils.clamp(0, this.height * ts, y1);
-        y2 = Utils.clamp(0, this.height * ts, y2);
-
-        let tries = 0;
-        do {
-            pos.x = Utils.randomRangeInt(x1, x2);
-            pos.y = Utils.randomRangeInt(y1, y2);
-
-            if (!this.isColliding(pos.x, pos.y)) break;
-        } while (tries++ < 20);
-
-        if (tries >= 20) {
-            pos.x = -1;
-            pos.y = -1;
-            console.log('getRandomPosition()-tries=' + tries);
-        }
-        return pos;
-    }
-
     getRandomPosition() {
         const self = this;
         const pos = {};
-
         let tries = 0;
         do {
             // Tile centre of a random tile (x/y is an entity's centre
@@ -752,31 +580,6 @@ class GameMap {
         return doors;
     }
 
-    isDoor(x, y) {
-        return (this.doors || []).find(function (door) {
-            return door.contains({ x: x, y: y }) !== null;
-        });
-    }
-
-    getDoor(entity) {
-        return (this.doors || []).find(function (door) {
-            return door.contains(entity);
-        });
-    }
-
-    getSubCoordinate(x, y) {
-        x = x % (this.chunkWidth * this.tilesize);
-        y = y % (this.chunkHeight * this.tilesize);
-        return [x, y];
-    }
-
-    getSubIndex(x, y) {
-        return ~~(
-            (y / (this.chunkHeight * this.tilesize)) * this.chunkHeight +
-            x / (this.chunkWidth * this.tilesize)
-        );
-    }
-
     // The tool the tile at grid position `pos` is harvested with, or null.
     harvestToolAt(pos) {
         return Object.keys(HARVEST_TILE_TYPES).find((type) => this.isHarvestTile(pos, type)) || null;
@@ -806,14 +609,6 @@ class GameMap {
     getTiles(gx, gy) {
         return this.tile[gy][gx];
     }
-}
-
-function pos(x, y) {
-    return { x: x, y: y };
-}
-
-function equalPositions(pos1, pos2) {
-    return pos1.x === pos2.x && pos1.y === pos2.y;
 }
 
 export default GameMap;

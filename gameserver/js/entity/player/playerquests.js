@@ -300,16 +300,6 @@ class PlayerQuests {
         Tutorial.questStep(this.player, quest, 'start');
     }
 
-    hasNpcCompleteQuest(npcQuestId) {
-        const cq = this.completeQuests;
-        for (const qid in cq) {
-            const q = cq[qid];
-            if (Object.hasOwn(q, 'npcid') && q.npcid === npcQuestId)
-                return true;
-        }
-        return false;
-    }
-
     getQuestById(id) {
         return this.quests.find(function (q) {
             return q.id === id;

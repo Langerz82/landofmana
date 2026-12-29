@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Detect from '../detect.js';
 import InfoManager from '../renderer/infomanager.js';
 import BubbleManager from '../renderer/bubble.js';
@@ -27,7 +26,6 @@ import Sprite from '../sprite/sprite.js';
 import Sprites from '../sprite/sprites.js';
 import AudioManager from '../audio.js';
 import Updater from '../updater/updater.js';
-import Item from '../entity/item.js';
 import AppearanceDialog from '../dialog/appearance/appearancedialog.js';
 import config from '../config.js';
 import ChatHandler from '../chathandler/chathandler.js';
@@ -53,9 +51,8 @@ import CraftDialog from '../dialog/craft/craftdialog.js';
 import BankDialog from '../dialog/bank/bankdialog.js';
 import GamePad from '../gamepad/gamepad.js';
 
-// Game's own behavior is split across these mixin modules for readability (game.js had grown
-// to ~2500 lines). Each install* call below merges plain-function methods onto Game.prototype;
-// they're not subclasses/separate instances, just Game's own methods living in separate files.
+// Game's methods are spread over several files; each install* call below adds one file's methods to
+// Game.prototype.
 import { installGameCursor } from './gamecursor.js';
 import { installGameEntityQueries } from './gameentityqueries.js';
 import { installGameMovement } from './gamemovement.js';
@@ -70,8 +67,6 @@ import Utils from '../utils.js';
 import Container from '../renderer/container.js';
 import log from '../log.js';
 
-// FIX: 'sprites' was a bare implicit global (assigned in setSpriteJSON, read in loadSprites);
-// confirmed single-file usage via grep, so it's declared here as a module-scoped variable.
 let sprites;
 
 // shared/maps/maplist.json (written by tools/maps/generator/split.py, read by the gameserver too),
@@ -185,9 +180,6 @@ export default class Game {
 
         this.sprites = {};
 
-        // tile animation
-        this.animatedTiles = null;
-
         this.dialogs = [];
         this.statDialog = new StatDialog();
         this.skillDialog = new SkillDialog();
@@ -242,15 +234,8 @@ export default class Game {
 
         this.spritesReady = false;
 
-        // FIX: removed this.unknownEntities = [] -- it was only ever pushed to
-        // (onEntityMove/onEntityMovePath in clientcallbacksmovement.js) and never
-        // read anywhere, so it grew forever for the life of the session with no
-        // consumer. The actual diagnostic data lives in unknownEntityDrops below.
-        // DEBUG-VERIFY (monster teleport bug): tracks move/movePath packets that were
-        // dropped because the entity wasn't spawned client-side yet, keyed by entity id.
-        // Read by spawnEntity() in clientcallbacksspawn.js to prove/disprove that dropped
-        // moves are the cause of monsters appearing to jump to a new spot. Safe to remove
-        // once confirmed - it's diagnostic only, doesn't change behavior.
+        // Diagnostic only: move packets dropped because the entity hadn't spawned here yet, by
+        // entity id. spawnEntity() (clientcallbacksspawn.js) reports them.
         this.unknownEntityDrops = {};
         this.removeObsoleteEntitiesChunk = 32;
 
@@ -262,10 +247,7 @@ export default class Game {
         this.jqNpcText = $('#npcText');
         this.jqNpcName = $('#npcName');
 
-        // NOTE: cached here (rather than lazily in game/gamecallbacks.js, where they're
-        // used) since gamecallbacks.js's proto.onPlayerLoad is mixed onto
-        // Game.prototype and runs with `this` bound to this Game instance - see
-        // installGameCallbacks(Game.prototype) below.
+        // Used by gamecallbacks.js.
         this.jqContainer = $('#container');
         this.jqValidationSummary = $('.validation-summary');
         this.jqPlayerWindow = $('#player_window');
@@ -290,7 +272,6 @@ export default class Game {
         this.spritesReady = true;
     }
 
-    // TODO - Revise.
     setup(input) {
         this.bubbleManager = new BubbleManager();
         this.renderer = new Renderer(this);
@@ -317,12 +298,6 @@ export default class Game {
 
         this.inventoryDialog = new InventoryDialog();
         this.inventoryHandler = new InventoryHandler(this.inventoryDialog);
-        // FIX: constructor takes `game` and stores it as `this.game`, but no
-        // argument was ever passed here, so `this.game` was permanently
-        // undefined. Every method in EquipmentHandler works around this by
-        // reading `game` from context.js instead, which happens to be the
-        // same object -- but that makes the constructor param/this.game
-        // dead and misleading. Pass it through like InventoryHandler does.
         this.equipmentHandler = new EquipmentHandler(this);
 
         this.inventory = this.inventoryHandler;
@@ -368,40 +343,19 @@ export default class Game {
     }
 
     addEntity(entity) {
-        // PERF: was `this.entities[entity.id] = entity;` followed by
-        // re-reading `this.entities[entity.id]` right back out one line
-        // later just to hand it to updateCameraEntity() -- `entity` is
-        // already that exact value, so the re-read was always redundant
-        // (Map or object, before or after this PERF fix). Pass it directly.
         this.entities.set(entity.id, entity);
         this.updateCameraEntity(entity.id, entity);
     }
 
     removeEntity(entity) {
-        // FIX: was `delete this.npc[id]` using an undefined/wrong `id`; use entity.id so npc entries actually get removed
         if (this.npc[entity.id]) delete this.npc[entity.id];
 
         if (this.entities.has(entity.id)) {
             const id = entity.id;
             if (this.player.target === entity) {
-                // FIX: a harvest node that gets fully depleted is despawned by the
-                // server and torn down here via onDespawnEntity -> game.removeEntity()
-                // (clientcallbacksspawn.js), which reaches this branch since the node
-                // was the player's target. This used to only clearTarget() (a bare
-                // `this.target = null`), but Player.harvestOn()'s (player.js) own
-                // self-stop check is `if (self.target && !(self.target.type ===
-                // NODE)) forceStop()` - it only stops harvesting when the target
-                // switches to a *different, non-node* entity, never when the target
-                // just goes away to null. So clearing the target here silently left
-                // the harvest fsm/interval running forever: the player kept playing
-                // the harvest animation (and the harvest bar kept showing, see
-                // rendererdrawentities.js's showHarvestBar gate on
-                // startHarvestTime > 0) even though the node they were harvesting no
-                // longer existed. forceStop() (playerlocalmovement.js) calls
-                // harvestOff() first thing and is already called unconditionally from
-                // many unrelated places, so it's safe/idempotent here too - use it
-                // instead of a bare clearTarget() so losing the target this way
-                // actually stops harvesting (and any other target-driven action).
+                // forceStop() and not just clearTarget(): a used-up harvest node is despawned while
+                // it's the target, and harvestOn() only stops by itself when the target changes to
+                // something else, so the harvest animation and bar would go on.
                 this.player.forceStop();
                 this.player.clearTarget();
                 this.player.targetIndex = 0;
@@ -426,8 +380,6 @@ export default class Game {
     removeItem(item) {
         if (item) {
             this.removeFromItems(item);
-            // FIX (dead code): removed `const id = item.id;` - computed but never read
-            // (removeEntity() below is called with `item` directly, not `id`).
             this.removeEntity(item);
         } else {
             log.error('Cannot remove item. Unknown ID : ' + item.id);
@@ -443,19 +395,6 @@ export default class Game {
     initGrid() {
         this.camera.focusEntity = this.player;
         this.currentMap.reloadMaps(true);
-    }
-
-    // NOTE: no live callers anywhere in gameserver/shared/client - dead code.
-    registerEntityPosition(entity) {
-        // FIX: was dereferencing entity.gx/entity.gy *before* the `if (entity)`
-        // null-check below, so that check could never actually prevent a crash
-        // on a null/undefined entity - moved the check first.
-        if (entity && entity instanceof Item) {
-            const x = entity.gx,
-                y = entity.gy;
-            this.itemGrid[y][x][entity.id] = entity;
-            this.items[entity.id] = entity;
-        }
     }
 
     loadAudio() {
@@ -538,18 +477,10 @@ export default class Game {
         // Picked afresh each time: those over the limit below may be back on
         // screen, or on another map, by the next time.
         const obsolete = [];
-        // PERF: iterate the Map directly with for...of instead of the old
-        // `for...in` over a plain object -- see the PERF comment on
-        // `this.entities`'s declaration above.
         for (const entity of entities.values()) {
-            // FIX: inverted condition skipped every truthy (real) entity and fell through to `entity.x` on the
-            // rare null one, so obsolete entities were never actually collected for cleanup; should skip nulls.
-            // the player's own character is never obsolete (whatever the camera thinks during a map change)
+            // The player's own character is never obsolete (whatever the camera thinks during a map
+            // change).
             if (!entity || entity === p) continue;
-            // FIX: was culling anything >64px (4 tiles) from the player, but the camera's visible area is far
-            // larger than that (screenX/screenY, i.e. the whole viewport in world pixels), so entities still
-            // on screen were being removed. Use camera visibility (with the same 10-tile buffer margin used
-            // for outEntities elsewhere) instead of a fixed, much-too-small radius.
             if (!game.camera.isVisible(entity, 64))
                 obsolete.push(entity);
         }
@@ -573,5 +504,3 @@ installGameInteractionCombat(Game.prototype);
 installGameInteractionInput(Game.prototype);
 installGameDialogue(Game.prototype);
 installGameUI(Game.prototype);
-
-// TODO - Overlapping Block Monsters is not working!!!.

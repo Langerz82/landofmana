@@ -25,8 +25,6 @@ class PlayerCallback {
     constructor() {}
 
     setCallbacks(p) {
-        p.onStep(function (player, x, y) {});
-
         p.onRequestPath(function (x, y) {
             const path = this.map.entities.findPath(this, x, y);
             if (G_DEBUG)

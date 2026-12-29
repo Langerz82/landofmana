@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from game.js: Cursor state: sprite cursors, hover-driven cursor logic, mouse->grid position helpers.
-// Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
+// Cursor state: sprite cursors, hover-driven cursor logic, mouse->grid position helpers. Added to
+// Game.prototype by game.js.
 import Player from '../entity/player/player.js';
 import { G_TILESIZE } from '../constants.js';
 import Container from '../renderer/container.js';
@@ -148,15 +148,10 @@ export function installGameCursor(proto) {
             this.hoveringPlayer = this.isPlayerAt(x, y);
             this.hoveringItem = this.isItemAt(x, y);
             this.hoveringNpc = this.isNpcAt(x, y);
-            // FIX (perf): was a second, identical `this.isPlayerAt(x, y)` call --
-            // same x/y as hoveringPlayer just above, re-scanning every entity in
-            // this.camera.entities again for nothing. Reuse the result.
             this.hoveringOtherPlayer = this.hoveringPlayer;
             this.hoveringChest = this.isChestAt(x, y);
             this.hoveringEntity = this.getEntityAt(x, y);
 
-            // FIX (perf): was a duplicate `this.getEntityAt(x, y)` call --
-            // same x/y already computed into this.hoveringEntity above.
             const entity = this.hoveringEntity;
             const hoveringValidEntity =
                 entity &&

@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend + RequireJS's text! plugin to a native ES6 module/class.
 import fetchJson from '../lib/fetchjson.js';
 
 const LangData = await fetchJson('shared/data/lang.json');

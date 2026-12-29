@@ -16,14 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-//
-// The gameserver decides which quest/dialogue text applies (gameserver/js/
-// questtext.js) and sends its lang *index* -- a path into lang data such as
-// ['QUESTS', '1000100000201', 1] -- plus the display delay. The client retrieves the
-// lang value for that path and generates the quest fill-in variables
-// (%name%, %count%, %name2%, %count2%) itself from the quest's mob/item/npc
-// kinds (getQuestVars() below).
+// The gameserver decides which quest/dialogue text applies (gameserver/js/questtext.js) and sends
+// its lang *index* -- a path into lang data such as ['QUESTS', '1000100000201', 1] -- plus the
+// display delay. The client looks that path up and fills in the quest's variables (%name%, %count%,
+// %name2%, %count2%) itself from the quest's mob/item/npc kinds (getQuestVars() below).
 import MobData from '../data/mobdata.js';
 import ItemLoot from '../data/itemlootdata.js';
 import { game } from '../context.js';
@@ -186,8 +182,6 @@ export default class Quest {
     // only sent when the quest starts / at login -- later updates keep it.
     update(arr) {
         const text = arr.length > 13 ? arr[13] : null;
-        // FIX: parseInt() was an Array.prototype monkey-patch that has
-        // been removed from utils.js; migrated to Utils.ArrayParseInt().
         arr = Utils.ArrayParseInt(arr.slice(0, 13));
 
         this.id = arr[0];

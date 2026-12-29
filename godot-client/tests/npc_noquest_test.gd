@@ -53,10 +53,10 @@ func run() -> void:
 		var guard := 0
 		while guard < 40 and (p.dialogue_entity == npc or await until(func(): return p.dialogue_entity == npc, 1500)):
 			guard += 1
-			var t: String = hud._dialogue_text.text
-			if hud._dialogue_panel.visible and not seen.has(t):
+			var t: String = hud.dialogue._dialogue_text.text
+			if hud.dialogue.box.visible and not seen.has(t):
 				seen[t] = true
-				lines.append(hud._dialogue_name.text + ": " + t)
+				lines.append(hud.dialogue._dialogue_name.text + ": " + t)
 			await press_space()
 			await wait(300)
 		print("  round %d lines: %s" % [round_i, lines])

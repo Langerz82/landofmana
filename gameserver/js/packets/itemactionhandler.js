@@ -38,22 +38,19 @@ class ItemActionHandler {
 
     // param 1 - action type.
     // type 0 eat.
-    // type 1 equip.
-    // type 2 move item.
-    // type 3 drop item.
-    // type 4 store item.
+    // type 1 move, equip, unequip or store (needs params 5 and 6).
+    // type 2 drop.
 
     // param 2 - slot type.
     // slot 0 inventory.
-    // slot 1 equipment.
-    // slot 2 bank.
+    // slot 1 bank.
+    // slot 2 equipment.
 
     // param 3 slot index. (0-48).
     // param 4 count of items.
 
     // param 5 - slot type 2.
-    // param 6 - slot index 2.
-    // param 7 - count of items 2.
+    // param 6 - slot index 2 (-1 for any free slot).
 
     handleItemSlot(msg) {
         // 28
@@ -207,8 +204,8 @@ class ItemActionHandler {
 
         const appearance = this.player.user.looks[id];
         // Type 1 (weapon) changes nothing: only armor appearances get this far
-        // (checked above), and an armor's id is no weapon sprite. No client
-        // sends CW_LOOKUPDATE today; decide what type 1 means when one does.
+        // (checked above), and an armor's id is no weapon sprite. The clients
+        // only send type 0.
         if (appearance === 1) {
             if (type === 0) {
                 p.setSprite(0, id);

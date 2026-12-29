@@ -197,8 +197,7 @@ export default class SettingsScreen extends Screen {
     // connection.
     remove() {
         if (this.jqRemoveConfirm.val() !== 'YES') return;
-        // FIX: a password that can't be right was refused behind this window,
-        // which then closed and left a blank page.
+        // Checked while this window is still open, so the message shows in it.
         const password = this.jqRemovePassword.val();
         if (passwordProblem(password)) {
             this.jqRemovePassword.addClass('field-error').focus();
@@ -207,7 +206,7 @@ export default class SettingsScreen extends Screen {
         this.jqRemovePassword.removeClass('field-error');
         if (!confirm('DANGER - Remove your account PERMANENTLY?')) return;
         if (!confirm('DANGER - Are you really sure to remove your account FOREVER?')) return;
-        // FIX: used the login form's username, which is empty after registering.
+        // Not the login form's username, which is empty after registering.
         const user = this.app.setUser(this.app.user.username, password);
         this.app.userclient.sendRemoveUser(user);
         this.jqRemoveWindow.hide();

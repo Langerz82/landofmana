@@ -16,10 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from userclient.js: outbound sendXxx() message builders (each just packs
-// args into a Types.UserMessages.* packet and calls sendMessage()). Applied onto
-// UserClient.prototype via installUserClientSend(...) call in userclient.js; not a standalone
-// class. Same split pattern used for gameclient/gameclient.js -> gameclient/gameclientsend.js.
+// The sendXxx() messages: each packs its arguments into a Types.UserMessages.* packet and calls
+// sendMessage(). Added to UserClient.prototype by userclient.js.
 
 import Types from '../../shared/js/gametypes.js';
 

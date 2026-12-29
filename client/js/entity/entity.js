@@ -16,8 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// Was: define(['../timer'], function(Timer) { var Entity = Class.extend({ init: ..., ... }); return Entity; });
 import Timer from '../timer.js';
 import Utils from '../utils.js';
 import AppearanceData from '../data/appearancedata.js';
@@ -46,7 +44,6 @@ export default class Entity {
         // Modes
         this.isLoaded = false;
         this.visible = true;
-        this.isFading = false;
 
         this.prevOrientation = null;
         this.name = '';
@@ -151,18 +148,10 @@ export default class Entity {
             const alreadyPlaying =
                 this.currentAnimation && this.currentAnimation.name === name;
 
-            // FIX: one-shot animations (count > 0, e.g. "atk") must be re-armed once their
-            // current cycle has actually finished, even when an animation with the same name
-            // is already playing - otherwise a second attack in the same direction would be
-            // silently dropped (stale callback governing completion forever). BUT while the
-            // one-shot animation is still mid-cycle (currentAnimation.count > 0, i.e. it
-            // hasn't reached its last frame yet), do NOT re-arm it: something upstream (e.g.
-            // a cooldown timer that races real time slightly ahead of the animation's own
-            // frame ticks) can call hit()/animate("atk"...) again before the swing has
-            // visually finished, and re-arming here would reset() the animation back to
-            // frame 0, aborting/restarting the in-progress swing. Looping animations
-            // (count === 0, idle/walk) still short-circuit to avoid needlessly restarting
-            // them every frame.
+            // A one-shot animation (count > 0, e.g. "atk") that has finished is started again, even
+            // though the same one is already set: a second attack in the same direction has to
+            // play. While it is still mid-swing it's left alone, or a hit() that comes slightly
+            // early would restart the swing. Looping animations (count 0) just carry on.
             if (alreadyPlaying && (!count || this.currentAnimation.count > 0)) {
                 return;
             }
@@ -174,17 +163,10 @@ export default class Entity {
             )
                 return;
 
-            // FIX: this is the one choke point every animation switch passes through
-            // (idle()/walk()/hit() all end up here). If something abandons an in-progress
-            // "atk" animation before it finishes its cycle - e.g. forceStop() or lookAt()
-            // forcing the character back to "idle" mid-swing - the attack animation's own
-            // completion callback (the one that resets fsm from "ATTACK" back to "IDLE")
-            // never gets to run, because updateAnimations() only ticks entity.currentAnimation
-            // and we're about to point that somewhere else. Left alone, fsm stays stuck on
-            // "ATTACK" forever and rejectMove()/move() refuse all further movement - the
-            // "jammed after an attack" bug. Resync fsm right here, whenever we're really
-            // swapping away from a still-running attack animation, so movement is guaranteed
-            // to unblock even if the attack got cut short instead of completing normally.
+            // Every animation switch comes through here. When an unfinished "atk" is cut short
+            // (forceStop() or lookAt() going back to idle), its completion callback never runs, and
+            // that is what sets fsm back from "ATTACK" - without which the character can't move
+            // again. So do it here.
             if (
                 this.fsm === 'ATTACK' &&
                 !alreadyPlaying &&
@@ -197,13 +179,8 @@ export default class Entity {
             const template = this.getAnimationByName(name);
 
             if (template) {
-                // FIX: animation templates live on the shared Sprite (sprite.animations) and
-                // are reused by every entity with that appearance. Assigning the template
-                // directly as currentAnimation meant multiple entities mutated the SAME
-                // count/currentFrame/endcount_callback - whichever entity called
-                // setAnimation() last "won", and other entities sharing that animation object
-                // never got their own completion callback fired (e.g. player.fsm stuck on
-                // "ATTACK"). Clone so each entity tracks its own playback state.
+                // Clone: the templates on the Sprite are shared by every entity with that
+                // appearance, and each one needs its own frame count and completion callback.
                 if (!alreadyPlaying) {
                     this.currentAnimation = template.clone();
                 }
@@ -222,12 +199,6 @@ export default class Entity {
         }
     }
 
-    // FIX (carried over): this method used to be defined twice in this class (a dead first
-    // copy, silently shadowed by this one); the duplicate has been removed
-    // FIX: was calling `AppearanceData.getSpriteByID(spriteNum)` - AppearanceData is a plain
-    // array (see data/appearancedata.js) with no such method; every other call site in the
-    // codebase (game.js, player.js, clientcallbacks.js, appearancedialog.js) indexes it directly
-    // as `AppearanceData[idx].sprite`, so do the same here.
     getSpriteName(spriteNum) {
         const data = AppearanceData[spriteNum];
         return data ? data.sprite : null;
@@ -241,25 +212,10 @@ export default class Entity {
         return this.visible;
     }
 
-    toggleVisibility() {
-        this.setVisible(!this.visible);
-    }
-
-    fadeInEntity(time) {
-        if (this.lockfadeIn === true) return;
-
-        this.isFading = true;
-        // FIX (carried over): was setting this.fadingTime.lastTime (fadingTime is just the
-        // duration number, 1000); the actual Timer instance is this.fadingTimer - assigning
-        // to the wrong one meant fade timing never reset on respawn/teleport
-        this.fadingTimer.lastTime = time;
-    }
-
     getFadeRatio(time) {
         if (this.lockfadeIn === true) return 1.0;
 
         if (this.fadingTimer.isOver(time)) {
-            this.isFading = false;
             this.lockfadeIn = true;
             return 1.0;
         }
@@ -298,59 +254,6 @@ export default class Entity {
 
     onRemove(callback) {
         this.remove_callback = callback;
-    }
-
-    /**
-     *
-     */
-    getDistanceToEntity(entity) {
-        const distX = Math.abs(entity.x - this.x),
-            distY = Math.abs(entity.y - this.y);
-
-        return Math.max(distX, distY);
-    }
-
-    /**
-     * Returns true if the entity is adjacent to the given one.
-     * @returns {Boolean} Whether these two entities are adjacent.
-     */
-    isAdjacent(entity) {
-        return !!entity && this.getDistanceToEntity(entity) <= 1;
-    }
-
-    /**
-     *
-     */
-    isAdjacentNonDiagonal(entity) {
-        return (
-            this.isAdjacent(entity) &&
-            !(this.x !== entity.x && this.y !== entity.y)
-        );
-    }
-
-    isDiagonallyAdjacent(entity) {
-        return this.isAdjacent(entity) && !this.isAdjacentNonDiagonal(entity);
-    }
-
-    forEachAdjacentNonDiagonalPosition(callback, dist) {
-        dist = dist || 1;
-        callback(this.x - dist, this.y, 3);
-        callback(this.x, this.y - dist, 1);
-        callback(this.x + dist, this.y, 4);
-        callback(this.x, this.y + dist, 2);
-    }
-
-    getAdjacentTiles(min, max) {
-        min = min || 0;
-        max = max || G_TILESIZE;
-        const x = this.x,
-            y = this.y;
-
-        const posArray = [];
-        for (let i = min; i <= max; ++i) {
-            posArray.push([x, y - i], [x, y + i], [x - i, y], [x + i, y]);
-        }
-        return posArray;
     }
 
     getTilePositionNextTo(orientation, dist) {
@@ -394,18 +297,10 @@ export default class Entity {
         return this.isWithinDist(tileCenter.x, tileCenter.y, G_TILESIZE);
     }
 
-    isNextTooPosition(x, y) {
-        return this.isWithinDist(x, y, G_TILESIZE);
-    }
-
     isAdjacentEntity(entity, dist = G_TILESIZE) {
         const dx = Math.abs(this.x - entity.x);
         const dy = Math.abs(this.y - entity.y);
         return dx + dy <= dist;
-    }
-
-    isOverEntity(entity) {
-        return this.isWithinDist(entity.x, entity.y, G_TILESIZE >> 1);
     }
 
     isOverPosition(x, y) {

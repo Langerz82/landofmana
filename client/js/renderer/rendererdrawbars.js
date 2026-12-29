@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from renderer.js/rendererdraw.js: health/harvest bars and the
-// low-level target/square/bar-outline PIXI.Graphics primitives they're built from.
-// Applied onto Renderer.prototype via install*(...) call in renderer.js; not a standalone class.
+// Health/harvest bars and the low-level target/square/bar-outline PIXI.Graphics primitives they're
+// built from. Added to Renderer.prototype by renderer.js.
 /* global PIXI */
 import { G_TILESIZE } from '../constants.js';
 import Container from './container.js';
@@ -51,13 +50,6 @@ export function installRendererDrawBars(proto) {
             this.pxSprite[id2] = sprite2;
         }
 
-        // FIX: was `sprite2.zindex` (lowercase) -- PIXI reads `zIndex`
-        // (capital I), so this set a new, never-read plain property on
-        // sprite2 instead of its real zIndex. sprite2 (the colored fill)
-        // never got its depth updated, while sprite (the bar outline) did
-        // -- with PIXI.settings.SORTABLE_CHILDREN enabled (renderer.js),
-        // the fill could render at the wrong depth relative to names/HUD
-        // elements for every damaged/harvesting entity.
         sprite2.zIndex = sprite.zIndex =
             entity.y * (this.camera.gridW * ts) + entity.x;
         sprite2.mod = mod;
@@ -98,13 +90,6 @@ export function installRendererDrawBars(proto) {
             this.pxSprite[id2] = sprite2;
         }
 
-        // FIX: was `sprite2.zindex` (lowercase) -- PIXI reads `zIndex`
-        // (capital I), so this set a new, never-read plain property on
-        // sprite2 instead of its real zIndex. sprite2 (the colored fill)
-        // never got its depth updated, while sprite (the bar outline) did
-        // -- with PIXI.settings.SORTABLE_CHILDREN enabled (renderer.js),
-        // the fill could render at the wrong depth relative to names/HUD
-        // elements for every damaged/harvesting entity.
         sprite2.zIndex = sprite.zIndex =
             entity.y * (this.camera.gridW * ts) + entity.x;
         sprite2.mod = mod;
@@ -157,8 +142,6 @@ export function installRendererDrawBars(proto) {
 
         const w = ts * gs;
         const h = (ts >> 2) * gs;
-        // FIX (var cleanup): x/y here were redeclaring their own parameters with var - illegal
-        // with let/const, so these are just reassignments now.
         x = x - (w >> 1);
         y = y - (h >> 1);
         const border = 2;
@@ -188,28 +171,5 @@ export function installRendererDrawBars(proto) {
         gfx.beginFill(color).drawRect(x, y, w, h).endFill();
 
         return gfx;
-    };
-
-    proto.drawTarget = function (gfx, x, y, color, l, thickness) {
-        thickness = thickness || 2;
-        l = l || (this.tilesize * this.scale) >> 1;
-        gfx.lineStyle(thickness, color)
-            .moveTo(x - l, y)
-            .lineTo(x + l, y)
-            .lineStyle(thickness, color)
-            .moveTo(x, y - l)
-            .lineTo(x, y + l);
-    };
-
-    proto.drawSquare = function (gfx, x, y, color, l, thickness) {
-        thickness = thickness || 2;
-        l = l || (this.tilesize * this.scale) >> 1;
-        gfx.lineStyle(thickness, color).drawRect(x - l, y - l, l << 1, l << 1);
-        /*gfx.lineStyle(thickness, color)
-             .moveTo(x-l, y-l)
-             .lineTo(x+l, y-l)
-             .lineTo(x+l, y+l)
-             .lineTo(x-l, y+l)
-             .lineTo(x-l, y-l);*/
     };
 }

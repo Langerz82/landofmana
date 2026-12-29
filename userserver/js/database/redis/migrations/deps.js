@@ -16,8 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// State every migration shares: the node-redis client (with redis.js's
-// hgetarray/scanKeys shims attached), the gold cap, and the ban-record
+// State every migration shares: the node-redis client, the gold cap, and the ban-record
 // helpers. Set once by initMigrations(), called from the DatabaseHandler
 // constructor (redis.js); the other files import these live bindings.
 
@@ -35,7 +34,7 @@ export let playerGoldMax;
 export let bans;
 
 // Called once from the DatabaseHandler constructor (redis.js), right after
-// it creates `client` (and attaches the hgetarray/scanKeys shims to it) --
+// it creates `client` --
 // same "module-scoped state set up once, read by every function below"
 // pattern redis.js itself uses for its own `client` variable.
 export function initMigrations(deps) {

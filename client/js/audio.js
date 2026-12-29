@@ -16,11 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-
 
 import Detect from './detect.js';
-import Area from './map/area.js';
 import log from './log.js';
 
 export default class AudioManager {
@@ -32,7 +29,6 @@ export default class AudioManager {
         this.sounds = {};
         this.game = game;
         this.currentMusic = null;
-        this.areas = [];
         this.loadedMusic = {
             map0: false,
             map3: false,
@@ -81,10 +77,6 @@ export default class AudioManager {
             sound = document.createElement('audio'),
             self = this;
 
-        // FIX: arguments.callee is forbidden in strict mode (ES modules are always strict),
-        // which threw "'caller', 'callee', and 'arguments' properties may not be accessed on
-        // strict mode functions..." as soon as a sound/music file finished loading. Named the
-        // function expression and referenced it by name instead of arguments.callee.
         sound.addEventListener(
             'canplaythrough',
             function onCanPlayThrough(e) {
@@ -165,26 +157,7 @@ export default class AudioManager {
         }
     }
 
-    addArea(x, y, width, height, musicName) {
-        const area = new Area(x, y, width, height);
-        area.musicName = musicName;
-        this.areas.push(area);
-    }
-
-    // TODO fix.
-    //
-    // NOTE (investigated, not implemented): this isn't just a stubbed lookup
-    // -- `this.areas` (populated only via addArea() above) has no live
-    // callers anywhere in the codebase (verified via search; the only other
-    // reference is compress.js, a bundled copy of this same source, not a
-    // separate caller), so `this.areas` is always empty regardless of what
-    // this function does with it. Area-based music switching needs the
-    // missing half of this feature first -- something that actually calls
-    // addArea() with real per-map area/music data -- before a real
-    // "find which area `entity` is standing in and return its musicName"
-    // implementation here would ever return anything but null anyway. Not
-    // guessing at where that data should come from (map JSON? a per-map
-    // config alongside loaddata.js?) without knowing the intended source.
+    // TODO: music by area. The maps have no data for it yet.
     getSurroundingMusic(entity) {
         return null; // TEMP
     }
@@ -218,9 +191,6 @@ export default class AudioManager {
             this.loadedMusic[music.name] === false
         ) {
             this.loadMusic(music.name);
-            // FIX: was setting a property on the `loadMusic` function itself instead of the `loadedMusic` tracking
-            // map (compare playSound's correct `this.loadedSound[name] = true`), so this track was reloaded from
-            // scratch every time playMusic() ran for it instead of just once.
             this.loadedMusic[music.name] = true;
         }
         if (this.enabled && music && music.sound) {
@@ -255,7 +225,7 @@ export default class AudioManager {
             this.clearFadeIn(music);
             music.sound.fadingOut = setInterval(function () {
                 const step = 0.02;
-                const volume = music.sound.volume - step; // FIX: missing var, was an implicit global
+                const volume = music.sound.volume - step;
 
                 if (self.enabled && volume >= step) {
                     music.sound.volume = volume;
@@ -274,7 +244,7 @@ export default class AudioManager {
             this.clearFadeOut(music);
             music.sound.fadingIn = setInterval(function () {
                 const step = 0.01;
-                const volume = music.sound.volume + step; // FIX: missing var, was an implicit global
+                const volume = music.sound.volume + step;
 
                 if (self.enabled && volume < 0.75 - step) {
                     music.sound.volume = volume;

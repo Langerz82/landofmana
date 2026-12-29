@@ -22,8 +22,7 @@ import assert from 'node:assert/strict';
 // transition.js reads performance.now(): a clock the tests move by hand.
 let time = 0;
 Object.defineProperty(globalThis, 'performance', { value: { now: () => time }, configurable: true });
-const { default: Transition } = await import('../../js/entity/entitymoving/transition.js');
-const { MAX_CATCHUP_MS } = await import('../../js/constants.js');
+const { default: Transition, MAX_CATCHUP_MS } = await import('../../shared/js/transition.js');
 
 // How far an entity gets in `ms` at 10 ms a pixel, on a display that draws
 // every `frame` ms.

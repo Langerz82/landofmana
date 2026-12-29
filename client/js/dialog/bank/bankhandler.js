@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import { app } from '../../context.js';
 
 export default class BankHandler {
@@ -60,9 +59,6 @@ export default class BankHandler {
 
     isBankFull() {
         if (Object.keys(this.banks).length < this.maxNumber) return false;
-        // FIX: was `this.maxBankNumber`, a property that is never set anywhere (constructor only sets `this.maxNumber`);
-        // the loop ran 0 iterations, so isBankFull() always returned true once slot count reached maxNumber, even if
-        // some of those slots had since been cleared to null (still open)
         for (let i = 0; i < this.maxNumber; i++) {
             if (!this.banks[i]) return false;
         }

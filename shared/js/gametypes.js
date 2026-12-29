@@ -395,11 +395,6 @@ const Types = {
     }
 };
 
-// FIX: removed `const EntityTypes = Types.EntityTypes;` -- declared but
-// never read anywhere else in this file (not exported, not referenced
-// again); every actual usage elsewhere in the codebase already goes
-// through `Types.EntityTypes` directly. Dead code.
-
 Types.expForLevel = [];
 Types.defenseExp = [];
 Types.attackExp = [];
@@ -414,13 +409,6 @@ Types.moveExp[0] = 0;
 Types.skillExp[0] = 0;
 Types.weaponExp[0] = 0;
 
-// FIX: was `console.info(\`level_${i}=${points}\`)` inside this loop --
-// this file loads once at module-init time in every process that imports
-// it (gameserver, userserver, AND the client), so this printed 49 lines
-// unconditionally on every server startup and every single page load in
-// every player's browser console, with no functional purpose (the
-// computed value is only ever used via the Types.*Exp[] arrays built
-// right below it). Removed as debug residue.
 for (let i = 1; i < 50; i++) {
     const points = Math.floor(i * 280 * Math.pow(1.8, i / 4));
     Types.expForLevel[i] = points;
@@ -431,20 +419,7 @@ for (let i = 1; i < 50; i++) {
     Types.weaponExp[i] = points * 10 + 50;
 }
 
-// PERF: these five functions all used to loop `i < 200`, but every backing
-// array (expForLevel/attackExp/defenseExp/moveExp/weaponExp) is only ever
-// populated for indices 1-49 (see the build loop above). For any exp value
-// at or above the level-49 threshold, `Types.*Exp[i]` is `undefined` for
-// i >= 50, and `exp < undefined` is always false in JS -- so the loop never
-// finds a match there and always ran out to i=199 before falling through to
-// `return 50`, instead of stopping at i=49 where the real data ends. Same
-// return value either way (both paths hit `return 50`), just up to 4x more
-// wasted iterations per call. getAttackLevel()/getDefenseLevel() in
-// particular are called from the combat damage-calculation path
-// (entity/player/playercombat.js) and the XP-gain flow
-// (entity/player/playerprogression.js, which calls each twice per hit --
-// once before, once after adding XP) -- i.e. at least twice per combat hit,
-// for every player, every attack. Tightened to the real data range.
+// The tables above end at level 49, so these stop there: more is level 50.
 Types.getLevel = (exp) => {
     if (typeof exp === 'undefined' || exp == 0) return 1;
     for (let i = 1; i < 50; i++) {
@@ -469,16 +444,6 @@ Types.getDefenseLevel = (exp) => {
     if (exp == 0) return 1;
     for (let i = 1; i < 50; i++) {
         if (exp < Types.defenseExp[i]) {
-            return i;
-        }
-    }
-    return 50;
-};
-
-Types.getMoveLevel = (exp) => {
-    if (exp == 0) return 1;
-    for (let i = 1; i < 50; i++) {
-        if (exp < Types.moveExp[i]) {
             return i;
         }
     }
@@ -543,8 +508,6 @@ Types.defaultStatsForLevel = (lvl) => {
     const free = Types.statTotalForLevel(lvl) - 5 * auto;
     return [auto, auto, auto, auto, auto, free];
 };
-
-Types.isPlayer = (kind) => kind === 1 || kind === 222;
 
 Types.getOrientationAsString = (orientation) => {
     switch (orientation) {

@@ -28,7 +28,7 @@ var _was_up := false
 func _process(_d: float) -> void:
 	var up := hud != null and hud.is_alarm_showing()
 	if up and not _was_up:
-		shown.append(hud._alarm_text.text)
+		shown.append(hud.alarms._alarm_text.text)
 	_was_up = up
 
 
@@ -41,9 +41,9 @@ func talk_after(ms: int) -> void:
 	while not hud.is_alarm_showing():
 		await get_tree().process_frame
 	await wait(ms)
-	hud._dialogue_panel.visible = true
+	hud.dialogue.box.visible = true
 	await wait(200)
-	hud._dialogue_panel.visible = false
+	hud.dialogue.box.visible = false
 
 
 func tip() -> void:
@@ -53,7 +53,7 @@ func tip() -> void:
 func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
-	hud._build_alarm(hud._root)   # normally built with the rest of the game's UI
+	hud.alarms.build(hud.ui_root)   # normally built with the rest of the game's UI
 	var ok := true
 
 	tip()
@@ -82,7 +82,7 @@ func _ready() -> void:
 	tip_from_server.call("TUTORIAL_STATS")
 	tip_from_server.call("TUTORIAL_GUIDE_LOOT", ["STEP"])
 	await wait(1)
-	var waiting := hud._alarm_queue.map(func(a): return a[1])
+	var waiting := hud.alarms._alarm_queue.map(func(a): return a[1])
 	var want := [GameData.tr_lang("TUTORIAL_STATS"), GameData.tr_lang("TUTORIAL_GUIDE_LOOT")]
 	var step_ok := waiting == want and hud.is_alarm_showing()
 	print("PASS " if step_ok else "FAIL ", "a new step's tips replace the last one's: ", waiting.size(), " waiting")
@@ -98,7 +98,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	for i in 10:
 		hud.alarm("Level Up!\nlevel %d" % i, 0, "levelup")
-	while hud.is_alarm_showing() or not hud._alarm_queue.is_empty():
+	while hud.is_alarm_showing() or not hud.alarms._alarm_queue.is_empty():
 		await get_tree().process_frame
 	ok = check("news first, and only while it's news", ["long tip", "level 0", "level 1", "level 2", "next tip"]) and ok
 	ok = ok and Time.get_ticks_msec() - from < 20000

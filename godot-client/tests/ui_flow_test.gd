@@ -42,10 +42,10 @@ func _process(_d: float) -> void:
 	match stage:
 		0:
 			var l = main.login
-			if l and l._ready_for_login:
+			if l and l.ready_for_login:
 				stage = -1
 				await _shot("ui_01_login")
-				l._user.text = user
+				l.user_edit.text = user
 				l._pass.text = pw
 				l._try_login()
 				t0 = now
@@ -54,23 +54,23 @@ func _process(_d: float) -> void:
 			var l = main.login
 			if l == null:
 				return
-			if l._player_box.visible:
+			if l.characters.box.visible:
 				stage = -1
 				if l.uc.players.is_empty():
-					l._new_name.text = user.capitalize().replace(" ", "")
+					l.characters.new_name.text = user.capitalize().replace(" ", "")
 					await _shot("ui_02_select")
-					l._create()
+					l.characters.create()
 				else:
 					await _shot("ui_02_select")
-					l._play()
+					l.characters.play()
 				stage = 2
-			elif not tried_register and l._status.text == GameData.tr_lang("LOGIN_INVALID"):
+			elif not tried_register and l.status.text == GameData.tr_lang("LOGIN_INVALID"):
 				tried_register = true
-				l._show_register()
-				l._reg_pass.text = pw
-				l._reg_pass2.text = pw
-				l._reg_agree.button_pressed = true
-				l._try_register()
+				l.register.show_box()
+				l.register.pass_edit.text = pw
+				l.register.pass2_edit.text = pw
+				l.register.agree.button_pressed = true
+				l.register.submit()
 		2:
 			if main.world and main.world.started and main.world.map_status >= 2:
 				t0 = now

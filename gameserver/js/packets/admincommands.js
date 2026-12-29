@@ -123,10 +123,6 @@ class AdminCommands {
         this.player = packetHandler.player;
     }
 
-    static isCommand(text) {
-        return typeof text === 'string' && Object.hasOwn(COMMANDS, commandName(text));
-    }
-
     // Returns true when `text` was an admin command (handled or refused),
     // so the caller must not broadcast it as chat.
     handle(text) {

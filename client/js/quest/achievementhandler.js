@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import { game } from '../context.js';
 import Utils from '../utils.js';
 
@@ -74,14 +73,7 @@ export default class AchievementHandler {
         if (achievement.count === achievement.objectCount) {
             game.userAlarm.alert('Achievement Completed', achievement.summary, 'achievement');
         }
-        // FIX (perf): was rebuilding the entire achievement log table (DOM
-        // remove + re-append per achievement) every single time any
-        // achievement progressed, even while the log panel is closed and
-        // invisible. questhandler.js's equivalent handler already gates its
-        // own log rebuild behind `if (this.showlog)` - mirror that here.
-        // toggleShowLog() already reloads the log when it's opened, so
-        // nothing is missed: the log is simply rebuilt lazily instead of on
-        // every progress tick.
+        // Only while the log is open: toggleShowLog() reloads it when it opens.
         if (this.showlog) {
             this.achievementReloadLog();
         }

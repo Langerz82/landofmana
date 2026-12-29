@@ -22,16 +22,6 @@ class NpcMoveCallback {
     constructor() {}
 
     setCallbacks(entity) {
-        // Marks the cell the entity is on now. The one it left is not cleared,
-        // as nothing records which that was; nothing reads entitygrid today, so
-        // sort that out before anything does.
-        entity.onStep(function () {
-            const grid = this.map.entities.entitygrid;
-            if (grid[this.y]) {
-                grid[this.y][this.x] = 1;
-            }
-        });
-
         entity.onRequestPath(function (x, y) {
             const path = this.map.entities.findPath(this, x, y);
             if (path && path.length > 0) {

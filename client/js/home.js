@@ -16,20 +16,11 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + RequireJS bootstrap/require.config to a native ES6 module.
-// This is the true entry point, meant to be loaded via <script type="module" src="js/home.js">
-// (the user will wire this up in their own index.html update).
-//
-// 'lib/class' (Class) is no longer needed - every former Class.extend() usage in this codebase
-// has been converted to a native ES6 class.
-// require.config's baseUrl/paths/shim block is obsolete under native ES modules (there is no
-// module loader to configure); every module now resolves via its own relative import path.
-// underscore (_), jQuery ($), and PIXI remain classic (non-module) <script>-loaded globals - see
-// js/lib/underscore.min.js's top-level `var p = this` UMD-style attach, which only works in a
-// non-strict classic <script> (where top-level `this` is `window`); ES modules always run
-// strict, where top-level `this` is `undefined`, so this file can't be safely `import`ed.
+// The entry point, loaded by <script type="module" src="js/home.js">.
+// underscore (_), jQuery ($) and PIXI are classic <script> globals, not imports: underscore
+// attaches to the top-level `this`, which is undefined in a module. They are listed in
+// eslint.globals.js; everything of the client's own is imported by name.
 // utils.js comes first because it also extends built-in types (String.format() and others), which
-// modules rely on without importing it. Everything of the client's own is imported by name; the
-// libraries that are still globals are listed in eslint.globals.js.
+// modules rely on without importing it.
 import './utils.js';
 import './main/main.js';

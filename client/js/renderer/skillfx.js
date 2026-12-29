@@ -521,10 +521,6 @@ export default class SkillFx {
         }
     }
 
-    clearEntity(entity) {
-        if (this.effects.has(entity.id)) this.setEffects(entity, []);
-    }
-
     // Map change: drop everything.
     clear() {
         for (const rec of this.effects.values()) {

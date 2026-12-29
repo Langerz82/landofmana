@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from game.js: Read-only entity/grid lookups: getEntityAt/getMobAt/getPlayerAt/etc, isXAt predicates, forEach* iteration helpers.
-// Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
+// Read-only entity/grid lookups: getEntityAt/getMobAt/getPlayerAt/etc, isXAt predicates, forEach*
+// iteration helpers. Added to Game.prototype by game.js.
 import { StoryMode } from '../quest/story.js';
 import Mob from '../entity/mob.js';
 import Player from '../entity/player/player.js';
@@ -91,24 +91,10 @@ export function installGameEntityQueries(proto) {
         return null;
     };
 
-    proto.getEntityByName = function (name) {
-        for (const entity of this.entities.values()) {
-            if (entity.name.toLowerCase() === name.toLowerCase()) {
-                return entity;
-            }
-        }
-        return null;
-    };
-
     /**
      * Loops through all the entities currently present in the game.
      * @param {Function} callback The function to call back (must accept one entity argument).
      */
-    // PERF: forEachEntity() is the busiest reader of `this.entities` --
-    // updater.js's updateCharacters()/updateTransitions() each call it once
-    // per frame, over every known entity. Iterating .values() directly
-    // avoids both the `for...in` hasOwnProperty check and the extra
-    // id -> entity lookup the old object version needed.
     proto.forEachEntity = function (callback, cond) {
         cond =
             cond ||
@@ -117,65 +103,6 @@ export function installGameEntityQueries(proto) {
             };
         for (const entity of this.entities.values()) {
             if (cond(entity)) callback(entity);
-        }
-    };
-
-    /**
-     * Same as forEachEntity but only for instances of the Mob subclass.
-     * @see forEachEntity
-     */
-    proto.forEachMob = function (callback) {
-        const cond = function (e) {
-            return e.type === Types.EntityTypes.MOB;
-        };
-        this.forEachEntity(callback, cond);
-    };
-
-    /**
-     *
-     */
-    proto.forEachVisibleTileIndex = function (callback) {
-        const self = this;
-        this.camera.forEachVisibleValidPosition(function (x, y) {
-            const index = self.currentMap.GridPositionToTileIndex(x, y);
-            callback(index, x, y);
-        });
-    };
-
-    /**
-     *
-     */
-    proto.forEachVisibleTile = function (callback) {
-        const mc = this.currentMap,
-            tg = mc.tileGrid;
-
-        if (mc.gridReady) {
-            // NOTE: forEachVisibleTile has no live callers anywhere in
-            // gameserver/shared/client (verified via search) - dead code.
-            this.forEachVisibleTileIndex(function (index, x, y) {
-                if (Array.isArray(tg[y][x])) {
-                    // FIX: Array.prototype.forEach's callback receives
-                    // (element, arrayIndex, array), so the old parameter names
-                    // `(index, x, y)` here shadowed the outer tile-grid x/y with
-                    // the stack position and the array itself - callback() was
-                    // invoked with garbage coordinates instead of the real grid
-                    // x/y. Renamed the inner params so the outer x/y are used.
-                    tg[y][x].forEach(function (stackedIndex) {
-                        callback(stackedIndex, x, y);
-                    });
-                } else {
-                    if (!Number.isNaN(tg[y][x])) callback(tg[y][x], x, y);
-                }
-            });
-        }
-    };
-
-    /**
-     *
-     */
-    proto.forEachAnimatedTile = function (callback) {
-        if (this.animatedTiles) {
-            this.animatedTiles.forEach(callback);
         }
     };
 
@@ -204,25 +131,7 @@ export function installGameEntityQueries(proto) {
     proto.getEntityAt = function (x, y) {
         if (!this.currentMap.mapLoaded) return null;
 
-        // PERF: was computing `Object.keys(entities).length` on every call just
-        // to guard against an empty object - that allocates a full array of keys
-        // (thrown away immediately) on every single lookup, and this runs very
-        // often (movecursor() alone calls into this several times per mouse
-        // move). A for-in loop over an empty object simply doesn't iterate, so
-        // the guard was unnecessary - dropped it.
-        //
-        // PERF (evaluated, not changed): this linear scan was flagged as a
-        // potential O(n) hot path needing a grid index. It doesn't -
-        // `this.camera.entities` (unlike `this.entities`, the full
-        // world/map entity table) is populated only with entities the camera
-        // currently considers visible (see gameinteractiontarget.js's
-        // updateVisibleEntities()-style add/remove via camera.isVisible()),
-        // so `entities` here is already bounded to on-screen entity count -
-        // realistically a few dozen at most for this game's viewport/zoom,
-        // never "every entity on the map". Each iteration is a cheap
-        // isOverPosition() distance check with an early return on match, so
-        // building and maintaining a spatial grid index for this would add
-        // real complexity for no measurable win at that scale.
+        // Only the entities on screen, so a plain scan is fast enough.
         const entities = this.camera.entities;
         let entity = null;
         for (let k in entities) {
@@ -282,14 +191,6 @@ export function installGameEntityQueries(proto) {
         return items.find((item) => ItemTypes.isConsumableItem(item.kind)) || items[0] || null;
     };
 
-    /**
-     * Returns true if an entity is located at the given position on the world grid.
-     * @returns {Boolean} Whether an entity is at (x, y).
-     */
-    proto.isEntityAt = function (x, y) {
-        return this.getEntityAt(x, y) !== null;
-    };
-
     proto.isMobAt = function (x, y) {
         return this.getMobAt(x, y) !== null;
     };
@@ -308,18 +209,5 @@ export function installGameEntityQueries(proto) {
 
     proto.isChestAt = function (x, y) {
         return this.getChestAt(x, y) !== null;
-    };
-
-    proto.forEachEntityRange = function (gx, gy, r, callback) {
-        this.forEachEntity(function (e) {
-            if (
-                e.gx >= gx - r &&
-                e.gx <= gx + r &&
-                e.gy >= gy - r &&
-                e.gy <= gy + r
-            ) {
-                callback(e);
-            }
-        });
     };
 }

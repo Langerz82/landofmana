@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import HoveringInfo from './hoveringinfo.js';
 import { game } from '../context.js';
 import Container from './container.js';
@@ -45,10 +44,6 @@ export default class InfoManager {
 
     addDamageInfo(value, x, y, type, duration) {
         this.index = this.index >= Number.MAX_SAFE_INTEGER ? 1 : this.index + 1;
-        // FIX (var cleanup): `duration` here was redeclaring the `duration` parameter via
-        // var (legal, a no-op reassignment) inside the same multi-declaration statement as
-        // genuinely new variables - let/const can't redeclare a parameter, so it's split out
-        // into a plain reassignment below and the rest converted to const.
         duration = duration || 1000;
         const time = this.game.currentTime,
             id = this.index,

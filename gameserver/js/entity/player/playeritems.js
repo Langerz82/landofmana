@@ -78,19 +78,6 @@ class PlayerItems {
         return ItemTypes.getType(weapon.itemKind);
     }
 
-    hasHarvestWeapon(type) {
-        if (type === 'any') return true;
-
-        const weapon = this.getWeapon();
-        if (!weapon) return false;
-
-        const weaponData = ItemTypes.KindData[weapon.itemKind];
-        if (type) {
-            return weaponData.type === type;
-        }
-        return ItemTypes.isHarvestWeapon(weapon.itemKind);
-    }
-
     // Takes away the item in a slot that is sold, listed or dropped. A weapon was in
     // the player's hand, so everyone around sees them without it.
     removeSlot(type, index) {

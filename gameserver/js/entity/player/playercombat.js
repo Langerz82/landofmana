@@ -25,14 +25,6 @@ class PlayerCombat {
         this.entity = entity;
     }
 
-    baseHit() {
-        return 0;
-    }
-
-    baseHitDef() {
-        return 0;
-    }
-
     // BALANCE: these four are tuned against MobCombat's
     // (entity/mob/mobcombat.js) so that, with level-appropriate gear and an
     // even stat spread, a same-level mob dies in ~4-8 hits and takes ~9-12 hits

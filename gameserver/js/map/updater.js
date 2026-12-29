@@ -103,7 +103,7 @@ class Updater {
         this.time = Date.now();
 
         for (const entity of this.map.entities.characters.values()) {
-            if (entity.isDead || entity.isStunned) {
+            if (entity.isDead) {
                 continue;
             }
             if (entity instanceof Player) {
@@ -138,7 +138,7 @@ class Updater {
         const delay = c.moveDelay;
         const o = c.orientation;
 
-        if (c.isDead || c.freeze || c.isStunned) {
+        if (c.isDead || c.freeze) {
             return;
         }
 
@@ -162,7 +162,7 @@ class Updater {
         const delay = c.moveDelay;
         const o = c.orientation;
 
-        if (c.isDead || c.freeze || c.isStunned) {
+        if (c.isDead || c.freeze) {
             return;
         }
 
@@ -182,7 +182,7 @@ class Updater {
     }
 
     updatePlayerKeyMovement(c) {
-        if (c.isDying || c.isDead || c.freeze || c.isStunned) {
+        if (c.isDying || c.isDead || c.freeze) {
             return;
         }
 

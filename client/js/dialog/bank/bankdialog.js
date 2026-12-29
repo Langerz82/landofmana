@@ -16,21 +16,16 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// FIX (maintainability): this file used to declare three classes (BankSlot/BankFrame/
-// BankDialog) together; split into sibling files (bankslot.js/bankframe.js). This file now keeps only the BankDialog class itself.
 import Dialog from '../dialog.js';
 import BankFrame from './bankframe.js';
 import { game } from '../../context.js';
 import Types from '../../../shared/js/gametypes.js';
 
-// FIX (conversion): 'InventoryMode' used to be a bare cross-script global; see game.js for the
-// full explanation. Aliased from Types.InventoryMode now that gametypes.js is a real ES module.
 const InventoryMode = Types.InventoryMode;
 
 export default class BankDialog extends Dialog {
     constructor(game) {
-        super(game, '#bankDialog'); // FIX (conversion): this._super(game, '#bankDialog') -> super(game, '#bankDialog')
+        super(game, '#bankDialog');
         this.scale = 0;
         this.setScale();
 
@@ -75,7 +70,7 @@ export default class BankDialog extends Dialog {
     }
 
     setScale() {
-        this.scale = game.renderer.getUiScaleFactor(); // FIX: return value was never assigned to this.scale, unlike other dialogs
+        this.scale = game.renderer.getUiScaleFactor();
     }
 
     rescale() {
@@ -86,10 +81,10 @@ export default class BankDialog extends Dialog {
     show() {
         this.rescale();
         this.bankFrame.open(this.bankFrame.page);
-        super.show(); // FIX (conversion): this._super() -> super.show()
+        super.show();
     }
 
     hide() {
-        super.hide(); // FIX (conversion): this._super() -> super.hide()
+        super.hide();
     }
 }

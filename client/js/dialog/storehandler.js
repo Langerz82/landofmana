@@ -16,8 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-
 import { game } from '../context.js';
 
 export default class StoreHandler {
@@ -33,7 +31,7 @@ export default class StoreHandler {
         const jqShopCloseButton = $('#shopCloseButton');
         jqShopCloseButton.click(function (e) {
             self.jqShopDialog.hide();
-            self.toggle = false; // FIX: `this` inside the click handler is the DOM element, not the StoreHandler; use captured `self` instead
+            self.toggle = false;
         });
         this.jqShopDialog.hide();
     }

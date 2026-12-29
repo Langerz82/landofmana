@@ -16,10 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend + RequireJS's text! plugin to a native ES6 module.
-// `Items[itemKey+1] = Item.extend({ init: function(id) { this._super(...); } })` becomes a real
-// ES6 subclass declared per-iteration (a class expression inside the loop body, same as the
-// original per-iteration Class.extend() call) with the super call moved into constructor().
+// One class per item kind, made from the data.
 import fetchJson from '../lib/fetchjson.js';
 import Item from '../entity/item.js';
 import ItemLoot from './itemlootdata.js';
@@ -90,10 +87,6 @@ $.each(itemParse, function (itemKey, itemValue) {
 
 ItemTypes.setKindData(kindData);
 
-Items.getStaticSheet = function () {
-    return Staticsheet;
-};
-
 Items.itemLoad = {};
 
 Items.jqShowItem = function (jq, item, jqn, size) {
@@ -109,11 +102,6 @@ Items.jqShowItem = function (jq, item, jqn, size) {
         itemData = ItemLoot[kind - 1000];
     }
 
-    // FIX (var cleanup): this and the `var scale = 3` in the else branch below were two
-    // separate var declarations of the same name in the same function - legal because var
-    // ignores block boundaries, and harmless here because the if/else branches are mutually
-    // exclusive and each only reads its own value within its own branch. Converting both to
-    // block-scoped declarations is behaviorally identical for that reason.
     const scale = 2;
     if (itemData.staticsheet && itemData.staticsheet > 0) {
         const data = Staticsheet[itemData.staticsheet];
@@ -198,13 +186,7 @@ Items.jqShowItem = function (jq, item, jqn, size) {
                 };
 
                 const res = fnResize(img);
-                // FIX: was a single setTimeout(fnResize, 50) retry -- if the
-                // cached image still wasn't complete after that one 50ms
-                // check (e.g. slow network), it gave up silently and the
-                // sprite was left unsized forever. Attach a real onload
-                // handler instead, matching the else-branch below, so it
-                // resizes whenever the image actually finishes loading no
-                // matter how long that takes.
+                // However long the image takes to load.
                 if (!res) img.onload = () => resize(img);
             } else {
                 img = new Image();

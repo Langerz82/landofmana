@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + RequireJS's text! plugin to a native ES6 module.
 import fetchJson from '../lib/fetchjson.js';
 
 const lootParse = await fetchJson('shared/data/itemloot.json');

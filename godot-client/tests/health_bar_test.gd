@@ -31,7 +31,7 @@ func run() -> void:
 	var p: Player = world.player
 	Config.set_setting("ui", "healthbarms", 500)
 	await wait(1200)   # initial fill at login
-	var bar: SmoothBar = hud._hp_bar
+	var bar: SmoothBar = hud.status._hp_bar
 	var hp_max: int = int(p.stats.hpMax)
 	check("player bar starts full", is_equal_approx(bar.value, hp_max), "%s / %d" % [bar.value, hp_max])
 	# --------------------------------------------------- player HP bar
@@ -58,14 +58,14 @@ func run() -> void:
 		mob.stats.hpMax = mmax
 		mob.stats.hp = mmax
 		hud.set_target(mob)
-		check("new target snaps to its health", is_equal_approx(hud._target_bar.value, mmax), str(hud._target_bar.value))
+		check("new target snaps to its health", is_equal_approx(hud.status._target_bar.value, mmax), str(hud.status._target_bar.value))
 		mob.stats.hp = mmax / 4
 		hud.update_debug(world)
 		await wait(200)
-		var tv: float = hud._target_bar.value
+		var tv: float = hud.status._target_bar.value
 		check("target bar mid-slide", tv < mmax and tv > mmax / 4.0, str(tv))
 		await wait(450)
-		check("target bar arrives", absf(hud._target_bar.value - int(mob.stats.hp)) < 0.5, str(hud._target_bar.value))
+		check("target bar arrives", absf(hud.status._target_bar.value - int(mob.stats.hp)) < 0.5, str(hud.status._target_bar.value))
 		# ----------------------------------------------- overhead bar
 		var ov: Overlay = world.overlay
 		ov._bars.erase(mob.id)

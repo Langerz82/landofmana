@@ -16,8 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + RequireJS's text! plugin to a native ES6 module.
-// Was: define(['text!../../shared/data/appearance.json'], function(AppearancesJson) {...})
 import fetchJson from '../lib/fetchjson.js';
 
 const appearanceParse = await fetchJson('shared/data/appearance.json');

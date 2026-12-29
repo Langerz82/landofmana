@@ -586,14 +586,6 @@ class Player extends Character {
         return path;
     }
 
-    interruptPath(x, y) {
-        if (this.isMovingPath()) {
-            this.setPosition(x, y);
-            this.interrupted = true;
-            this.forceStop();
-        }
-    }
-
     isArcher() {
         const weapon = this.items.getWeapon();
         return !!(weapon && ItemTypes.isArcherWeapon(weapon.itemKind));

@@ -40,7 +40,6 @@ class Character extends EntityMoving {
 
         // Combat
         this.target = null;
-        this.unconfirmedTarget = null;
         this.attackers = new Map();
 
         // Health

@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 /* global JSZipUtils, JSZip */
 import fetchJson from '../lib/fetchjson.js';
 import { game } from '../context.js';
@@ -36,12 +35,8 @@ export default class Sprites {
             JSZip.loadAsync(data)
                 .then(function (zip) {
                     try {
-                        // FIX: no .catch on this promise chain meant a corrupt/missing sprites.json
-                        // entry silently hung sprite loading forever - the surrounding try/catch only
-                        // catches synchronous setup errors, not this async rejection. Same class of
-                        // bug map.js's own map<N>.json load used to guard against too, back when it
-                        // also read from a zip (see map/mapcamera.js's own header comment - that's
-                        // since been removed there, map.js fetches its data directly now).
+                        // Without this, a missing or corrupt sprites.json would leave the loading
+                        // screen waiting forever.
                         zip.file('sprites.json')
                             .async('string')
                             .then(function (data) {
@@ -61,9 +56,7 @@ export default class Sprites {
                     }
                 })
                 .catch(function (err) {
-                    // FIX: if sprites.zip is present but fails to parse (corrupt file,
-                    // stale/partial cached response, etc.) fall back to loading sprites.json
-                    // directly instead of leaving this promise rejection unhandled.
+                    // sprites.zip is corrupt or incomplete: load sprites.json directly instead.
                     console.error('Failed to load sprites.zip contents:', err);
                     self.loadSpritesJSON();
                 });

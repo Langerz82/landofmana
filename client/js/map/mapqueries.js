@@ -16,28 +16,11 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from mapcontainer.js (formerly mapcontainer/mapcontainerqueries.js;
-// mapcontainer.js has itself since been renamed map/mapcamera.js, and later merged onto
-// this same Map.prototype too - see its own header comment), then moved to be Map's own
-// behavior: grid/collision/bounds queries -
-// isCollidingPoint/isColliding/isCollidingGrid, isOutOfBounds/isOutOfCameraBounds,
-// isHarvestTile, getTiles/getCollision.
-// Applied onto Map.prototype via install*(...) call in map.js; not a standalone class.
-// Operates directly on `this` (already the Map instance, with its own width/height/
-// tile/collision grids) instead of reaching up into a parent container for them -
-// this used to be installed on MapContainer.prototype (MapCamera's former name), back
-// when it fetched the child Map via `this.getMap(0)` on nearly every call. Now that
-// MapCamera is itself merged onto this same prototype (see map/mapcamera.js), its own
-// methods reach these directly too, with no wrapper/indirection needed - and neither do
-// this API's many external callers (game.currentMap.isColliding(x,y) and the like),
-// since `currentMap` already IS a Map instance. GridPositionToTileIndex isn't included
-// here - Map already has an identical native method of its own (see map.js).
+// Grid, collision and bounds queries on the map's own tile and collision data. Added to
+// Map.prototype by map.js.
 import { G_TILESIZE } from '../constants.js';
 import Utils from '../utils.js';
 
-// FIX (perf): was rebuilt (new object + new array literal) on every single
-// isHarvestTile() call below, which runs on every hover/cursor-position check.
-// The tile-kind data is static, so build it once at module load instead.
 const HARVEST_TILE_TYPES = {
     axe: [678, 679, 698, 699, 855, 875, 274, 275, 294, 295]
 };
@@ -50,47 +33,14 @@ export function installMapQueries(proto) {
         return this.isOutOfBounds(gx, gy) || this.isCollidingGrid(gx, gy);
     };
 
-    // PERF: this used to build a `[[x1,y1],[x1,y2],[x2,y1],[x2,y2]]` array
-    // (5 allocations: the outer array + 4 pair arrays) on every call just to
-    // loop over 4 fixed corners. It's called once per 1-pixel movement
-    // sub-step for every moving player (Transition.step() in transition.js
-    // iterates up to ~20 times per world tick per moving player, see
-    // updater.js playerKey -> checkCollide -> this), so at any real player
-    // count this was hundreds of thousands of short-lived array allocations
-    // per second for pure GC churn. Same 4 corners, same short-circuit
-    // order, no allocation.
-    //
-    // PERF: on top of the allocation fix above, this used to call
-    // isOutOfBounds()/isCollidingGrid() once per corner (8 function calls),
-    // and isCollidingGrid() re-indexed this.grid[y] separately for each
-    // corner even though y1's row is shared by 2 corners (x1,y1 and x2,y1)
-    // and same for y2. Since d > 0 and map coordinates are never negative,
-    // x1 <= x2 and y1 <= y2 always hold, so the bounds check collapses to a
-    // single inlined condition, and the two grid rows can be fetched once
-    // and reused for both corners on that row. Benchmarked (3M calls,
-    // 512x512 grid, isolated Node processes to avoid V8 inline-cache
-    // cross-contamination between old/new code paths): ~28-30% faster
-    // (median ~22ms -> ~16ms), with 0 behavioral differences across 200k
-    // random/edge-case sample positions.
+    // Runs for every pixel a character moves, so it makes no arrays and reads each grid row once. d
+    // > 0, so x1 <= x2 and y1 <= y2.
     proto.isColliding = function (x, y) {
         const gx = x / G_TILESIZE,
             gy = y / G_TILESIZE,
             d = 0.49, // A little less than 0.5.
-            // FIX (off-by-one at the near/top-left map edge): `~~` truncates toward
-            // zero, not down - for a character centered in the map's edge tile
-            // (e.g. x=8, gx=0.5), taking one more full grid step past the true edge
-            // (x=-8, gx=-0.5, i.e. the nonexistent "tile -1") gives
-            // `~~(gx-d)=~~(-0.99)=0` (still non-negative!), so the `x1 < 0` bounds
-            // check below never caught it - the player could walk one full tile
-            // past the left/top edge into space _updateGrid()'s tile-sampling
-            // window (mapcamera.js) never renders (it's clamped to a minimum of
-            // world tile 0), matching the "off by one at (0,0), can walk off the
-            // rendered map" report. Math.floor rounds down for negative values too
-            // (Math.floor(-0.99) = -1), so that illegal step is correctly caught,
-            // while the legitimate edge-tile position (gx=0.5) is unaffected. The
-            // far/bottom-right edge never had this bug - `x2 >= this.width` below
-            // already works correctly for positive overshoot, where truncating
-            // toward zero and rounding down agree.
+            // Math.floor, not ~~, which rounds towards zero: one tile past the left/top edge would
+            // count as tile 0.
             x1 = Math.floor(gx - d),
             y1 = Math.floor(gy - d),
             x2 = Math.floor(gx + d),
@@ -128,27 +78,6 @@ export function installMapQueries(proto) {
             x >= this.width ||
             y < 0 ||
             y >= this.height
-        );
-    };
-
-    /**
-     * Returns true if the given position is located within the dimensions of the map.
-     *
-     * @returns {Boolean} Whether the position is out of bounds.
-     */
-    proto.isOutOfCameraBounds = function (x, y) {
-        const ts = G_TILESIZE,
-            to = G_TILESIZE >> 1;
-        // FIX: called bare `isInt(...)` (no such global) instead of `Utils.isInt(...)`
-        // (see isOutOfBounds() just above for the correct form); would throw
-        // ReferenceError the moment this method is called.
-        return (
-            !Utils.isInt(x) ||
-            !Utils.isInt(y) ||
-            x < to ||
-            x >= this.width * ts - to ||
-            y < to ||
-            y >= this.height * ts - to
         );
     };
 

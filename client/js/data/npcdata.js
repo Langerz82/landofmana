@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + RequireJS's text! plugin to a native ES6 module.
 import fetchJson from '../lib/fetchjson.js';
 
 const NpcData = {};
@@ -27,9 +26,5 @@ NpcData.Kinds.forEach(function (value, key) {
     value.title = value.name || value.uid;
     NpcData.Properties[value.uid] = value;
 });
-
-NpcData.isNpc = function (kind) {
-    return !!NpcData.Kinds[kind];
-};
 
 export default NpcData;

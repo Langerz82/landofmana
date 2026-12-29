@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import MobData from '../data/mobdata.js';
 import ItemLoot from '../data/itemlootdata.js';
 import { NodeData } from '../data/entitykinddata.js';
@@ -24,8 +23,6 @@ import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import lang from '../data/langdata.js';
 
-// FIX (conversion): 'QuestType' used to be a bare cross-script global; see clientcallbacks.js for
-// the full explanation. Aliased from Types.QuestType now that gametypes.js is a real ES module.
 const QuestType = Types.QuestType;
 
 export default class QuestHandler {
@@ -194,10 +191,6 @@ export default class QuestHandler {
         this.quests = this.game.player.quests;
     }
 
-    getNPCQuest(questId) {
-        return Object.values(this.quests).find((q) => q.id === questId);
-    }
-
     toggleShowLog() {
         this.showlog = !this.showlog;
         if (this.showlog) {
@@ -253,8 +246,6 @@ export default class QuestHandler {
             if (quest.type === QuestType.GETITEMKIND) {
                 const kind = quest.object2.kind;
                 itemData = ItemLoot[kind];
-                // FIX: `let spriteName` here shadowed the outer `var spriteName` (declared above), so the outer
-                // one used later (spritesets lookup, %sprite% replace) stayed undefined for GETITEMKIND quests
                 spriteName = itemData.sprite;
                 spriteName = game.sprites['itemloot'].file;
                 idName = itemData.name.toLowerCase();

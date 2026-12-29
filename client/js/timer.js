@@ -16,8 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// Was: define(function() { var Timer = Class.extend({ init: ..., ... }); return Timer; });
 export default class Timer {
     constructor(duration, startTime) {
         this.restart(startTime);

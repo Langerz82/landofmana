@@ -34,20 +34,6 @@ import { Types } from '../core/common.js';
 import { G_TILESIZE } from '../core/constants.js';
 
 export default class MapEntityFactory {
-    spawnNpcs(count) {
-        for (let i = 0; i < count; ++i) {
-            this._createNpc('Npc' + i);
-        }
-    }
-    _createNpc(name) {
-        const self = this;
-
-        const pos = this.spaceEntityRandomApart(2, function () {
-            return self.map.getRandomPosition();
-        });
-
-        return self.addNpcMove(0, pos.x, pos.y);
-    }
     createEntity(data) {
         let entity = null;
         if (data.type === Types.EntityTypes.MOB) {
@@ -183,7 +169,7 @@ export default class MapEntityFactory {
     addNpcMove(kind, x, y) {
         return this._addNpc(NpcMove, this.npcplayers, kind, x, y);
     }
-    addNode(kind, x, y, level, type) {
+    addNode(kind, x, y) {
         // Snap to the tile centre (see addBlock()).
         const pos = Utils.fixGridPosition(G_TILESIZE, x, y);
         const node = new Node(
@@ -191,9 +177,7 @@ export default class MapEntityFactory {
             kind,
             pos.x,
             pos.y,
-            this.map,
-            level,
-            type
+            this.map
         );
 
         this.addEntity(node);
@@ -212,13 +196,5 @@ export default class MapEntityFactory {
         this.addItem(item);
 
         return item;
-    }
-    addStaticItem(map, item) {
-        const self = this;
-
-        item.isStatic = true;
-        item.onRespawn(() => self.addItem(item));
-
-        return self.addItem(item);
     }
 }

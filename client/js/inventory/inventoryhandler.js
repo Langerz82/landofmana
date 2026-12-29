@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import ItemLoot from '../data/itemlootdata.js';
 import { game } from '../context.js';
 import uiState from '../uistate.js';
@@ -29,10 +28,6 @@ export default class InventoryHandler {
         this.scale = 3;
         this.dialog = dialog;
         dialog.handler = this;
-    }
-
-    setMaxNumber(maxNumber) {
-        this.maxNumber = maxNumber;
     }
 
     initInventory(itemArray) {
@@ -58,24 +53,8 @@ export default class InventoryHandler {
         }
     }
 
-    getItemInventorySlotByKind(kind) {
-        for (let i = 0; i < this.maxNumber; i++) {
-            // FIX: missing var, was leaking an implicit global
-            const item = this.rooms[i];
-            if (item && kind === item.itemKind) return i;
-        }
-    }
-
     isInventoryFull() {
-        // FIX: checked `item === null`, but a slot that's never been
-        // touched since login is `undefined` (a hole in the array), not
-        // `null` -- only slots explicitly emptied via a WC_ITEMSLOT update
-        // get set to null (see setInventory() above). undefined !== null,
-        // so untouched empty slots were wrongly counted as occupied,
-        // making lightly-used inventories falsely report "full" (this
-        // gates bank withdrawals in dialog/bankdialog.js). Every sibling
-        // scan method in this file (hasItem, getItemInventorySlotByKind)
-        // correctly uses a truthy check instead.
+        // An empty slot is null, or undefined if it hasn't been used since login.
         for (let i = 0; i < this.maxNumber; ++i) {
             const item = this.rooms[i];
             if (!item) {
@@ -87,7 +66,6 @@ export default class InventoryHandler {
 
     hasItem(kind, count) {
         for (let i = 0; i < this.maxNumber; i++) {
-            // FIX: missing var, was leaking an implicit global
             const item = this.rooms[i];
             if (item && kind === item.itemKind && item.itemNumber >= count) {
                 return true;
@@ -99,7 +77,6 @@ export default class InventoryHandler {
     getItemTotalCount(kind) {
         let total = 0;
         for (let i = 0; i < this.maxNumber; i++) {
-            // FIX: missing var, was leaking an implicit global
             const item = this.rooms[i];
             if (item && kind === item.itemKind) {
                 total += item.itemNumber;
@@ -110,7 +87,6 @@ export default class InventoryHandler {
 
     getItemByKind(kind) {
         for (let i = 0; i < this.maxNumber; i++) {
-            // FIX: missing var, was leaking an implicit global
             const item = this.rooms[i];
             if (item && kind === item.itemKind) {
                 item.slot = i;
@@ -137,7 +113,7 @@ export default class InventoryHandler {
         if (--count <= 0) {
             this.rooms[realslot] = null;
         } else {
-            item.itemNumber = count; // FIX: decremented count was never written back, so displayed stack counts didn't update on single-use decrements
+            item.itemNumber = count;
         }
     }
 
@@ -198,9 +174,6 @@ export default class InventoryHandler {
         const player = game.player;
         const kind = item.itemKind;
         if (ItemTypes.isConsumableItem(kind)) {
-            // FIX: missing parens meant `|| (isConsumable && !isHealing)` short-circuited past the leading
-            // `kind && coolTimeCallback === null` checks, so the cooldown gate was skipped entirely for
-            // non-healing consumables (e.g. mana/buff potions); now the gate applies to both branches
             if (
                 kind &&
                 this.dialog.coolTimeCallback === null &&
@@ -270,18 +243,8 @@ export default class InventoryHandler {
     sendSplitItem(splitItem, count) {
         let item = splitItem.item;
         if (count > item.itemNumber) count = item.itemNumber;
-        // FIX: this used to overwrite item.itemNumber with `count` (so
-        // _moveItem()'s outgoing packet carries the split amount, not the
-        // full stack -- see _moveItem() above, which reads obj.item.itemNumber
-        // to build that packet), then afterward did `item.itemNumber -=
-        // count`, which always landed on 0 regardless of the original stack
-        // size. `item` is the live object referenced by
-        // game.inventory.rooms[slot] (InventoryDialog.getItem() returns it
-        // directly, no clone), so this corrupted the source stack's
-        // client-side count to 0 until the next server broadcast overwrote
-        // it. Capture the real original count first so the remainder is
-        // `originalCount - count`, matching the correct sibling
-        // sendDropItem() below.
+        // _moveItem() sends item.itemNumber, so set it to the split amount for that, then to what
+        // is left. `item` is the live inventory item, not a copy.
         const originalCount = item.itemNumber;
         item.itemNumber = count;
 

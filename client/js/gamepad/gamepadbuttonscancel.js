@@ -16,20 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from gamepad.js/gamepadbuttons.js: the 'b' (cancel/back) button binding.
-// Installed once from gamepad.js's constructor via install*(self).
+// The 'b' button (cancel/back). Called once, from Gamepad's constructor.
 import { game, app } from '../context.js';
 import log from '../log.js';
 
 export function installGamepadButtonsCancel(self) {
-    // Selector lookups used repeatedly inside the 'b' button handler below - cached once here
-    // (installGamepadButtonsCancel runs once, from Gamepad's constructor) as properties on
-    // `self` (the Gamepad instance) instead of re-querying the DOM on every button press.
-    // jqAchievementWindow/jqAuctionSellWindow/jqBankWindow/jqConfirmWindow/jqDiedWindow/
-    // jqDropWindow/jqInventoryWindow/jqLeaderWindow/jqLooksPreview/jqLooksWindow/jqMenuWindow/
-    // jqNotifyWindow/jqQuestWindow/jqSettingsWindow/jqShopWindow/
-    // jqSkillWindow/jqSocialWindow/jqStatWindow are already set on `self` by Gamepad's
-    // constructor (gamepad.js) before this function runs.
+    // Found once rather than on every press. The windows used below are set in Gamepad's
+    // constructor.
     self.jqDialogModalConfirmButton2 = $('#dialogModalConfirmButton2');
     self.jqDialogModalNotifyButton1 = $('#dialogModalNotifyButton1');
     self.jqRespawn = $('#respawn');
@@ -93,12 +86,6 @@ export function installGamepadButtonsCancel(self) {
             } else if (self.jqStatWindow.is(':visible')) {
                 self.jqStatsCloseButton.trigger('click');
             } else if (self.jqInventoryWindow.is(':visible')) {
-                // FIX: was `game.inventoryHandler`, which has neither `selectedItem` nor
-                // `deselectItem()` - that selection state lives on `game.inventoryDialog`
-                // (see inventory/inventorydialogselection.js). `inv.selectedItem` was
-                // always undefined, so this branch never fired and the cancel button always
-                // fell through to closing the whole inventory window instead of just
-                // deselecting the highlighted item.
                 const inv = game.inventoryDialog;
                 if (inv.selectedItem >= 0) {
                     inv.deselectItem();

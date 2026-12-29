@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from game.js: NPC dialogue/speech bubble message flow: showDialogue, createMessage, destroyMessage.
-// Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
+// NPC dialogue/speech bubble message flow: showDialogue, createMessage, destroyMessage. Added to
+// Game.prototype by game.js.
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 

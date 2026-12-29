@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import SkillData from '../data/skilldata.js';
 import Character from '../entity/character/character.js';
 import { game } from '../context.js';
@@ -32,7 +31,7 @@ class Skill {
     }
 
     getName() {
-        return this.data.name; // FIX: constructor sets this.data, not this.skillData; was always undefined
+        return this.data.name;
     }
     getLevel() {
         return this.level;
@@ -60,12 +59,9 @@ const PENDING_MS = 1000;
 
 class SkillActive extends Skill {
     constructor(skillId) {
-        super(skillId); // FIX (conversion): this._super(skillId) -> super(skillId)
+        super(skillId);
 
-        // FIX: was `this.cooltime` (lowercase t) divided by 1000, but execute() reads `this.coolTime` (capital T),
-        // which was always undefined, so the cooldown gate never blocked repeated skill use. data.recharge is
-        // already stored in ms (see data/skilldata.js), matching how skilldialog.js's Skill class uses it directly
-        // against Date.now() diffs, so the /1000 conversion was also wrong for this ms-based comparison.
+        // In ms, as in the skill data.
         this.coolTime = this.data.recharge;
     }
 
@@ -95,12 +91,9 @@ class SkillActive extends Skill {
             return false;
         } else if (this.data.skillType === 'target') {
             if (player.hasTarget() && player.target instanceof Character) {
-                // FIX: the server drops a CW_SKILL whose target is out of
-                // the caster's reach (skillactionhandler.js canReach()), so
-                // casting at a far target did nothing yet still started the
-                // cooldown here. Arm it like an 'attack' skill instead: walk
-                // into range and it's sent with the attack in
-                // makePlayerAttack().
+                // The server drops a CW_SKILL whose target is out of reach (skillactionhandler.js
+                // canReach()), so arm it like an 'attack' skill instead: the player walks into
+                // range, and it's sent with the attack in makePlayerAttack().
                 if (!player.canReachTarget()) {
                     player.attackSkill = this;
                     game.makePlayerInteractNextTo();
@@ -185,14 +178,10 @@ export default class SkillHandler {
         });
     }
 
-    getSkill(skillId) {
-        return this.skills.In(skillId) ? this.skills[skillId] : null;
-    }
-
     clear() {}
 
     addAll(skillExps) {
-        const sl = skillExps.length; // FIX: missing var, was leaking an implicit global
+        const sl = skillExps.length;
         for (let i = 0; i < sl; ++i) {
             this.add(i, skillExps[i]);
         }

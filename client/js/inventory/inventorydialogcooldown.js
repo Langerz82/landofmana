@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from inventorydialog.js: item cooldown timer management:
-// funcCooldownExec, funcCooldown.
-// Applied onto InventoryDialog.prototype via install*(...) call in inventorydialog.js; not a standalone class.
+// Item cooldown timer management: funcCooldownExec, funcCooldown. Added to
+// InventoryDialog.prototype by inventorydialog.js.
 import { game } from '../context.js';
 import ItemTypes from '../../shared/js/itemtypes.js';
 
@@ -27,10 +26,6 @@ export function installInventoryDialogCooldown(proto) {
         const itemData = ItemTypes.KindData[item.itemKind];
         this.cooldownTime = itemData.cooldown;
         this.funcCooldown();
-        // FIX: cooldownItems() used to take no argument and just grab the
-        // first item-type shortcut it found; now that it matches on the
-        // specific item's shortcutId (see shortcuthandler.js), the kind
-        // actually used has to be passed through.
         game.shortcuts.cooldownItems(item.itemKind);
     };
 

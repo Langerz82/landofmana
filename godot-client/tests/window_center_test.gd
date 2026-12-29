@@ -39,7 +39,7 @@ func centred(w: Control) -> bool:
 	var o := centre_off(w)
 	var r: Rect2 = w.get_global_rect()
 	var vp := get_viewport().get_visible_rect().size
-	var s: float = hud._root.scale.x
+	var s: float = hud.ui_root.scale.x
 	# horizontally exact; vertically exact unless pushed up to clear the bottom bar / top edge
 	return absf(o.x) <= 1.5 * s + 0.5 and (absf(o.y) <= 1.5 * s + 0.5 or r.position.y <= 1 or r.end.y >= vp.y - 70 * s - 1)
 

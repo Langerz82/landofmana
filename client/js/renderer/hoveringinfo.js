@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Utils from '../utils.js';
 
 export default class HoveringInfo {
@@ -52,13 +51,9 @@ export default class HoveringInfo {
 
     update(time) {
         if (this.isTimeToAnimate(time)) {
-            // FIX: capture the real elapsed gap before overwriting lastTime, and hand it to
-            // tick() so opacity can decay by actual elapsed time instead of the nominal
-            // `speed` value. Real tick spacing is quantized by the ~16ms game loop that
-            // gates isTimeToAnimate() (e.g. speed:50 actually lands ~every 64ms), so using
-            // the nominal speed for the decrement under-counts elapsed time and leaves
-            // opacity still partially visible when isTimeToDestroy() fires.
-            const delta = this.lastTime ? time - this.lastTime : 0; // FIX: this.lastTime starts at 0 (not a real timestamp); without this guard the very first tick computed delta as the full epoch time (~1.7e12 ms), instantly driving opacity hugely negative and making the info invisible from frame one.
+            // The real time since the last tick, which the ~16ms game loop makes longer than
+            // `speed`. 0 on the first tick, when lastTime isn't a time yet.
+            const delta = this.lastTime ? time - this.lastTime : 0;
             this.lastTime = time;
             this.tick(time, delta);
         }
@@ -73,12 +68,7 @@ export default class HoveringInfo {
             this.x -= speed * Math.cos(this.angle);
         }
 
-        // FIX: was `100/this.duration` (and later `this.speed/this.duration`), both of
-        // which assume a fixed tick period that doesn't match the real, loop-quantized gap
-        // between ticks. Decrementing by the actual measured `delta` over `duration` makes
-        // the total fade sum to exactly 1.0 by the time `duration` ms have really elapsed,
-        // regardless of tick timing/jitter - so opacity reaches 0 right as the info is
-        // destroyed instead of fading too fast, too slow, or incompletely.
+        // By the time that really passed, so the text is gone exactly when `duration` is over.
         this.opacity -= delta / this.duration;
 
         if (this.isTimeToDestroy(time)) {

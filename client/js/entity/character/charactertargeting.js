@@ -16,16 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from character.js: the "Target Functions" section (set/remove/
-// query the character's current attack target). Installed directly onto
-// Character.prototype (see charactercombat.js's header comment for why a
-// mixin rather than a composed sub-object -- callers use `character.setTarget(...)`
-// directly, not `character.targeting.setTarget(...)`).
-// NOTE: circular import back to character.js is intentional and safe here - Character is
-// only referenced inside removeTarget()'s function body (for an `instanceof` check), never
-// at module-evaluation time, so by the time removeTarget() actually runs the Character
-// binding is fully initialized.
-import Character from './character.js';
+// The character's attack target: setting, clearing and reaching it. Added to Character.prototype by
+// character.js.
+// The circular import of character.js is safe: Character is only used inside removeTarget(), long
+// after both modules have loaded.
 import { G_TILESIZE } from '../../constants.js';
 
 export function installCharacterTargeting(proto) {
@@ -65,15 +59,8 @@ export function installCharacterTargeting(proto) {
     proto.showTarget = function (character) {
         if (this.inspecting !== character && character !== this) {
             this.inspecting = character;
-            // FIX: was `if (this.settarget_callback && this.target)` -- requiring
-            // this.target to already be set meant this callback (which
-            // app/hud/targetframe.js registers to populate and fade in the
-            // hover-info GUI window) could only ever fire while a target already
-            // existed. showTarget() is specifically the hover-preview path used
-            // when the player hovers an entity (see gamecursor.js's movecursor())
-            // while an existing target is NOT touched/overwritten -- it should
-            // preview any hovered entity in the GUI regardless of whether a
-            // target happens to be set, without assigning this.target itself.
+            // Runs whether or not there's a target: this only previews the entity being hovered,
+            // and must not set this.target.
             if (this.settarget_callback) {
                 this.settarget_callback(character, true);
             }
@@ -101,14 +88,8 @@ export function installCharacterTargeting(proto) {
     /**
      * Removes the current attack target.
      */
-    // NOTE: was `const self = this;` here, unused -- nothing in this method
-    // needed a captured reference to `this` (no nested callback loses binding
-    // the way hurt()/setFreeze() elsewhere in this file do).
     proto.removeTarget = function () {
         if (this.target) {
-            if (this.target instanceof Character) {
-                this.target.removeAttacker(this);
-            }
             if (this.removetarget_callback)
                 this.removetarget_callback(this.target.id);
             this.target = null;

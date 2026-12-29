@@ -16,9 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Split out of dialog/bankdialog.js: the bank grid/page container (holds all BankSlot cells for
-// the currently-open bank page), previously one of three classes (BankSlot/BankFrame/
-// BankDialog) declared in that one file.
+// The bank's page of slots.
 import BankSlot from './bankslot.js';
 import { game } from '../../context.js';
 import log from '../../log.js';
@@ -72,10 +70,6 @@ export default class BankFrame {
 
     getItem(slot) {
         return game.bankHandler.banks[slot];
-    }
-
-    getInventory(index) {
-        return this.bankslots[index];
     }
 
     open(page) {

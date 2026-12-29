@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from inventorydialog.js: wiring up jQuery click/dragstart/dragover/drop
-// handlers for equipment and inventory slots: loadInventoryEvents.
-// Applied onto InventoryDialog.prototype via install*(...) call in inventorydialog.js; not a standalone class.
+// Wiring up jQuery click/dragstart/dragover/drop handlers for equipment and inventory slots:
+// loadInventoryEvents. Added to InventoryDialog.prototype by inventorydialog.js.
 import { game } from '../context.js';
 import uiState from '../uistate.js';
 import Types from '../../shared/js/gametypes.js';
@@ -191,9 +190,6 @@ export function installInventoryDialogEvents(proto) {
             }
         });
 
-        // NOTE: was previously re-fetched into this.sellButton, duplicating the
-        // already-cached this.jqActionButton ($('#invActionButton')) from the
-        // InventoryDialog constructor; reuse the cached reference instead.
         this.jqActionButton.off().on('click', function (event) {
             const type = parseInt($(this).data('itemType'));
             const slot = parseInt($(this).data('itemSlot'));

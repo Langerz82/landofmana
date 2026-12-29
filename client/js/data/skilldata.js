@@ -16,15 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend + RequireJS's text! plugin to a native ES6 module.
-//
-// FIX (strict-mode compatibility): `EffectType = Class.extend({...})` and `Skill = {}` were bare
-// global assignments (no var/let/const) in the original AMD file. ES modules always run in strict
-// mode, where assigning to an undeclared identifier throws a ReferenceError instead of silently
-// creating a global. Both are declared with `var` here. Verified nothing outside this file
-// references either as a bare global - both were always accessed through the AMD module return
-// value (e.g. `define(['data/skilldata'], function(SkillData) {...})`), so scoping them to this
-// module only is safe.
 import fetchJson from '../lib/fetchjson.js';
 
 class EffectType {

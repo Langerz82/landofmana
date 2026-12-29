@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 export default class PageNavigator {
     // parent: the dialog it's in. name: how its elements' ids start.
     constructor(parent, name) {
@@ -50,9 +49,6 @@ export default class PageNavigator {
         });
     }
 
-    getCount() {
-        return this.count;
-    }
     setCount(value) {
         this.count = value;
 

@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from userclient.js: inbound message handlers (onPlayerSummary/onWorlds/
-// onVersion/onWorldReady/onError; usermessages.js says which message each is for). Applied onto UserClient.prototype via
-// installUserClientCallbacks(...) call in userclient.js; not a standalone class.
+// Inbound message handlers (onPlayerSummary/onWorlds/ onVersion/onWorldReady/onError;
+// usermessages.js says which message each is for). Added to UserClient.prototype by userclient.js.
 import ANSWERS from '../app/answers.js';
 import checkVersion from '../net/version.js';
 import { app, game } from '../context.js';

@@ -16,21 +16,15 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from gamepad.js/gamepadbuttons.js: the 'a' (accept/confirm) button binding.
-// Installed once from gamepad.js's constructor via install*(self).
+// The 'a' button (accept/confirm). Called once, from Gamepad's constructor.
 import { getGamePadShortcut, setGamePadShortcut } from './gamepad.js';
 import { game } from '../context.js';
 import uiState from '../uistate.js';
 import log from '../log.js';
 
 export function installGamepadButtonsAction(self) {
-    // Selector lookups used repeatedly inside the 'a' button handler below - cached once here
-    // (installGamepadButtonsAction runs once, from Gamepad's constructor) as properties on
-    // `self` (the Gamepad instance) instead of re-querying the DOM on every button press.
-    // jqAuctionSellWindow/jqBankWindow/jqConfirmWindow/jqDiedWindow/jqDropWindow/
-    // jqInventoryWindow/jqLooksPreview/jqMenuWindow/jqNotifyWindow/
-    // jqSettingsWindow/jqSkillWindow/jqStatWindow are already set on `self` by Gamepad's
-    // constructor (gamepad.js) before this function runs.
+    // Found once rather than on every press. The windows used below are set in Gamepad's
+    // constructor.
     self.jqDialogModalConfirmButton1 = $('#dialogModalConfirmButton1');
     self.jqDialogModalNotifyButton1 = $('#dialogModalNotifyButton1');
     self.jqAuctionSellAccept = $('#auctionSellAccept');
@@ -99,14 +93,6 @@ export function installGamepadButtonsAction(self) {
                 else self.jqChangeLookNext.trigger('click');
                 return;
             } else if (self.jqSkillWindow.is(':visible')) {
-                // FIX: was `game.selectedSkill`, which is never assigned anywhere - the real
-                // selection state is `game.skillDialog.page.selectedSkill` (set in
-                // skill/skilldialog.js's fnSelectSkill). Also
-                // `self.playerShortcut.format(self.shortcutAssign)` called .format() (a
-                // String.prototype method, see utils.js) on `playerShortcut`, which is an
-                // array of shortcut-slot selectors indexed by position elsewhere in this file
-                // family (see gamepadbuttonsface.js/gamepadnavigation.js) - should be indexed
-                // the same way here.
                 if (game.skillDialog.page.selectedSkill) {
                     $(self.playerShortcut[self.shortcutAssign]).trigger(
                         'click'

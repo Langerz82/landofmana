@@ -32,7 +32,7 @@ func run() -> void:
 		hud.apply_shortcut_style()
 		await wait(300)
 		var vp := get_viewport().get_visible_rect().size
-		var m: Rect2 = hud._menu_panel.get_global_rect()
+		var m: Rect2 = hud.menu.bar.get_global_rect()
 		var b: Rect2 = hud.shortcut_bar.get_global_rect()
 		if st.begins_with("vertical"):
 			check("vertical bar: shortcut bar at the right middle", absf(b.get_center().y - vp.y / 2) < 2 and b.end.x > vp.x - 20, str(b))
@@ -43,7 +43,7 @@ func run() -> void:
 			check("horizontal bar: menu button at the right middle",
 				absf(m.get_center().y - vp.y / 2) < 2 and m.end.x > vp.x - 20, str(m))
 		await wait(100)
-		var c: Rect2 = hud._chat_box.get_global_rect()
+		var c: Rect2 = hud.chat.log_box.get_global_rect()
 		check("%s: chat log in the bottom-left corner" % st, c.position.x < vp.x * 0.03 + 2 and c.end.y >= vp.y * 0.97 - 2 and c.position.y > 0, str(c))
 		check("%s: menu and shortcut bar apart" % st, not m.intersects(b), "%s %s" % [m, b])
 		var npc = guide_aria()
@@ -51,7 +51,7 @@ func run() -> void:
 			world.bubble(npc, "Testing the layout.")
 		hud.show_dialogue("Old Man", "A line of dialogue to check where the box sits.", npc)
 		await get_tree().process_frame
-		var d: Rect2 = hud._dialogue_panel.get_global_rect()
+		var d: Rect2 = hud.dialogue.box.get_global_rect()
 		check("%s: dialogue box clear of both bars" % st, not d.intersects(m) and not d.intersects(b), str(d))
 		await wait(200)
 		await shot("layout_" + st)

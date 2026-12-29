@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from game.js/gameinteraction.js: combat/harvest actions
-// (makePlayerAttack, scheduleAttackRetry, makePlayerHarvestEntity, makePlayerHarvest).
-// Applied onto Game.prototype via install*(...) call in game.js; not a standalone class.
+// Combat/harvest actions (makePlayerAttack, scheduleAttackRetry, makePlayerHarvestEntity,
+// makePlayerHarvest). Added to Game.prototype by game.js.
 import Node from '../entity/node.js';
 import { game } from '../context.js';
 import { ATTACK_MAX } from '../constants.js';
@@ -74,16 +73,10 @@ export function installGameInteractionCombat(proto) {
                 );
                 return false;
 
-            // FIX: attack_toofar/attack_aborted used to fall into the default branch below,
-            // which schedules nothing - so a temporary pathfinding block (followAttack() in
-            // character.js failing to find a spot, attack_toofar) or a same-tick target-death
-            // race (hasTarget() flipping false between setTarget() and the hit() check,
-            // attack_aborted) silently ended the auto-attack loop until the player pressed
-            // interact again, even though the obstruction was often gone a moment later.
-            // attack_moving doesn't need this - it already self-heals via onStopPathing() ->
-            // makePlayerInteractNextTo() once the player finishes walking in. Keep probing
-            // here too as long as there's still a target; it stops on its own once the target
-            // is cleared or dies (p.hasTarget() goes false).
+            // Something in the way for a moment (attack_toofar), or a target dying in the same tick
+            // (attack_aborted): keep trying while there's a target. attack_moving needs no retry:
+            // onStopPathing() -> makePlayerInteractNextTo() carries on once the player has walked
+            // in.
             case 'attack_toofar':
             case 'attack_aborted':
                 if (p.hasTarget()) this.scheduleAttackRetry(ATTACK_MAX);

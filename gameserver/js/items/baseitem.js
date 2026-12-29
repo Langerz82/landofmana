@@ -49,10 +49,6 @@ class BaseItem {
         this.itemExperience = Number(arr[4]) || 0;
     }
 
-    addNumber(number) {
-        this.itemNumber += Number(number);
-    }
-
     save() {
         return this.toArray().join(',');
     }

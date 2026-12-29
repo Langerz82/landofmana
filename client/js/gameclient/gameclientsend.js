@@ -16,29 +16,11 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from gameclient.js: outbound sendXxx() message builders
-// (each just packs args into a Types.Messages.* packet and calls sendMessage()).
-// Applied onto GameClient.prototype via install*(...) call in gameclient.js; not a standalone class.
+// Outbound sendXxx() message builders (each just packs args into a Types.Messages.* packet and
+// calls sendMessage()). Added to GameClient.prototype by gameclient.js.
 import Types from '../../shared/js/gametypes.js';
 import Utils from '../utils.js';
 import log from '../log.js';
-
-// REMOVED (packet-validation audit): sendDropItem/sendMapStatus/
-// sendSkillLoad/sendDelist referenced Types.Messages constants that don't
-// exist in shared/js/gametypes.js's Messages enum (CW_DROP, CW_MAP_STATUS,
-// CW_SKILLLOAD, CW_DELIST -- each resolved to `undefined`, which
-// packethandler.js's `isNaN(parseInt(message[0]))` check would reject by
-// closing the connection), and sendLoot's payload shape didn't match
-// CW_LOOT's format.js schema. Checked every caller in client/js (including
-// the commented-out sendLoot call in game.js's onStopPathing) -- none of
-// these five were ever actually invoked live: real drop-item goes through
-// inventoryhandler.js's own sendDropItem() (`sendItemSlot([2, type, slot,
-// count])`), map status through sendTeleportMap(), and single-item loot
-// through sendLootMove() below. sendColorTint (CW_COLOR_TINT is a real
-// type, unlike the four above) was also unused -- gameserver/js/net/format.js's
-// schema for it was already removed for the same reason. Removed all six
-// rather than leave dead, unreachable methods for the next person to
-// mistake for working code.
 
 export function installGameClientSend(proto) {
     proto.sendSyncTime = function (date) {
@@ -55,9 +37,6 @@ export function installGameClientSend(proto) {
     };
 
     proto.sendMoveEntity = function (entity, action) {
-        // FIX: leftover unconditional debug logging firing on every single player move;
-        // same class of issue already cleaned up elsewhere in this file (see log.debug
-        // FIX comments above) - use log.debug so it's gated behind the log level instead
         log.debug('sendMoveEntity: x:' + entity.x + ',entity.y:' + entity.y);
         this.sendMessage([
             Types.Messages.CW_MOVE,
@@ -194,15 +173,7 @@ export function installGameClientSend(proto) {
         this.sendMessage([Types.Messages.CW_AUCTIONDELETE, index, type]);
     };
 
-    // FIX (comment only, checked -- not a behavior bug): this said "type 1
-    // = Inventory, 2 = Equipment", but gameserver's handleStoreModItem
-    // (packethandler.js) only accepts type 0 (inventory) or type 2
-    // (equipment) -- type 1 would silently no-op (itemStore[1] is bank,
-    // not repairable/enchantable via this path). Confirmed every real
-    // caller (equipmenthandler.js's repairItem/enchantItem, ultimately
-    // fed by inventorydialog.js's `data('itemType', 0 or 2)`) only ever
-    // passes 0 or 2, so this never actually misfired -- the comment was
-    // just wrong about which number means "inventory".
+    // type 0 = inventory, 2 = equipment. The server takes nothing else here (1 is the bank).
     proto.sendStoreEnchant = function (type, index) {
         // type 0 = Inventory, 2 = Equipment.
         this.sendMessage([Types.Messages.CW_STORE_MODITEM, 1, type, index]);
@@ -265,16 +236,8 @@ export function installGameClientSend(proto) {
     };
 
     proto.sendPartyLeave = function () {
-        // FIX: was `''` for the unused name field -- gameserver/js/net/format.js's
-        // CW_PARTY schema accepts either `null` or a real 2-16 char player
-        // name for this field (partyhandler.js's handleLeave doesn't read it
-        // at all; leave doesn't target anyone), but an empty string satisfies
-        // neither: it's not `null`, and it's shorter than the 2-char minimum.
-        // That failed format validation on every single "leave party" attempt,
-        // and packethandler.js closes the connection outright on a format
-        // failure -- so clicking "leave party" disconnected the player
-        // instead of leaving the party. `null` is what the schema (and every
-        // other "no target" case) actually expects.
+        // A leave has no player name. It must be null: the server closes the connection on an empty
+        // name.
         this.sendMessage([Types.Messages.CW_PARTY, 4, null, 0]);
     };
 

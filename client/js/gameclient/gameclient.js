@@ -77,10 +77,7 @@ export default class GameClient extends Connection {
             x = parseInt(data[5]),
             y = parseInt(data[6]);
 
-        // FIX: `currentMap.ready` is a method (registers a ready callback), not a
-        // boolean, so `!game.currentMap.ready` was always false and this "don't spawn
-        // before the map is ready" guard never fired; use the actual boolean flag, as
-        // every other readiness check in the codebase does (see game.js/renderer.js)
+        // currentMap.mapLoaded, not currentMap.ready, which is a method.
         if (
             !game.currentMap.mapLoaded ||
             game.currentMap.mapIndex !== parseInt(mapIndex) ||

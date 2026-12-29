@@ -16,8 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// TODO - Add Menu Option Navigation. (Assign Skill, Add stat points, Change Settings, View Leaderboard etc).
 /* global PxGamepad */
 
 export const Navigate = {
@@ -28,10 +26,8 @@ export const Navigate = {
     DOWN: 4
 };
 
-// FIX: was a bare global assignment (no var), which throws ReferenceError under ES module
-// strict mode. Kept private here (not exported directly) since ES module imports are
-// read-only live bindings - gamepadbuttons.js, which needs to reassign this, goes through
-// the getGamePadShortcut()/setGamePadShortcut() functions below instead.
+// Not exported: an import can't be assigned to. gamepadbuttons.js uses
+// getGamePadShortcut()/setGamePadShortcut() below.
 let GamePadShortcut = null;
 
 export function getGamePadShortcut() {
@@ -41,12 +37,8 @@ export function setGamePadShortcut(v) {
     GamePadShortcut = v;
 }
 
-// PERF: previously declared as a closure inside interval(), which runs once per game tick
-// whenever a gamepad is connected - that allocated a new function object every ~1 tick for no
-// reason, since it doesn't capture any per-instance state (`stick`/`deadzone` are just
-// parameters). Hoisted to a module-level function so it's created once.
-// Gamepad cursor speed, as a fraction of the old (ts >> 3) * scale pixels per
-// tick at full stick deflection (that felt a little too fast).
+// Gamepad cursor speed, as a fraction of (ts >> 3) * scale pixels per tick at full stick
+// deflection.
 const CURSOR_SPEED = 0.6;
 
 function applyDeadZone(stick, deadzone) {
@@ -82,13 +74,10 @@ const selectFirstItem = {
     combatContainer: '#shortcut0'
 };
 
-// Gamepad's own behavior is split across these mixin modules for readability (gamepad.js
-// had grown to ~1270 lines, almost entirely inside the constructor). Unlike the plain-
-// function install*(Class.prototype) mixins used elsewhere in this codebase, this class
-// builds its methods as per-instance closures (self.xxx = function(){}) rather than
-// prototype methods, so these are imported as plain functions instead:
-//  - runGamepadNavigation(self, navigate): the funcNavigation() UI-context dispatch
-//  - installGamepadButtons(self): registers all the PxGamepad button handlers
+// Unlike the other classes here, Gamepad makes its methods in the constructor, so these are plain
+// functions that take the Gamepad:
+// - runGamepadNavigation(self, navigate): moves the selection in whichever window is open
+// - installGamepadButtons(self): the button handlers
 import { runGamepadNavigation } from './gamepadnavigation.js';
 import { installGamepadButtonsFace } from './gamepadbuttonsface.js';
 import { installGamepadButtonsAction } from './gamepadbuttonsaction.js';
@@ -102,12 +91,7 @@ export default class Gamepad {
     constructor(game) {
         const self = this;
 
-        // These were previously module-level `export const jqXxx = $(...)` singletons in this
-        // file, shared by import across gamepadbuttonsaction.js/cancel.js/face.js/dpad.js/
-        // navigation.js. Since only one Gamepad instance is ever created, they're now set once
-        // here, in the constructor, and threaded through to those mixin files via `self`
-        // (which they already receive as their install*(self) parameter) instead of being
-        // imported as shared module bindings.
+        // Used by the gamepadbuttons*.js and gamepadnavigation.js files.
         self.jqInventoryWindow = $('#allinventorywindow');
         self.jqMenuWindow = $('#menucontainer');
         self.jqSkillWindow = $('#skillsDialog');
@@ -128,14 +112,8 @@ export default class Gamepad {
         self.jqBankWindow = $('#bankDialog');
         self.jqLooksWindow = $('#appearanceDialog');
         self.jqLooksPreview = $('#looksDialogPlayer');
-        // Shared by installGamepadButtonsAction/installGamepadButtonsFace (both previously
-        // declared their own identical `const jqCharacterMenu = $('#charactermenu')`).
         self.jqCharacterMenu = $('#charactermenu');
-        // Used by runGamepadNavigation() (gamepadnavigation.js), which - unlike the
-        // install*(self) mixins above - runs on every navigation tick rather than once, so
-        // its own selector caching has to live here in the constructor rather than in that
-        // function itself. jqChangeLookNext is also used by installGamepadButtonsAction
-        // (previously its own separate `const jqChangeLookNext = $('#changeLookNext')`).
+        // Used by runGamepadNavigation() (gamepadnavigation.js), which runs every tick.
         self.jqStorePageNavPrev = $('#storePageNavPrev');
         self.jqStorePageNavNext = $('#storePageNavNext');
         self.jqChangeLookPrev = $('#changeLookPrev');
@@ -380,18 +358,11 @@ export default class Gamepad {
 
         const navigate = self.navigate;
 
-        // Walk like a held movement key (main/maininput.js's keyboard()
-        // press / release): press once when the pad direction changes, release
-        // when it changes again or goes neutral, and never re-press while it's
-        // held. FIX: this used to call p.move(dir, true) on every gamepad tick
-        // whenever !p.keyMove - and keyMove is briefly false at each tile step
-        // and while move() waits out its throttle, so the held direction was
-        // "pressed" again and again, each time resetting the walk animation
-        // (idle()) and the movement state: the player stuttered. The release
-        // check `(p.keyMove & this.movePad) > 0` treated the boolean keyMove as
-        // a bit mask (true & 2 and true & 4 are 0), so letting go of down /
-        // right was never seen. A window opening or cursor mode now also
-        // releases the walk instead of leaving it running.
+        // Walk like a held movement key (main/maininput.js's keyboard() press / release): press
+        // once when the pad direction changes, release when it changes again or goes neutral, and
+        // never re-press while it's held - each press resets the walk animation. Don't go by
+        // p.keyMove for this: it's briefly false at every tile step. A window opening or cursor
+        // mode also releases the walk.
         let padDir = 0;
         if (!self.isDialogOpen() && !self.navMouse) {
             if (navigate === Navigate.LEFT) padDir = 3;
@@ -421,14 +392,8 @@ export default class Gamepad {
         }
     }
 
-    // NOTE (perf): called every gamepad tick (movePad(), ~60/s while a gamepad is
-    // connected) and does up to ~20 `.is(':visible')` jQuery calls, each of which
-    // forces a layout/style read. The game.*.visible checks above are cheap plain
-    // property reads and are deliberately ordered first so the `||` chain
-    // short-circuits before reaching the jQuery checks in the common case, but
-    // with everything closed this still walks the full list every tick. A real
-    // fix would track visibility via the dialogs' own show/hide calls instead of
-    // polling the DOM - left as-is since that's a bigger refactor than this pass.
+    // Runs every gamepad tick. The cheap `visible` properties come first, because each
+    // .is(':visible') makes the browser check the layout.
     isDialogOpen() {
         return (
             game.storeDialog.visible ||
@@ -461,11 +426,6 @@ export default class Gamepad {
 
     isActive() {
         return this.pxgamepad.getGamepad() !== null;
-    }
-
-    navActive() {
-        if (this.pxgamepad.getGamepad() === null) return true;
-        return this.navigate !== 0;
     }
 
     dialogNavigate(direction) {

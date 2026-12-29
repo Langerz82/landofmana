@@ -16,15 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-
 // TODO - Make Death Sprite seperate instead of changing Armor Sprite.
 import Character from '../character/character.js';
 import PlayerCombat from './playercombat.js';
 import PlayerItems from './playeritems.js';
 import AppearanceData from '../../data/appearancedata.js';
 import { game } from '../../context.js';
-import { G_TILESIZE, G_LATENCY, G_UPDATE_INTERVAL } from '../../constants.js';
+import { G_LATENCY, G_UPDATE_INTERVAL } from '../../constants.js';
 import Types from '../../../shared/js/gametypes.js';
 import ItemTypes from '../../../shared/js/itemtypes.js';
 import Utils from '../../utils.js';
@@ -44,14 +42,7 @@ export default class Player extends Character {
         this.atkSpeed = 64;
         this.setAttackRate(64);
 
-        // FIX: this.attackRange was never initialized here - it only ever got set later by
-        // setRange() (called once when the initial player/equipment data arrives from the
-        // server, and again on equip/unequip). Until then it stayed `undefined`, so
-        // canReach()/canReachTarget() (character.js) always fell through both the `=== 1`
-        // and `> 1` branches and returned false, no matter how close the target was. That
-        // silently broke any "is the target already in reach" check done before setRange()
-        // had run. Default to melee range (1) so canReach() is correct immediately;
-        // setRange() still overrides this once real weapon data is available.
+        // Melee until setRange() gets the weapon's range, so canReach() works from the start.
         this.setAttackRange(1);
 
         this.level = 0;
@@ -71,13 +62,6 @@ export default class Player extends Character {
 
         this.items = new PlayerItems(this);
         this.combat = new PlayerCombat(this);
-    }
-
-    isMovingAll() {
-        return (
-            !this.freeze &&
-            (this.isMoving() || this.orientation !== Types.Orientations.NONE)
-        );
     }
 
     setSkill(index, exp) {
@@ -137,48 +121,12 @@ export default class Player extends Character {
         return 200 + this.level * 20 + this.stats.energy * 40;
     }
 
-    canKeyMove() {
-        let x = this.x,
-            y = this.y;
-
-        // FIX: was offsetting by a bare 1 instead of a full tile (G_TILESIZE), same as
-        // Entity.getTilePositionNextTo()/EntityMoving.nextTile() do for this same kind of
-        // "position one tile over in this orientation" check. The 1-unit offset left x/y
-        // effectively unchanged relative to a G_TILESIZE-sized tile, so this always probed
-        // the player's current tile instead of the destination tile.
-        switch (this.orientation) {
-            case 1:
-                y -= G_TILESIZE;
-                break;
-            case 2:
-                y += G_TILESIZE;
-                break;
-            case 3:
-                x -= G_TILESIZE;
-                break;
-            case 4:
-                x += G_TILESIZE;
-                break;
-        }
-        const ov = game.isOverlapping(this, x, y);
-        if (ov) log.info('isOverlapping.');
-        const ic = game.currentMap.isColliding(x, y);
-        if (ic) log.info('isColliding.');
-        return !(ov || ic);
-    }
-
     move(time, orientation, state, x, y) {
         const self = this;
 
         this.setOrientation(orientation);
         if (state === 1 && orientation !== Types.Orientations.NONE) {
             let lockStepTime = G_LATENCY - (Utils.getWorldTime() - time);
-            // FIX: Number.prototype.clamp() doesn't exist -- utils.js only
-            // defines Utils.clamp(min, max, value) (see the equivalent
-            // lockstep calc in clientcallbacks.js). This threw a TypeError
-            // on every server-confirmed key-move packet for the local
-            // player, crashing the state===1 branch of move() and leaving
-            // moving_callback unset (player gets stuck/desynced).
             lockStepTime = Utils.clamp(
                 G_UPDATE_INTERVAL,
                 G_LATENCY,
@@ -223,9 +171,6 @@ export default class Player extends Character {
     hit(orientation) {
         this.fsm = 'ATTACK';
         this.forceStop();
-        // FIX: was missing `return` - Character.hit() now returns true on success, but
-        // this override discarded it, so makeAttack()'s `if (this.hit() && ...)` always
-        // saw undefined/falsy and never sent the attack to the server. Propagate it.
         return super.hit(orientation);
     }
 
@@ -330,15 +275,8 @@ export default class Player extends Character {
             return null;
         }
 
-        // FIX: this used to bail out unconditionally whenever movement.inProgress was true,
-        // including the leftover in-progress state left by the arrow-key turn that just
-        // faced an already-adjacent entity (turning toward - and getting blocked by - a
-        // neighboring entity leaves movement transiently "in progress"). That silently
-        // no-op'd the attack on the same call the target got (re)set, forcing a second
-        // makePlayerInteractNextTo() call once the movement state settled before the attack
-        // would actually go through. Only treat movement as a blocker when the player can't
-        // already reach the entity - if they're already in range there's nothing left to
-        // walk toward, so any residual movement state doesn't matter.
+        // Movement only gets in the way when the target is out of reach. Turning toward a neighbour
+        // can leave movement "in progress" for a moment, which mustn't hold up the attack.
         if ((this.isMoving() || this.isMovingPath()) && !this.canReach(entity))
             return;
 
@@ -353,17 +291,7 @@ export default class Player extends Character {
         }
         log.info('CAN REACH TARGET!!');
 
-        // NOTE: canReach() above already encodes the right facing rule per
-        // attackRange - melee (attackRange === 1) requires isAdjacentEntity()
-        // && isFacingEntity(), ranged (attackRange > 1) is distance-only. A
-        // separate, unconditional isFacingEntity() check used to live here;
-        // it was correct back when canReach() required facing for every
-        // attackRange, but once facing became melee-only, this stray check
-        // started rejecting valid ranged attacks (attackRange > 1) whenever
-        // the character wasn't facing a target that was nonetheless in
-        // range - something canReach() explicitly allows for ranged. Removed
-        // rather than scoped to attackRange === 1, since that would just be
-        // re-deriving what canReach() already decided.
+        // canReach() above already covers facing: melee needs it, ranged doesn't.
         if (!this.canAttack(time)) {
             log.info('CANNOT ATTACK DUE TO TIME.');
             return 'attack_outoftime';

@@ -16,9 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Split out of dialog/bankdialog.js: a single bank-grid slot (one item cell), previously one of
-// three classes (BankSlot/BankFrame/BankDialog) declared in that one file.
-import Item from '../../entity/item.js';
+// One slot of the bank window.
 import Items from '../../data/items.js';
 import ItemLoot from '../../data/itemlootdata.js';
 import { game } from '../../context.js';
@@ -35,7 +33,7 @@ export default class BankSlot {
         const data =
             '<div id="bankDialogBank{0}Background" class="bankItemBackground"><div id="bankDialogBank{0}Body" class="bankItem"></div></div>'.format(
                 index
-            ); // FIX: missing var, was leaking an implicit global
+            );
 
         jqParent.append(data);
 
@@ -160,22 +158,12 @@ export default class BankSlot {
     getIndex() {
         return this.index;
     }
-    getItemKind() {
-        return this.item.itemKind;
-    }
     setItemName() {
         const kind = this.item.itemKind;
         if (ItemTypes.isLootItem(kind))
             this.itemName = ItemLoot[kind - 1000].name;
         else this.itemName = ItemTypes.KindData[kind].name;
     }
-    getItemName() {
-        return this.itemName;
-    }
-    getComment() {
-        return Item.getInfoMsgEx(this.item);
-    }
-
     assign(item) {
         this.item = item;
         const kind = item.itemKind;

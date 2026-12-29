@@ -16,13 +16,12 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Dialog from './dialog.js';
 import { game } from '../context.js';
 
 export default class ConfirmDialog extends Dialog {
     constructor() {
-        super(game, '#dialogModalConfirm'); // FIX (conversion): this._super(game, '#dialogModalConfirm') -> super(game, '#dialogModalConfirm')
+        super(game, '#dialogModalConfirm');
         this.setScale();
 
         this.jqModalParent = $('#dialogModal');
@@ -64,13 +63,13 @@ export default class ConfirmDialog extends Dialog {
         this.rescale();
         this.jqModalParent.css('display', 'block');
         this.jqModal.css('display', 'block');
-        super.show(); // FIX (conversion): this._super() -> super.show()
+        super.show();
     }
 
     hide() {
         this.jqModalParent.css('display', 'none');
         this.jqModal.css('display', 'none');
-        super.hide(); // FIX (conversion): this._super() -> super.hide()
+        super.hide();
     }
 
     confirm(message, callback) {

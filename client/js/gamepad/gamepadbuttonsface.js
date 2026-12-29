@@ -16,18 +16,14 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from gamepad.js/gamepadbuttons.js: select/x/y face-button bindings
-// plus the shared pressShortcut() helper they (and 'a'/'b') call.
-// Installed once from gamepad.js's constructor via install*(self).
+// The select, x and y buttons, and pressShortcut(), which 'a' and 'b' use too. Called once, from
+// Gamepad's constructor.
 import { game } from '../context.js';
 import log from '../log.js';
 
 export function installGamepadButtonsFace(self) {
-    // Selector lookups used repeatedly inside the button handlers below - cached once here
-    // (installGamepadButtonsFace runs once, from Gamepad's constructor) as properties on
-    // `self` (the Gamepad instance) instead of re-querying the DOM on every button press.
-    // jqBankWindow/jqInventoryWindow/jqSkillWindow/jqCharacterMenu are already set on `self`
-    // by Gamepad's constructor (gamepad.js) before this function runs.
+    // Found once rather than on every press. The windows used below are set in Gamepad's
+    // constructor.
     self.jqInventoryGoldFrame = $('#allinventorywindow .inventoryGoldFrame');
     self.jqBankGoldFrame = $('#bankGoldFrame');
     self.jqInvActionButton = $('#invActionButton');

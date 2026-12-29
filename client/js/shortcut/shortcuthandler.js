@@ -16,13 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
-// FIX (maintainability): this file used to declare three classes (Shortcut/Cooldown/
-// ShortcutHandler) together; split into sibling files (shortcut.js/cooldown.js). This file now keeps only the ShortcutHandler class.
 import Shortcut, { shortcutPick } from './shortcut.js';
-// FIX: Cooldown import is no longer used directly here now that cooldownItems()
-// goes through slot.cooldownStart() instead of constructing its own Cooldown
-// instance (see that method below).
 
 export default class ShortcutHandler {
     constructor() {
@@ -99,19 +93,7 @@ export default class ShortcutHandler {
     }
 
     cooldownItems(itemKind) {
-        // FIX: used to match only on `type === 1` and apply a cooldown to the
-        // FIRST item-type shortcut found, regardless of whether it was the
-        // consumable actually used -- with 6 hotbar slots, having two
-        // different consumables slotted put the cooldown overlay on the
-        // wrong slot. It also constructed a brand-new Cooldown(slot) directly
-        // and called .start() on that throwaway instance instead of the
-        // existing slot.cooldownStart(), so slot.cooldown itself was never
-        // set -- Shortcut.exec()'s own cooldown guard never saw it, letting
-        // the player re-trigger that hotbar slot before the real
-        // server-tracked cooldown ended. Item shortcuts are just type 1, so
-        // this is now a thin wrapper around the already-correct
-        // cooldownStart(type, shortcutId), which matches both type AND
-        // shortcutId and goes through slot.cooldownStart() properly.
+        // Items are shortcut type 1. Only the slots holding this kind cool down.
         this.cooldownStart(1, itemKind);
     }
 
@@ -127,13 +109,7 @@ export default class ShortcutHandler {
 
     getSameShortcuts(shortcut) {
         const shortcuts = [];
-        // FIX: the type-1 (item) branch used to match on type alone, grouping every item shortcut
-        // in the bar together regardless of shortcutId. That's inconsistent with cooldownStart()
-        // (below), which is the actual source of truth for which shortcuts share a cooldown and
-        // requires both type AND shortcutId to match - so using one consumable's cooldown was
-        // visually shown on every item shortcut, not just the one that was used. Now requiring
-        // shortcutId here too, the old type-1-only branch is a strict subset of the general
-        // type+shortcutId match below, so the two have been collapsed into one check.
+        // The same rule as cooldownStart() below: type and shortcutId must both match.
         for (let sc of this.shortcuts) {
             if (
                 sc.type === shortcut.type &&

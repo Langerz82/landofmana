@@ -19,9 +19,7 @@
 // EntityMoving's facing: which way it looks, turning to something, whether it
 // faces it. Mixed into EntityMoving (entitymoving.js).
 
-import Utils from '../../../shared/server/serverutils.js';
 import { Types } from '../../core/common.js';
-import { G_TILESIZE } from '../../core/constants.js';
 
 class EntityMovingOrientation {
     getOrientation(p1, p2) {
@@ -77,36 +75,6 @@ class EntityMovingOrientation {
             this.lookAt(entity.x, entity.y);
         }
         return this.orientation;
-    }
-
-    lookAtTile(x, y) {
-        const tsh = G_TILESIZE >> 1;
-        let pos = Utils.getGridPosition(x, y);
-        pos = Utils.getPositionFromGrid(pos.gx, pos.gy);
-        this.lookAt(pos.x + tsh, pos.y + tsh);
-    }
-
-    isInReach(x, y, o, r, rs) {
-        o = o || this.orientation;
-        const ts = G_TILESIZE;
-        rs = rs || ts >> 1;
-        r = r || ts + rs;
-
-        let a = rs,
-            b = rs;
-        switch (o) {
-            case Types.Orientations.UP:
-            case Types.Orientations.DOWN:
-                b = r;
-                break;
-            case Types.Orientations.LEFT:
-            case Types.Orientations.RIGHT:
-                a = r;
-                break;
-            case Types.Orientations.NONE:
-                return false;
-        }
-        return Math.abs(this.x - x) <= a && Math.abs(this.y - y) <= b;
     }
 
     isFacing(x, y) {

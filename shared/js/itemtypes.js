@@ -58,38 +58,6 @@ ItemTypes.getWeaponLevel = (kind) => {
     }
 };
 
-ItemTypes.getArmorLevel = (kind) => {
-    try {
-        const item = KindData[kind];
-        if (!item) return 0;
-        return item.modifier;
-    } catch (e) {
-        console.error(`No level found for armor: ${KindData[kind]}`);
-        console.error(`Error stack: ${e.stack}`);
-    }
-};
-
-ItemTypes.getItemByLevel = (type, level) => {
-    for (const kind in KindData) {
-        const item = KindData[kind];
-        if (
-            (item.type == 'armor' || item.type == 'armorarcher') &&
-            item.type == type &&
-            level == item.modifier
-        ) {
-            return item;
-        }
-        if (
-            (item.type == 'weapon' || item.type == 'weaponarcher') &&
-            item.type == type &&
-            level == item.modifier
-        ) {
-            return item;
-        }
-    }
-    return null;
-};
-
 ItemTypes.getLevelByKind = (kind) => {
     const item = KindData[kind];
     if (ItemTypes.isArmor(kind)) {
@@ -165,14 +133,7 @@ ItemTypes.getEnchantPrice = (item, current = false) => {
     if (!item) return NaN;
 
     const data = KindData[item.itemKind];
-    // FIX: `data.modifier` a few lines below used to run with no null-check
-    // on `data`, unlike every other lookup in this file (getData(),
-    // getWeaponLevel(), getArmorLevel(), etc. all guard `!item`/`!data`
-    // first). If item.itemKind isn't in KindData (a legacy/removed item
-    // still sitting in someone's inventory, or corrupted item data), this
-    // threw a TypeError -- reachable from both the client (equipmenthandler.js's
-    // enchantItem(), called directly on the "Enchant" button click) and the
-    // server (packets/shophandler.js's enchant validation).
+    // An item kind that no longer exists.
     if (!data) return NaN;
     const enchantLevel = current ? item.itemNumber : item.itemNumber + 1;
     if (enchantLevel >= ENCHANT_MAX) return NaN;
@@ -192,12 +153,6 @@ const enchantCost = (item, enchantLevel) => {
             : item.itemExperience;
 
     const baseLevel = data.modifier;
-    // PERF: these two console.info calls ran unconditionally on every
-    // enchant-price calculation -- both the client's price-preview button
-    // click and the server's own re-validation of that price. Neither
-    // affects the returned cost; removed as debug residue rather than
-    // gated, since there's no G_DEBUG (or equivalent) reliably available in
-    // this file's shared gameserver/userserver/client context.
     const cost = Math.floor(
         baseLevel *
             baseLevel *
@@ -230,12 +185,6 @@ ItemTypes.getRepairPrice = (item) => {
     const mp =
         (item.itemDurabilityMax / 900) *
         (1 - item.itemDurability / item.itemDurabilityMax);
-    // PERF: this used to be an unconditional console.info(`getRepairPrice -
-    // mp: ${mp}`), on the same repair-price-preview path as
-    // getEnchantPrice() above (client button click + server-side
-    // re-validation). Removed as debug residue for the same reason --
-    // doesn't affect the returned value, and no G_DEBUG (or equivalent)
-    // reliably available in this shared gameserver/userserver/client file.
     value *= Clamp(0, 1, mp);
     return Math.min(PRICE_MAX, 1 + Math.floor(value));
 };
@@ -353,17 +302,6 @@ ItemTypes.isHealingItem = (kind) => {
     );
 };
 
-ItemTypes.isItem = (kind) => {
-    const item = ItemTypes.KindData[kind];
-    if (!item) return false;
-    return (
-        ItemTypes.isArmor(kind) ||
-        ItemTypes.isWeapon(kind) ||
-        item.type == 'object' ||
-        item.type == 'craft'
-    );
-};
-
 ItemTypes.isStackedItem = (kind) => {
     const item = KindData[kind];
     if (!item) return false;
@@ -372,45 +310,6 @@ ItemTypes.isStackedItem = (kind) => {
         ItemTypes.isLootItem(kind) ||
         ItemTypes.isConsumableItem(kind)
     );
-};
-
-// FIX: `for (const k in kindData)` -- lowercase `kindData` isn't declared
-// anywhere in this file/module (the real data lives in the module-scope
-// `KindData`, capital K, set via setKindData() above and used by every
-// other function here). This threw a ReferenceError on every call.
-ItemTypes.forEachKind = (callback) => {
-    for (const k in KindData) {
-        callback(KindData[k], k);
-    }
-};
-
-// FIX: all three of these called `Types.forEachKind(...)` -- `Types` is the
-// unrelated object exported by gametypes.js, which has no `forEachKind`
-// method at all (that's defined on `ItemTypes`, immediately above). This
-// threw "Types.forEachKind is not a function" on every call. Self-reference
-// the local `ItemTypes.forEachKind` instead.
-ItemTypes.forEachArmorKind = (callback) => {
-    ItemTypes.forEachKind((kind, kindName) => {
-        if (ItemTypes.isArmor(kind)) {
-            callback(kind, kindName);
-        }
-    });
-};
-
-ItemTypes.forEachWeaponKind = (callback) => {
-    ItemTypes.forEachKind((kind, kindName) => {
-        if (ItemTypes.isWeapon(kind)) {
-            callback(kind, kindName);
-        }
-    });
-};
-
-ItemTypes.forEachArcherWeaponKind = (callback) => {
-    ItemTypes.forEachKind((kind, kindName) => {
-        if (ItemTypes.isArcherWeapon(kind)) {
-            callback(kind, kindName);
-        }
-    });
 };
 
 ItemTypes.getItemListBy = (itemType, minLevel, maxLevel) => {
@@ -508,16 +407,6 @@ ItemTypes.Store = {
     },
     getBuyCount: (id) => {
         const item = KindData[id];
-        // FIX: was `return false` for a missing item -- every sibling
-        // predicate in this object (isBuy/isBuyMultiple/isSell) is a
-        // boolean check where `false` is the right "no" answer, but this
-        // one returns a count, not a boolean. `false` coerces to 0 in
-        // arithmetic (e.g. `price * getBuyCount(id)`), silently zeroing out
-        // a calculation instead of surfacing the missing-item case. No
-        // current caller in gameserver/js or client/js (only reachable from
-        // userserver, which this review didn't have visibility into), but
-        // returning 1 -- the same fallback already used for a present item
-        // with buyCount <= 1 -- keeps the return type consistently numeric.
         if (!item) return 1;
         return item.buyCount > 1 ? item.buyCount : 1;
     },

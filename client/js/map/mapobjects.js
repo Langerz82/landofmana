@@ -16,18 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from mapcontainer.js (formerly mapcontainerdoors.js; mapcontainer.js
-// has itself since been renamed map/mapcamera.js, and later merged onto this same
-// Map.prototype too - see its own header comment), then moved to be
-// Map's own behavior: Doors/checkpoints/tile-animation lookups: _getDoors/isDoor/getDoor,
-// _getCheckpoints/getCurrentCheckpoint, isHighTile/isAnimatedTile/getTileAnimation*,
-// _getCameraArea/getCurrentCameraArea/getCameraAreaGridBounds.
-// Applied onto Map.prototype via install*(...) call in map.js; not a standalone class. The
-// underlying data (doors/checkpoints/camera/high/animated) is loaded by Map itself, out of
-// the same map<N>.json payload its tile/collision data already comes from (see
-// loadMapData()/_initMapObjects()) rather than by MapContainer (this file's original,
-// pre-mapcamera.js-merge home), which used to own this file via a separate, now-removed
-// map<N>_GO.json load.
+// Doors, checkpoints, camera areas, and high and animated tiles: reading them from the map's data
+// and looking them up. Added to Map.prototype by map.js.
 import Area from './area.js';
 import { G_TILESIZE } from '../constants.js';
 
@@ -47,11 +37,7 @@ export function installMapObjects(proto) {
             // the gameserver's map.js -- the level check and its message
             // only use the limits a door actually has.
             area.hasMaxLevel = door.tmaxLevel > 0;
-            // `self` here is the Map instance (installed on Map.prototype); the world-map ID
-            // used as the default teleport target when a door doesn't specify one is
-            // this same Map's own mapIndex (see its constructor - formerly read off a
-            // separate parent MapCamera before that class was merged onto this same
-            // prototype, see map/mapcamera.js's own header comment).
+            // A door without a target map leads to this map.
             area.tmap = door.tmap >= 0 ? door.tmap : self.mapIndex;
             // a destination of 0 is a real coordinate (map sections start at 0)
             area.tx = door.tx >= 0 ? door.tx : -1;
@@ -78,43 +64,6 @@ export function installMapObjects(proto) {
         return this.high[id];
     };
 
-    /**
-     * Returns true if the tile is animated. Used by the renderer.
-     * @param {Number} id The tile id in the tileset
-     */
-    proto.isAnimatedTile = function (id) {
-        return id + 1 in this.animated;
-    };
-
-    /**
-     *
-     */
-    proto.getTileAnimationLength = function (id) {
-        return this.animated[id + 1].l;
-    };
-
-    /**
-     *
-     */
-    proto.getTileAnimationDelay = function (id) {
-        const animProperties = this.animated[id + 1];
-        if (animProperties.d) {
-            return animProperties.d;
-        } else {
-            return 100;
-        }
-    };
-
-    proto.isDoor = function (x, y) {
-        // FIX: Area.contains() reads entity.x/entity.y (see getDoor() below), not gx/gy, and
-        // it only ever returns true/false (never null), so the old `{gx,gy}` shape combined
-        // with `!== null` meant this ignored position entirely and just matched the first
-        // door in the list (or undefined if none). Pass the correct {x, y} shape instead.
-        return this.doors.find(function (door) {
-            return door.contains({ x: x, y: y });
-        });
-    };
-
     proto.getDoor = function (entity) {
         return this.doors.find(function (door) {
             return door.contains(entity);
@@ -131,12 +80,6 @@ export function installMapObjects(proto) {
         return checkpoints;
     };
 
-    proto.getCurrentCheckpoint = function (entity) {
-        return this.checkpoints.find(function (checkpoint) {
-            return checkpoint.contains(entity);
-        });
-    };
-
     proto._getCameraArea = function (map) {
         const areas = [];
         Object.values(map.camera || {}).forEach(function (ca) {
@@ -147,38 +90,10 @@ export function installMapObjects(proto) {
         return areas;
     };
 
-    // FIX (camera bounds switch on overlap): `_.detect` (first-match-wins,
-    // in map data array order) meant that whenever two cameraArea's
-    // overlapped - or simply shared a boundary tile after
-    // getCameraAreaGridBounds()'s floor/ceil tile-grid conversion - a player
-    // standing on that shared tile could never actually switch bounds: as
-    // long as the OLD (already-active) area still contained the entity too,
-    // it kept winning purely because it happened to sit earlier in
-    // `this.camera`, even though the player had just walked onto a tile
-    // that's also within a different camera bounds. That's the exact
-    // "within a camera bounds and encounters another camera bounds on the
-    // same tile" case - the new bounds should take over.
-    //
-    // FIX (flicker): a first attempt at the above fix compared each area
-    // only against `this.currentCameraArea` (the still-previous value at
-    // call time). That switches correctly the FIRST time the player steps
-    // onto an overlap tile (A -> B), but is symmetric: the very next
-    // re-check (another tile step deeper into the still-overlapping band,
-    // or just a spurious re-run of moveGrid() from some unrelated
-    // forceRedraw while standing still - _updateGrid() is only tile-change
-    // gated, not frame-gated) now has `current === B`, and since A still
-    // also contains the entity, the same logic "prefers the other match"
-    // and switches straight back to A - then back to B next time, and so on,
-    // flickering for as long as the player remains on any tile both areas
-    // cover. Fixed by remembering the *set* of areas that contained the
-    // entity on the previous check (`this._prevCameraAreas`) and only ever
-    // switching to an area that is contains-now-but-didn't-before (a truly
-    // FRESH entry) - an area the player was already standing in alongside
-    // the current one no longer counts as "encountered", so the switch away
-    // from it fires exactly once and subsequent checks that still see both
-    // areas simply keep the current one. Reduces to the old first-match
-    // behavior whenever at most one area contains the entity, or there's no
-    // previously active area yet (e.g. right after spawn).
+    // Where two cameraAreas overlap (or share an edge tile), the one the player has just walked
+    // into takes over. "Just" matters: only an area that didn't contain them at the last check
+    // counts (this._prevCameraAreas). Otherwise the view would switch back and forth on every check
+    // while they're in both.
     proto.getCurrentCameraArea = function (entity) {
         if (!entity) {
             this._prevCameraAreas = [];

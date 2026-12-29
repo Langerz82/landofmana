@@ -16,9 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from inventorydialog.js: item/equipment selection and activation:
-// selectInventory, activateItem, selectEquipment, deselectItem, selectItem.
-// Applied onto InventoryDialog.prototype via install*(...) call in inventorydialog.js; not a standalone class.
+// Item/equipment selection and activation: selectInventory, activateItem, selectEquipment,
+// deselectItem, selectItem. Added to InventoryDialog.prototype by inventorydialog.js.
 import { game } from '../context.js';
 import uiState from '../uistate.js';
 import lang from '../data/langdata.js';
@@ -195,17 +194,14 @@ export function installInventoryDialogSelection(proto) {
     };
 
     proto.selectItem = function (type, slot, select) {
-        // NOTE: slot can be -1 (e.g. deselectItem() called with no prior selection).
-        // The old `$('#...' + slot)` lookup harmlessly matched nothing for a
-        // negative slot; array-indexing with a negative slot would instead return
-        // `undefined`, so fall back to an empty jQuery set to keep that behavior.
+        // slot is -1 when nothing was selected.
         let htmlItem =
             slot >= 0
                 ? type === 2
                     ? this.jqEquipmentBackgrounds && this.jqEquipmentBackgrounds[slot]
                     : this.jqInventoryItemBackgrounds[slot]
                 : null;
-        htmlItem = htmlItem || $(); // FIX: missing var, was leaking an implicit global
+        htmlItem = htmlItem || $();
         this.selectedType = type;
         if (select) {
             this.selectedItem = slot;

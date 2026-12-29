@@ -16,9 +16,12 @@
 # or <https://www.gnu.org/licenses/>.
 extends Node
 ## What the player sees and hears of the server's messages, and what the chat box
-## sends: no "miss" without an attack, the achievement sound only for a completed
-## one, made-up "/" lines shown with their sender. Needs no server.
+## sends. The messages and what must come of them are in shared/test/
+## servermessages.json, which the web client is checked with too (see
+## gameserver/test/net/servermessages.test.js). Needs no server.
 ## Run: godot --headless res://tests/server_messages_test.tscn
+
+const SITUATIONS := "res://../shared/test/servermessages.json"
 
 
 class FakeClient extends GameClient:
@@ -28,14 +31,27 @@ class FakeClient extends GameClient:
 		sent.append(message)
 
 
+class FakeQueries extends EntityQueries:
+	func is_visible_entity(_e, _extra := 0) -> bool:
+		return false
+
+
+class FakePlayer extends Player:
+	var deaths := 0
+
+	func die() -> void:
+		is_dying = true
+		deaths += 1
+
+
 class FakeHud:
 	var lines: Array = []
 
 	func add_chat(who: String, text: String, _color := Color.WHITE) -> void:
-		lines.append([who, text])
+		lines.append(who + ": " + text if who != "" else text)
 
 	func add_notification(text: String) -> void:
-		lines.append(["", text])
+		lines.append(text)
 
 	func update_bars(_p) -> void:
 		pass
@@ -52,55 +68,63 @@ var ok := true
 
 
 func _ready() -> void:
-	var world := World.new()
-	var client := FakeClient.new()
-	var hud := FakeHud.new()
-	var audio := FakeAudio.new()
-	world.client = client
-	world.hud = hud
-	world.audio = audio
-	world.player = Player.new()
-	world.player.id = 1
-	world.player.ename = "Me"
-	world.player.stats = {"hp": 300, "hpMax": 300, "ep": 100, "epMax": 100, "exp": {}}
-	world.entities = {1: world.player}
-	var texts := func() -> Array:
-		var shown := world.infos.map(func(i): return i.text)
-		world.infos.clear()
-		return shown
+	for s in JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path(SITUATIONS))):
+		var world := make_world(s.bob)
+		var bob: FakePlayer = world.entities[2]
+		var completed := [0]
+		world.data.achievement_completed.connect(func(_a): completed[0] += 1)
+		var handlers := GameMessages.for_world(world)
+		for m in s.messages:
+			handlers[int(m[0])].call(m.slice(1))
+		var st := bob.stats
+		check("Bob " + s.name, {
+			"bob": [st.hp, st.hpMax, st.ep, st.epMax], "died": bob.deaths,
+			"texts": world.infos.map(func(i): return i.text), "chat": world.hud.lines, "completed": completed[0]
+		}, s.expect)
+		check("  its sounds", world.audio.played.filter(func(n): return n != "chat"), ["achievement"] if s.expect.completed > 0 else [])
+		free_world(world)
 
-	world.callbacks.combat.on_change_points([1, 620, 620, 0, 150, 160, 0])
-	check("a level-up isn't a miss", texts.call(), [])
-	check("it sets the new maximum", [world.player.stats.hp, world.player.stats.hpMax], [620, 620])
-	world.callbacks.combat.on_damage([1, 1, 1, 0, 620, 620, 0, 150, 160, 0, 0])
-	check("nor is damage that isn't an attack", texts.call(), [])
-	world.callbacks.combat.on_damage([1, 1, 1, 0, 620, 620, 0, 150, 160, 0, 1])
-	check("an attack that took nothing is", texts.call(), ["miss"])
-
-	audio.played.clear()
-	world.callbacks.quest.on_achievement([0, 1, 0, 0, 0, 5, 1000])
-	check("progress is silent", audio.played, [])
-	world.callbacks.quest.on_achievement([0, 1, 0, 0, 0, 1000, 1000])
-	check("a completed achievement is heard", audio.played, ["achievement"])
-
-	world.callbacks.social.on_chat([9, "world", "/1 [SERVER] hello", "Mallory"])
-	world.callbacks.social.on_chat([9, "world", "// Mallory: hello", "Mallory"])
-	check("a made-up line has its sender's name", hud.lines, [["Mallory", "/1 [SERVER] hello"], ["", "Mallory: hello"]])
-
-	hud.lines.clear()
+	var world := make_world({"hp": 300, "hpMax": 300, "ep": 300, "epMax": 300, "dead": false})
 	for text in ["/invite", "/kick Bob", "// hello", "<>", "/typo"]:
 		world.commands.say(text)
-	check("sent as typed, and not without a name", client.sent, [
+	check("chat is sent as typed, and a command not without a name", world.client.sent, [
 		[Types.Messages.CW_PARTY, 2, "Bob", 0], [Types.Messages.CW_CHAT, "// hello"], [Types.Messages.CW_CHAT, "/typo"]])
-	check("how to use /invite", hud.lines, [["", "Usage: /invite <player>"]])
-
-	world.player.free()
-	client.free()
-	world.free()
+	check("how to use /invite", world.hud.lines, ["Usage: /invite <player>"])
+	free_world(world)
 	get_tree().quit(0 if ok else 1)
 
 
-func check(what: String, got: Array, want: Array) -> void:
-	var same := got == want
+## A world with the player (1) and Bob (2), who has `points`.
+func make_world(points: Dictionary) -> World:
+	var world := World.new()
+	world.client = FakeClient.new()
+	world.hud = FakeHud.new()
+	world.audio = FakeAudio.new()
+	world.queries.free()
+	world.queries = FakeQueries.new()
+	world.queries.world = world
+	world.add_child(world.queries)
+	for id in [1, 2]:
+		var p := FakePlayer.new()
+		p.id = id
+		p.ename = "Viewer" if id == 1 else "Bob"
+		p.stats = {"hp": points.hp, "hpMax": points.hpMax, "ep": points.ep, "epMax": points.epMax, "exp": {}}
+		p.is_dead = points.dead
+		world.entities[id] = p
+	world.player = world.entities[1]
+	return world
+
+
+func free_world(world: World) -> void:
+	for p in world.entities.values():
+		p.free()
+	world.client.free()
+	world.free()
+
+
+func check(what: String, got, want) -> void:
+	# (the file's numbers are read as floats)
+	var plain := func(v) -> String: return JSON.stringify(JSON.parse_string(JSON.stringify(v)))
+	var same: bool = plain.call(got) == plain.call(want)
 	ok = ok and same
 	print("PASS " if same else "FAIL ", what, "" if same else ": %s, not %s" % [got, want])

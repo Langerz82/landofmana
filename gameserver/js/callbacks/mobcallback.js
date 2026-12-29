@@ -28,11 +28,6 @@ class MobCallback {
     setCallbacks(entity) {
         entity.respawner.onRespawn(function () {
             this.respawner.respawn();
-
-        });
-
-        entity.onStep(function (x, y) {
-            return;
         });
 
         entity.onRequestPath(function (x, y) {

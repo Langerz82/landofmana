@@ -29,7 +29,6 @@ import DatabaseLogic from '../database/databaselogic.js';
 import { openFailedSaves } from '../database/failedsaves.js';
 import SaveLog from '../database/savelog.js';
 import Leaderboard from '../world/leaderboard.js';
-import Metrics from '../services/metrics.js';
 import { sendRenameEmails } from '../services/renamenotices.js';
 import { startGemShop } from '../services/gemshop.js';
 import { attachPlayerListener, attachWorldListener } from './connections.js';
@@ -116,8 +115,6 @@ export async function startUserServer(config, lifecycle) {
     attachPlayerListener(server, config, lifecycle);
     // (closed until startGemShop(), below)
     server.onHttpRequest(shopRoutes(lifecycle));
-    // Connects to memcached when enabled; nothing reads from it yet.
-    if (config.metrics_enabled) new Metrics(config);
 
     console.info('Initializing RRO2 UserServer');
     await connectDatabase(config);

@@ -78,22 +78,6 @@ Formulas.dmg = function (attacker, defender) {
     return ~~dmg;
 };
 
-Formulas.pickPocket = function (source, target, chance) {
-    if (target.level - source.level + ~~Utils.randomRange(0, 100) <= chance)
-        return true;
-    return false;
-};
-
-Formulas.mindControl = function (source, target) {
-    if (source.level <= 0) return false;
-    if (
-        target.level <= source.level &&
-        ~~Utils.randomRange(0, ~~((target.level * 50) / source.level)) === 0
-    )
-        return true;
-    return false;
-};
-
 Formulas.hp = function (entityLevel) {
     return 100 + entityLevel * 40;
 };

@@ -16,19 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from clientcallbacks.js: Login, chat messages, disconnect handling, notifications, party updates.
-// Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
+// Login, chat messages, disconnect handling, notifications, party updates. Added to
+// ClientCallbacks.prototype by clientcallbacks.js.
 import { game } from '../context.js';
 
 export function installClientCallbacksSocial(proto) {
     proto.onChatMessage = function (data) {
-        // FIX: gameserver/js/net/message.js's Messages.Chat sends [WC_CHAT,
-        // playerId, group, message] -- after net/connection.js's dispatch()
-        // strips the type byte, `data` here is [playerId, group, message], so
-        // the real chat text is data[2], not data[1] (that's the group,
-        // e.g. "world"/"whisper"). Every chat message -- not just the new
-        // whisper command -- was rendering as the literal group name instead
-        // of what the player actually typed.
+        // [playerId, group, message]
         const entityId = Number(data[0]);
         const message = data[2];
 

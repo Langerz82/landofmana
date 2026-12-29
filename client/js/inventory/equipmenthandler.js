@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Items from '../data/items.js';
 import { game } from '../context.js';
 import ItemTypes from '../../shared/js/itemtypes.js';
@@ -29,11 +28,8 @@ export default class EquipmentHandler {
         this.scale = 3;
         this.weaponSlot = 4;
 
-        // FIX: slot elements are looked up (and cached) lazily via
-        // getJqEquipmentSlot() instead of eagerly here, since setEquipment()
-        // can be called with an itemRooms array longer than maxNumber (see
-        // clearItem() below) - caching only known-good indices up front
-        // could leave a hole for out-of-range slots.
+        // Looked up when first needed, by getJqEquipmentSlot(): setEquipment() can be given more
+        // slots than maxNumber.
         this.jqEquipmentSlots = [];
     }
 
@@ -98,10 +94,7 @@ export default class EquipmentHandler {
         const itemKind = item.itemKind;
 
         const equipSlot = ItemTypes.getEquipmentSlot(itemKind);
-        // FIX: statDialog.update() used to run unconditionally, even when
-        // the item isn't equippable (equipSlot === -1) and nothing was
-        // actually sent/equipped. Only refresh the stat dialog when an
-        // equip request was actually sent.
+        // Only when an equip request was sent.
         if (equipSlot > -1) {
             game.client.sendItemSlot([1, 0, itemSlot, 0, 2, equipSlot]);
             game.statDialog.update();
@@ -174,15 +167,6 @@ export default class EquipmentHandler {
     }
 
     forEachArmor(callback) {
-        // FIX: previously looked up the id via `this.rooms.indexOf(item)`
-        // instead of using the real loop index. `rooms` routinely holds
-        // multiple null/undefined (empty) slots, and indexOf() always
-        // returns the *first* matching index -- so every empty slot after
-        // the first got tagged with the wrong id (and the weapon-slot skip
-        // could fail to trigger when the weapon slot itself was empty and
-        // an earlier slot was also empty). Currently masked because the
-        // only caller (playercombat.js baseDamageDef) skips falsy items,
-        // but the id was wrong regardless. Use the actual index instead.
         for (let id = 0; id < this.rooms.length; ++id) {
             const item = this.rooms[id];
             if (!item) continue;

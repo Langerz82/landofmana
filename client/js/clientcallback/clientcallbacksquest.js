@@ -16,8 +16,8 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Mixin extracted from clientcallbacks.js: Quests/achievements/dialogue/NPC speech.
-// Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
+// Quests/achievements/dialogue/NPC speech. Added to ClientCallbacks.prototype by
+// clientcallbacks.js.
 import Achievement from '../quest/achievement.js';
 import Quest, { langLines } from '../quest/quest.js';
 import Story, { StoryMode, chapterTitle } from '../quest/story.js';
@@ -28,9 +28,6 @@ import lang from '../data/langdata.js';
 const QuestStatus = Types.QuestStatus;
 
 export function installClientCallbacksQuest(proto) {
-    // FIX (maintainability): was a shared inner closure (`const questSpeech = function
-    // (quest) {...}`) only reachable from the onQuest handler below; moved to a method. Body
-    // unchanged.
     proto.questSpeech = function (quest) {
         const npc = game.getNpcByQuestKind(quest.npcQuestId);
         if (!npc) return;
@@ -74,11 +71,9 @@ export function installClientCallbacksQuest(proto) {
         if (quest.status === QuestStatus.COMPLETE && quest.hasReward)
             game.questReturn[quest.npcQuestId] = true;
 
-        // The "Quest Found" / "Quest Completed" alert comes once, as in the Godot
-        // client (quest_callbacks.gd on_quest): when the quest's NPC is talking, at the
-        // end of that dialogue (gamedialogue.js); otherwise straight away.
-        // (It used to be queued here as well as at the dialogue's end, so a
-        // quest given by an NPC showed "Quest Found" twice.)
+        // The "Quest Found" / "Quest Completed" alert comes once, as in the Godot client
+        // (quest_callbacks.gd on_quest): when the quest's NPC is talking, at the end of that
+        // dialogue (gamedialogue.js); otherwise straight away.
         if (
             npc &&
             game.player.canInteract(npc) &&
@@ -138,13 +133,6 @@ export function installClientCallbacksQuest(proto) {
     };
 
     proto.onAchievement = function (data) {
-        // FIX: `data.parseInt();` called the old Array.prototype.parseInt
-        // monkey-patch (since removed) without capturing its return value
-        // -- it was a no-op even when the method existed, since
-        // Achievement.update() (called via `new Achievement(data)` below)
-        // already runs its own Utils.ArrayParseInt() on the raw array.
-        // Removed rather than converted, since keeping a discarded-result
-        // call around is just dead code.
         const achievementId = Number(data[0]);
         const achievement = new Achievement(data);
         game.player.achievements[achievementId] = achievement;

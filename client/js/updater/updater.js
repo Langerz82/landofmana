@@ -16,17 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Character from '../entity/character/character.js';
 import Player from '../entity/player/player.js';
 import EntityMoving from '../entity/entitymoving/entitymoving.js';
-// FIX (maintainability): Updater's low-level movement-step primitives (checkStopDanger/
-// charPath*/charKey*/playerKey*/playerPath*/stopTransition) and their four per-tick dispatchers
-// (updateCharacterPathMovement/updateCharacterKeyMovement/updatePlayerPathMovement/
-// updatePlayerKeyMovement) moved to updatermovement.js as an instance-installer (see
-// that file for why they need to stay bound to this specific Updater instance regardless of how
-// they're later invoked). Installed onto `this` at the end of the constructor below, same as the
-// class fields they replace were previously assigned during construction.
 import { installUpdaterMovement } from './updatermovement.js';
 import { game } from '../context.js';
 
@@ -60,8 +52,7 @@ export default class Updater {
     updateCharacters() {
         const self = this;
 
-        // TODO - Optimization not working.
-        // This code is intensive.
+        // Runs over every known entity each frame.
         game.forEachEntity(function (entity) {
             self.game.updateCameraEntity(entity.id, entity);
             if (!(entity instanceof EntityMoving)) return;
@@ -103,9 +94,7 @@ export default class Updater {
 
             const anim = entity.currentAnimation;
 
-            // FIX: read `entity.isStun`, a property nothing sets -- the real
-            // flag is isStunned (now set by renderer/skillfx.js while a stun
-            // skill effect is on the entity), so stuns never paused animation.
+            // Set by renderer/skillfx.js while a stun effect is on the entity.
             if (anim && !entity.isStunned) {
                 anim.update(t);
             }
@@ -123,14 +112,6 @@ export default class Updater {
                 pa.show();
             }
         }
-    }
-
-    updateAnimatedTiles() {
-        const t = game.currentTime;
-
-        game.forEachAnimatedTile(function (tile) {
-            tile.animate(t);
-        });
     }
 
     updateChatBubbles() {

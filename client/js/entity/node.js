@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Converted from AMD (define) + Class.extend to a native ES6 module/class.
 import Entity from './entity.js';
 import { NodeData } from '../data/entitykinddata.js';
 import Types from '../../shared/js/gametypes.js';
@@ -28,20 +27,6 @@ export default class Node extends Entity {
         this.level = 0;
         this.stats = {};
         this.idleSpeed = 150 + Utils.random(150);
-    }
-
-    resetHP() {
-        this.stats.hp = this.stats.hpMax;
-    }
-
-    setHP(val) {
-        val = val || this.stats.hpMax;
-        this.stats.hp = val;
-    }
-
-    setMaxHP(hp) {
-        this.stats.hpMax = hp;
-        this.stats.hp = hp;
     }
 
     die() {
@@ -58,22 +43,8 @@ export default class Node extends Entity {
         return NodeData.getSpriteName(this.kind);
     }
 
-    // FIX: this override was declared with no parameter and looked up
-    // `this.name` instead - but `this.name` is the node's own display/log
-    // label (set from the spawn payload as `entity.name = data[3]` in
-    // clientcallbacksspawn.js, e.g. "node2"), not an animation key. The
-    // actual animation name (e.g. the idle_down played at spawn, or whatever
-    // setAnimation()'s `this.getAnimationByName(name)` call is really
-    // asking for afterwards) was silently discarded every
-    // time. Spawning happened to work because entity.animate(animName, ...)
-    // sets currentAnimation directly through setAnimation() the first time
-    // regardless (setSprite() runs first, but the very next animation
-    // lookup already goes through this override) - any animation change
-    // after that (idle loop restart, harvest, re-orientation, etc.) asked
-    // for the wrong key, failed the `name in this.animations` check in
-    // Entity.getAnimationByName(), logged "No animation called <node name>",
-    // and left the node's sprite stuck/not updating. Accept and forward the
-    // real requested name; only the dying case is special-cased to 'death'.
+    // Use the name asked for, not this.name: that is the node's label (e.g. "node2"), not an
+    // animation. Only a dying node differs.
     getAnimationByName(name) {
         if (this.isDying) return super.getAnimationByName('death');
 

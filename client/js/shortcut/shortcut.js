@@ -16,8 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Extracted from shortcuthandler.js: Shortcut (a single hotbar slot). Previously one of three
-// classes (Shortcut/Cooldown/ShortcutHandler) declared in that one file.
+// One slot of the shortcut bar.
 import SkillData from '../data/skilldata.js';
 import Items from '../data/items.js';
 import Cooldown from './cooldown.js';
@@ -25,23 +24,17 @@ import { game } from '../context.js';
 import uiState from '../uistate.js';
 import ItemTypes from '../../shared/js/itemtypes.js';
 
-let DragShortcut = null; // FIX: was a bare global assignment (no var), which throws ReferenceError under ES module strict mode
+let DragShortcut = null;
 
-// What a shortcut slot press (click, its 1-8 key, gamepad L1/R1 combo - all
-// trigger the slot's click) should put on the bar instead of running the
-// shortcut: a skill highlighted in the open skills window
-// ({type: 2, id: skillIndex}) or an item highlighted in the open inventory
-// ({type: 1, id: itemKind}, id -1 when it isn't a potion / food / weapon).
-// A weapon shortcut equips that weapon when triggered. null when
-// nothing is waiting, so the press runs the shortcut.
-// FIX: setup() used to take any dragItem as an inventory item
-// (game.inventory.rooms[dragItem.slot]) - a highlighted bank or equipment
-// item (dragItem.type 1 / 2) put whatever inventory item shared that slot
-// number on the bar. And a skill left highlighted after the skills window was
-// closed (Escape, the menu button) turned the next shortcut press into an
-// assign instead of running it.
-// Item kinds that can go on the bar: potions / food (used) and weapons
-// (equipped, see Shortcut.exec()).
+// What a shortcut slot press (click, its 1-8 key, gamepad L1/R1 combo - all trigger the slot's
+// click) should put on the bar instead of running the shortcut: a skill highlighted in the open
+// skills window ({type: 2, id: skillIndex}) or an item highlighted in the open inventory ({type: 1,
+// id: itemKind}, id -1 when it isn't a potion / food / weapon). A weapon shortcut equips that
+// weapon when triggered. null when nothing is waiting, so the press runs the shortcut.
+// A highlighted bank or equipment item doesn't count, nor does a skill left highlighted in a closed
+// skills window.
+// Item kinds that can go on the bar: potions / food (used) and weapons (equipped, see
+// Shortcut.exec()).
 function isShortcutItem(kind) {
     return ItemTypes.isConsumableItem(kind) || ItemTypes.isWeapon(kind);
 }
