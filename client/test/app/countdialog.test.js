@@ -64,3 +64,13 @@ test("moving gold never sends more than there is, and closes with the bank's win
     moveDialog.ask(() => {}); // splitting or dropping items: not the bank's
     assert.equal(moveDialog.atBank, false);
 });
+
+test('a count dialog passes on no more than its maximum', () => {
+    const got = [];
+    const dialog = new CountDialog('auctionSell');
+    dialog.ask((count) => got.push(count), { max: 100 });
+    dialog.accept(1e30);
+    dialog.ask((count) => got.push(count)); // the next question has none
+    dialog.accept(500);
+    assert.deepEqual(got, [100, 500]);
+});

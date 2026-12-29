@@ -49,8 +49,9 @@ const cases = {
         ]
     },
     CW_CHAT: {
-        valid: [['hello']],
-        invalid: [[''], [42], ['hi', 'extra']]
+        // too long is cut to length, and empty ignored, by the handler
+        valid: [['hello'], [''], ['x'.repeat(300)]],
+        invalid: [[42], ['hi', 'extra'], ['x'.repeat(5000)]]
     },
     CW_LOGIN_PLAYER: {
         valid: [['Bob', 'a'.repeat(64)]],

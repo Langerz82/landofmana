@@ -17,6 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Messages from '../net/message.js';
+import protocol from '../net/protocol.js';
 import ItemData from '../data/itemdata.js';
 import { ItemTypes } from '../core/common.js';
 import ItemRoom from '../items/itemroom.js';
@@ -113,6 +114,14 @@ class ShopHandler {
         if (!(price >= 1)) {
             p.sendPlayer(
                 new Messages.Notify('CHAT', 'ADMIN_MESSAGE', ['The price must be at least 1 gold.'])
+            );
+            return;
+        }
+        if (price > protocol.LIMITS.itemPriceMax) {
+            p.sendPlayer(
+                new Messages.Notify('CHAT', 'ADMIN_MESSAGE', [
+                    'The price can be at most ' + protocol.LIMITS.itemPriceMax + ' gold.'
+                ])
             );
             return;
         }

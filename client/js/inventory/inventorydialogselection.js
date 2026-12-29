@@ -27,6 +27,9 @@ import ItemTypes from '../../shared/js/itemtypes.js';
 
 const InventoryMode = Types.InventoryMode;
 
+// The most an auction can ask (itemPriceMax in shared/server/protocol/worlduser.js).
+const AUCTION_PRICE_MAX = 99999999;
+
 export function installInventoryDialogSelection(proto) {
     proto.selectInventory = function (jq) {
         if (!game || !game.ready) return;
@@ -137,7 +140,7 @@ export function installInventoryDialogSelection(proto) {
                         if (this.isStillThere(type, slot, item))
                             game.client.sendAuctionSell(type, slot, price);
                     },
-                    { count: value }
+                    { count: value, max: AUCTION_PRICE_MAX }
                 );
             } else if (game.inventoryMode === InventoryMode.MODE_SELL) {
                 if (ItemTypes.isLootItem(kind)) return;

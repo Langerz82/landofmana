@@ -47,16 +47,16 @@ func _chat_command(message: String) -> bool:
 			world.teleport.warp_to(arg, parts[2] if parts.size() > 2 else "", parts[3] if parts.size() > 3 else "")
 			return true
 		"/party", "/invite":
-			client.send([Types.Messages.CW_PARTY, 1, arg, 0])
+			_party_command(1, "/invite", arg)
 			return true
 		"/leader":
-			client.send([Types.Messages.CW_PARTY, 3, arg, 0])
+			_party_command(3, "/leader", arg)
 			return true
 		"/leave":
 			client.send([Types.Messages.CW_PARTY, 4, null, 0])
 			return true
 		"/kick":
-			client.send([Types.Messages.CW_PARTY, 2, arg, 0])
+			_party_command(2, "/kick", arg)
 			return true
 		"/autopotion":
 			actions.auto_potion = int(arg)
@@ -80,17 +80,17 @@ func _chat_command(message: String) -> bool:
 	if lower == "/guild" or lower.begins_with("/guild ") or message.begins_with("/g ") or lower.begins_with("guild:"):
 		_guild_command(message)
 		return true
-	var pattern := message.substr(0, 3)
-	match pattern:
-		# "/w <player> <message>" isn't here: it goes to the server as typed
-		# (gameserver worldactionhandler.js handleWhisper()).
-		"// ":
-			client.send_chat("// " + player.ename + ": " + message.substr(3))
-			return true
-		"///":
-			client.send_chat("/// " + player.ename + ": " + message.substr(3))
-			return true
+	# Anything else goes to the server as typed: "/w <player> <message>", "// <text>"
+	# and "/// <text>" (gameserver worldactionhandler.js puts the sender's name in
+	# those), and commands neither side knows, which the server answers.
 	return false
+
+
+func _party_command(action: int, command: String, player_name: String) -> void:
+	if player_name == "":
+		hud.add_notification("Usage: %s <player>" % command)
+	else:
+		client.send([Types.Messages.CW_PARTY, action, player_name, 0])
 
 
 func send_guild(action: int, text = null, num = null) -> void:

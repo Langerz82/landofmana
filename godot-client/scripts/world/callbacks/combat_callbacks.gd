@@ -34,6 +34,9 @@ func on_damage(d: Array) -> void:
 			and s.shoots_arrows() and (world.queries.is_visible_entity(s, 2) or world.queries.is_visible_entity(t, 2)):
 		SkillFx.shoot_arrow(world, s, t)
 	on_change_points([t.id, d[4], d[5], hp_mod, d[7], d[8], d[6], Types.to_int(d[9]) if d.size() > 9 else 0])
+	# An attack that took no health missed. (Older servers don't send d[10].)
+	if hp_mod == 0 and (d.size() <= 10 or Types.to_int(d[10]) == 1):
+		world.texts.add_info("miss", t.x, t.y - 15, "health")
 	# Another character attacked: it turns to its target and swings / draws.
 	# d[10] says whether this was an attack; it used to be guessed from
 	# hp_mod < 0, so misses showed no swing (a bow user stood still while its
@@ -62,14 +65,14 @@ func on_change_points(d: Array) -> void:
 	var e = entities.get(id)
 	if e == null or not (e is Character):
 		return
-	# damage info (clientcallbackscombat.js showDamageInfo)
-	if hp_mod == 0:
-		world.texts.add_info("miss", e.x, e.y - 15, "health")
-	elif hp_mod < 0:
+	# damage info (clientcallbackscombat.js showDamageInfo). Nothing for no change
+	# in health: only energy or the maximums changed (a level-up sends several).
+	# A miss is on_damage()'s to show.
+	if hp_mod < 0:
 		world.texts.add_info(str(-hp_mod), e.x, e.y - 15, "crit" if crit > 0 else "inflicted", 1500 if crit > 0 else 1000)
 		if world.queries.is_visible_entity(e) and audio:
 			audio.play_sound("hurt")
-	else:
+	elif hp_mod > 0:
 		world.texts.add_info(str(hp_mod), e.x, e.y - 15, "healed")
 	e.stats.hpMax = hp_max
 	e.stats.epMax = ep_max

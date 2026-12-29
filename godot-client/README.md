@@ -152,7 +152,7 @@ scripts/ui/              login screen, HUD, overlay (names, health bars, bubbles
 scripts/ui/widgets/      GameWindow, ItemSlot (drag & drop), modals, shortcut bar, touch joystick
 scripts/ui/windows/      inventory, bank, store, craft, auction, looks, stats, skills, quests, ...
 assets/                  copies of client/img, audio, fonts, maps/*.json, data and shared/data
-tests/                   headless integration tests (need running servers, except connection_test and compile_all)
+tests/                   headless integration tests (need running servers, except connection_test, server_messages_test and compile_all)
 ```
 
 To handle a new game server message: its type in `scripts/core/types.gd`, a line in

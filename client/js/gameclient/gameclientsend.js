@@ -97,7 +97,8 @@ export function installGameClientSend(proto) {
 
     // No '<' / '>' in chat (Utils.stripChatChars); the gameserver strips them too.
     proto.sendChat = function (text) {
-        this.sendMessage([Types.Messages.CW_CHAT, Utils.stripChatChars(text)]);
+        text = Utils.stripChatChars(text).trim();
+        if (text) this.sendMessage([Types.Messages.CW_CHAT, text]);
     };
 
     // map, status, x, y

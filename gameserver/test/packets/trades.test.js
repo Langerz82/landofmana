@@ -337,3 +337,14 @@ test('the auction list still comes when asked for on the last steps to the NPC',
     await wait(120);
     assert.equal(listed(), 1);
 });
+
+test('an auction price has a limit', (t) => {
+    const { world, join } = setup(t);
+    const seller = join('Seller', 0, [item(0, SWORD, 3), item(1, SWORD, 4)]);
+    const listed = () => world.auction.auctions.filter(Boolean).length;
+    seller.does(M.CW_AUCTIONSELL, 0, 100000000);
+    assert.equal(listed(), 0);
+    assert.ok(!seller.connection.gone);
+    seller.does(M.CW_AUCTIONSELL, 0, 99999999);
+    assert.equal(listed(), 1);
+});

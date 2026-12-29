@@ -65,3 +65,24 @@ test('the last level counts as complete', () => {
     assert.equal(levelRatio(0, 1, table), 0);
     assert.equal(levelRatio((table[0] + table[1]) / 2, 1, table), 0.5);
 });
+
+test('coloured chat and unknown commands are sent to the server as typed', () => {
+    const { handler, sent } = chat();
+    for (const text of ['// hello', '/// hello', '/typo hello']) assert.equal(handler.processSendMessage(text), false);
+    assert.deepEqual(sent, []);
+});
+
+test("a line made up to look like the server's is shown as normal chat", () => {
+    const { handler } = chat();
+    for (const text of ['/1 [SERVER] hello', '/rn hello']) assert.equal(handler.processReceiveMessage(1, text), false);
+});
+
+test('a party command needs a name', () => {
+    const { handler, lines, game } = chat();
+    const calls = [];
+    for (const name of ['sendPartyInvite', 'sendPartyKick', 'sendPartyLeader'])
+        game.client[name] = (player) => void calls.push([name, player]);
+    for (const command of ['/invite', '/kick ', '/leader', '/invite  Bob', '/kick Bob']) handler.processSendMessage(command);
+    assert.deepEqual(calls, [['sendPartyInvite', 'Bob'], ['sendPartyKick', 'Bob']]);
+    assert.deepEqual(lines, ['Usage: /invite <player>', 'Usage: /kick <player>', 'Usage: /leader <player>']);
+});

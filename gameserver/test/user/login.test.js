@@ -159,3 +159,11 @@ test('players come back where they left, on whatever map, even if they died ther
     nowhere.forEach((m, i) => assert.deepEqual(enter('New' + i, m).at, [0, 40, 40]));
     assert.ok(join);
 });
+
+test('the daily tasks are sent at login, not queued on the map the player is about to leave', (t) => {
+    const { join } = makeWorld(t);
+    const p = join('Hero');
+    const daily = () => p.connection.got.filter((m) => m[0] === Types.Messages.WC_DAILY_TASKS);
+    assert.equal(daily().length, 1);
+    assert.equal(daily()[0][2].length, p.daily.tasks.length);
+});

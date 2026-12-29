@@ -28,7 +28,6 @@ const { LIMITS } = protocol;
 const {
     itemKindMax,
     itemNumberMax,
-    itemPriceMax,
     mapCoordsMax,
     orientationsMax,
     questIdMax,
@@ -70,6 +69,11 @@ const playerShortcutsTypeMax = 2;
 const serverDateMin = 1730000000000;
 
 const maxChatLength = 256;
+// What a player types is refused, or cut to length, by its handler, with a word
+// to the player: failing the check here would disconnect them for a typing
+// mistake. So these limits only keep out what no client sends.
+const maxTypedLength = 512; // chat (clients up to v151.1 add "// <name>: " to 256)
+const typedNumberMax = Number.MAX_SAFE_INTEGER;
 
 // Field builders. The letters are the tags used in the comments below.
 
@@ -172,11 +176,11 @@ class FormatChecker {
         ]);
         this.formats[Types.Messages.CW_AUCTIONSELL] = tupleField([
             intField(0, itemInventoryMax),
-            intField(0, itemPriceMax),
+            intField(0, typedNumberMax), // price (shophandler.js has the limit)
             intField(0, itemStoreTypeMax).optional() // store type: 0 bag, 2 equipment
         ]);
         this.formats[Types.Messages.CW_CHAT] = tupleField([
-            stringField(1, maxChatLength)
+            stringField(0, maxTypedLength)
         ]);
         this.formats[Types.Messages.CW_BLOCK_MODIFY] = tupleField([
             intField(0, 1), // type pickup/place
@@ -250,7 +254,7 @@ class FormatChecker {
         ]);
         this.formats[Types.Messages.CW_PARTY] = tupleField([
             intField(0, 4),
-            optionalStringField(playerNameLenMin, playerNameLenMax),
+            optionalStringField(0, maxTypedLength), // a player's name, as typed
             optionalIntField(0, 3)
         ]);
         // [action 1-7, text (guild/player name or chat line) | null,

@@ -80,7 +80,21 @@ class WorldActionHandler {
                 default: {
                     // Bad words masked for everyone else (chat.log keeps the
                     // original, for moderation) -- shared/server/profanity.js.
-                    const shown = censor(msg);
+                    let shown = censor(msg);
+                    if (msg.startsWith('/')) {
+                        const line = this.colourChat(msg);
+                        if (!line) {
+                            this.ph.send([
+                                Types.Messages.WC_NOTIFY,
+                                'CHAT',
+                                'Unknown command: {0}',
+                                cmdName.substring(0, 32)
+                            ]);
+                            break;
+                        }
+                        if (!line.text) break; // nothing said
+                        shown = line.slashes + ' ' + this.player.name + ': ' + censor(line.text);
+                    }
                     this.world.sendWorld(
                         new Messages.Chat(this.player, 'world', shown)
                     );
@@ -91,6 +105,20 @@ class WorldActionHandler {
                 }
             }
         }
+    }
+
+    // "// <text>" (blue) and "/// <text>" (orange): world chat in another colour.
+    // The clients show these lines as they are, so the sender's name is put in
+    // here, never taken from the client. Clients up to v151.1 send their own
+    // name along ("// <own name>: <text>"): it's dropped. null: `msg` is
+    // neither -- a mistyped command, or one made up to look like the server's
+    // own text. It must not reach world chat.
+    colourChat(msg) {
+        const m = /^(\/{2,3})(?!\/)\s*(.*)$/.exec(msg);
+        if (!m) return null;
+        const own = this.player.name + ':';
+        const text = m[2].startsWith(own) ? m[2].substring(own.length).trim() : m[2];
+        return { slashes: m[1], text };
     }
 
     // "/w <name> <message>" -- private message to a single online player. `msg`

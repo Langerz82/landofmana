@@ -25,13 +25,8 @@ func on_chat(d: Array) -> void:
 	var id := Types.to_int(d[0])
 	var msg := str(d[2]) if d.size() > 2 else ""
 	if msg.begins_with("/") and hud:
-		# ChatHandler.processRecievers()
-		if msg.begins_with("/rn "):
-			hud.add_chat("", msg.substr(4), Color(1, 1, 0))
-			return
-		if msg.begins_with("/1 "):
-			hud.add_chat("", msg.substr(3), Color.WHITE)
-			return
+		# ChatHandler.processRecievers(). The server puts the sender's name in these
+		# two. Any other "/" line is shown like normal chat, with the name of who sent it.
 		if msg.begins_with("// "):
 			hud.add_chat("", msg.substr(3), Color("#00BFFF"))
 			return

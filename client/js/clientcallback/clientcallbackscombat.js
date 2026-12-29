@@ -19,6 +19,7 @@
 // Mixin extracted from clientcallbacks.js: Combat/stats: damage, level-up (player/attack/item), stat changes, health-change bookkeeping and floating damage numbers.
 // Applied onto ClientCallbacks.prototype via install*(...) call in clientcallbacks.js; not a standalone class.
 import HoveringInfo from '../renderer/hoveringinfo.js';
+import Character from '../entity/character/character.js';
 import Player from '../entity/player/player.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
@@ -71,6 +72,11 @@ export function installClientCallbacksCombat(proto) {
             epMod,
             crit
         ]);
+
+        // An attack that took no health missed. (Older servers don't send
+        // data[10].)
+        if (hpMod === 0 && (isAttack || data.length <= 10))
+            game.infoManager.addDamageInfo('miss', tEntity.x, tEntity.y - 15, 'health');
 
         // Another character attacked: it turns to its target and swings /
         // draws. data[10] says whether this was an attack; it used to be
@@ -201,8 +207,8 @@ export function installClientCallbacksCombat(proto) {
     // FIX: `isHurt` was `points <= player.stats.hp` -- comparing the raw
     // change-in-hp delta (positive for heals/regen, negative for damage,
     // same convention showDamageInfo() below uses via `points < 0`) against
-    // the player's *post-change* hp. Since onCharacterChangePoints() calls
-    // entity.modHp(hpMod) before this runs, player.stats.hp is already the
+    // the player's *post-change* hp. Since onCharacterChangePoints() sets
+    // player.stats.hp before this runs, it is already the
     // new value -- so `points <= player.stats.hp` was true for virtually
     // any normal heal or damage tick, not just damage, firing the "hurt"
     // flash (game.playerhurt_callback -> blinkHealth(), app/hud/playerbars.js) on
@@ -223,10 +229,9 @@ export function installClientCallbacksCombat(proto) {
     // FIX (maintainability): was a shared inner closure only reachable from the
     // onCharacterChangePoints handler below; moved to a method. Body unchanged.
     proto.showDamageInfo = function (entity, points, x, y, crit) {
-        if (points === 0) {
-            game.infoManager.addDamageInfo('miss', x, y - 15, 'health');
-            return;
-        }
+        // No change in health: only energy or the maximums changed (a level-up
+        // sends several). A miss is onCharacterDamage()'s to show.
+        if (points === 0) return;
 
         if (points < 0) {
             if (crit > 0) {
@@ -252,22 +257,29 @@ export function installClientCallbacksCombat(proto) {
         const id = Number(data[0]);
         const hp = Number(data[1]);
         const hpMax = Number(data[2]);
-        let hpMod = Number(data[3]);
-        // data[4], data[5]: energy and its maximum
-        const epMod = Number(data[6]);
+        const hpMod = Number(data[3]);
+        const ep = Number(data[4]);
+        const epMax = Number(data[5]);
+        // data[6]: the change in energy
         const crit = Number(data[7]) || 0;
 
         if (id <= 0) return;
 
         const entity = game.getEntityById(id);
-        if (!entity) return;
+        if (!(entity instanceof Character)) return;
 
         this.showDamageInfo(entity, hpMod, entity.x, entity.y, crit);
 
-        if (hpMod > hp) hpMod += hp - hpMod;
-
-        entity.modHp(hpMod);
-        entity.modEp(epMod);
+        // The server's own numbers, not our copy plus the change: ours misses
+        // the changes we weren't sent, and a new maximum (a level-up), and once
+        // it reached 0 a living character died on this screen. As the Godot
+        // client does (combat_callbacks.gd on_change_points).
+        const { stats } = entity;
+        stats.hpMax = hpMax;
+        stats.epMax = epMax;
+        stats.hp = Utils.clamp(0, hpMax, hp);
+        stats.ep = Utils.clamp(0, epMax, ep);
+        if (stats.hp === 0 && !entity.isDying && !entity.isDead) entity.die();
 
         if (entity === game.player) {
             if (hpMod !== 0) {

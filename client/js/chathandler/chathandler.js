@@ -97,10 +97,6 @@ export default class ChatHandler {
     addGameNotification(notificationType, message) {
         this.addLine(notificationType + ': ' + message, 'rgba(255, 255, 0, 1)');
     }
-
-    addRatingNotification(message) {
-        this.addLine(message, 'rgba(255, 255, 0, 1)');
-    }
 }
 
 installChatHandlerCommands(ChatHandler.prototype);

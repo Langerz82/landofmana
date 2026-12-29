@@ -162,6 +162,7 @@ func on_story(d: Array) -> void:
 		hud.alarm(GameData.tr_lang("STORY_READY" if ready_now else "STORY_TITLE") + "\n" + story.description(), 6000, "quest", null, "story")
 
 
+## WC_ACHIEVEMENT comes with every step towards one: only a completed one is heard.
 func on_achievement(d: Array) -> void:
-	data.set_achievement(d)
-	audio.play_sound("achievement")
+	if data.set_achievement(d):
+		audio.play_sound("achievement")

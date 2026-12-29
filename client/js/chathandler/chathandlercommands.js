@@ -147,12 +147,22 @@ export function installChatHandlerCommands(proto) {
         game.teleportMaps(index, gx, gy, WARP_PORTAL);
     };
 
+    // The player named after a command, or null with a line on how to use it.
+    proto.playerArgument = function (command, data) {
+        const name = data.find((word) => word !== '');
+        if (name) return name;
+        this.addNotification('Usage: ' + command + ' <player>');
+        return null;
+    };
+
     proto.handlePartyInvite = function (data) {
-        game.client.sendPartyInvite(data[0], 0);
+        const name = this.playerArgument('/invite', data);
+        if (name) game.client.sendPartyInvite(name, 0);
     };
 
     proto.handlePartyLeader = function (data) {
-        game.client.sendPartyLeader(data[0]);
+        const name = this.playerArgument('/leader', data);
+        if (name) game.client.sendPartyLeader(name);
     };
 
     proto.handlePartyLeave = function (data) {
@@ -160,7 +170,8 @@ export function installChatHandlerCommands(proto) {
     };
 
     proto.handlePartyKick = function (data) {
-        game.client.sendPartyKick(data[0]);
+        const name = this.playerArgument('/kick', data);
+        if (name) game.client.sendPartyKick(name);
     };
 
     // /debug on|off shows or hides the FPS / coordinate readout (no argument
@@ -300,38 +311,15 @@ export function installChatHandlerCommands(proto) {
             this.handleGuildCommand(message);
             return true;
         }
-        const pattern = message.substring(0, 3),
-            self = this,
-            commandPatterns = {
-                '/g ': function (message) {
-                    if (game.socialHandler.hasGuild()) {
-                        game.client.talkToGuild(message);
-                    } else {
-                        self.addNotification('You are not in a guild.');
-                    }
-                    return true;
-                },
-                // "/w <player> <message>" isn't here: it goes to the server as
-                // typed (gameserver worldactionhandler.js handleWhisper()).
-                '// ': function (message) {
-                    game.client.sendChat(
-                        '// ' + game.player.name + ': ' + message
-                    );
-                    return true;
-                },
-                // FIX: removed dead commented-out /re, /to, /te command handlers (unreachable, unused)
-                '///': function (message) {
-                    game.client.sendChat(
-                        '/// ' + game.player.name + ': ' + message
-                    );
-                    return true;
-                }
-            };
-        if (pattern in commandPatterns) {
-            if (typeof commandPatterns[pattern] === 'function') {
-                return commandPatterns[pattern](message.substring(3));
-            }
+        if (message.startsWith('/g ')) {
+            if (game.socialHandler.hasGuild()) game.client.talkToGuild(message.substring(3));
+            else this.addNotification('You are not in a guild.');
+            return true;
         }
+        // Anything else goes to the server as typed: "/w <player> <message>",
+        // "// <text>" and "/// <text>" (gameserver worldactionhandler.js puts
+        // the sender's name in those), and commands neither side knows, which
+        // the server answers.
         return false;
     };
 
@@ -342,24 +330,11 @@ export function installChatHandlerCommands(proto) {
         //var args = message.match(regexp);
         //if (args) return false;
 
-        const data = message.split(' ', 5);
-        if (!data) data[0] = message;
-
-        switch (data[0]) {
-            case '/rn':
-                this.addRatingNotification(message.substr(4));
-                return true;
-        }
-
+        // The server puts the sender's name in these two. Any other "/" line is
+        // shown like normal chat, with the name of who sent it.
         const pattern = message.substring(0, 3),
             self = this,
             commandPatterns = {
-                // World chat
-                '/1 ': function (entityId, message) {
-                    // plain text: addToChatLog() never parses HTML
-                    self.addToChatLog(message);
-                    return true;
-                },
                 '// ': function (entityId, message) {
                     // plain text: addToChatLog() never parses HTML
                     self.addToChatLog(message, '#00BFFF');

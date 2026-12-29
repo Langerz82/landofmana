@@ -287,7 +287,7 @@ static func daily_task_text(t: Dictionary) -> String:
 	return text if text != key else "%s %d" % [t.kind, t.target]
 
 
-func set_achievement(arr: Array) -> void:
+func set_achievement(arr: Array) -> bool:
 	var a := Quest.achievement_from(arr)
 	var found := false
 	for i in range(achievements.size()):
@@ -297,8 +297,10 @@ func set_achievement(arr: Array) -> void:
 	if not found:
 		achievements.append(a)
 	achievements_changed.emit()
-	if a.count >= a.objectCount and a.objectCount > 0:
+	var done: bool = a.count >= a.objectCount and a.objectCount > 0
+	if done:
 		achievement_completed.emit(a)
+	return done
 
 
 # --------------------------------------------------------------- skills
