@@ -68,7 +68,7 @@ function play(t, [types, happen, before]) {
     const viewer = join('Viewer');
     const bob = join('Bob');
     const say = (text) => {
-        bob.chatCooldown.isOver = () => true;
+        bob.chatCooldown.tryUse = () => true;
         bob.connection.receive([M.CW_CHAT, text]);
     };
     const scene = { viewer, bob, say };

@@ -18,7 +18,7 @@
 
 // Entity spawn/despawn/destroy (onSpawnItem, spawnEntity, onSpawnCharacter, onDespawnEntity). Added
 // to ClientCallbacks.prototype by clientcallbacks.js.
-import EntityMoving from '../entity/entitymoving/entitymoving.js';
+import EntityMoving from '../entity/entitymoving.js';
 import Item from '../entity/item.js';
 import ItemLoot from '../data/itemlootdata.js';
 import Mob from '../entity/mob.js';

@@ -28,7 +28,7 @@
 import { Types } from '../core/common.js';
 import { MainConfig, worldHandlers, removeWorldHandler } from '../core/context.js';
 import { inBackground } from '../core/background.js';
-import { mixin } from '../../shared/server/mixin.js';
+import { mixin } from '../../shared/js/mixin.js';
 import worldUserProtocol from '../net/protocol.js';
 import { checkWithReason, logRejectedPacket } from '../net/rejectlog.js';
 import { safeCompare } from '../user/security.js';

@@ -39,13 +39,6 @@ class Entity {
         // map/entity area's spriteName; sent by Messages.Spawn.
         this.spriteOverride = null;
 
-        // Position
-
-        // Modes
-        this.isLoaded = false;
-        this.visible = true;
-        this.isFading = false;
-
         this.name = '';
 
         // Position
@@ -80,10 +73,6 @@ class Entity {
 
         this.spawnGx = this.gx;
         this.spawnGy = this.gy;
-    }
-
-    ready(f) {
-        this.ready_func = f;
     }
 
     /**
@@ -187,8 +176,6 @@ class Entity {
     }
 
     /* SERVER FUNCTIONS - END */
-
-    clean() {}
 }
 
 export default Entity;

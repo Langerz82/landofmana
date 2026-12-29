@@ -18,9 +18,8 @@
 
 // Something that fights: players, mobs and walking NPCs. Its combat and target
 // methods are mixed in below, from charactercombat.js and charactertargeting.js.
-import EntityMoving from '../entitymoving/entitymoving.js';
-import Utils from '../../../shared/server/serverutils.js';
-import { mixin } from '../../../shared/server/mixin.js';
+import EntityMoving from '../entitymoving.js';
+import { mixin } from '../../../shared/js/mixin.js';
 import CharacterCombat from './charactercombat.js';
 import CharacterTargeting from './charactertargeting.js';
 import { G_DEBUG } from '../../core/constants.js';
@@ -31,11 +30,7 @@ class Character extends EntityMoving {
         super(id, type, kind, x, y, map);
 
         // Speeds
-        this.atkSpeed = 100;
-        this.moveSpeed = 100;
-        this.setMoveRate(this.moveSpeed);
-        this.walkSpeed = 150;
-        this.idleSpeed = Utils.randomRangeInt(750, 1000);
+        this.setMoveRate(100);
         this.setAttackRate(1024);
 
         // Combat
@@ -59,27 +54,12 @@ class Character extends EntityMoving {
         this.orientation = 2;
 
         this.attackCooldown = null;
-        this.moveCooldown = null;
 
         this.freeze = false;
 
         this.activeEffects = [];
         this.effects = {};
         this.invincible = false;
-
-        this.mod = {
-            accuracy: 1,
-            damage: 1,
-            defence: 1,
-            attack: 1,
-            attackTime: 1,
-            crit: 1,
-            dot: 0,
-            dr: 0,
-            time: 0,
-            daze: 0,
-            hate: 0
-        };
     }
 
     /*******************************************************************************
@@ -126,25 +106,6 @@ class Character extends EntityMoving {
 
     /*******************************************************************************
      * END - State Functions.
-     ******************************************************************************/
-
-    /*******************************************************************************
-     * BEGIN - Misc Functions.
-     ******************************************************************************/
-
-    canMove() {
-        return !this.isDead && this.moveCooldown.isOver();
-    }
-
-    clean() {
-        this.forEachAttacker(function (attacker) {
-            attacker.disengage();
-            attacker.idle();
-        });
-    }
-
-    /*******************************************************************************
-     * END - Misc Function.
      ******************************************************************************/
 }
 

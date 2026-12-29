@@ -312,81 +312,39 @@ ItemTypes.isStackedItem = (kind) => {
     );
 };
 
+// What the shops and the craft window list. itemType: 1 what can be bought and
+// used, 2 armor, 3 weapons, 4 anything but armor and weapons. The levels are for
+// armor and weapons.
 ItemTypes.getItemListBy = (itemType, minLevel, maxLevel) => {
-    const ItemsList = [];
+    const isGear = itemType == 2 || itemType == 3;
+    const isListed = (k, item) => {
+        if (itemType == 1) return item.type == 'object' && item.buy > 0;
+        if (itemType == 4) return !ItemTypes.isEquipment(k);
+        if (!(itemType == 2 ? ItemTypes.isArmor(k) : itemType == 3 && ItemTypes.isWeapon(k))) return false;
+        return item.modifier >= minLevel && item.modifier <= maxLevel;
+    };
+
+    const items = [];
     for (const k in KindData) {
         const item = KindData[k];
-        if (!item || item.legacy == 1) continue;
-
-        if (itemType == 4 && !(ItemTypes.isArmor(k) || ItemTypes.isWeapon(k))) {
-            ItemsList.push({
-                name: item.name,
-                kind: k,
-                type: item.type,
-                buyCount: item.buyCount,
-                buyPrice: item.buy,
-                craftPrice: ItemTypes.getCraftPrice(k),
-                itemKind: k,
-                itemNumber: item.buyCount,
-                craft: item.craft
-            });
-        }
-        if (itemType == 1 && item.type == 'object' && item.buy > 0) {
-            ItemsList.push({
-                name: item.name,
-                kind: k,
-                type: item.type,
-                buyCount: item.buyCount,
-                buyPrice: item.buy,
-                craftPrice: ItemTypes.getCraftPrice(k),
-                itemKind: k,
-                itemNumber: item.buyCount,
-                craft: item.craft
-            });
-        } else if (
-            itemType == 2 &&
-            ItemTypes.isArmor(k) &&
-            item.modifier >= minLevel &&
-            item.modifier <= maxLevel
-        ) {
-            ItemsList.push({
-                name: item.name,
-                kind: k,
-                type: item.type,
-                buyCount: item.buyCount,
-                buyPrice: ItemTypes.getBuyPrice(k),
-                craftPrice: ItemTypes.getCraftPrice(k),
-                rank: item.level,
-                itemKind: k,
-                itemNumber: item.buyCount,
-                craft: item.craft
-            });
-        } else if (
-            itemType == 3 &&
-            ItemTypes.isWeapon(k) &&
-            item.modifier >= minLevel &&
-            item.modifier <= maxLevel
-        ) {
-            ItemsList.push({
-                name: item.name,
-                kind: k,
-                type: item.type,
-                buyCount: item.buyCount,
-                buyPrice: ItemTypes.getBuyPrice(k),
-                craftPrice: ItemTypes.getCraftPrice(k),
-                rank: item.level,
-                itemKind: k,
-                itemNumber: item.buyCount,
-                craft: item.craft
-            });
-        }
+        if (!item || item.legacy == 1 || !isListed(k, item)) continue;
+        items.push({
+            name: item.name,
+            kind: k,
+            type: item.type,
+            buyCount: item.buyCount,
+            buyPrice: isGear ? ItemTypes.getBuyPrice(k) : item.buy,
+            craftPrice: ItemTypes.getCraftPrice(k),
+            ...(isGear ? { rank: item.level } : {}),
+            itemKind: k,
+            itemNumber: item.buyCount,
+            craft: item.craft
+        });
     }
 
-    if (ItemsList.length > 0 && ItemsList[0].rank > 0) {
-        ItemsList.sort((a, b) => a.rank - b.rank);
-    }
+    if (items.length > 0 && items[0].rank > 0) items.sort((a, b) => a.rank - b.rank);
 
-    return ItemsList;
+    return items;
 };
 
 ItemTypes.Store = {

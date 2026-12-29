@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Messages from '../net/message.js';
-import Timer from '../../shared/server/timer.js';
+import Timer from '../../shared/js/timer.js';
 import { Types } from '../core/common.js';
 import SkillData from '../data/skilldata.js';
 import { G_DEBUG } from '../core/constants.js';
@@ -70,7 +70,7 @@ class Skill {
     }
 
     isReady() {
-        return !this.skillCooldown || this.skillCooldown.isOver();
+        return !this.skillCooldown || this.skillCooldown.tryUse();
     }
 
     xp(amount) {

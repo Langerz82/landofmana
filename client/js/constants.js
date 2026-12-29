@@ -33,7 +33,7 @@ export const G_UPDATE_INTERVAL = 16;
 export const G_MOVE_DELAY = 100;
 
 // Map.
-export const G_TILESIZE = 16;
+export { G_TILESIZE } from '../shared/js/constants.js';
 
 export const ATTACK_MAX = 1000;
 

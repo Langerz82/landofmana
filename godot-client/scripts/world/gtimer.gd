@@ -17,8 +17,7 @@
 
 class_name GTimer
 extends RefCounted
-## Port of client/js/timer.js. NOTE: is_over() restarts the timer when it
-## returns true, exactly like the JS version (callers rely on that).
+## A stretch of time, for cooldowns. Port of shared/js/timer.js.
 
 var duration := 0
 var last_time := 0
@@ -37,7 +36,8 @@ func restart(start_time: int = 0) -> void:
 	last_time = start_time if start_time != 0 else now()
 
 
-func is_over(time: int = 0) -> bool:
+## Whether it's over, and if so starts it again.
+func try_use(time: int = 0) -> bool:
 	if time == 0:
 		time = now()
 	if last_time == 0 or time - last_time > duration:

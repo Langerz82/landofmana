@@ -18,7 +18,7 @@
 
 import Character from '../entity/character/character.js';
 import Player from '../entity/player/player.js';
-import EntityMoving from '../entity/entitymoving/entitymoving.js';
+import EntityMoving from '../entity/entitymoving.js';
 import { installUpdaterMovement } from './updatermovement.js';
 import { game } from '../context.js';
 

@@ -29,7 +29,7 @@ import PlayerCombat from './playercombat.js';
 import PlayerProgression from './playerprogression.js';
 import DailyTasks from '../../world/dailytasks.js';
 import Tutorial from '../../quests/tutorial.js';
-import Timer from '../../../shared/server/timer.js';
+import Timer from '../../../shared/js/timer.js';
 import Utils from '../../../shared/server/serverutils.js';
 import { Types, ItemTypes } from '../../core/common.js';
 import {

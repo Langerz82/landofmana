@@ -119,7 +119,7 @@ func die() -> void:
 
 
 func can_attack(_time: int = 0) -> bool:
-	return not is_dead and attack_cooldown.is_over()
+	return not is_dead and attack_cooldown.try_use()
 
 
 func force_stop() -> void:

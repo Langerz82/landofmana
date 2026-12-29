@@ -19,8 +19,8 @@
 // What only the local player does: moving on the keys, sending moves, and holding back attacks.
 // installLocalPlayerOverrides() replaces these methods on that one Player instance
 // (User.createPlayer()), so they are not on the prototype other players share.
-import EntityMoving from '../entitymoving/entitymoving.js';
-import Timer from '../../timer.js';
+import EntityMoving from '../entitymoving.js';
+import Timer from '../../../shared/js/timer.js';
 import { G_UPDATE_INTERVAL, G_ROUNDTRIP, G_LATENCY, G_MOVE_DELAY } from '../../constants.js';
 import { game } from '../../context.js';
 import Types from '../../../shared/js/gametypes.js';
@@ -103,7 +103,7 @@ export function installLocalPlayerOverrides(player) {
     };
 
     player.canAttack = function (time) {
-        return this.isDead === false && this.attackCooldown.isOver(time);
+        return this.isDead === false && this.attackCooldown.tryUse(time);
     };
 
     // Note - freeze might be needed disable for now.
@@ -130,13 +130,6 @@ export function installLocalPlayerOverrides(player) {
             self = null;
         });
         return true;
-    };
-
-    player.canMove = function (orientation) {
-        orientation = orientation || this.orientation;
-        const pos = this.nextMove(this.x, this.y, orientation);
-        if (orientation === 0) return true;
-        return game.moveCharacter(this, pos[0], pos[1], false, true);
     };
 
     player.sendMove = function (state) {
@@ -344,7 +337,7 @@ export function installLocalPlayerOverrides(player) {
     player.canObserve = function () {
         if (typeof this.observeTimer === 'undefined')
             this.observeTimer = new Timer(4096);
-        return this.observeTimer.isOver();
+        return this.observeTimer.tryUse();
     };
 
     player.startKeyMovement = function (orientation) {

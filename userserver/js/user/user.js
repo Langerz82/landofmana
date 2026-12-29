@@ -29,7 +29,7 @@
 import { checkWithReason, logRejectedPacket } from '../net/rejectlog.js';
 import { Types } from '../core/common.js';
 import { MainConfig, users } from '../core/context.js';
-import { mixin } from '../../shared/server/mixin.js';
+import { mixin } from '../../shared/js/mixin.js';
 import { findReservation } from '../world/reservations.js';
 import { SessionState, canMove, isLoggedIn, takesAccountActions } from './sessionstate.js';
 import AccountHandler from './accounthandler.js';

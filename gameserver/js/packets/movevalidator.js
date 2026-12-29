@@ -105,7 +105,7 @@ export function tryMoveTo(p, x, y, now = Date.now()) {
     if (dist < 0) return false;
 
     // Same speed the server's Transition moves this player at (ms per pixel,
-    // set by setMoveRate() in entitymovingpath.js, includes MOVE_SPEED_SCALE).
+    // set by setMoveRate() in shared/js/entitymoving/movingpath.js, includes MOVE_SPEED_SCALE).
     const msPerPixel =
         p.moveDelay > 0 ? p.moveDelay : G_FRAME_INTERVAL;
     const clock =

@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import EntityMoving from '../entitymoving/entitymoving.js';
+import EntityMoving from '../entitymoving.js';
 // Attacking is in charactercombat.js and targeting in charactertargeting.js, which add their
 // methods to Character.prototype below.
 import { installCharacterCombat } from './charactercombat.js';
@@ -126,10 +126,6 @@ export default class Character extends EntityMoving {
 
     onRemove(callback) {
         this.remove_callback = callback;
-    }
-
-    canMove() {
-        return !this.isDead && this.moveCooldown.isOver();
     }
 
     forceStop() {

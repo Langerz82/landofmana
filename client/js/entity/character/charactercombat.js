@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Attacking, aggro and who is attacking. Added to Character.prototype by character.js.
-import Timer from '../../timer.js';
+import Timer from '../../../shared/js/timer.js';
 
 export function installCharacterCombat(proto) {
     proto.hit = function (orientation) {
@@ -41,7 +41,7 @@ export function installCharacterCombat(proto) {
     };
 
     proto.canAttack = function () {
-        return !this.isDead && this.attackCooldown.isOver();
+        return !this.isDead && this.attackCooldown.tryUse();
     };
 
     proto.setAttackRate = function (rate) {

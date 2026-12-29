@@ -21,9 +21,8 @@
 // fields.
 
 import Messages from '../../net/message.js';
-import Timer from '../../../shared/server/timer.js';
+import Timer from '../../../shared/js/timer.js';
 import Utils from '../../../shared/server/serverutils.js';
-import Scheduler from '../../core/scheduler.js';
 
 class CharacterCombat {
     getHpMax() {
@@ -74,13 +73,11 @@ class CharacterCombat {
     }
 
     modHp(val) {
-        const prev = this._modHp(val);
-        return typeof game !== 'undefined' ? prev : this.changePoints(prev, 0);
+        this._modHp(val);
     }
 
     modEp(val) {
-        const prev = this._modEp(val);
-        return typeof game !== 'undefined' ? prev : this.changePoints(0, prev);
+        this._modEp(val);
     }
 
     _modHp(val) {
@@ -101,10 +98,6 @@ class CharacterCombat {
         this.stats.ep = Utils.clamp(0, max, ep + val);
         prev -= this.stats.ep;
         return prev;
-    }
-
-    changePoints(modhp, modep) {
-        return new Messages.ChangePoints(this, modhp, modep);
     }
 
     onDamage(attacker, hpMod, epMod, crit, effects, isAttack) {
@@ -141,23 +134,6 @@ class CharacterCombat {
 
     onDeath(callback) {
         this.death_callback = callback;
-    }
-
-    hurt() {
-        const self = this;
-
-        this.stopHurting();
-        this.sprite = this.hurtSprite;
-        this.hurting = Scheduler.schedule(function () {
-            self.stopHurting();
-        }, 75);
-    }
-
-    stopHurting() {
-        this.sprite = this.normalSprite;
-        // (a safe no-op for a token that has fired or was never set)
-        Scheduler.cancel(this.hurting);
-        this.hurting = null;
     }
 
     /**
@@ -235,7 +211,7 @@ class CharacterCombat {
     }
 
     canAttack() {
-        return !this.isDead && this.attackCooldown.isOver();
+        return !this.isDead && this.attackCooldown.tryUse();
     }
 
     setAttackRate(rate) {

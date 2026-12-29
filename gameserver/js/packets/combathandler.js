@@ -154,7 +154,7 @@ class CombatHandler {
                 return;
             }
 
-            if (!sEntity.attackedTime.isOver()) {
+            if (!sEntity.attackedTime.tryUse()) {
                 if (G_DEBUG) console.warn('attackedTime is not over.');
                 return;
             }

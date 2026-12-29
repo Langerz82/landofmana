@@ -246,7 +246,7 @@ func hit(o: int = 0) -> bool:
 
 
 func can_attack(_time: int = 0) -> bool:
-	return not is_dead and attack_cooldown.is_over()
+	return not is_dead and attack_cooldown.try_use()
 
 
 func send_move(state: int) -> void:
@@ -373,7 +373,7 @@ func reset_movement_state() -> void:
 func can_observe() -> bool:
 	if _observe_timer == null:
 		_observe_timer = GTimer.new(4096)
-	return _observe_timer.is_over()
+	return _observe_timer.try_use()
 
 
 func start_key_movement(o: int) -> void:

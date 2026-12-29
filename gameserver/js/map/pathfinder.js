@@ -16,42 +16,16 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import astar from '../../shared/js/astar.js';
+import SharedPathfinder from '../../shared/js/pathfinder.js';
 import Utils from '../../shared/server/serverutils.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
 import { log } from '../core/context.js';
 
-function gridCollidesOnAxis(grid, n1, n2, n3, axisX) {
-    n1 = Math.floor(n1);
-    n2 = Math.floor(n2);
-    n3 = Math.floor(n3);
-    const i1 = Math.min(n1, n2),
-        i2 = Math.max(n1, n2);
-    if (axisX) {
-        for (let i = i1; i <= i2; i++) {
-            if (grid[n3][i]) return false;
-        }
-    } else {
-        for (let i = i1; i <= i2; i++) {
-            if (grid[i][n3]) return false;
-        }
-    }
-    return true;
-}
-
-function gridCollidesX(grid, x1, x2, y) {
-    return gridCollidesOnAxis(grid, x1, x2, y, true);
-}
-
-function gridCollidesY(grid, y1, y2, x) {
-    return gridCollidesOnAxis(grid, y1, y2, x, false);
-}
-
-class Pathfinder {
-    constructor(width, height) {
-        this.width = width;
-        this.height = height;
-        this.grid = null;
+// What only the server does with paths: how far along one a point is, and turning
+// a part of the grid's path into one on the map.
+class Pathfinder extends SharedPathfinder {
+    debug(text, path) {
+        if (G_DEBUG) log.info(text + JSON.stringify(path));
     }
 
     /*
@@ -174,87 +148,6 @@ class Pathfinder {
         return false;
     }
 
-    isValidPath(path) {
-        let pnode = null;
-        if (!Array.isArray(path) || path.length < 2) return false;
-        for (const node of path) {
-            if (pnode) {
-                if (pnode[0] === node[0] && pnode[1] === node[1]) return false;
-                if (pnode[0] !== node[0] && pnode[1] !== node[1]) {
-                    return false;
-                }
-            }
-            pnode = node;
-        }
-        return true;
-    }
-
-    isValidGridPath(grid, path, isRealPath) {
-        const ts = G_TILESIZE,
-            ly = grid.length,
-            lx = grid[0].length;
-
-        const path2 = [];
-        for (let i = 0; i < path.length; i++) path2[i] = path[i].slice();
-
-        if (isRealPath) {
-            for (const coord of path2) {
-                coord[0] /= ts;
-                coord[1] /= ts;
-            }
-        }
-
-        let pCoord = null;
-
-        for (const coord of path2) {
-            if (coord[1] < 0 || coord[1] >= ly) return false;
-            if (coord[0] < 0 || coord[0] >= lx) return false;
-
-            if (pCoord) {
-                if (coord[0] !== pCoord[0] && coord[1] !== pCoord[1])
-                    return false;
-                if (Math.abs(coord[0] - pCoord[0]) > 0) {
-                    if (!gridCollidesX(grid, pCoord[0], coord[0], coord[1]))
-                        return false;
-                } else if (Math.abs(coord[1] - pCoord[1]) > 0) {
-                    if (!gridCollidesY(grid, pCoord[1], coord[1], coord[0]))
-                        return false;
-                }
-            }
-            pCoord = coord;
-        }
-        return true;
-    }
-
-    // from https://chatgpt.com/c/6a3db155-e5c4-83ec-8fac-a774dc81df12
-    getShortGrid(grid, start, end, e = 0) {
-        const h = grid.length,
-            w = grid[0].length;
-        const minX = Math.max(Math.min(~~start[0], ~~end[0]) - e, 0);
-        const maxX = Math.min(
-            Math.max(Math.ceil(start[0]), Math.ceil(end[0])) + e,
-            w - 1
-        );
-        const minY = Math.max(Math.min(~~start[1], ~~end[1]) - e, 0);
-        const maxY = Math.min(
-            Math.max(Math.ceil(start[1]), Math.ceil(end[1])) + e,
-            h - 1
-        );
-
-        const crop = Array.from(
-            { length: maxY - minY + 1 },
-            (_, y) => new Uint8Array(grid[minY + y].slice(minX, maxX + 1))
-        );
-
-        return {
-            crop,
-            minX,
-            minY,
-            substart: [start[0] - minX, start[1] - minY],
-            subend: [end[0] - minX, end[1] - minY]
-        };
-    }
-
     getFullFromShortPath(subpath, offsetX, offsetY) {
         const ts = G_TILESIZE;
         if (subpath && subpath.length > 0) {
@@ -269,34 +162,6 @@ class Pathfinder {
         return null;
     }
 
-    findDirectPath(grid, start, end) {
-        const dx = Math.abs(start[0] - end[0]);
-        const dy = Math.abs(start[1] - end[1]);
-
-        let mp = [start, end];
-        if (dx === 0 || dy === 0) {
-            if (this.isValidGridPath(grid, mp)) {
-                if (G_DEBUG) log.info('validpath-fdp1:' + JSON.stringify(mp));
-                return mp;
-            }
-        }
-
-        mp = [start, [start[0], end[1]], end];
-        if (G_DEBUG) log.info('mp:' + JSON.stringify(mp));
-        if (this.isValidGridPath(grid, mp)) {
-            if (G_DEBUG) log.info('validpath-fdp2:' + JSON.stringify(mp));
-            return mp;
-        }
-
-        mp = [start, [end[0], start[1]], end];
-        if (G_DEBUG) log.info('mp:' + JSON.stringify(mp));
-        if (this.isValidGridPath(grid, mp)) {
-            if (G_DEBUG) log.info('validpath-fdp3:' + JSON.stringify(mp));
-            return mp;
-        }
-        return null;
-    }
-
     makeNodesMidPoints(result) {
         // Make nodes mid-points.
         for (const node of result) {
@@ -304,71 +169,6 @@ class Pathfinder {
             if (node[1] % 1 === 0) node[1] += 0.5;
         }
         return result;
-    }
-
-    dropUneededNodes(path) {
-        if (!Array.isArray(path) || path.length < 2) return path;
-
-        const result = [path[0]];
-
-        for (let i = 1; i < path.length; i++) {
-            const curr = path[i];
-            const prev = result[result.length - 1];
-
-            // Remove consecutive duplicates.
-            if (curr[0] === prev[0] && curr[1] === prev[1]) continue;
-
-            result.push(curr);
-
-            // If we have three nodes, see if the middle one is unnecessary.
-            while (result.length >= 3) {
-                const a = result[result.length - 3];
-                const b = result[result.length - 2];
-                const c = result[result.length - 1];
-
-                // Remove b if all three are on the same horizontal or vertical line.
-                if (
-                    (a[0] === b[0] && b[0] === c[0]) ||
-                    (a[1] === b[1] && b[1] === c[1])
-                ) {
-                    result.splice(result.length - 2, 1);
-                } else {
-                    break;
-                }
-            }
-        }
-
-        return result;
-    }
-
-    // start/end are decimal grid coordinates. shared/js/astar.js returns a finished
-    // path: starting/ending exactly at start/end, axis-aligned, turn nodes
-    // only.
-    AStar(grid, start, end) {
-        const path = astar.AStar(grid, start, end);
-        if (path) {
-            if (G_DEBUG) log.info(JSON.stringify(path));
-            return path;
-        }
-        return null;
-    }
-
-    findShortPath(crop, offsetX, offsetY, start, end) {
-        const path = this.AStar(crop, start, end);
-        if (path && G_DEBUG) {
-            console.info(
-                'pathfinder.findShortPath - path: ' + JSON.stringify(path)
-            );
-        }
-        return path;
-    }
-
-    findPath(grid, start, end, findIncomplete) {
-        const path = this.AStar(grid, start, end);
-        if (path && G_DEBUG) {
-            console.info('pathfinder.findPath - path: ' + JSON.stringify(path));
-        }
-        return path;
     }
 }
 

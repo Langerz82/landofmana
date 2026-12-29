@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Timer from '../../../shared/server/timer.js';
+import Timer from '../../../shared/js/timer.js';
 import { Types } from '../../core/common.js';
 import { mobState, G_DEBUG } from '../../core/constants.js';
 import { effectTotal } from '../character/effectstats.js';
@@ -69,7 +69,7 @@ class MobAggro {
     }
 
     canAggro() {
-        return this.entity.aggroCooldown.isOver();
+        return this.entity.aggroCooldown.tryUse();
     }
 
     resetAggro(time) {

@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Timer from '../../../shared/server/timer.js';
+import Timer from '../../../shared/js/timer.js';
 import { mobState } from '../../core/constants.js';
 
 // A mob's AI state and move cooldown (mob.aiHandler), as mobai.js, the loop that
@@ -32,7 +32,7 @@ class MobAIState {
     }
 
     canMoveAI() {
-        return this.entity.moveAICooldown.isOver();
+        return this.entity.moveAICooldown.tryUse();
     }
 
     setAiState(state) {

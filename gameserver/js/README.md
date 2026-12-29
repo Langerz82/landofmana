@@ -43,7 +43,7 @@ There are two ways, and no others:
   only passes the call on. The exceptions are the few that are called without
   knowing whether it is a player or a mob (`getState`, `getXP`, `dropGold`,
   `onKillEntity`).
-- **`mixin()`** (`shared/server/mixin.js`), for one class too long for one file, whose
+- **`mixin()`** (`shared/js/mixin.js`), for one class too long for one file, whose
   methods all work on the same fields (`Character`, `EntityMoving`,
   `MapEntities`). Two methods with the same name stop the server at startup.
 

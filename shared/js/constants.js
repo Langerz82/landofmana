@@ -16,35 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-export default class Timer {
-    constructor(duration, startTime) {
-        this.restart(startTime);
+// Constants the clients and the servers must agree on.
 
-        this.duration = duration;
-    }
-
-    restart(startTime) {
-        this.lastTime = startTime;
-        if (isNaN(startTime) || startTime === null || startTime === 0) {
-            this.lastTime = Date.now();
-        }
-    }
-
-    isOver(time) {
-        let over = false;
-
-        if (isNaN(time) || time === null || time === 0) {
-            time = Date.now();
-        }
-
-        if (this.lastTime === 0 || time - this.lastTime > this.duration) {
-            over = true;
-            this.lastTime = time;
-        }
-        return over;
-    }
-
-    getRatio(time) {
-        return Math.min((time - this.lastTime) / this.duration, 1.0);
-    }
-}
+// The width and height of a map tile, in pixels.
+export const G_TILESIZE = 16;

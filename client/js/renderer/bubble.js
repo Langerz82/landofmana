@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Timer from '../timer.js';
+import Timer from '../../shared/js/timer.js';
 import { game } from '../context.js';
 
 class Bubble {

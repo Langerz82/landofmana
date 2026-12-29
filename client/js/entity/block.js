@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import EntityMoving from './entitymoving/entitymoving.js';
+import EntityMoving from './entitymoving.js';
 import { BlockData } from '../data/entitykinddata.js';
 import { game } from '../context.js';
 import { G_TILESIZE } from '../constants.js';

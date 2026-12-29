@@ -71,7 +71,7 @@ is empty.
 ## Large classes
 
 `User`, `WorldHandler` and `DatabaseLogic` are each split into files whose
-methods `shared/server/mixin.js` copies onto one class, so they share `this`. To add a
+methods `shared/js/mixin.js` copies onto one class, so they share `this`. To add a
 method, put it in the file for its subject; two methods with the same name
 stop the server at startup with an error naming both.
 

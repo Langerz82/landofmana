@@ -83,7 +83,7 @@ func set_move_rate(rate: int) -> void:
 	# (Constants.MOVE_FRAME_MS). move_speed / 1000 is frames per pixel, so
 	# move_speed 500 -> 0.5 frames/px -> 8.33 ms/px, then divided by
 	# MOVE_SPEED_SCALE (0.75 -> 11.11 ms/px). Same formula as the JS client
-	# and gameserver (entitymovingpath.js setMoveRate()).
+	# and gameserver (shared/js/entitymoving/movingpath.js setMoveRate()).
 	move_delay = (move_speed / 1000.0) * Constants.MOVE_FRAME_MS / Constants.MOVE_SPEED_SCALE if move_speed > 0 else 0.0
 	if movement:
 		movement.set_delay(move_delay)
@@ -422,4 +422,4 @@ func server_move(_time: int, o: int, state: int, px: int, py: int) -> void:
 
 
 func can_move() -> bool:
-	return not is_dead and move_cooldown.is_over()
+	return not is_dead and move_cooldown.try_use()

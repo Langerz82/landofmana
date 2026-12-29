@@ -210,7 +210,7 @@ static func orientation_as_string(o: int) -> String:
 	return ""
 
 
-## Same as entitymovingorientation.js getOrientation(p1, p2).
+## Same as shared/js/entitymoving/movingorientation.js getOrientation(p1, p2).
 static func orientation_between(x1: int, y1: int, x2: int, y2: int) -> int:
 	var dx := absi(x1 - x2)
 	var dy := absi(y1 - y2)

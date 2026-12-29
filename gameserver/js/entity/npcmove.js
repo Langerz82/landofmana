@@ -18,7 +18,7 @@
 
 import Character from './character/character.js';
 import QuestNpc from './questnpc.js';
-import { mixin } from '../../shared/server/mixin.js';
+import { mixin } from '../../shared/js/mixin.js';
 import { Types } from '../core/common.js';
 
 class NpcMove extends Character {

@@ -25,7 +25,7 @@ import SpatialIndex from './spatialindex.js';
 import MapPathfindingService from './pathfindingservice.js';
 import MapBroadcaster from './mapbroadcaster.js';
 import TileClaims from './tileclaims.js';
-import { mixin } from '../../shared/server/mixin.js';
+import { mixin } from '../../shared/js/mixin.js';
 import MapEntityFactory from './mapentityfactory.js';
 import MapEntityQueries from './mapentityqueries.js';
 
@@ -266,7 +266,7 @@ class MapEntities {
 
     // ---- Claimed tiles ----
     // A character that starts a path claims the tile it ends on, and releases it
-    // when it stops (entitymovingpath.js). Spot pickers (getClosestSpot, mob
+    // when it stops (shared/js/entitymoving/movingpath.js). Spot pickers (getClosestSpot, mob
     // roaming, return to spawn) skip claimed tiles, so two characters don't pick
     // the same destination however far apart they start.
     claimTile(entity, x, y) {

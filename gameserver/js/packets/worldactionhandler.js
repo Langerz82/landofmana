@@ -38,7 +38,7 @@ class WorldActionHandler {
     }
 
     handleChat(message) {
-        if (!this.player.chatCooldown.isOver()) {
+        if (!this.player.chatCooldown.tryUse()) {
             this.ph.send([Types.Messages.WC_NOTIFY, 'CHAT', 'CHATFLOOD']);
             return;
         }

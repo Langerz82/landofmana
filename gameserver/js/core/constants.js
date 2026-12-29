@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-export const G_TILESIZE = 16;
+export { G_TILESIZE } from '../../shared/js/constants.js';
 
 export const G_FRAME_INTERVALS = 2;
 export const G_FRAME_INTERVAL_EXACT = 1000 / 60;

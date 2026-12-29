@@ -16,7 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-class Timer {
+// A stretch of time, `duration` ms from startTime (now, if not given). For a
+// cooldown or anything else done at most once in that time, use tryUse(). To
+// only look, use isOver().
+export default class Timer {
     constructor(duration, startTime) {
         this.restart(startTime);
 
@@ -28,34 +31,18 @@ class Timer {
     }
 
     isOver(time) {
-        let over = false;
-
-        if (isNaN(time) || time === null || time === 0) {
-            time = Date.now();
-        }
-
-        //console.info("time="+time);
-        //console.info("this.lastTime="+this.lastTime);
-        //console.info("this.durationTime="+(time - this.lastTime));
-
-        if (time - this.lastTime > this.duration) {
-            //console.info("this.lastTime="+this.lastTime);
-            //console.info("time="+time);
-            //console.info("this.duration="+this.duration);
-            over = true;
-            this.lastTime = time;
-        }
-        return over;
+        return (time || Date.now()) - this.lastTime > this.duration;
     }
-    /*isOverLatency(time, latency) {
-        var over = false;
 
-        if((time - this.lastTime) > (this.duration - latency)) {
-            over = true;
-            this.lastTime = time;
-        }
-        return over;
-    }*/
+    // Whether it's over, and if so starts it again.
+    tryUse(time) {
+        time = time || Date.now();
+        if (!this.isOver(time)) return false;
+        this.lastTime = time;
+        return true;
+    }
+
+    getRatio(time) {
+        return Math.min((time - this.lastTime) / this.duration, 1.0);
+    }
 }
-
-export default Timer;

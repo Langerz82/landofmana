@@ -18,9 +18,7 @@ from the server instead -- e.g. `configureWs({ IoServer })` in
 | `logging.js` | Tees console output to `console.log` (redacted) and builds the `log` object. |
 | `gempacks.js` | The gem packs sold in the shop: their prices and gems. |
 | `ids.js` | The id ranges for connections (players) and other map entities. |
-| `timer.js` | Simple interval timer. |
 | `config.js` | Loads a server's settings, checks them and fills in the defaults, from the list in that server's `js/app/config.js`. |
-| `mixin.js` | Builds one large class from several files. |
 | `productionconfig.js` | Loads an optional `production_hosts/<name>.js` override. |
 | `serverutils.js` | `Utils` for the servers: `shared/js/utils.js` plus `cleanText` and `captureStack`. |
 | `ws/` | socket.io transport: `WebsocketServer`, `SocketioConnection`, and the `sServer`/`Connection` base classes. |

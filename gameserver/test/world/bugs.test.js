@@ -60,7 +60,7 @@ function moveTo(p, map) {
 test('whispers and party invites reach a player on another map, with a name', (t) => {
     const { world, join } = makeWorld(t, 2);
     const [a, b] = [join('Aa'), join('Bb')];
-    a.chatCooldown = { isOver: () => true };
+    a.chatCooldown = { tryUse: () => true };
     moveTo(b, world.maps[1]);
     send(a, M.CW_CHAT, '/w Bb hello');
     assert.deepEqual(queued(b, M.WC_CHAT), [[M.WC_CHAT, a.id, 'whisper', '(whisper) hello', 'Aa']]);
@@ -429,4 +429,29 @@ test('a node taken off the map while it waits to respawn does not come back', (t
     assert.equal(goes.moved, 0, 'which would put it back on the map');
     assert.deepEqual(area.entities, [stays]);
     map.entities.entities.delete(stays.id);
+});
+
+test('items moved between slots: part of a stack, onto a stack, swapped, equipped', (t) => {
+    const { join } = makeWorld(t);
+    const p = join('Hero', { inventory: [item(0, FLASK, 10), item(1, FLASK, 95), item(2, SWORD)] });
+    p.level = 50;
+    let shown = 0;
+    p.broadcastSprites = () => shown++;
+    const { inventory, equipment } = p.items;
+    const bag = (...slots) => slots.map((i) => inventory.rooms[i] && [inventory.rooms[i].itemKind, inventory.rooms[i].itemNumber]);
+    p.items.swapItem([0, 0, 4], [0, 5]);
+    assert.deepEqual(bag(0, 5), [[FLASK, 6], [FLASK, 4]], 'part, to an empty slot');
+    p.items.swapItem([0, 0, 5], [0, 5]);
+    assert.deepEqual(bag(0, 5), [[FLASK, 1], [FLASK, 9]], 'part, onto the same');
+    p.items.swapItem([0, 5, 8], [0, 1]);
+    assert.deepEqual(bag(1, 5), [[FLASK, 100], [FLASK, 4]], 'no more than fit on a stack');
+    p.items.swapItem([0, 5, 2], [0, 2]);
+    assert.deepEqual(bag(5, 2), [[FLASK, 4], [SWORD, 1]], 'not part onto something else');
+    p.items.swapItem([0, 5, 4], [0, 2]);
+    assert.deepEqual(bag(5, 2), [[SWORD, 1], [FLASK, 4]], 'all of it changes places');
+    assert.equal(shown, 0);
+    p.items.swapItem([0, 5, 1], [2, 0]); // whichever slot was asked for
+    assert.deepEqual([bag(5), equipment.getWeapon().itemKind, shown], [[null], SWORD, 1]);
+    p.items.swapItem([0, 2, 4], [2, 4]);
+    assert.deepEqual([bag(2), equipment.getWeapon().itemKind], [[[FLASK, 4]], SWORD], 'a potion is not equipment');
 });

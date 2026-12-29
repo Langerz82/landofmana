@@ -43,7 +43,7 @@ function setup(t) {
     const info = { exps: Object.fromEntries(EXPS.map((n) => [n, n === 'base' ? base : 0])) };
     const alice = join('Alice', { info }), bob = join('Bob', { info });
     bob.setPosition(184, 168);
-    alice.attackedTime = { isOver: () => true };
+    alice.attackedTime = { tryUse: () => true };
     const messages = [];
     map.entities.sendBroadcast = (m) => messages.push(JSON.stringify(m.serialize()));
     const killMessages = () => messages.filter((m) => m.includes('COMBAT_PLAYERKILLED')).length;
@@ -109,7 +109,7 @@ test('a player killed in PvP drops one of their items, however many they carry',
 test('a stunned player can not move, attack or use skills until it ends', (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const { alice, bob } = setup(t);
-    bob.attackedTime = { isOver: () => true };
+    bob.attackedTime = { tryUse: () => true };
     alice.setPosition(168, 168);
     bob.setMoveAnchor(184, 168, Date.now() - 5000);
     const act = () => {
@@ -140,7 +140,7 @@ test('a stunned player can not move, attack or use skills until it ends', (t) =>
 
 test('a player killed while walking does not get a last hit in', (t) => {
     const { world, alice, bob } = setup(t);
-    bob.attackedTime = { isOver: () => true };
+    bob.attackedTime = { tryUse: () => true };
     bob.path = [[184, 168], [248, 168]];
     bob.attackQueue = [Date.now(), alice.id, LEFT, -1];
     const { hp } = alice.stats;

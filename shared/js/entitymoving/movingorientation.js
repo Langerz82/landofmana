@@ -16,12 +16,12 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// EntityMoving's facing: which way it looks, turning to something, whether it
-// faces it. Mixed into EntityMoving (entitymoving.js).
+// A moving entity's facing: which way it looks, turning to something, whether it
+// faces it. Mixed into EntityMoving, as movingpath.js is.
 
-import { Types } from '../../core/common.js';
+import Types from '../gametypes.js';
 
-class EntityMovingOrientation {
+export default class MovingOrientation {
     getOrientation(p1, p2) {
         const x = Math.abs(p1[0] - p2[0]);
         const y = Math.abs(p1[1] - p2[1]);
@@ -54,14 +54,6 @@ class EntityMovingOrientation {
      */
     lookAt(x, y) {
         this.setOrientation(this.getOrientationTo([x, y]));
-
-        if (!(
-            typeof this.hasAnimation === 'function' &&
-            !this.hasAnimation('idle')
-        )) {
-            this.idle(this.orientation);
-        }
-
         return this.orientation;
     }
 
@@ -109,5 +101,3 @@ class EntityMovingOrientation {
         return this.isFacing(entity.x, entity.y);
     }
 }
-
-export default EntityMovingOrientation;

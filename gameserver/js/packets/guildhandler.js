@@ -68,7 +68,7 @@ class GuildHandler {
     // Same flood/mute rules as world chat (worldactionhandler.js handleChat).
     handleChat(text) {
         const p = this.player;
-        if (!p.chatCooldown.isOver()) {
+        if (!p.chatCooldown.tryUse()) {
             this.ph.send([Types.Messages.WC_NOTIFY, 'CHAT', 'CHATFLOOD']);
             return;
         }

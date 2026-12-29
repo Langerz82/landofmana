@@ -16,15 +16,21 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// EntityMoving's surroundings: free spots around a destination, what stands
-// where, the next tile. Mixed into EntityMoving (entitymoving.js).
+// A moving entity's surroundings: free spots around a destination, the next tile.
+// Mixed into EntityMoving, as movingpath.js is. EntityMoving itself has
+// isColliding(x, y) and getEntitiesAroundPos(x, y, dist), the characters within
+// `dist` tiles of a point: the server and the client each look those up their way.
 
-import Utils from '../../../shared/server/serverutils.js';
-import { G_TILESIZE } from '../../core/constants.js';
+import Utils from '../utils.js';
+import { G_TILESIZE } from '../constants.js';
 
-/* global game */
+export default class MovingSpatial {
+    // Whether another character is on its way to the tile at (x, y). Only the
+    // server knows.
+    isTileClaimed(x, y) {
+        return false;
+    }
 
-class EntityMovingSpatial {
     getSpotsAroundFrom(dest, adjStart, adjEnd) {
         adjStart = adjStart || 1;
         adjEnd = adjEnd || 1;
@@ -88,16 +94,12 @@ class EntityMovingSpatial {
         let poss = this.getSpotsAroundFrom(dest, adjStart, adjEnd);
         poss = poss.filter((p) => !this.isColliding(p.x, p.y));
 
+        // Look around `dest`, where the spots are, not around this entity: it may still be a few
+        // tiles away.
         const entities = this.getEntitiesAroundPos(dest.x, dest.y, adjEnd + 1);
 
         const ts = G_TILESIZE;
         const tsh = ts >> 1;
-        const claims =
-            this.map &&
-            this.map.entities &&
-            typeof this.map.entities.getTileClaim === 'function'
-                ? this.map.entities
-                : null;
 
         let x, y, tx, ty;
         poss = poss.filter((p) => {
@@ -105,7 +107,7 @@ class EntityMovingSpatial {
             y = p.y;
             // Another character is already heading to this tile, from any
             // distance (the loop below only sees those near dest).
-            if (claims && claims.getTileClaim(x, y, this)) return false;
+            if (this.isTileClaimed(x, y)) return false;
             for (const e2 of entities) {
                 if (!e2 || this === e2) continue;
                 tx = e2.x;
@@ -125,6 +127,9 @@ class EntityMovingSpatial {
                     e2.isMoving() &&
                     typeof e2.predictTile === 'function'
                 ) {
+                    // A character walking without a path (a player on the keys) is about to leave
+                    // its tile, so like a path-walker above, count it where it's heading. Otherwise
+                    // a mob chasing from behind couldn't take the spot right behind it.
                     const tp = e2.predictTile();
                     tx = tp[0];
                     ty = tp[1];
@@ -145,48 +150,12 @@ class EntityMovingSpatial {
         return { x: poss[0].x, y: poss[0].y };
     }
 
-    // True when another live character stands on the tile at pixel (x, y), or
-    // has claimed it as its destination (server only).
-    isSpotTaken(x, y) {
-        const me = this.map && this.map.entities;
-        if (
-            me &&
-            typeof me.getTileClaim === 'function' &&
-            me.getTileClaim(x, y, this)
-        )
-            return true;
-        const ts = G_TILESIZE;
-        const gx = ~~(x / ts),
-            gy = ~~(y / ts);
-        for (const e of this.getEntitiesAroundPos(x, y, 1)) {
-            if (!e || e === this || e.isDead) continue;
-            if (~~(e.x / ts) === gx && ~~(e.y / ts) === gy) return true;
-        }
-        return false;
-    }
-
-    isColliding(x, y) {
-        if (typeof game === 'undefined') return this.map.isColliding(x, y);
-        else {
-            return game.currentMap.isColliding(x, y);
-        }
-    }
-
     getEntitiesAround(dist) {
         return this.getEntitiesAroundPos(this.x, this.y, dist);
     }
 
-    // Characters within `dist` tiles of the point (x, y) (getEntitiesAround(), but
-    // around a position rather than around this entity).
-    getEntitiesAroundPos(x, y, dist) {
-        if (typeof game === 'undefined')
-            return this.map.entities.getCharactersAround({ x: x, y: y }, dist);
-        else {
-            return game.getEntitiesAround(x, y, dist * G_TILESIZE);
-        }
-    }
-
     nextDist(x, y, o, dist) {
+        // ?? and not ||: 0 is a valid position, at the map's left or top edge.
         x = x ?? this.x;
         y = y ?? this.y;
         o = o || this.orientation;
@@ -225,5 +194,3 @@ class EntityMovingSpatial {
         return next;
     }
 }
-
-export default EntityMovingSpatial;

@@ -118,94 +118,67 @@ class PlayerItems {
         entity.world.loot.handleItemDespawn(item);
     }
 
-    swapItem(slot, slot2) {
-        const entity = this.entity;
+    // CW_ITEMSLOT, moving: slot is [store type, index, count] and slot2 [store
+    // type, index, or -1 for any free slot].
+    swapItem([type, index, count], [type2, slotIndex2]) {
+        const from = this.itemStore[type];
+        const to = this.itemStore[type2];
+        const item = from.rooms[index];
+        if (!item) return;
 
-        const store1 = this.itemStore[slot[0]];
-        const store2 = this.itemStore[slot2[0]];
-        // store.rooms is a fixed-length array (items/itemroomstore.js,
-        // items/equipment.js), indexed by the real numeric slot -- plain
-        // bracket access is correct and fastest here.
-        const rs1 = store1.rooms[slot[1]];
-        if (!rs1) return;
+        // Equipment only fits the slot for its type.
+        const index2 = type2 === 2 ? to.getItemTypeIndex(item) : slotIndex2;
+        const item2 = index2 >= 0 ? to.rooms[index2] : null;
+        if (item === item2) return;
 
-        // if equipment and item is equipment set the correct index.
-        if (slot2[0] === 2 && rs1) {
-            slot2[1] = store2.getItemTypeIndex(rs1);
-        }
+        const isPart =
+            count > 0 && count < item.itemNumber && ItemTypes.isStackedItem(item.itemKind);
+        if (isPart && type2 !== 2) this._movePart(from, index, to, index2, count);
+        else if (item2) this._stackOrSwap(from, index, to, index2);
+        else this._moveToFree(from, index, to, index2);
 
-        let rs2 = null;
-        if (slot2[1] >= 0) rs2 = store2.rooms[slot2[1]];
+        const { weaponSlot } = this.equipment;
+        if ((type === 2 && index === weaponSlot) || (type2 === 2 && index2 === weaponSlot))
+            this.entity.broadcastSprites();
+    }
 
-        if (rs1 === rs2) return;
-
-        // Part of a stack, onto a stack of the same or to any free slot.
-        const count = slot[2];
-        if (
-            count > 0 &&
-            count < rs1.itemNumber &&
-            ItemTypes.isStackedItem(rs1.itemKind) &&
-            slot2[0] !== 2 &&
-            (rs2 || slot2[1] < 0)
-        ) {
-            let moved = count;
-            if (rs2) {
-                if (rs2.itemKind !== rs1.itemKind) return;
-                moved = Math.min(count, store2.maxStack - rs2.itemNumber);
-                if (moved <= 0) return;
-                rs2.itemNumber += moved;
-                store2.setItem(slot2[1], rs2);
-            } else {
-                const part = Object.assign(new ItemRoom(), rs1);
-                part.itemNumber = count;
-                if (store2.putItem(part) === -1) return;
-            }
-            rs1.itemNumber -= moved;
-            store1.setItem(slot[1], rs1);
-            return;
-        }
-
-        const splitItem = function (slot, slot2, rs1) {
-            if (
-                slot[2] > 0 &&
-                slot[2] < rs1.itemNumber &&
-                ItemTypes.isStackedItem(rs1.itemKind)
-            ) {
-                rs1.itemNumber -= slot[2];
-                store1.setItem(slot[1], rs1);
-                const rs2 = Object.assign(new ItemRoom(), rs1);
-                rs2.itemNumber = slot[2];
-                store2.setItem(slot2[1], rs2);
-                return true;
-            }
-            return false;
-        };
-
-        if (rs2) {
-            if (!store2.combineItem(rs1, rs2, store1)) {
-                if (
-                    store2.checkItem(slot2[1], rs1) &&
-                    store1.checkItem(slot[1], rs2)
-                ) {
-                    store2.setItem(slot2[1], rs1);
-                    store1.setItem(slot[1], rs2);
-                }
-            }
-        } else if (slot2[1] >= 0) {
-            if (!splitItem(slot, slot2, rs1)) {
-                if (store2.setItem(slot2[1], rs1))
-                    store1.setItem(slot[1], null);
-            }
+    // Part of a stack: onto a stack of the same, or to a free slot.
+    _movePart(from, index, to, index2, count) {
+        const item = from.rooms[index];
+        const item2 = index2 >= 0 ? to.rooms[index2] : null;
+        let moved = count;
+        if (item2) {
+            if (item2.itemKind !== item.itemKind) return;
+            moved = Math.min(count, to.maxStack - item2.itemNumber);
+            if (moved <= 0) return;
+            item2.itemNumber += moved;
+            to.setItem(index2, item2);
         } else {
-            if (store2.putItem(rs1) !== -1) store1.setItem(slot[1], null);
+            const part = Object.assign(new ItemRoom(), item);
+            part.itemNumber = count;
+            const placed = index2 >= 0 ? to.setItem(index2, part) : to.putItem(part) !== -1;
+            if (!placed) return;
         }
+        item.itemNumber -= moved;
+        from.setItem(index, item);
+    }
 
-        if (
-            (slot && slot[0] === 2 && slot[1] === 4) ||
-            (slot2 && slot2[0] === 2 && slot2[1] === 4)
-        ) {
-            entity.broadcastSprites();
-        }
+    // All of a slot, onto another item: added to its stack, or the two change
+    // places if each fits where the other was.
+    _stackOrSwap(from, index, to, index2) {
+        const item = from.rooms[index];
+        const item2 = to.rooms[index2];
+        if (to.combineItem(item, item2, from)) return;
+        if (!to.checkItem(index2, item) || !from.checkItem(index, item2)) return;
+        to.setItem(index2, item);
+        from.setItem(index, item2);
+    }
+
+    // All of a slot, to a free one.
+    _moveToFree(from, index, to, index2) {
+        const item = from.rooms[index];
+        const placed = index2 >= 0 ? to.setItem(index2, item) : to.putItem(item) !== -1;
+        if (placed) from.setItem(index, null);
     }
 
     /* ITEM STORE FUNCTIONS */

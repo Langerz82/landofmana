@@ -28,6 +28,15 @@ import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import Utils from '../utils.js';
 
+// Takes a list off the front of the message: how many records there are, then the
+// `size` fields of each.
+export function takeRecords(data, size) {
+    const count = Math.max(0, parseInt(data.shift()) || 0);
+    return Array.from({ length: count }, () => data.splice(0, size));
+}
+
+const takeItems = (data) => takeRecords(data, 6).map((fields) => new ItemRoom(...Utils.ArrayParseInt(fields)));
+
 export function installClientCallbacksPlayerState(proto) {
     proto.onPlayerInfo = function (data) {
         game.statDialog.page.assign(data);
@@ -86,26 +95,8 @@ export function installClientCallbacksPlayerState(proto) {
         p.stats.luck = parseInt(data.shift());
         p.stats.free = parseInt(data.shift());
 
-        let itemCount = parseInt(data.shift());
-        if (itemCount > 0) {
-            const items = [];
-            const itemArray = Utils.ArrayParseInt(
-                data.splice(0, itemCount * 6)
-            );
-            for (let i = 0; i < itemCount; ++i) {
-                const index = i * 6;
-                const itemRoom = new ItemRoom(
-                    itemArray[index + 0],
-                    itemArray[index + 1],
-                    itemArray[index + 2],
-                    itemArray[index + 3],
-                    itemArray[index + 4],
-                    itemArray[index + 5]
-                );
-                items.push(itemRoom);
-            }
-            game.equipmentHandler.setEquipment(items);
-        }
+        const equipment = takeItems(data);
+        if (equipment.length > 0) game.equipmentHandler.setEquipment(equipment);
 
         const aid = parseInt(data.shift());
         const wid = parseInt(data.shift());
@@ -116,80 +107,22 @@ export function installClientCallbacksPlayerState(proto) {
         p.setSprite(aSprite, 0);
         p.setSprite(wSprite, 1);
 
-        itemCount = parseInt(data.shift());
-        if (itemCount > 0) {
-            const items = [];
-            const itemArray = Utils.ArrayParseInt(
-                data.splice(0, itemCount * 6)
-            );
-            for (let i = 0; i < itemCount; ++i) {
-                const index = i * 6;
-                const itemRoom = new ItemRoom(
-                    itemArray[index + 0],
-                    itemArray[index + 1],
-                    itemArray[index + 2],
-                    itemArray[index + 3],
-                    itemArray[index + 4],
-                    itemArray[index + 5]
-                );
-                items.push(itemRoom);
-            }
-            game.inventory.initInventory(items);
-        }
+        const inventory = takeItems(data);
+        if (inventory.length > 0) game.inventory.initInventory(inventory);
         p.setRange();
 
-        itemCount = parseInt(data.shift());
-        if (itemCount > 0) {
-            const items = [];
-            const itemArray = Utils.ArrayParseInt(
-                data.splice(0, itemCount * 6)
-            );
-            for (let i = 0; i < itemCount; ++i) {
-                const index = i * 6;
-                const itemRoom = new ItemRoom(
-                    itemArray[index + 0],
-                    itemArray[index + 1],
-                    itemArray[index + 2],
-                    itemArray[index + 3],
-                    itemArray[index + 4],
-                    itemArray[index + 5]
-                );
-                items.push(itemRoom);
-            }
-            game.bankHandler.initBank(items);
-        }
+        const bank = takeItems(data);
+        if (bank.length > 0) game.bankHandler.initBank(bank);
 
         p.quests = {};
         game.questReturn = {};
         game.story = null;
-        const questCount = parseInt(data.shift());
-        if (questCount > 0) {
-            // 14 fields per quest: 13 quest fields + the server-resolved quest text (URI-encoded
-            // JSON, decoded in Quest.setText()).
-            const QUEST_FIELDS = 14;
-            const questArray = data.splice(0, questCount * QUEST_FIELDS);
-            for (let i = 0; i < questCount; ++i) {
-                const index = i * QUEST_FIELDS;
-                p.quests[questArray[index]] = new Quest(
-                    questArray.slice(index, index + QUEST_FIELDS)
-                );
-            }
-        }
+        // 14 fields per quest: 13 quest fields + the server-resolved quest text (URI-encoded
+        // JSON, decoded in Quest.setText()).
+        for (const quest of takeRecords(data, 14)) p.quests[quest[0]] = new Quest(quest);
 
-        p.achievements = [];
-        const achieveCount = parseInt(data.shift());
-        if (achieveCount > 0) {
-            const achieveArray = data.splice(0, achieveCount * 7);
-            let achievement = null;
-            for (let i = 0; i < achieveCount; ++i) {
-                const index = i * 7;
-                achievement = new Achievement(
-                    achieveArray.slice(index, index + 7)
-                );
-                p.achievements.push(achievement);
-            }
-            game.achievementHandler.achievementReloadLog();
-        }
+        p.achievements = takeRecords(data, 7).map((fields) => new Achievement(fields));
+        if (p.achievements.length > 0) game.achievementHandler.achievementReloadLog();
 
         p.skillHandler = new SkillHandler(game);
 
@@ -198,17 +131,8 @@ export function installClientCallbacksPlayerState(proto) {
         p.setSkills(skillExps);
         game.skillDialog.page.setSkills(skillExps);
 
-        const shortcutCount = parseInt(data.shift());
-        if (shortcutCount > 0) {
-            let shortcutArray = data.splice(0, shortcutCount * 3);
-            shortcutArray = Utils.ArrayParseInt(shortcutArray);
-            const shortcuts = [];
-            for (let i = 0; i < shortcutCount; ++i) {
-                const index = i * 3;
-                shortcuts.push(shortcutArray.slice(index, index + 3));
-            }
-            game.shortcuts.installAll(shortcuts);
-        }
+        const shortcuts = takeRecords(data, 3).map(Utils.ArrayParseInt);
+        if (shortcuts.length > 0) game.shortcuts.installAll(shortcuts);
 
         game.onPlayerLoad(p);
     };
