@@ -47,7 +47,13 @@ function fakePayPal() {
     const act = (method, path, body, requestId) => {
         if (path === '/v1/oauth2/token') return reply(200, { access_token: 'token', expires_in: 32000 });
         if (requestId && answers.has(requestId)) return answers.get(requestId);
-        const [, , , , id, action] = path.split('/');
+        const [, , kind, , id, action] = path.split('/');
+        if (kind === 'payments') {
+            const order = [...orders.values()].find((o) => 'PAY' + o.id === id);
+            if (!order) return reply(404, { name: 'RESOURCE_NOT_FOUND' });
+            const [capture] = order.purchase_units[0].payments.captures;
+            return reply(200, { ...capture, supplementary_data: { related_ids: { order_id: order.id } } });
+        }
         const order = orders.get(id);
         let answer;
         if (method === 'POST' && !id) {
@@ -301,6 +307,72 @@ test('paid, but the gems cannot be given: kept for an admin', async (t) => {
     await gemOrders(['done', gone]);
     await gemOrders(['done', less]);
     assert.deepEqual(shop.open(), []);
+});
+
+test('a refunded payment takes its gems back, once', async (t) => {
+    const shop = await setup(t);
+    const id = await shop.buy('GEMS10');
+    const said = () => console.info.mock.calls.at(-1).arguments[0];
+    await gemOrders(['refund', id]);
+    assert.match(said(), /no gems to take back: it is created/);
+    await shop.complete(id);
+    await gemOrders(['refund', 'PAY' + id]);
+    assert.match(said(), /nothing was done: PayPal says .* COMPLETED/);
+    assert.equal(shop.gems(), 2000);
+
+    shop.paypal.orders.get(id).purchase_units[0].payments.captures[0].status = 'REFUNDED';
+    await gemOrders(['refund', 'PAY' + id]); // as PayPal shows it
+    assert.deepEqual([shop.gems(), shop.record(id).status], [0, 'refunded']);
+    await gemOrders(['refund', id, 'force']);
+    assert.match(said(), /no gems to take back: it is refunded/);
+    assert.equal((await shop.complete(id)).status, 'refunded', 'nor are they given again');
+    assert.equal(shop.gems(), 0);
+    assert.match(JSON.stringify(await DBLogic.loadUserEmailAndNotices('bob')), /taken off your account/);
+    await gemOrders(['refund', 'NOSUCHORDER']);
+    assert.match(said(), /no order or transaction/);
+});
+
+test('gems of a chargeback are taken back on request, but not below 0', async (t) => {
+    const shop = await setup(t);
+    const [id, gone] = [await shop.buy('GEMS10'), await shop.buy('GEMS10')];
+    await shop.complete(id);
+    assert.equal((await DBLogic.loadPlayerUserInfo('bob', {}))[0], '2100');
+    shop.db.ops.setFields('user', 'bob', { gems: 500 }); // the rest is spent
+    shop.paypal.fail = () => ({ status: 503 });
+    await gemOrders(['refund', id]);
+    assert.match(console.error.mock.calls.at(-1).arguments[0], /nothing was done.*refund ORDER\d+ force/);
+    assert.equal(shop.record(id).status, 'credited');
+    await gemOrders(['refund', id, 'force']);
+    assert.equal((await DBLogic.loadPlayerUserInfo('bob', {}))[0], '0');
+    assert.equal(shop.gems(), 0, 'nothing is owed later');
+
+    shop.paypal.fail = () => null;
+    await shop.complete(gone);
+    await new Promise((r) => setTimeout(r, 20)); // (the notice is saved)
+    shop.db.ops.remove('user', 'bob');
+    await gemOrders(['refund', gone, 'force']);
+    assert.equal(shop.record(gone).status, 'refunded');
+    assert.equal(shop.db.ops.getRecord('user', 'bob'), null, 'no record made for a deleted account');
+});
+
+test('an order is deleted if nobody pays it, but never once a payment is asked for', async (t) => {
+    const shop = await setup(t);
+    // by order: whether it is set to be deleted
+    const expiring = () => {
+        const set = {};
+        for (const [name, collection, id] of shop.db.batches.flat())
+            if (collection === 'gemOrder' && (name === 'expire' || name === 'keep')) set[id] = name === 'expire';
+        return set;
+    };
+    const [paid, declined] = [await shop.buy('GEMS10'), await shop.buy('GEMS10')];
+    assert.deepEqual(expiring(), { [paid]: true, [declined]: true });
+    await shop.complete(paid);
+    shop.paypal.fail = (method, path) => path.endsWith('/capture') && 'lost';
+    await shop.complete(declined);
+    assert.deepEqual(expiring(), { [paid]: false, [declined]: false });
+    shop.paypal.fail = (method, path) => path.endsWith('/capture') && { status: 422, json: { details: [{ issue: 'INSTRUMENT_DECLINED' }] } };
+    await shop.complete(declined);
+    assert.deepEqual(expiring(), { [paid]: false, [declined]: true });
 });
 
 test('orders made in the sandbox are left alone once the shop is live', async (t) => {

@@ -240,32 +240,15 @@ export default class InventoryHandler {
         return null;
     }
 
-    sendSplitItem(splitItem, count) {
-        let item = splitItem.item;
-        if (count > item.itemNumber) count = item.itemNumber;
-        // _moveItem() sends item.itemNumber, so set it to the split amount for that, then to what
-        // is left. `item` is the live inventory item, not a copy.
-        const originalCount = item.itemNumber;
-        item.itemNumber = count;
-
-        splitItem = this._moveItem(splitItem, splitItem.type2, splitItem.slot2);
-
-        item.itemNumber = originalCount - count;
-        if (item.itemNumber === 0) {
-            item = null;
-        }
+    // Splitting and dropping only ask the server, which sends the slots as they
+    // are then (WC_ITEMSLOT): the counts shown stay right if it refuses.
+    sendSplitItem({ action, type, slot, type2, slot2, item }, count) {
+        if (count <= 0) return;
+        game.client.sendItemSlot([action || 1, type, slot, Math.min(count, item.itemNumber), type2, slot2]);
     }
 
-    sendDropItem(dropItem, count) {
-        let item = dropItem.item;
+    sendDropItem({ type, slot, item }, count) {
         if (count <= 0) return;
-        if (count > item.itemNumber) count = item.itemNumber;
-
-        game.client.sendItemSlot([2, dropItem.type, dropItem.slot, count]);
-
-        item.itemNumber -= count;
-        if (item.itemNumber === 0) {
-            item = null;
-        }
+        game.client.sendItemSlot([2, type, slot, Math.min(count, item.itemNumber)]);
     }
 }

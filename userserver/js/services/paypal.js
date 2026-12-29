@@ -149,6 +149,16 @@ export const capturePayPalOrder = (id, requestId) => call('POST', orderPath(id) 
 
 export const getPayPalOrder = (id) => call('GET', orderPath(id));
 
+// A payment that was taken, by its own id (PayPal's "transaction ID"): { status,
+// orderId }. orderId is '' if PayPal doesn't say.
+export async function getPayPalPayment(id) {
+    const payment = await call('GET', '/v2/payments/captures/' + encodeURIComponent(id));
+    return {
+        status: String(payment.status || ''),
+        orderId: String(payment.supplementary_data?.related_ids?.order_id || '')
+    };
+}
+
 // The payment in an order: { id, status, currency, value }, or null if none was
 // tried. After a refused one the buyer may try again, so the best one counts.
 export function paymentOf(order) {

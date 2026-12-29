@@ -26,10 +26,11 @@
 //
 // Every order is a "gemOrder" record (database/storage/shopstore.js), by PayPal's
 // order id. Its status:
-//   created   waiting for the buyer
+//   created   waiting for the buyer (deleted after a week)
 //   paying    PayPal has been asked to take the payment
 //   pending   PayPal has it, but hasn't cleared it yet (e.g. a bank transfer)
 //   credited  the gems have been given
+//   refunded  ... and taken back, as the payment was (console: gemorders refund)
 //   closed    not paid; nothing was given
 //   review    paid, but the gems can't be given: for an admin (console: gemorders)
 //
@@ -51,7 +52,8 @@ import { withLock } from '../database/keylock.js';
 import { cleanUsername } from '../user/credentials.js';
 import { CURRENCY, GEM_PACKS } from '../../shared/server/gempacks.js';
 import {
-    PayPalError, capturePayPalOrder, createPayPalOrder, getPayPalOrder, paymentOf, paypalConfigured
+    PAYPAL_ORDER_ID_RE, PayPalError, capturePayPalOrder, createPayPalOrder, getPayPalOrder, getPayPalPayment, paymentOf,
+    paypalConfigured
 } from './paypal.js';
 
 const CHECK_EVERY_MS = 60 * 1000;
@@ -108,7 +110,7 @@ export async function createGemOrder(rawUsername, sku) {
         requestId: crypto.randomUUID()
     });
     // (If this fails the page never gets the id, so nothing can be paid.)
-    await DBLogic.saveGemOrder(id, {
+    await DBLogic.saveUnpaidGemOrder(id, {
         username, pack, gems, price,
         currency: CURRENCY,
         mode: MainConfig.paypal_mode,
@@ -175,7 +177,7 @@ async function takePayment(id, order) {
 // number, or PayPal would only repeat its last answer.
 function tryAgain(id, order) {
     nextCheck.delete(id);
-    return DBLogic.closeGemOrder(id, { status: 'created', attempt: (Number(order.attempt) || 1) + 1 });
+    return DBLogic.saveUnpaidGemOrder(id, { status: 'created', attempt: (Number(order.attempt) || 1) + 1 });
 }
 
 // Acts on what PayPal says of the payment: the order's new status, 'declined', or
@@ -295,6 +297,59 @@ export function finishReviewedOrder(id) {
         await DBLogic.closeGemOrder(id, { status: 'closed' });
         return true;
     });
+}
+
+// --- refunds
+
+// Takes back the gems of an order whose payment went back to the buyer: a refund,
+// or a chargeback. We don't hear of either from PayPal, so an admin tells us
+// (console: gemorders refund). ref: the order's id, or the payment's (the "transaction ID"
+// PayPal shows). force: also if PayPal doesn't say that it was refunded -- it
+// may show a chargeback only as a dispute.
+// { result, id, order, status }, where result is
+//   refunded     done
+//   unknown      there is no such order
+//   notcredited  its gems weren't given, or have been taken back: see order.status
+//   notrefunded  PayPal says the payment is still `status`
+// Rejects with a PayPalError if PayPal can't be asked.
+export async function refundGemOrder(ref, { force = false } = {}) {
+    if (!PAYPAL_ORDER_ID_RE.test(ref)) return { result: 'unknown' };
+    const id = await orderIdOf(ref);
+    if (!id) return { result: 'unknown' };
+    return lockOrder(id, async () => {
+        const order = await DBLogic.loadGemOrder(id);
+        if (!order) return { result: 'unknown' };
+        if (order.status !== 'credited') return { result: 'notcredited', id, order };
+        if (!force) {
+            const { status } = await getPayPalPayment(order.transaction);
+            if (status !== 'REFUNDED') return { result: 'notrefunded', id, order, status };
+        }
+        const gems = Number(order.gems);
+        // Not from a deleted account: it would make a new record.
+        if (await DBLogic.userExists(order.username)) {
+            await DBLogic.refundGemOrder(id, order.username, gems);
+            inBackground(
+                DBLogic.addUserNotice(
+                    order.username,
+                    gemsText(gems) + ' from the gem shop have been taken off your account, as the payment was refunded.'
+                ),
+                'notice for gem order ' + id
+            );
+        } else await DBLogic.closeGemOrder(id, { status: 'refunded', refunded: Date.now() });
+        console.info(about(id, order) + ' refunded: ' + gemsText(gems) + ' taken back');
+        return { result: 'refunded', id, order };
+    });
+}
+
+async function orderIdOf(ref) {
+    if (await DBLogic.loadGemOrder(ref)) return ref;
+    try {
+        const { orderId } = await getPayPalPayment(ref);
+        return PAYPAL_ORDER_ID_RE.test(orderId) ? orderId : null;
+    } catch (err) {
+        if (err instanceof PayPalError && err.refused) return null; // no such payment
+        throw err;
+    }
 }
 
 // Once the database is ready (app/bootstrap.js).

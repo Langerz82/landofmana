@@ -65,6 +65,7 @@ export function memoryDb() {
             return true;
         },
         expire: () => {},
+        keep: () => {},
         getValue: (c, id) => record(c, id) ?? null,
         setValue: (c, id, value, options = {}) => {
             if (options.onlyIfNew && store.has(key(c, id))) return false;

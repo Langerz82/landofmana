@@ -195,6 +195,8 @@ const OPS = {
     }),
     // the entry is deleted after ttlMs
     expire: (c, id, ttlMs) => ({ commands: [['pexpire', keyOf(c, id), ttlMs]], result: () => undefined }),
+    // it isn't after all: undoes expire
+    keep: (c, id) => ({ commands: [['persist', keyOf(c, id)]], result: () => undefined }),
 
     // --- values
     getValue: (c, id) => ({ commands: [['get', keyOf(c, id)]], result: (r) => r[0] }),

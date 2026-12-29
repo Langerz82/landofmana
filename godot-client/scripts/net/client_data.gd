@@ -246,9 +246,13 @@ func _request_file(path: String) -> Dictionary:
 	if _client == null:
 		return {"ok": false, "text": ""}
 	if not _requests.has(path):
-		_requests[path] = {"done": false, "ok": false, "text": ""}
+		var request := {"done": false, "ok": false, "text": ""}
+		_requests[path] = request
 		_client.send([Types.Messages.CW_CLIENTDATA, 1, path])
-		get_tree().create_timer(REQUEST_TIMEOUT).timeout.connect(func(): _settle(path, false, ""))
+		get_tree().create_timer(REQUEST_TIMEOUT).timeout.connect(func():
+			# not a later request for the same file
+			if is_same(_requests.get(path), request):
+				_settle(path, false, ""))
 	var r: Dictionary = _requests[path]
 	while not r.done:
 		var settled: String = await _file_settled

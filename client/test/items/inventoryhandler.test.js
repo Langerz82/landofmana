@@ -62,12 +62,15 @@ test('using up a stack empties its slot', () => {
     assert.equal(handler.rooms[2], null);
 });
 
-test('splitting a stack sends the split amount and keeps the rest', () => {
+test('splitting or dropping part of a stack asks the server, and leaves the count to it', () => {
     const sent = [];
     setGame({ client: { sendItemSlot: (data) => sent.push(data) } });
     const stack = item(1, KIND, 10);
     const handler = inventory(stack);
     handler.sendSplitItem({ action: 1, type: 0, slot: 1, type2: 0, slot2: 5, item: stack }, 4);
-    assert.deepEqual(sent, [[1, 0, 1, 4, 0, 5]]);
-    assert.equal(stack.itemNumber, 6);
+    handler.sendDropItem({ type: 0, slot: 1, item: stack }, 3);
+    handler.sendDropItem({ type: 0, slot: 1, item: stack }, 99);
+    handler.sendDropItem({ type: 0, slot: 1, item: stack }, 0);
+    assert.deepEqual(sent, [[1, 0, 1, 4, 0, 5], [2, 0, 1, 3], [2, 0, 1, 10]]);
+    assert.equal(stack.itemNumber, 10);
 });

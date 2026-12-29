@@ -76,6 +76,10 @@ class EntityArea extends Area {
         this.removeFromArea(entity);
 
         Scheduler.schedule(function () {
+            // Taken off the map meanwhile (/delarea, /despawn): moving it would
+            // put it back.
+            if (self.map.entities.getEntityById(entity.id) !== entity) return;
+
             const pos = self.map.entities.spaceEntityRandomApart(
                 2,
                 self._getRandomPositionInsideArea.bind(self, 20),
@@ -89,10 +93,8 @@ class EntityArea extends Area {
             }
 
             entity.respawn();
-            // Back in the area's list, so that other nodes are kept apart from
-            // it. (Not if it was removed from the map meanwhile.)
-            if (self.map.entities.getEntityById(entity.id) === entity && entity.area === self)
-                self.addToArea(entity);
+            // Back in the area's list, so that other nodes are kept apart from it.
+            if (entity.area === self) self.addToArea(entity);
         }, delay);
     }
 }

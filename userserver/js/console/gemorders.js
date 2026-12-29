@@ -16,13 +16,43 @@
 // or <https://www.gnu.org/licenses/>.
 
 
-// The console's `gemorders` command: gem shop orders that aren't settled
-// (services/gemshop.js).
-//   gemorders            lists them
-//   gemorders done <id>  one that needed attention has been dealt with
+// The console's `gemorders` command: gem shop orders (services/gemshop.js).
+//   gemorders                    lists those that aren't settled
+//   gemorders done <id>          one that needed attention has been dealt with
+//   gemorders refund <id>        its payment was refunded: takes the gems back
+//   gemorders refund <id> force  the same, whatever PayPal says of the payment
 
 import { DBLogic } from '../core/context.js';
-import { finishReviewedOrder, listGemOrders } from '../services/gemshop.js';
+import { finishReviewedOrder, listGemOrders, refundGemOrder } from '../services/gemshop.js';
+import { PayPalError } from '../services/paypal.js';
+
+// ref: the order's id, or PayPal's transaction id.
+async function refund(ref, force) {
+    let answer;
+    try {
+        answer = await refundGemOrder(ref, { force });
+    } catch (err) {
+        if (!(err instanceof PayPalError)) throw err;
+        console.error('gemorders: nothing was done: ' + err.message + '. ' + FORCE_HINT + ref + ' force');
+        return;
+    }
+    const { result, id, order, status } = answer;
+    if (result === 'unknown') return console.info('gemorders: there is no order or transaction ' + ref + '.');
+    const what = 'order ' + id + ' (' + order.pack + ' for ' + order.username + ')';
+    if (result === 'refunded')
+        console.info(
+            'gemorders: ' + what + ': ' + order.gems + ' gems are taken back when a character next enters the game. ' +
+                'If fewer are left, the account goes to 0.'
+        );
+    else if (result === 'notcredited') console.info('gemorders: ' + what + ' has no gems to take back: it is ' + order.status + '.');
+    else
+        console.info(
+            'gemorders: nothing was done: PayPal says the payment of ' + what + ' is ' + (status || 'unknown') +
+                ', not REFUNDED. ' + FORCE_HINT + ref + ' force'
+        );
+}
+
+const FORCE_HINT = 'To take the gems back anyway, e.g. for a chargeback: gemorders refund ';
 
 export async function gemOrders(args) {
     if (!DBLogic) {
@@ -37,8 +67,12 @@ export async function gemOrders(args) {
         );
         return;
     }
+    if (args[0] === 'refund' && args[1] && (args.length === 2 || (args.length === 3 && args[2] === 'force'))) {
+        await refund(args[1], args[2] === 'force');
+        return;
+    }
     if (args[0]) {
-        console.info('usage: gemorders [done <id>]');
+        console.info('usage: gemorders [done <id> | refund <order or transaction id> [force]]');
         return;
     }
     const orders = await listGemOrders();

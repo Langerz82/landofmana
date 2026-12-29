@@ -26,6 +26,7 @@ signal disconnected(reason: String)
 signal connect_error(reason: String)
 signal message_received(data: String)
 
+## How long the WebSocket may take to open, and then the Socket.IO handshake.
 const CONNECT_TIMEOUT_MS := 10000
 
 var _ws := WebSocketPeer.new()
@@ -33,6 +34,7 @@ var _url := ""
 var _open := false          # Engine.IO handshake received
 var _sio_connected := false # Socket.IO namespace connected
 var _closing := false
+var _ws_open := false       # the WebSocket itself, before any handshake
 var _started_at := 0
 var _active := false
 
@@ -54,6 +56,7 @@ func connect_to(http_url: String) -> Error:
 	_open = false
 	_sio_connected = false
 	_closing = false
+	_ws_open = false
 	_active = true
 	_started_at = Time.get_ticks_msec()
 	var err := _ws.connect_to_url(ws_url)
@@ -91,14 +94,16 @@ func _process(_delta: float) -> void:
 	var state := _ws.get_ready_state()
 	match state:
 		WebSocketPeer.STATE_CONNECTING:
-			if Time.get_ticks_msec() - _started_at > CONNECT_TIMEOUT_MS:
-				_active = false
-				_ws.close()
-				connect_error.emit("timeout")
+			_check_timeout()
 		WebSocketPeer.STATE_OPEN:
+			if not _ws_open:
+				_ws_open = true
+				_started_at = Time.get_ticks_msec()
 			while _ws.get_available_packet_count() > 0:
 				var pkt := _ws.get_packet()
 				_handle_packet(pkt.get_string_from_utf8())
+			if not _sio_connected and not _closing:
+				_check_timeout()
 		WebSocketPeer.STATE_CLOSED:
 			_active = false
 			var reason := _ws.get_close_reason()
@@ -109,6 +114,15 @@ func _process(_delta: float) -> void:
 				disconnected.emit("io client disconnect" if _closing else reason)
 			elif not _closing:
 				connect_error.emit("connection failed (%d)" % _ws.get_close_code())
+
+
+## Gives up on a server that hasn't answered in time.
+func _check_timeout() -> void:
+	if Time.get_ticks_msec() - _started_at <= CONNECT_TIMEOUT_MS:
+		return
+	_active = false
+	_ws.close()
+	connect_error.emit("timeout")
 
 
 func _handle_packet(p: String) -> void:
@@ -153,4 +167,7 @@ func _handle_sio(p: String) -> void:
 			if arr is Array and arr.size() >= 2 and arr[0] == "message":
 				message_received.emit(str(arr[1]))
 		"4": # CONNECT_ERROR
+			_closing = true
+			_open = false   # as above
 			connect_error.emit(rest)
+			_ws.close()

@@ -38,6 +38,63 @@ func user_client(log: Array) -> UserClient:
 	return uc
 
 
+## A server on this computer that takes the WebSocket and then says `greeting`
+## (nothing if empty): what the client makes of it, `late` ms later.
+func answer_to(greeting: Array, late: int) -> Array:
+	var tcp := TCPServer.new()
+	tcp.listen(0, "127.0.0.1")
+	var log: Array = []
+	var sio := SocketIOClient.new()
+	add_child(sio)
+	sio.connected.connect(func(): log.append("connected"))
+	sio.disconnected.connect(func(r): log.append("disconnected: " + r))
+	sio.connect_error.connect(func(r): log.append("error: " + r))
+	sio.connect_to("http://127.0.0.1:%d" % tcp.get_local_port())
+	var peer := WebSocketPeer.new()
+	var accepted := false
+	var greeted := false
+	for frame in range(120):
+		await get_tree().process_frame
+		if not accepted and tcp.is_connection_available():
+			peer.accept_stream(tcp.take_connection())
+			accepted = true
+		if accepted:
+			peer.poll()
+		if not greeted and peer.get_ready_state() == WebSocketPeer.STATE_OPEN:
+			greeted = true
+			for text in greeting:
+				peer.send_text(text)
+		if frame == 60:
+			sio._started_at -= late
+	sio.queue_free()
+	return log
+
+
+## The next answer to a request for a file must not be the timeout of an earlier
+## request for it.
+func ask_twice() -> Array:
+	var asked: Array = []
+	var answers: Array = []
+	var server := RefCounted.new()
+	server.set_script(preload("res://tests/connection_test_server.gd"))
+	server.sent = asked
+	var before = ClientData._client
+	ClientData._client = server
+	var ask := func(): answers.append(await ClientData._request_file("maps/test.json"))
+	Engine.time_scale = 50.0   # the timeout is a minute
+	ask.call()
+	ClientData.on_message([1, "", "maps/test.json", "one"])
+	await get_tree().create_timer(40.0).timeout
+	ask.call()
+	await get_tree().create_timer(30.0).timeout   # past the first one's timeout
+	ClientData.on_message([1, "", "maps/test.json", "two"])
+	ask.call()
+	await get_tree().create_timer(70.0).timeout   # and this one isn't answered
+	Engine.time_scale = 1.0
+	ClientData._client = before
+	return [asked.size(), answers.map(func(a): return a.text if a.ok else "failed")]
+
+
 ## What the player is told when the server closes the connection after `messages`.
 func closed_after(messages: Array) -> String:
 	var log: Array = []
@@ -113,6 +170,23 @@ func _ready() -> void:
 	gc._on_disconnected("transport close")
 	var banned := GameData.tr_lang("USER_BANNED")
 	check("WC_ERROR is the reason for the close after it", log == [["server", banned], ["disconnected", banned]], str(log))
+
+	# ---- the handshake
+	var hello := ['0{"sid":"a","pingInterval":25000}', '40{"sid":"b"}']
+	log = await answer_to(hello, 20000)
+	check("a server that answers", log == ["connected"], str(log))
+	log = await answer_to([], 0)
+	check("one that hasn't answered yet", log.is_empty(), str(log))
+	log = await answer_to([], 20000)
+	check("one that never answers", log == ["error: timeout"], str(log))
+	log = await answer_to([hello[0]], 20000)
+	check("one that stops halfway", log == ["error: timeout"], str(log))
+	log = await answer_to([hello[0], '44{"message":"no"}'], 20000)
+	check("one that refuses", log == ['error: {"message":"no"}'], str(log))
+
+	# ---- files asked for (client_data.gd)
+	var asked := await ask_twice()
+	check("a file asked for again", asked == [3, ["one", "two", "failed"]], str(asked))
 
 	print("connection_test: %d failures" % fails)
 	get_tree().quit(1 if fails > 0 else 0)

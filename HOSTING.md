@@ -213,7 +213,9 @@ The userserver's `port` answers the page's requests, so nothing else has to be o
 
 If PayPal's answer to a payment is lost, or the payment takes days to clear, the userserver keeps asking PayPal, also after a restart, and gives the gems once it is paid. Type `gemorders` at its console to list the payments that aren't settled. One marked `NEEDS ATTENTION` was paid but couldn't be given, for example because the account has been deleted: refund it in PayPal, then type `gemorders done <id>`.
 
-Refunds and chargebacks made later in PayPal don't take the gems back. Guest accounts have to be saved before gems can be bought for them.
+Refunds and chargebacks made later in PayPal don't take the gems back by themselves. After one, type `gemorders refund <id>` at the userserver's console, with PayPal's transaction ID. It checks with PayPal that the payment was refunded in full, and takes the gems back when a character of that account next enters the game (never to below 0). PayPal may not show a chargeback as refunded, and doesn't show a partial refund as one: add `force` for those (`gemorders refund <id> force`). The whole pack is always taken back.
+
+An order nobody pays is deleted after 7 days. Guest accounts have to be saved before gems can be bought for them.
 
 ### gameserver/config.json
 

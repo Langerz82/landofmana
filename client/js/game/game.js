@@ -489,6 +489,7 @@ export default class Game {
         for (const entity of obsolete.slice(0, this.removeObsoleteEntitiesChunk)) {
             log.info('Removed Entity: ' + entity.id);
             delist.push(entity.id);
+            this.removeFromItems(entity); // if it's one
             this.removeEntity(entity);
         }
         if (delist.length > 0) this.client.sendWho(delist);

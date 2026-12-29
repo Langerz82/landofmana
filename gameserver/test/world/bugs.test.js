@@ -408,3 +408,25 @@ test('a quest is found by its id as a number or as text, just accepted or loaded
         assert.equal(p.quests.hasQuest(Number(id) + 1), false);
     }
 });
+
+test('a node taken off the map while it waits to respawn does not come back', (t) => {
+    const { map } = makeWorld(t);
+    const area = new EntityArea(map, 1, 160, 160, 64, 64);
+    const node = (id) => {
+        const e = {
+            id, kind: 1, area, x: 168, y: 168, spawnDelay: 1000, respawned: 0, moved: 0,
+            respawn() { this.respawned++; },
+            setPosition() { this.moved++; }
+        };
+        map.entities.entities.set(id, e);
+        return e;
+    };
+    const [stays, goes] = [node(9001), node(9002)];
+    for (const e of [stays, goes]) area.respawn(e, 1000);
+    map.entities.entities.delete(goes.id);
+    Scheduler.tick(Date.now() + 5000);
+    assert.deepEqual([stays.respawned, goes.respawned], [1, 0]);
+    assert.equal(goes.moved, 0, 'which would put it back on the map');
+    assert.deepEqual(area.entities, [stays]);
+    map.entities.entities.delete(stays.id);
+});

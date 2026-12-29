@@ -19,6 +19,10 @@
 import Messages from '../net/message.js';
 import Player from '../entity/player/player.js';
 
+// How long an invite can be answered, as a guild's (world/guildmanager.js). The
+// clients stop showing it before that.
+export const PARTY_INVITE_MS = 60000;
+
 class PartyHandler {
     constructor(packetHandler) {
         this.ph = packetHandler;
@@ -58,6 +62,15 @@ class PartyHandler {
         }
     }
 
+    // Whether the player has an invite from `inviter` that is still good. It is
+    // used up by this.
+    takeInviteFrom(inviter) {
+        const invite = this.player.pendingPartyInvite;
+        if (!invite || invite.name !== inviter.name) return false;
+        this.player.pendingPartyInvite = null;
+        return Date.now() <= invite.expires;
+    }
+
     handleInvite(msg) {
         const name = msg[0];
         const player2 = this.getPlayer(name);
@@ -92,13 +105,14 @@ class PartyHandler {
                         player2.name
                     ])
                 );
-                player2.pendingPartyInvite = this.player.name;
+                // One at a time: a newer one replaces it.
+                player2.pendingPartyInvite = {
+                    name: this.player.name,
+                    expires: Date.now() + PARTY_INVITE_MS
+                };
             }
         } else if (status === 1) {
-            if (this.player.pendingPartyInvite !== player2.name) {
-                return;
-            }
-            this.player.pendingPartyInvite = null;
+            if (!this.takeInviteFrom(player2)) return;
 
             const inviterParty = player2.party;
             if (inviterParty && inviterParty === party) return; // already together
@@ -143,8 +157,7 @@ class PartyHandler {
             }
         } else if (status === 2) {
             // Only an answer to an invite: anyone could be sent rejections.
-            if (this.player.pendingPartyInvite !== player2.name) return;
-            this.player.pendingPartyInvite = null;
+            if (!this.takeInviteFrom(player2)) return;
             this.player.sendPlayer(
                 new Messages.Notify('CHAT', 'PARTY_YOU_REJECTED_INVITE', [
                     player2.name

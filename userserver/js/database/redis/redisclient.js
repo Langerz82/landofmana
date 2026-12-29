@@ -80,6 +80,7 @@ const COMMANDS = [
     'zrange',
     'zremrangebyscore',
     'pexpire',
+    'persist',
     'scan',
     'eval'
 ];

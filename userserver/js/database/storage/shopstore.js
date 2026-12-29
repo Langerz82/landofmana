@@ -20,6 +20,9 @@
 // PayPal's order id, and "openGemOrders", the ids of those not settled yet. Mixed
 // into DatabaseLogic.prototype by ../databaselogic.js.
 
+// An order nobody pays is deleted after this long. PayPal has dropped it by then.
+const UNPAID_ORDER_MS = 7 * 24 * 60 * 60 * 1000;
+
 export default class ShopStore {
     // { guest }, or null if there is no such account.
     async loadShopAccount(username) {
@@ -32,14 +35,21 @@ export default class ShopStore {
         return this.db.getRecord('gemOrder', id);
     }
 
-    saveGemOrder(id, fields) {
-        return this.db.batch([['setFields', 'gemOrder', id, fields]]);
+    // Changes (or makes) an order that is waiting for its buyer: off the open
+    // list, and deleted if they never pay.
+    saveUnpaidGemOrder(id, fields) {
+        return this.db.batch([
+            ['setFields', 'gemOrder', id, fields],
+            ['expire', 'gemOrder', id, UNPAID_ORDER_MS],
+            ['setRemove', 'openGemOrders', null, id]
+        ]);
     }
 
-    // Changes an order and puts it on the open list.
+    // Changes an order and puts it on the open list. It is kept from now on.
     openGemOrder(id, fields) {
         return this.db.batch([
             ['setFields', 'gemOrder', id, fields],
+            ['keep', 'gemOrder', id],
             ['setAdd', 'openGemOrders', null, id]
         ]);
     }
@@ -62,6 +72,16 @@ export default class ShopStore {
             ['incrementField', 'user', username, 'gemsoffline', gems],
             ['setFields', 'gemOrder', id, { status: 'credited', transaction, credited: Date.now() }],
             ['setRemove', 'openGemOrders', null, id]
+        ]);
+    }
+
+    // The other way: takes a credited order's gems off the account (staged too,
+    // so at the next character load, and never to below 0) and marks it refunded.
+    async refundGemOrder(id, username, gems) {
+        if (!Number.isSafeInteger(gems) || gems <= 0) throw new Error('gem order ' + id + ': bad number of gems');
+        await this.db.batch([
+            ['incrementField', 'user', username, 'gemsoffline', -gems],
+            ['setFields', 'gemOrder', id, { status: 'refunded', refunded: Date.now() }]
         ]);
     }
 
