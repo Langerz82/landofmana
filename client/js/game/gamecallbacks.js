@@ -368,6 +368,7 @@ export function installGameCallbacks(proto) {
         self.player.onDeath(function () {
             log.info(self.playerId + ' is dead');
             const p = self.player;
+            const diedAt = performance.now(); // for the Respawn button's countdown
 
             p.skillHandler.clear();
 
@@ -381,7 +382,7 @@ export function installGameCallbacks(proto) {
                 self.updateCameraEntity(p.id, null);
 
                 setTimeout(function () {
-                    self.playerdeath_callback();
+                    self.playerdeath_callback(diedAt);
                 }, 1000);
             });
 

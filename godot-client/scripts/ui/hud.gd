@@ -36,6 +36,8 @@ const KOMIKA := preload("res://assets/fonts/KOMIKAH.ttf")
 
 var world = null
 var _died_panel: PanelContainer
+var _respawn_button: Button
+var _respawn_at := 0   # Time.get_ticks_msec() from which the player can respawn
 var _error_panel: PanelContainer
 var _error_text: Label
 var _blackout: ColorRect
@@ -152,8 +154,29 @@ func _modal(root: Control, title: String, button_text: String, cb: Callable) -> 
 
 func _build_died(root: Control) -> void:
 	_died_panel = _modal(root, "You have died...", "Respawn", func():
+		# the gamepad emits `pressed` itself, even on a disabled button
+		if _respawn_wait() > 0:
+			return
 		_died_panel.visible = false
 		respawn_pressed.emit())[0]
+	_respawn_button = _died_panel.find_children("*", "Button", true, false)[0]
+
+
+## How long (ms) until the player can respawn.
+func _respawn_wait() -> int:
+	return maxi(0, _respawn_at - Time.get_ticks_msec())
+
+
+## The Respawn button, counting down: "Respawn (3)".
+func _update_respawn_button() -> void:
+	var wait := _respawn_wait()
+	_respawn_button.disabled = wait > 0
+	_respawn_button.text = "Respawn (%d)" % ceili(wait / 1000.0) if wait > 0 else "Respawn"
+
+
+func _process(_delta: float) -> void:
+	if _died_panel.visible:
+		_update_respawn_button()
 
 
 func _build_error(root: Control) -> void:
@@ -191,7 +214,10 @@ func bottom_clearance() -> float:
 	return bottom
 
 
-func show_died() -> void:
+## `died_at`: when the player died (Time.get_ticks_msec()).
+func show_died(died_at: int) -> void:
+	_respawn_at = died_at + Constants.REVIVE_DELAY_MS
+	_update_respawn_button()
 	_died_panel.visible = true
 	CrazySDK.gameplay_stop()
 

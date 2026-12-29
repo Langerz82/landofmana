@@ -75,6 +75,7 @@ func install() -> void:
 			return path
 		return null
 	p.death_cb = func():
+		var died_at := Time.get_ticks_msec()   # for the Respawn button's countdown
 		p.force_stop()
 		var death = GameData.get_sprite("death")
 		if death:
@@ -85,7 +86,7 @@ func install() -> void:
 			Game.after(1000, func():
 				p.dead()
 				if hud:
-					hud.show_died()))
+					hud.show_died(died_at)))
 		if audio:
 			audio.fade_out_music()
 			audio.play_sound("death")

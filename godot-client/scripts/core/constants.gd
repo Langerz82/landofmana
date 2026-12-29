@@ -38,6 +38,12 @@ const G_TILESIZE := 16
 # Combat.
 const ATTACK_MAX := 1000
 
+# How long after dying (ms) the player can respawn: the Respawn button counts
+# down to it. The server holds an earlier revive until then and ignores the
+# player's attacks and moves meanwhile (gameserver/js/packets/packethandler.js's
+# REVIVE_DELAY_MS) -- keep the two equal, and never lower here.
+const REVIVE_DELAY_MS := 5000
+
 # Fixed simulation frame rate for entity movement (transition.gd), and the
 # length of one frame in ms. Must match the JS client and gameserver.
 const MOVE_FPS := 60

@@ -24,6 +24,7 @@ import Detect from '../detect.js';
 import Game from '../game/game.js';
 import { installMainUI } from './mainui.js';
 import { installMainInput } from './maininput.js';
+import RespawnButton from '../ui/respawnbutton.js';
 import lang from '../data/langdata.js';
 import log from '../log.js';
 /* global StatusBar */
@@ -157,8 +158,12 @@ const initGame = function () {
         jqErrorWindow.focus();
     });
 
-    game.onPlayerDeath(function () {
+    const jqRespawn = $('#respawn');
+    const respawnButton = new RespawnButton(jqRespawn);
+
+    game.onPlayerDeath(function (diedAt) {
         game.player.dead();
+        respawnButton.start(diedAt);
         jqDiedWindow.show();
         jqDiedWindow.focus();
     });
@@ -182,8 +187,9 @@ const initGame = function () {
         });
         game.inventoryDialog.loadInventoryEvents();
     });
-    const jqRespawn = $('#respawn');
+    // Enter and the gamepad buttons click it too (maininput.js, gamepad/).
     jqRespawn.click(function (event) {
+        if (!respawnButton.isReady()) return;
         game.audioManager.playSound('revive');
         game.respawnPlayer();
         jqDiedWindow.hide();

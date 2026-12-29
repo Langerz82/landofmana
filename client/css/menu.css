@@ -557,6 +557,12 @@
     pointer-events: all;
 }
 
+/* RESPAWN counts down before it can be used (js/ui/respawnbutton.js). */
+#respawn.disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
 /* Delete-account window: BACK (to the settings window) bottom left, REMOVE
    bottom right - same as the other account windows. */
 #user_remove_back,

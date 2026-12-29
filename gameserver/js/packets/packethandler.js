@@ -36,11 +36,13 @@ import { lingerLeftMs, REJOIN_MS } from '../net/linger.js';
 
 const LEADERBOARD_REQUEST_MS = 2000;
 const INVITE_INTERVAL_MS = 2000;
-// SECURITY: how long after death a revive is allowed. The normal client only
-// offers Respawn after the death animation, but a modified one could revive
+// SECURITY: how long after death a revive is allowed. The normal clients count
+// down to it on their Respawn button, but a modified one could revive
 // immediately -- making PvP deaths free and letting two accounts farm kills on
 // each other. A revive that arrives earlier is held and carried out once the
-// delay is up, so a normal client still revives.
+// delay is up. The clients have the same delay (REVIVE_DELAY_MS in
+// client/js/constants.js and godot-client/scripts/core/constants.gd): keep them
+// equal, as a client that revives sooner can't attack or move until this is up.
 const REVIVE_DELAY_MS = 5000;
 
 // A logged-in player's connection: which handler gets each packet, what may be

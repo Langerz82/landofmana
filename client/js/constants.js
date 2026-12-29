@@ -36,3 +36,9 @@ export const G_MOVE_DELAY = 100;
 export const G_TILESIZE = 16;
 
 export const ATTACK_MAX = 1000;
+
+// How long after dying (ms) the player can respawn: the Respawn button counts
+// down to it. The server holds an earlier revive until then and ignores the
+// player's attacks and moves meanwhile (gameserver/js/packets/packethandler.js's
+// REVIVE_DELAY_MS) -- keep the two equal, and never lower here.
+export const REVIVE_DELAY_MS = 5000;
