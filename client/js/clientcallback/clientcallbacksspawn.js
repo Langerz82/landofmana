@@ -290,17 +290,16 @@ export function installClientCallbacksSpawn(proto) {
 
         const entity = game.getEntityById(Number(data[0]));
         if (entity) {
-            let entityName;
-
-            if (entity instanceof Mob)
-                entityName = MobData.Kinds[entity.kind].name;
-            else if (entity instanceof NpcStatic || entity instanceof NpcMove)
-                entityName = NpcData.Kinds[entity.kind].name;
+            // Only for the log. Moving NPCs aren't in the data, but have a name.
+            let data;
+            if (entity instanceof Mob) data = MobData.Kinds[entity.kind];
+            else if (entity instanceof NpcStatic) data = NpcData.Kinds[entity.kind];
             else if (entity instanceof Item) {
                 if (ItemTypes.isLootItem(entity.kind))
-                    entityName = ItemLoot[entity.kind - 1000].name;
-                else entityName = ItemTypes.KindData[entity.kind].name;
+                    data = ItemLoot[entity.kind - 1000];
+                else data = ItemTypes.KindData[entity.kind];
             }
+            const entityName = data?.name || entity.name;
             log.info(
                 'Despawned ' +
                     entityName +

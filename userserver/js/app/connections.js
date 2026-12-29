@@ -169,7 +169,7 @@ export function attachPlayerListener(server, config, lifecycle) {
     server.onError((...args) => {
         console.error(args.join(', '));
     });
-    // The connected worlds, for the hosting status check.
+    // GET /status: the connected worlds, for the hosting status check.
     server.onRequestStatus(() =>
         JSON.stringify(
             worldHandlers

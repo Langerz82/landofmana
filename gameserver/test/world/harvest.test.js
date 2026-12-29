@@ -117,3 +117,20 @@ test('a harvest sent while walking with the keys starts when they stop', (t) => 
     p.die();
     assert.equal(p.harvestQueue, null);
 });
+
+test('with every slot taken, wood still goes on a stack, or the player is told', (t) => {
+    const { map, p, chop, wood } = setup(t, 'axe');
+    const inventory = p.items.inventory;
+    inventory.setItem(0, new ItemRoom([WOOD, inventory.maxStack - 1, 0, 0, 0]));
+    for (let i = 1; i < inventory.maxNumber; i++)
+        inventory.setItem(i, new ItemRoom([kindOf('sword'), 1, 900, 900, 0]));
+    const told = () => map.entities.broadcaster.packets.get(p.id).flat();
+    assert.equal(chop(184, 168), true);
+    assert.equal(wood(), inventory.maxStack);
+    assert.ok(told().includes('HARVEST_ADDED'));
+    assert.ok(!told().includes('INVENTORY_FULL'));
+    map.entities.harvest = {}; // no minute's rest
+    chop(184, 168);
+    assert.equal(wood(), inventory.maxStack);
+    assert.ok(told().includes('INVENTORY_FULL'));
+});

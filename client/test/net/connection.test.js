@@ -95,6 +95,16 @@ test('an error in a handler is not mistaken for a damaged message', () => {
     assert.throws(() => socket.receive('message', gzipped([1])), /bug in the handler/);
 });
 
+test('an error in one message of a batch does not lose the others', () => {
+    const { client, received, socket } = connect();
+    client.handlers.set(2, () => {
+        throw new TypeError('bug in the handler');
+    });
+    assert.throws(() => socket.receive('message', plain([[1, 1], [2], [1, 2], [2], [1, 3]])), /bug in the handler/);
+    assert.deepEqual(received, [[1], [2], [3]]);
+    assert.equal(loggedErrors.length, 1, 'the second error, as only one can be thrown');
+});
+
 test('sends messages the servers can read, only while connected', () => {
     const { client, socket } = connect();
     socket.receive('connect');

@@ -16,7 +16,6 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Timer from '../../../shared/server/timer.js';
 import Messages from '../../net/message.js';
 import { Types, ItemTypes } from '../../core/common.js';
 import ItemRoom from '../../items/itemroom.js';
@@ -25,6 +24,11 @@ import Utils from '../../../shared/server/serverutils.js';
 // Highest balance the userserver accepts on save (userserver/js/format.js
 // playerGoldMax). Anything above it makes the whole player save fail.
 export const GOLD_MAX = 999999999;
+
+// How much too early a potion may arrive (ms). The clients start the same
+// cooldown when they send one, so the next can be sent the moment it ends and
+// get here a little sooner than the last one did.
+const CONSUME_EARLY_MS = 500;
 
 class PlayerItems {
     constructor(entity) {
@@ -37,8 +41,8 @@ class PlayerItems {
 
         this.gold = new Array(2);
 
-        this.consumeTimeout = null;
-        this.consumeTime = new Timer(10000);
+        // When the next consumable may be used (ms). None used yet: right away.
+        this.consumeReadyAt = 0;
     }
 
     hasWeaponType(type) {
@@ -298,6 +302,15 @@ class PlayerItems {
         return true;
     }
 
+    // The player's client counts a consumable as used when it asks to use it:
+    // refused, it's told what the slot really holds.
+    resendSlot(type, index) {
+        const item = this.itemStore[type].rooms[index];
+        this.entity.sendPlayer(
+            new Messages.ItemSlot(type, [item || { slot: index, itemKind: -1 }])
+        );
+    }
+
     handleInventoryEat(item, slot) {
         const entity = this.entity;
 
@@ -316,10 +329,18 @@ class PlayerItems {
             entity.sendPlayer(
                 new Messages.Notify('CHAT', healthMod ? 'HEALTH_FULL' : 'ENERGY_FULL')
             );
+            this.resendSlot(0, slot);
             return;
         }
-        this.consumeTime.duration = itemData.cooldown * 1000;
-        if (!this.consumeTime.isOver()) return;
+        const now = Date.now();
+        if (now < this.consumeReadyAt - CONSUME_EARLY_MS) {
+            this.resendSlot(0, slot);
+            return;
+        }
+        // From when it was due, if it came early: coming early every time
+        // doesn't make the cooldown any shorter.
+        this.consumeReadyAt =
+            Math.max(now, this.consumeReadyAt) + itemData.cooldown * 1000;
 
         let amount;
 

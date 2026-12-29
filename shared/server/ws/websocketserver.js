@@ -87,6 +87,7 @@ export default class WebsocketServer extends sServer {
 
         // Plain web requests: socket.io answers its own and passes on the rest.
         this._protoServer = protocol.createServer(app, (req, res) => {
+            if (this._answerStatus(req, res)) return;
             if (this.httpCallback && this.httpCallback(req, res)) return;
             res.writeHead(404);
             res.end();
@@ -188,7 +189,22 @@ export default class WebsocketServer extends sServer {
         this.httpCallback = callback;
     }
 
+    // statusCallback(): the JSON text that GET /status answers with, for the
+    // hosting status check. Without one it's a 404.
     onRequestStatus(statusCallback) {
         this.statusCallback = statusCallback;
+    }
+
+    // Whether the request was for the status.
+    _answerStatus(req, res) {
+        if (!this.statusCallback || req.url.split('?', 1)[0] !== '/status') return false;
+        if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+        res.writeHead(200, {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff'
+        });
+        res.end(this.statusCallback());
+        return true;
     }
 }

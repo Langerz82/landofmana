@@ -554,18 +554,20 @@ class Player extends Character {
         this.keyMove = false;
     }
 
+    // Both send what really changed, which a full (or empty) bar makes less
+    // than asked for: the clients show it as the number healed.
     modHp(hp) {
         if (this.isDead) return;
 
-        const msg = super.modHp(hp);
-        this.sendChangePoints(hp, 0);
-        return msg;
+        const before = this.stats.hp;
+        this._modHp(hp);
+        this.sendChangePoints(this.stats.hp - before, 0);
     }
 
     modEp(ep) {
-        const msg = super.modEp(ep);
-        this.sendChangePoints(0, ep);
-        return msg;
+        const before = this.stats.ep;
+        this._modEp(ep);
+        this.sendChangePoints(0, this.stats.ep - before);
     }
 
     // Refills the bars, on respawn, level-up and load. (Mob has its own.)

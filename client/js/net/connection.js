@@ -100,8 +100,22 @@ export default class Connection {
         }
         if (!Array.isArray(message)) return;
         // Several messages can come as one: [[type, ...], [type, ...], ...]
-        if (Array.isArray(message[0])) for (const one of message) this.dispatch(one);
-        else this.dispatch(message);
+        this.dispatchAll(Array.isArray(message[0]) ? message : [message]);
+    }
+
+    // An error in one message's handler doesn't stop the messages after it. It's
+    // thrown once they are done, so that it still shows up as the bug it is.
+    dispatchAll(messages) {
+        const errors = [];
+        for (const message of messages) {
+            try {
+                this.dispatch(message);
+            } catch (err) {
+                errors.push(err);
+            }
+        }
+        for (const err of errors.slice(1)) log.error('Failed to handle a server message: ' + ((err && err.stack) || err));
+        if (errors.length > 0) throw errors[0];
     }
 
     dispatch(message) {

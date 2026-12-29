@@ -45,7 +45,8 @@ function levelRange(level) {
 function buildQuest(id, data) {
     if (G_DEBUG) console.info('data:' + JSON.stringify(data));
     const quest = {};
-    quest.id = id;
+    // A number, as in saved quests (quest.js); quests.json's keys are text.
+    quest.id = Number(id);
     // The NPC a quest belongs to is in its id (questid.js): its map's base index and
     // entity id -- not an NPC kind, which every NPC of the same look shares.
     // npcQuestId is that NPC's own (npcmove.js / npcstatic.js).
@@ -104,7 +105,7 @@ function buildQuest(id, data) {
     const questObject = Object.assign(new Quest(), quest);
     questObject.data = quest;
 
-    QuestData[quest.id] = questObject;
+    QuestData[id] = questObject;
     if (owner) {
         const key = owner.mapIndex + ':' + owner.entityId;
         const list = (QuestsByNpc[key] = QuestsByNpc[key] || []);

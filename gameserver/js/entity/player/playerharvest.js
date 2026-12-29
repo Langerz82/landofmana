@@ -249,21 +249,21 @@ class PlayerHarvest {
                 // the one equipped now -- see below.
                 if (type === 'axe') p.stats.exp.logging += 10;
                 p.map.entities.harvest[gp.gx + '_' + gp.gy] = Date.now();
-                if (p.items.inventory.hasRoom()) {
-                    // Only "axe" has an item: map.js's isHarvestTile() has no
-                    // tiles for a "hammer", so none gets here (mining goes
-                    // through nodes, onHarvestEntity() above). Whoever adds
-                    // minable tiles must give them an item kind here.
-                    let kind;
-                    if (type === 'axe') kind = 320;
-                    if (kind === undefined) return;
-                    const item = new ItemRoom([kind, 1, null, null]);
-                    if (p.items.inventory.putItem(item) === -1) return;
-                    const data = ItemTypes.getData(item.itemKind);
-                    p.sendPlayer(
-                        new Messages.Notify('CHAT', 'HARVEST_ADDED', data.name)
-                    );
-                }
+                // Only "axe" has an item: map.js's isHarvestTile() has no
+                // tiles for a "hammer", so none gets here (mining goes
+                // through nodes, onHarvestEntity() above). Whoever adds
+                // minable tiles must give them an item kind here.
+                let kind;
+                if (type === 'axe') kind = 320;
+                if (kind === undefined) return;
+                const item = new ItemRoom([kind, 1, null, null]);
+                // Also with every slot taken: it may fit on a stack. If it
+                // doesn't, putItem() tells the player the bag is full.
+                if (p.items.inventory.putItem(item) === -1) return;
+                const data = ItemTypes.getData(item.itemKind);
+                p.sendPlayer(
+                    new Messages.Notify('CHAT', 'HARVEST_ADDED', data.name)
+                );
             },
             duration,
             // SECURITY: the weapon type the harvest started with must still be

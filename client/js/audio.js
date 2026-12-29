@@ -20,6 +20,9 @@
 import Detect from './detect.js';
 import log from './log.js';
 
+// How loud music is, 0 to 1: under the sounds, as in the Godot client.
+const MUSIC_VOLUME = 0.32;
+
 export default class AudioManager {
     constructor(game) {
         if (game.isMobile || typeof Native !== 'undefined')
@@ -31,8 +34,9 @@ export default class AudioManager {
         this.currentMusic = null;
         this.loadedMusic = {
             map0: false,
-            map3: false,
-            map2: false
+            map1: false,
+            map2: false,
+            map3: false
         };
 
         this.loadedSound = {
@@ -62,12 +66,12 @@ export default class AudioManager {
 
     toggle(enabled) {
         this.enabled = enabled;
-        if (this.enabled) {
-            if (this.currentMusic) {
-                this.resetMusic(this.currentMusic);
-            }
-        } else {
+        if (!this.enabled) {
             this.stopMusic(this.currentMusic);
+            this.currentMusic = null;
+        } else if (this.game.mapStatus >= 2) {
+            // (not on a map yet: it starts once the player is)
+            this.updateMusic();
         }
         return this.enabled;
     }
@@ -129,19 +133,20 @@ export default class AudioManager {
         );
     }
 
+    // One of the sound's copies that isn't playing, so that it can overlap
+    // itself. null if they all are.
     getSound(name) {
-        if (!this.sounds[name]) {
-            return null;
-        }
-        let sound = this.sounds[name].find(function (sound) {
-            return sound.ended || sound.paused;
-        });
-        if (sound && sound.ended) {
-            sound.currentTime = 0;
-        } else {
-            sound = this.sounds[name][0];
-        }
+        const sound = (this.sounds[name] || []).find((s) => s.ended || s.paused);
+        if (!sound) return null;
+        if (sound.ended) sound.currentTime = 0;
         return sound;
+    }
+
+    // The browser may refuse to play anything before the player has touched the
+    // page.
+    play(sound) {
+        const started = sound.play();
+        if (started) started.catch((err) => log.debug('Not played: ' + err));
     }
 
     playSound(name) {
@@ -151,20 +156,27 @@ export default class AudioManager {
                 this.loadedSound[name] = true;
             }
             const sound = this.getSound(name);
-            if (sound) {
-                sound.play();
-            }
+            if (sound) this.play(sound);
         }
     }
 
-    // TODO: music by area. The maps have no data for it yet.
-    getSurroundingMusic(entity) {
-        return null; // TEMP
+    // The music of the map the player is on: one track for each map, not for
+    // each of its parts (map index 107, a part of map1, has map1.ogg). null if
+    // there is none.
+    getMapMusic() {
+        const name = 'map' + Math.floor(this.game.mapIndex / 100);
+        if (!(name in this.loadedMusic)) return null;
+        if (!this.loadedMusic[name]) {
+            this.loadMusic(name);
+            this.loadedMusic[name] = true;
+        }
+        // (null: it couldn't be loaded)
+        return this.sounds[name] ? { name, sound: this.sounds[name][0] } : null;
     }
 
     updateMusic() {
         if (this.enabled) {
-            const music = this.getSurroundingMusic(this.game.player);
+            const music = this.getMapMusic();
 
             if (music) {
                 if (!this.isCurrentMusic(music)) {
@@ -186,37 +198,21 @@ export default class AudioManager {
     }
 
     playMusic(music) {
-        if (
-            music.name in this.loadedMusic &&
-            this.loadedMusic[music.name] === false
-        ) {
-            this.loadMusic(music.name);
-            this.loadedMusic[music.name] = true;
+        if (music.sound.fadingOut) {
+            this.fadeInMusic(music);
+        } else {
+            music.sound.volume = MUSIC_VOLUME;
+            this.play(music.sound);
         }
-        if (this.enabled && music && music.sound) {
-            if (music.sound.fadingOut) {
-                this.fadeInMusic(music);
-            } else {
-                music.sound.volume = 0.75;
-                music.sound.play();
-            }
-            this.currentMusic = music;
-        }
-    }
-
-    resetMusic(music) {
-        if (music && music.sound && music.sound.readyState > 0) {
-            music.sound.pause();
-            music.sound.currentTime = 0;
-            music.sound.play();
-        }
+        this.currentMusic = music;
     }
 
     stopMusic(music) {
-        if (music && music.sound && music.sound.readyState > 0) {
-            music.sound.pause();
-            music.sound.currentTime = 0;
-        }
+        if (!music) return;
+        this.clearFadeIn(music);
+        this.clearFadeOut(music);
+        music.sound.pause();
+        music.sound.currentTime = 0;
     }
 
     fadeOutMusic(music, ended_callback) {
@@ -246,10 +242,10 @@ export default class AudioManager {
                 const step = 0.01;
                 const volume = music.sound.volume + step;
 
-                if (self.enabled && volume < 0.75 - step) {
+                if (self.enabled && volume < MUSIC_VOLUME - step) {
                     music.sound.volume = volume;
                 } else {
-                    music.sound.volume = 0.75;
+                    music.sound.volume = MUSIC_VOLUME;
                     self.clearFadeIn(music);
                 }
             }, 30);
@@ -274,7 +270,7 @@ export default class AudioManager {
         const self = this;
         if (this.currentMusic) {
             this.fadeOutMusic(this.currentMusic, function (music) {
-                self.resetMusic(music);
+                self.stopMusic(music);
             });
             this.currentMusic = null;
         }

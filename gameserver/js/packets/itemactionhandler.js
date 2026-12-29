@@ -56,12 +56,15 @@ class ItemActionHandler {
         // 28
         const action = parseInt(msg[0]);
 
-        if (this.player.isDead) return;
-
         // slot type, slot index, slot count.
         const slot = [Number(msg[1]), Number(msg[2]), Number(msg[3])];
         const itemStore = this.player.items.itemStore[slot[0]];
         if (!itemStore || slot[1] < 0 || slot[1] >= itemStore.maxNumber) return;
+        if (this.player.isDead) {
+            // (a potion sent just before they died)
+            if (action === 0 && slot[0] === 0) this.player.items.resendSlot(0, slot[1]);
+            return;
+        }
         let item = null;
         if (slot[1] >= 0)
             item = this.player.items.getStoredItem(slot[0], slot[1], slot[2]);

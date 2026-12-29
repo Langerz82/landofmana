@@ -300,10 +300,9 @@ class PlayerQuests {
         Tutorial.questStep(this.player, quest, 'start');
     }
 
+    // id: a number, or text (a key of QuestData).
     getQuestById(id) {
-        return this.quests.find(function (q) {
-            return q.id === id;
-        });
+        return this.quests.find((q) => q.id === Number(id));
     }
 
     hasQuest(id) {

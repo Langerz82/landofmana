@@ -28,6 +28,7 @@ import EntityArea from '../../js/area/entityarea.js';
 import MobCallback from '../../js/callbacks/mobcallback.js';
 import EntityQuests from '../../js/quests/entityquests.js';
 import QuestData from '../../js/data/questdata.js';
+import Quest from '../../js/quests/quest.js';
 import BanManager from '../../js/world/banmanager.js';
 import ItemRoom from '../../js/items/itemroom.js';
 import ItemData from '../../js/data/itemdata.js';
@@ -345,4 +346,65 @@ test('modgold and modgems say what they did', (t) => {
     assert.match(says('modgems Hera 5'), /Hera is not online/);
     assert.match(says('modgold hero'), /how much gold/);
     assert.deepEqual([p.items.gold[0], p.user.gems], [50, 5]);
+});
+
+test('a potion can be used right away and again after its cooldown; a refused one is put back', (t) => {
+    const { join } = makeWorld(t);
+    const p = join('Hero', { inventory: [item(0, FLASK, 10)] });
+    let now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    // What drinking one tells the player: the slot's count, as they see it.
+    const drink = () => {
+        p.stats.hp = 10;
+        p.map.entities.broadcaster.packets.get(p.id).length = 0;
+        send(p, M.CW_ITEMSLOT, 0, 0, 0, 1);
+        const slots = queued(p, M.WC_ITEMSLOT);
+        assert.equal(slots.length, 1);
+        assert.deepEqual(slots[0].slice(1, 5), [0, 1, 0, FLASK]);
+        return [p.stats.hp > 10, slots[0][5]];
+    };
+    assert.deepEqual(drink(), [true, 9], 'just logged in');
+    now += 5000;
+    assert.deepEqual(drink(), [false, 9], 'too soon');
+    now += 4900;
+    assert.deepEqual(drink(), [true, 8], 'as the client\'s cooldown ends, a little early here');
+    now += 9500;
+    assert.deepEqual(drink(), [false, 8], 'coming early does not shorten the next cooldown');
+    now += 100;
+    assert.deepEqual(drink(), [true, 7]);
+    now += 20000;
+    p.isDead = true;
+    assert.deepEqual(drink(), [false, 7], 'dead');
+    p.isDead = false;
+    p.map.entities.broadcaster.packets.get(p.id).length = 0;
+    p.stats.hp = p.stats.hpMax;
+    send(p, M.CW_ITEMSLOT, 0, 0, 0, 1);
+    assert.equal(queued(p, M.WC_ITEMSLOT)[0][5], 7, 'not hurt');
+});
+
+test('the number healed is what was really gained', (t) => {
+    const { join } = makeWorld(t);
+    const p = join('Hero');
+    const packets = p.map.entities.broadcaster.packets.get(p.id);
+    p.stats.hp = p.stats.hpMax - 5;
+    p.stats.ep = p.stats.epMax - 3;
+    packets.length = 0;
+    p.modHp(500);
+    p.modEp(500);
+    // [type, id, hp, hpMax, hpMod, ep, epMax, epMod]
+    assert.deepEqual(queued(p, M.WC_CHANGEPOINTS).map((m) => [m[4], m[7]]), [[5, 0], [0, 3]]);
+});
+
+test('a quest is found by its id as a number or as text, just accepted or loaded', (t) => {
+    const { join } = makeWorld(t);
+    const p = join('Hero');
+    const id = Object.keys(QuestData.Data)[0];
+    const def = QuestData.Data[id];
+    assert.equal(def.id, Number(id));
+    for (const quest of [Object.assign(new Quest(), def), new Quest([id, 1, 1])]) {
+        p.quests.quests = [quest];
+        assert.equal(p.quests.getQuestById(id), quest);
+        assert.equal(p.quests.getQuestById(Number(id)), quest);
+        assert.equal(p.quests.hasQuest(Number(id) + 1), false);
+    }
 });

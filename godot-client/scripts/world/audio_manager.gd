@@ -17,8 +17,8 @@
 
 extends Node
 ## Port of client/js/audio.js: one-shot sound effects plus per-map music.
-## (The JS client currently has map music disabled; here it is on by default
-## and toggled with M. The choice is saved in user://settings.cfg.)
+## (In the JS client, music follows its one Sound setting; here it is on by
+## default and toggled with M. The choice is saved in user://settings.cfg.)
 
 const SOUND_DIR := "res://assets/audio/sounds/"
 const MUSIC_DIR := "res://assets/audio/music/"

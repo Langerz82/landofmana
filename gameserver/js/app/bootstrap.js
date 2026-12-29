@@ -172,7 +172,7 @@ export function startGameServer(config, lifecycle) {
     server.onError(function () {
         console.error(Array.prototype.join.call(arguments, ', '));
     });
-    // Player count per world, polled by the hosting status check.
+    // GET /status: the player count, polled by the hosting status check.
     server.onRequestStatus(() => JSON.stringify([world.players.size]));
 
     return { server, world };
