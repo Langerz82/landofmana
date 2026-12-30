@@ -353,12 +353,12 @@ func craft(craft_entry: Dictionary) -> void:
 # ------------------------------------------------------------- shortcuts
 
 ## Shortcut.setup(): put an inventory consumable / weapon (type 1) or skill (type 2) on a slot.
+## An id of -1 empties the slot.
 func install_shortcut(slot: int, type: int, id: int) -> void:
 	if cooldown_left(int(data.shortcuts[slot].type), int(data.shortcuts[slot].id)) > 0:
 		return
 	data.set_shortcut(slot, type, id)
-	if id > -1:
-		client().send([Types.Messages.CW_SHORTCUT, slot, type, id])
+	_save_shortcut(slot)
 
 
 func swap_shortcuts(a: int, b: int) -> void:

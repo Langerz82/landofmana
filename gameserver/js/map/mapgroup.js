@@ -235,6 +235,9 @@ export class GroupEntityFile {
     constructor(file) {
         this.filePath = file;
         this.records = null; // null until read
+        // The file is there, but couldn't be read (a typo in it, say): it is
+        // left alone, since saving would replace all that's in it.
+        this.unreadable = false;
         this.writeChain = Promise.resolve();
     }
 
@@ -247,18 +250,23 @@ export class GroupEntityFile {
         try {
             raw = fs.readFileSync(this.filePath, 'utf8');
         } catch (err) {
-            if (err.code !== 'ENOENT')
-                console.error('GroupEntityFile: failed to read ' + this.filePath + ': ' + err.message);
+            if (err.code !== 'ENOENT') this._failed('failed to read', err.message);
             return this.records;
         }
         try {
             const list = JSON.parse(raw);
             if (Array.isArray(list)) this.records = list;
-            else console.error('GroupEntityFile: ' + this.filePath + ' is not a JSON array.');
+            else this._failed('failed to read', 'not a JSON array');
         } catch (err) {
-            console.error('GroupEntityFile: failed to parse ' + this.filePath + ': ' + err.message);
+            this._failed('failed to parse', err.message);
         }
         return this.records;
+    }
+
+    _failed(what, why) {
+        this.unreadable = true;
+        console.error('GroupEntityFile: ' + what + ' ' + this.filePath + ': ' + why +
+            ' -- none of its entities are on the map. Fix the file and restart.');
     }
 
     // Highest valid fixed id in the whole file.
@@ -271,10 +279,15 @@ export class GroupEntityFile {
         return m;
     }
 
-    // Saves the file, sorted by id (records without a usable id last).
+    // Saves the file, sorted by id (records without a usable id last). Never over a file that
+    // couldn't be read.
     save() {
         const key = (r) => (r && Number.isInteger(Number(r.id)) ? Number(r.id) : Infinity);
         this.read().sort((a, b) => key(a) - key(b));
+        if (this.unreadable) {
+            console.error('GroupEntityFile: not saving over ' + this.filePath + ', which could not be read.');
+            return this.writeChain;
+        }
         const json = JSON.stringify(this.read(), null, 2) + '\n';
         const file = this.filePath;
         const tmp = file + '.tmp';
@@ -312,6 +325,14 @@ export function readGroupAreas(mapName) {
         console.error('Map: failed to parse ' + file + ': ' + err.message);
         return null;
     }
+}
+
+// The same, for adding an area: empty lists if there is no file yet, null if there is one that
+// can't be read (writing it again would lose all that's in it).
+export function readGroupAreasToEdit(mapName) {
+    const data = readGroupAreas(mapName);
+    if (data || fs.existsSync(mapDataFile(mapName, 'entityarea.json'))) return data;
+    return { mobAreas: [], entityAreas: [] };
 }
 
 // Writes a map group's entityarea.json, each list sorted by id.

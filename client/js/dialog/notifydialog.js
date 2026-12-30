@@ -35,11 +35,11 @@ export default class NotifyDialog extends Dialog {
         const self = this;
 
         this.jqModalNotifyButton1.click(function (event) {
+            const callback = self.notifyCallback;
+            self.notifyCallback = null; // once
             self.hide();
 
-            if (self.notifyCallback) {
-                self.notifyCallback();
-            }
+            if (callback) callback();
         });
     }
 

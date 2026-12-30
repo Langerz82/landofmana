@@ -326,6 +326,7 @@ godot --path godot-client res://tests/flash_capture_test.tscn -- --shots=/some/d
 godot --headless --path godot-client res://tests/health_bar_test.tscn
 godot --headless --path godot-client res://tests/login_test.tscn
 godot --headless --path godot-client res://tests/gamepad_test.tscn
+godot --headless --path godot-client res://tests/dialog_keys_test.tscn
 ```
 
 They create the account/character when it does not exist, then log in, walk,
@@ -335,7 +336,8 @@ attack, chat, talk to Guide Aria, use the map doors and so on.
 key: speech bubble, dialogue box, advancing lines, quest acceptance.
 `login_test` goes through the login screen: guest, saved account, settings,
 invite, deleting the account, a new character. `gamepad_test` works the menus
-with a gamepad.
+with a gamepad. `dialog_keys_test` presses Space and Enter while a question or
+an invite is up.
 `npc_noquest_test` checks her reward and last lines once her quests are done.
 
 These two, `systems_test` and the tests based on them (`extends`) first put

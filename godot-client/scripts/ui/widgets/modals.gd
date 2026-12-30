@@ -90,12 +90,28 @@ func panel() -> Control:
 	return _panel
 
 
-## Gamepad: where the focus goes in the popup (the number box, else OK).
+## Where the focus goes in the popup: the number box, else OK. An invite's
+## focus goes to No, so pressing a button over and over can't accept it.
 func focus_default() -> void:
 	if _spin.visible:
 		_spin.get_line_edit().grab_focus()
+	elif _kind == "yesno":
+		_cancel.grab_focus()
 	else:
 		_ok.grab_focus()
+
+
+## True while the player is being asked about something they did themselves:
+## Enter answers it. Not for an invite, which can come at any moment.
+func takes_enter() -> bool:
+	return _panel.visible and _kind != "yesno"
+
+
+## Puts the focus in the popup, unless it's there already.
+func focus_inside() -> void:
+	var f := get_viewport().gui_get_focus_owner()
+	if f == null or not _panel.is_ancestor_of(f):
+		focus_default()
 
 
 func confirm(message: String, cb: Callable) -> void:
@@ -110,7 +126,8 @@ func ask_count(message: String, default_value: int, max_value: int, cb: Callable
 	_show("count", message, cb, "OK", "Cancel", default_value, max_value)
 
 
-## Yes/no that answers "no" by itself after timeout_ms (party invites).
+## Yes/no that answers "no" by itself after timeout_ms (party invites). It
+## doesn't take the focus: Space is also attack, and the player may be typing.
 func ask_yes_no(message: String, cb: Callable, timeout_ms := 10000) -> void:
 	_show("yesno", message, cb, "Yes", "No", 0, 0, timeout_ms)
 
@@ -139,7 +156,7 @@ func _show(kind: String, message: String, cb: Callable, ok_text: String, cancel_
 	if kind == "count":
 		_spin.get_line_edit().grab_focus.call_deferred()
 		_spin.get_line_edit().select_all.call_deferred()
-	else:
+	elif kind != "yesno":
 		_ok.grab_focus.call_deferred()
 
 

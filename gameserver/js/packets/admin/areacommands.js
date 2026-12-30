@@ -204,6 +204,8 @@ export default class AreaCommands {
         }
 
         const saved = map.addAdminArea(kind, area);
+        if (!saved)
+            return this.reply("Nothing added: this map's entityarea.json can't be read, so it can't be saved. Fix the file first.");
         this.reply(
             'Added ' + kind + ' area id ' + saved.id + ' (' + what + ') -- ' + w + 'x' + h + ' tiles' +
                 (elipse ? ' ellipse' : '') + ' from ' + left + ',' + top + ' to ' + (left + w - 1) + ',' + (top + h - 1) +

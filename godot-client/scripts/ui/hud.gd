@@ -249,6 +249,9 @@ func _input(event: InputEvent) -> void:
 		elif (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER) and not chat.input_line.visible:
 			if _error_panel.visible or _died_panel.visible:
 				return
+			if modals and modals.takes_enter():
+				modals.focus_inside()   # Enter goes on to the button or number box
+				return
 			chat.open_chat(true)
 			get_viewport().set_input_as_handled()
 
@@ -322,6 +325,9 @@ func _build_game_ui(root: Control) -> void:
 	alarms.build(root)
 	popups.build(root)
 	touch.build(root, wlayer)
+	# "You have died" and "Connection lost" go over everything, windows included.
+	_died_panel.move_to_front()
+	_error_panel.move_to_front()
 	chat.set_chat_visible(bool(Config.get_setting("ui", "chat", true)))
 	data.achievement_completed.connect(func(a): alarms.alarm("Achievement Completed\n" + str(a.summary), 0, "achievement"))
 	data.party_invite.connect(popups.on_party_invite)
@@ -333,9 +339,10 @@ func _build_game_ui(root: Control) -> void:
 	add_child(gamepad)
 
 
-## Gamepad: the button of the died / error panel when one is up (A / B press it).
+## Gamepad: the button of the died / error panel when one is up (A / B press
+## it). The error panel is drawn on top, so it comes first.
 func pad_panel_button() -> Button:
-	for p in [_died_panel, _error_panel]:
+	for p in [_error_panel, _died_panel]:
 		if p and p.visible:
 			var bs: Array = p.find_children("*", "Button", true, false)
 			if not bs.is_empty():

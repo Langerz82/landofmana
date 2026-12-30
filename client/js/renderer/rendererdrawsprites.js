@@ -64,9 +64,12 @@ export function installRendererDrawSprites(proto) {
     };
 
     proto.changeSprite = function (csprite, pjsSprite) {
-        const texture = this.getTexture(csprite.filepath);
         const sprite = pjsSprite;
-        sprite.texture = texture;
+        const old = sprite.texture;
+        // A copy of its own, as in createSprite(): the frame drawn is set on
+        // the texture, so sprites sharing one would all show the same frame.
+        sprite.texture = this.getTexture(csprite.filepath).clone();
+        if (old) old.destroy(); // that copy only, not the image
         sprite.width = csprite.width * this.gameScale;
         sprite.height = csprite.height * this.gameScale;
         sprite.flipX = false;

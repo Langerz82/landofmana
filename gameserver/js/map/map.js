@@ -34,6 +34,7 @@ import {
     localizeArea,
     areaLevels,
     readGroupAreas,
+    readGroupAreasToEdit,
     writeGroupAreas
 } from './mapgroup.js';
 import { log } from '../core/context.js';
@@ -141,10 +142,11 @@ class GameMap {
     // top-left), in this part's own coordinates -- it is saved in full-map
     // coordinates, the file being shared by all the parts of a split map
     // (map/mapgroup.js), with an id unique in that file. Returns the area as
-    // saved.
+    // saved, or null (nothing added) if the file is there but can't be read.
     addAdminArea(kind, area) {
         const key = kind === 'mob' ? 'mobAreas' : 'entityAreas';
-        const data = readGroupAreas(this.name) || { mobAreas: [], entityAreas: [] };
+        const data = readGroupAreasToEdit(this.name);
+        if (!data) return null;
         const list = data[key];
         const saved = Object.assign(
             {

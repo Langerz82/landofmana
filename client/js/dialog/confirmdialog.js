@@ -19,6 +19,8 @@
 import Dialog from './dialog.js';
 import { game } from '../context.js';
 
+// There is one of these (game.confirmDialog): a second one would answer to the
+// same two buttons.
 export default class ConfirmDialog extends Dialog {
     constructor() {
         super(game, '#dialogModalConfirm');
@@ -36,19 +38,21 @@ export default class ConfirmDialog extends Dialog {
         const self = this;
 
         this.jqModalConfirmButton1.click(function (event) {
-            self.hide();
-
-            if (self.confirmCallback) {
-                self.confirmCallback(true);
-            }
+            self.answer(true);
         });
         this.jqModalConfirmButton2.click(function (event) {
-            self.hide();
-
-            if (self.confirmCallback) {
-                self.confirmCallback(false);
-            }
+            self.answer(false);
         });
+    }
+
+    // YES or NO: passed on once, then the question is forgotten (before the
+    // callback runs, which may ask another).
+    answer(yes) {
+        const callback = this.confirmCallback;
+        this.confirmCallback = null;
+        this.hide();
+
+        if (callback) callback(yes);
     }
 
     setScale() {

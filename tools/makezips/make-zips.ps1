@@ -1,9 +1,9 @@
-# Builds the release zips for RetroRPG Online 2 into tools\zips\output.
+# Builds the release zips for RetroRPG Online 2 into tools\makezips\output.
 #   client.zip  <- client\                  (zip contains client\...; excludes node_modules)
 #   shared.zip  <- shared\                  (zip contains shared\...)
 #   web.zip     <- godot-client\build\web\  (zip contains web\...; excludes index.pck -- .htaccess serves index.pck.gz)
-#   game.zip    <- contents of gameserver\  (excludes node_modules, chat.log, console.log, package-lock.json, config.json)
-#   user.zip    <- contents of userserver\  (excludes node_modules, config.json, console.log, package-lock.json, reject.log)
+#   gameserver.zip <- contents of gameserver\  (excludes what $ServerExclude lists)
+#   userserver.zip <- contents of userserver\  (excludes what $ServerExclude lists)
 #
 # Junctions/symlinks (e.g. the "shared" links made by link-shared-win.bat) are skipped,
 # since shared is packaged separately in shared.zip.
@@ -12,15 +12,19 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # project root (script lives in tools\zips)
+$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # project root (script lives in tools\makezips)
 $OutDir = Join-Path $PSScriptRoot 'output'
+
+# Never in the server zips: config.json and config_local.json hold passwords and keys, and the
+# logs (console.log, chat.log, reject.log, failed_saves.log, ...) hold players' data.
+$ServerExclude = 'node_modules', 'package-lock.json', 'config*.json', '*.log'
 
 function New-Zip {
     param(
         [string]$Source,          # folder to zip
         [string]$Destination,     # zip file path
         [string]$Prefix = '',     # folder name to put entries under inside the zip ('' = zip the contents)
-        [string[]]$Exclude = @()  # file/folder names to skip (matched at any depth)
+        [string[]]$Exclude = @()  # file/folder names to skip, * allowed (matched at any depth)
     )
 
     $Source = (Resolve-Path $Source).Path.TrimEnd('\')
@@ -40,7 +44,7 @@ function New-Zip {
             if ($entryDir) { [void]$zip.CreateEntry("$entryDir/") }
 
             foreach ($item in Get-ChildItem -LiteralPath $dir.FullName -Force) {
-                if ($Exclude -contains $item.Name) { continue }
+                if ($Exclude | Where-Object { $item.Name -like $_ }) { continue }
                 if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }  # skip junctions/symlinks
                 if ($item.PSIsContainer) {
                     $stack.Push($item)
@@ -70,11 +74,8 @@ try {
     New-Zip -Source 'godot-client\build\web' -Destination "$OutDir\web.zip" -Prefix 'web' `
         -Exclude 'index.pck'   # served as index.pck.gz via .htaccess rewrite
 
-    New-Zip -Source 'gameserver' -Destination "$OutDir\gameserver.zip" `
-        -Exclude 'node_modules', 'chat.log', 'console.log', 'package-lock.json', 'config.json'
-
-    New-Zip -Source 'userserver' -Destination "$OutDir\userserver.zip" `
-        -Exclude 'node_modules', 'config.json', 'console.log', 'package-lock.json', 'reject.log'
+    New-Zip -Source 'gameserver' -Destination "$OutDir\gameserver.zip" -Exclude $ServerExclude
+    New-Zip -Source 'userserver' -Destination "$OutDir\userserver.zip" -Exclude $ServerExclude
 
     Write-Host "Done."
 } finally {

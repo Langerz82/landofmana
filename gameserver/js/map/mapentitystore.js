@@ -306,6 +306,12 @@ class MapEntityStore {
         rec = this._normalizeRecord(rec);
         const err = MapEntityStore.validate(rec);
         if (err) return { error: err };
+        this.file.read();
+        if (this.file.unreadable)
+            return {
+                error: "this map's entity.json can't be read, so it can't be saved. " +
+                    'Fix the file and restart the server.'
+            };
 
         // Its fixed id must be unique in the map's whole entity.json (all
         // its parts), and is the entity id it is spawned with, so it comes

@@ -20,7 +20,6 @@
 // between the ones the player has. Both show the player in a window of their
 // own (#appearanceDialog), in place of the list.
 import ShopDialog from '../shop/shopdialog.js';
-import ConfirmDialog from '../confirmdialog.js';
 import AppearancePage from './appearancepage.js';
 import AppearanceData from '../../data/appearancedata.js';
 import lang from '../../data/langdata.js';
@@ -51,7 +50,6 @@ export default class AppearanceDialog extends ShopDialog {
         this.unlockLookMode = false; // showing a look to unlock, not the player's own
         this.previewed = null; // that look
 
-        this.confirmDialog = new ConfirmDialog();
         this.jqPrev.click(() => this.changeLook(this.armorLook - 1));
         this.jqNext.click(() => this.changeLook(this.armorLook + 1));
         this.jqUnlock.click(() => this.askUnlock());
@@ -140,7 +138,7 @@ export default class AppearanceDialog extends ShopDialog {
 
     askUnlock() {
         const { index, buyPrice } = this.previewed;
-        this.confirmDialog.confirm(lang.data['SHOP_UNLOCK_CONFIRM'].format(buyPrice), (yes) => {
+        game.confirmDialog.confirm(lang.data['SHOP_UNLOCK_CONFIRM'].format(buyPrice), (yes) => {
             if (!yes) return;
             game.client.sendAppearanceUnlock(index, buyPrice);
             this.showList(true);
