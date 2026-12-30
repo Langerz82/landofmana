@@ -17,7 +17,7 @@
 
 class_name Entity
 extends Node2D
-## Port of client/js/entity/entity.js. Logical position is kept in integer
+## Port of client/js/entity/entity.js and shared/js/entity/entity.js. Logical position is kept in integer
 ## pixels (x, y) exactly like the JS client; the Node2D position is synced
 ## from it every frame by sync_view().
 

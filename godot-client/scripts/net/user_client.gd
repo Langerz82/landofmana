@@ -121,7 +121,7 @@ func send_login_user(username: String, password: String, legacy_names: Array = [
 
 ## email: optional ("" = none); the user server stores it in the u:<username> key.
 ## invite_code: optional ("" = none) -- the friend who sent it gets gems
-## (userserver/js/invites.js).
+## (userserver/js/services/invites.js).
 func send_create_user(username: String, password: String, email := "", invite_code := "") -> void:
 	Game.username = username.to_lower()
 	send([Types.UserMessages.CU_CREATE_USER, Game.username,

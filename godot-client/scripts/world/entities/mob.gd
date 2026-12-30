@@ -17,7 +17,7 @@
 
 class_name Mob
 extends Character
-## Port of client/js/entity/mob.js
+## Port of client/js/entity/mob.js and shared/js/entity/mob.js
 
 var data: Dictionary = {}
 var is_aggressive := false

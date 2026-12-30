@@ -30,7 +30,7 @@ Open this folder in **Godot 4.7** (`project.godot`) and press **F5**.
 | Inventory (30) + equipment (5): use, equip, drag & drop, split stacks, drop on the ground | done | `dialog/inventorydialog/*`, `inventoryhandler.js` |
 | Shortcut bar (6 + ATK): drag items/skills on, keys 1–6, cooldowns, 4 layouts | done | `shortcut/*` |
 | Skills: list, levels, details, self/target/attack skills, cooldowns | done | `dialog/skilldialog.js`, `skillhandler.js` |
-| Player stats: levels, stat points (+), crit/damage formulas | done | `dialog/statdialog.js`, `playercombat.js` |
+| Player stats: levels, stat points (+), crit/damage formulas | done | `dialog/statdialog.js`, `shared/js/entity/player/playercombat.js` |
 | Store (buy, sell mode), bank (items + gold), auction (list, buy, delete, sell) | done | `dialog/store*`, `bankdialog/*`, `auction*` |
 | Craft, enchant and repair (NPC modes), looks (switch + unlock with gems) | done | `craft*`, `appearance/*` |
 | Quest log, achievements (+ completion notice) | done | `questdialog.js`, `achievement*` |
@@ -146,7 +146,8 @@ scripts/world/game/      World's parts (game/*.js, updater/*.js): movement, tele
                          clicks, dialogue, input, camera, ... -- world.movement, world.doors, ...
 scripts/world/callbacks/ what the game server's messages do, by subject (clientcallback/*.js) -- world.callbacks.spawn, ...
 scripts/world/map/       map list, map data, map renderer, path finder
-scripts/world/entities/  Entity → EntityMoving → Character → Player / Mob / Npc, ItemEntity, StaticEntity, Transition
+scripts/world/entities/  Entity → EntityMoving → Character → Player / Mob / Npc, ItemEntity, StaticEntity, Transition,
+                         PlayerCombat (damage and crit ratings)
 scripts/ui/              LoginScreen, Hud, overlay (names, health bars, bubbles, combat text), gamepad, cursors
 scripts/ui/login/        LoginScreen's parts: guest play, CrazyGames, register, invites, account settings, characters
 scripts/ui/hud/          Hud's parts: status bars, chat, dialogue box, alarms, menu, touch buttons, popups
@@ -154,7 +155,8 @@ scripts/ui/gamepad/      the gamepad's parts: scrolling, fields, dropdowns, colo
 scripts/ui/widgets/      GameWindow, ItemSlot (drag & drop), modals, shortcut bar, touch joystick
 scripts/ui/windows/      inventory, bank, store, craft, auction, looks, stats, skills, quests, ...
 assets/                  copies of client/img, audio, fonts, maps/*.json, data and shared/data
-tests/                   headless integration tests (need running servers, except connection_test, server_messages_test and compile_all)
+tests/                   headless integration tests (need running servers, except connection_test, server_messages_test,
+                         shared_rules_test and compile_all)
 ```
 
 To handle a new game server message: its type in `scripts/core/types.gd`, a line in
@@ -167,6 +169,11 @@ gameserver's tests check that it still sends them, and both clients' tests that 
 (`gameserver/test/net/`, `client/test/net/`, `tests/server_messages_test.gd`). After changing a message, run
 `UPDATE=1 node --test test/net/servermessages.test.js` in `gameserver/`, look at what changed in the file, and
 run the clients' tests.
+
+GDScript can't import `shared/js`, so the rules in it (prices, levels, combat ratings, reach, collisions, doors...) are
+ported by hand. `shared/test/rules.json` has what `shared/js` answers in many cases, and `tests/shared_rules_test.gd`
+checks that the port answers the same. After changing a rule, run `UPDATE=1 node --test test/app/sharedrules.test.js`
+in `client/`, then change the port until its test passes.
 
 The game logic intentionally mirrors the JS client: positions are integer
 pixels, logic runs on the original fixed 16 ms tick, and movement/path rules
@@ -312,6 +319,7 @@ With redis, the user server and the game server running locally:
 
 ```
 godot --headless --path godot-client res://tests/compile_all.tscn
+godot --headless --path godot-client res://tests/shared_rules_test.tscn
 godot --headless --path godot-client res://tests/net_smoke_test.tscn
 godot --headless --path godot-client res://tests/delay_test.tscn
 godot --headless --path godot-client res://tests/play_test.tscn     -- --user=tester1 --pass=secret1

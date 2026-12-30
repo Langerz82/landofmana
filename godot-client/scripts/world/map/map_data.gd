@@ -17,7 +17,7 @@
 
 class_name MapData
 extends RefCounted
-## Port of client/js/map/*.js (data side): tiles, collision grid, doors,
+## Port of client/js/map/*.js and shared/js/map/*.js (data side): tiles, collision grid, doors,
 ## camera areas and the collision queries used by movement/pathfinding.
 
 const TS := Constants.G_TILESIZE
@@ -31,7 +31,8 @@ var tiles: Array = []                  # flat, each entry int or Array[int]
 var collision := PackedByteArray()     # flat, 1 = blocked
 var high: Dictionary = {}              # tile id -> true (drawn above entities)
 var doors: Array = []                  # Array[Dictionary]
-var camera_areas: Array = []           # Array[Rect2i] with "id" in meta dict
+var camera_areas: Array = []           # Array[Dictionary]: {id, rect}
+var _prev_camera_areas: Array = []     # those the player was in at the last get_camera_area()
 var loaded := false
 var world_x := 0                       # split map sections: this file's top-left tile in the full map
 var world_y := 0
@@ -160,11 +161,24 @@ func get_door(px: int, py: int) -> Variant:
 	return null
 
 
+## The camera area to show at (x, y). Where two overlap, the one the player has just
+## walked into takes over from `current`, the one shown so far. "Just" matters: only an
+## area they weren't in at the last check counts, or the view would switch back and
+## forth on every check while they're in both.
 func get_camera_area(px: int, py: int, current = null) -> Variant:
+	if current == null:
+		_prev_camera_areas = []
 	var containing: Array = []
+	var entered = null
 	for a in camera_areas:
-		if (a.rect as Rect2i).has_point(Vector2i(px, py)):
-			containing.append(a)
+		if not (a.rect as Rect2i).has_point(Vector2i(px, py)):
+			continue
+		containing.append(a)
+		if entered == null and a != current and not _prev_camera_areas.has(a):
+			entered = a
+	_prev_camera_areas = containing
+	if entered != null:
+		return entered
 	if current != null and containing.has(current):
 		return current
 	return containing[0] if not containing.is_empty() else null

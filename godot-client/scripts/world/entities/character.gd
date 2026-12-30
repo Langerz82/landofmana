@@ -17,7 +17,8 @@
 
 class_name Character
 extends EntityMoving
-## Port of client/js/entity/character/*.js (hp/ep, combat, targeting).
+## Port of shared/js/entity/character/*.js (hp/ep, combat, targeting) and
+## client/js/entity/character/character.js.
 
 var atk_speed := 64
 var attack_cooldown: GTimer

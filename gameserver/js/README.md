@@ -52,6 +52,9 @@ that uses shared code reading it imports that module too
 (`client/test/app/serverflag.test.js` checks this). Read it inside functions only,
 and never import something of one side in `shared/js`.
 
+The Godot client has its own port of these rules. After changing one, see
+`client/test/app/sharedrules.test.js`: it checks that the port still agrees.
+
 ## Building classes
 
 There are two ways, and no others:

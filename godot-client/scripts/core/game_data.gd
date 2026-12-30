@@ -75,7 +75,7 @@ func load_shared() -> void:
 	crafts = []
 	skills = []
 	_load_lang()
-	_load_mobs()
+	_load_mobs(_json(ClientData.shared_path("mobs.json"), {}))
 	npc_kinds = _json(ClientData.shared_path("npcs.json"), [])
 	for npc in npc_kinds:
 		if npc is Dictionary:
@@ -91,7 +91,7 @@ func load_shared() -> void:
 	crafts = _json(ClientData.shared_path("craft.json"), [])
 	for i in range(crafts.size()):
 		crafts[i]["id"] = i
-	_load_items()
+	_load_items(_json(ClientData.shared_path("items2.json"), []))
 	_load_skills()
 
 
@@ -112,8 +112,8 @@ func _load_lang() -> void:
 	lang = all.get("EN", {}) if all is Dictionary else {}
 
 
-func _load_mobs() -> void:
-	var parsed = _json(ClientData.shared_path("mobs.json"), {})
+## Port of shared/js/data/mobdata.js (what the client uses of it).
+func _load_mobs(parsed: Dictionary) -> void:
 	for key in parsed:
 		var v: Dictionary = parsed[key]
 		var mob := {
@@ -132,9 +132,8 @@ func _load_mobs() -> void:
 		mob_kinds[mob.kind] = mob
 
 
-## Port of client/js/data/items.js (kindData).
-func _load_items() -> void:
-	var parsed = _json(ClientData.shared_path("items2.json"), [])
+## Port of shared/js/data/itemdata.js. `crafts` is loaded before it.
+func _load_items(parsed: Array) -> void:
 	for v in parsed:
 		var kind := int(v.get("id", 0))
 		var craft_list: Array = []
@@ -155,13 +154,13 @@ func _load_items() -> void:
 			"legacy": int(v.get("legacy", 0)) if v.get("legacy") else 0,
 			"craft": craft_list,
 		}
-		d["level"] = int(v["level"]) if v.get("level") else d.modifier
-		if d.type == "object":
-			d["cooldown"] = int(v.get("cooldown", 10)) if v.get("cooldown") else 10
+		# (0 is a level and a cooldown too: only a missing one has the default)
+		d["level"] = int(v["level"]) if v.get("level") != null else d.modifier
+		d["cooldown"] = int(v["cooldown"]) if v.get("cooldown") != null else 10
 		item_kinds[kind] = d
 
 
-## Port of client/js/data/skilldata.js.
+## Port of shared/js/data/skilldata.js.
 func _load_skills() -> void:
 	for v in _json(ClientData.shared_path("skills2.json"), []):
 		skills.append({

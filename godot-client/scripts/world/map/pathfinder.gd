@@ -17,8 +17,8 @@
 
 class_name Pathfinder
 extends RefCounted
-## Replacement for client/js/map/pathfinder.js + game.findPath(). Port of the
-## gameserver's lib/astar.js: an A* over (tile, direction-of-travel) states that
+## Replacement for client/js/map/pathfinder.js + game.findPath(). Port of
+## shared/js/astar.js: an A* over (tile, direction-of-travel) states that
 ## minimises direction changes first (see turn_cost), then distance, run on a
 ## cropped window around start/end (like the JS short-grid search) and falling
 ## back to progressively bigger windows.
@@ -34,7 +34,7 @@ extends RefCounted
 const TS := Constants.G_TILESIZE
 const MAX_NODES := 16
 ## Extra cost (in tiles) per direction change. 1000 = fewest turns first, then
-## shortest (same default as gameserver lib/astar.js). Something like 3-5
+## shortest (same default as shared/js/astar.js). Something like 3-5
 ## accepts the odd extra turn for noticeably shorter paths.
 const DEFAULT_TURN_COST := 1000
 ## Directions: 0 = +x, 1 = -x, 2 = +y, 3 = -y. d ^ 1 reverses, d < 2 is horizontal.

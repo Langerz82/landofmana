@@ -18,7 +18,7 @@
 class_name Updater
 extends WorldModule
 ## Moves and animates everything, once per logic tick. Port of
-## client/js/updater/updater.js and updatermovement.js.
+## client/js/updater/*.js and shared/js/updatermovement.js.
 
 
 func update_characters() -> void:

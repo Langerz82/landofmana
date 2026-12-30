@@ -196,8 +196,8 @@ static func get_lang_path(path):
 	return value
 
 
-## Any lang dialogue shape -> [[speaker, text], ...] (same rules as the
-## server's questtext.js normalizeLines): "text", [0, "text"], ["a", "b"],
+## Any lang dialogue shape -> [[speaker, text], ...] (port of
+## shared/js/questlang.js normalizeLines()): "text", [0, "text"], ["a", "b"],
 ## [[0, "a"], [1, "b"]].
 static func normalize_lines(raw) -> Array:
 	var out: Array = []

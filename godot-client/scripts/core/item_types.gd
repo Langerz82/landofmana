@@ -16,7 +16,7 @@
 # or <https://www.gnu.org/licenses/>.
 
 class_name ItemTypes
-## Port of shared/js/itemtypes.js + the icon part of client/js/data/items.js.
+## Port of shared/js/itemtypes.js (checked against it: tests/shared_rules_test.gd) + the icon part of client/js/data/items.js.
 ## Item kind data lives in GameData.item_kinds (shared/data/items2.json).
 ## An item "room" (ItemRoom in the JS code) is a Dictionary:
 ##   {slot, kind, number, dur, durMax, exp}
@@ -249,7 +249,8 @@ static func get_item_list(item_type: int, min_level: int, max_level: int) -> Arr
 			entry.rank = int(d.level)
 			out.append(entry)
 	if not out.is_empty() and int(out[0].rank) > 0:
-		out.sort_custom(func(a, b): return a.rank < b.rank)
+		# (by kind within a level: sort_custom() doesn't keep equals in order)
+		out.sort_custom(func(a, b): return a.rank < b.rank if a.rank != b.rank else a.kind < b.kind)
 	return out
 
 
@@ -275,7 +276,9 @@ static func short_number(val: int, fixed := 2) -> String:
 		return (fmt % (val / 1000.0)) + "K"
 	if val <= 1000000000:
 		return (fmt % (val / 1000000.0)) + "M"
-	return (fmt % (val / 1000000000.0)) + "B"
+	if val <= 1000000000000:
+		return (fmt % (val / 1000000000.0)) + "B"
+	return (fmt % (val / 1000000000000.0)) + "T"
 
 
 ## Text shown on an item slot (jqShowItem's count/level label).

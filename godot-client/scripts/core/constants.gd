@@ -16,8 +16,9 @@
 # or <https://www.gnu.org/licenses/>.
 
 class_name Constants
-## Shared client constants (mirrors client/js/constants.js and
-## gameserver/js/core/constants.js -- keep the values in sync).
+## Shared client constants (mirrors client/js/constants.js, shared/js/constants.js
+## and shared/js/transition.js -- keep the values in sync; tests/shared_rules_test.gd
+## checks the shared ones).
 
 # Network / timing.
 const G_LATENCY := 75

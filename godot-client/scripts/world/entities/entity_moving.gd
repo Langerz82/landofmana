@@ -17,8 +17,8 @@
 
 class_name EntityMoving
 extends Entity
-## Port of client/js/entity/entitymoving/*.js (path following, orientation,
-## spatial helpers). Movement is driven by the Updater each 16ms tick.
+## Port of shared/js/entitymoving/*.js (path following, orientation, spatial
+## helpers) and client/js/entity/entitymoving.js. Movement is driven by the Updater each 16ms tick.
 
 var move_speed := 100
 var walk_speed := 150
@@ -39,7 +39,6 @@ var start_pathing_cb: Callable = Callable()
 var stop_pathing_cb: Callable = Callable()
 var abort_pathing_cb: Callable = Callable()
 var movestop_cb: Callable = Callable()
-var step_cb: Callable = Callable()
 
 
 func _init() -> void:
@@ -173,6 +172,21 @@ func next_tile(o: int = 0) -> Vector2i:
 	return next_dist(x, y, o if o != 0 else orientation, TS)
 
 
+## The tile this entity is about to be on, as its centre: while it is moving, the
+## next one the way it faces; standing still, or with that one blocked, its own.
+func predict_tile() -> Vector2i:
+	var here := _tile_centre(x, y)
+	if not is_moving():
+		return here
+	var n := next_tile()
+	var next := _tile_centre(n.x, n.y)
+	return here if is_colliding(next.x, next.y) else next
+
+
+static func _tile_centre(px: int, py: int) -> Vector2i:
+	return Vector2i(floori(px / float(TS)) * TS + (TS >> 1), floori(py / float(TS)) * TS + (TS >> 1))
+
+
 ## getSpotsAround(): points on a circle of radius adj_dist tiles around dest.
 func get_spots_around(dest_x: int, dest_y: int, adj_dist: int = 1, start_blocks: int = 4) -> Array:
 	var d := adj_dist * TS
@@ -206,20 +220,25 @@ func get_closest_spot(dest, adj_start: int = 1, adj_end: int = 1) -> Variant:
 		for e2 in others:
 			if e2 == self or e2 == null:
 				continue
-			var tx: int = e2.x
-			var ty: int = e2.y
-			if e2.is_moving_entity() and e2.is_moving_path():
-				var lm = e2.get_last_move()
-				if lm != null:
-					tx = lm[0]
-					ty = lm[1]
-			if absi(p.x - tx) <= tsh and absi(p.y - ty) <= tsh:
+			# Someone who is walking counts where they are heading: they are about
+			# to leave the tile they are on, and to take that one.
+			var at := Vector2i(e2.x, e2.y)
+			if e2.is_moving_entity():
+				if e2.is_moving_path():
+					at = e2.get_destination()
+				elif e2.is_moving():
+					at = e2.predict_tile()
+			if absi(p.x - at.x) <= tsh and absi(p.y - at.y) <= tsh:
 				return false
 		return true)
 	if poss.is_empty():
 		return null
-	poss.sort_custom(func(a, b): return a.d < b.d)
-	return Vector2i(poss[0].x, poss[0].y)
+	# (not sort_custom(), which doesn't keep spots as far away as each other in order)
+	var best: Dictionary = poss[0]
+	for p in poss:
+		if p.d < best.d:
+			best = p
+	return Vector2i(best.x, best.y)
 
 
 func is_colliding(px: int, py: int) -> bool:
@@ -277,6 +296,15 @@ func get_last_move():
 	if move_path == null or move_path.is_empty():
 		return null
 	return move_path[move_path.size() - 1]
+
+
+## Where the path it is on ends; once redirected (continue_to()), the new target,
+## though it keeps the old path until its next step.
+func get_destination() -> Vector2i:
+	if new_destination != null:
+		return new_destination
+	var last = get_last_move()
+	return Vector2i(int(last[0]), int(last[1])) if last != null else Vector2i(x, y)
 
 
 func idle(o: int = 0) -> void:
@@ -359,8 +387,6 @@ func next_step() -> bool:
 		res = next_step_path()
 		if step >= move_path.size():
 			stop_now = true
-		if step_cb.is_valid():
-			step_cb.call()
 	if has_changed_its_path():
 		set_pos(x, y)
 		var dest: Vector2i = new_destination

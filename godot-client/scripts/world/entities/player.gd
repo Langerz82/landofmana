@@ -17,7 +17,7 @@
 
 class_name Player
 extends Character
-## Port of client/js/entity/player/player.js. The local player additionally
+## Port of client/js/entity/player/player.js and shared/js/entity/player/*.js. The local player additionally
 ## gets the behaviour of entity/player/playerlocalmovement.js (is_local).
 
 var is_local := false
@@ -227,10 +227,6 @@ func hit(o: int = 0) -> bool:
 			return
 		force_stop())
 	return true
-
-
-func can_attack(_time: int = 0) -> bool:
-	return not is_dead and attack_cooldown.try_use()
 
 
 func send_move(state: int) -> void:
