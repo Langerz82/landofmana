@@ -16,21 +16,15 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-export default class Area {
-    constructor(x, y, width, height) {
-        this.x = x;
-        this.y = y;
-        this.width = width;
-        this.height = height;
-    }
-
-    contains(entity) {
-        return (
-            !!entity &&
-            entity.x >= this.x &&
-            entity.y >= this.y &&
-            entity.x < this.x + this.width &&
-            entity.y < this.y + this.height
-        );
-    }
+// The loot items, from shared/data/itemloot.json. An item's kind is 1000 more than
+// its place in the list.
+export function buildItemLoot(loot) {
+    return loot.map((value) => ({
+        name: value.name,
+        rarity: value.rarity,
+        sprite: value.sprite,
+        offset: value.offset,
+        staticsheet: value.staticsheet > 0 ? value.staticsheet : 0,
+        include: value.include || null
+    }));
 }

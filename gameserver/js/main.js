@@ -20,6 +20,8 @@
 // config.js loads the settings, bootstrap.js starts the server,
 // lifecycle.js handles saving and shutdown, console/prompt.js the console.
 
+// First: it tells shared/js which side it runs on.
+import './core/serverflag.js';
 import './core/common.js';
 import './data/data.js';
 

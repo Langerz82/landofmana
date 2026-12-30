@@ -207,7 +207,7 @@ class Area {
             );
         } else {
             // A true ellipse: (dx/rx)^2 + (dy/ry)^2 < 1, with rx/ry half the
-            // width/height. Same test as MapArea.contains() (area/maparea.js).
+            // width/height.
             return insideEllipse(x, y, this.x, this.y, this.width, this.height);
         }
     }

@@ -16,12 +16,12 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Character's attack target: setting and dropping it, whether it can be
-// reached. Mixed into Character (character.js).
+// A character's attack target: setting, dropping and reaching it. Mixed into
+// Character on both sides.
+import { G_TILESIZE } from '../../constants.js';
+import { IS_SERVER } from '../../serverflag.js';
 
-import { G_TILESIZE } from '../../core/constants.js';
-
-class CharacterTargeting {
+export default class CharacterTargeting {
     /**
      * Sets this character's attack target. It can only have one target at any time.
      * @param {Character} character The target character.
@@ -37,6 +37,9 @@ class CharacterTargeting {
                 this.removeTarget(); // Cleanly remove the previous one
             }
             this.target = character;
+            if (!IS_SERVER && this.settarget_callback) {
+                this.settarget_callback(character, true);
+            }
         } else {
             console.debug(
                 character.id + ' is already the target of ' + this.id
@@ -48,11 +51,19 @@ class CharacterTargeting {
      * Removes the current attack target.
      */
     removeTarget() {
-        if (this.target) {
+        if (!this.target) return;
+
+        if (IS_SERVER) {
             // (only characters keep a list of their attackers)
             if (this.target.removeAttacker) this.target.removeAttacker(this);
-            this.target = null;
+        } else if (this.removetarget_callback) {
+            this.removetarget_callback(this.target.id);
         }
+        this.target = null;
+    }
+
+    clearTarget() {
+        this.target = null;
     }
 
     /**
@@ -76,9 +87,50 @@ class CharacterTargeting {
         return false;
     }
 
-    clearTarget() {
-        this.target = null;
+    canReachTarget() {
+        return this.canReach(this.target);
+    }
+
+    canInteract(entity) {
+        return this.isNextTooEntity(entity) && this.isFacingEntity(entity);
+    }
+
+    // ---- The target shown on screen: only the web client uses these
+
+    onSetTarget(callback) {
+        this.settarget_callback = callback;
+    }
+
+    onRemoveTarget(callback) {
+        this.removetarget_callback = callback;
+    }
+
+    showTarget(character) {
+        if (this.inspecting !== character && character !== this) {
+            this.inspecting = character;
+            // Runs whether or not there's a target: this only previews the entity being hovered,
+            // and must not set this.target.
+            if (this.settarget_callback) {
+                this.settarget_callback(character, true);
+            }
+        }
+    }
+
+    /**
+     * Hides the hover-preview info shown by showTarget(), without touching
+     * this.target -- the counterpart to removeTarget(), but for
+     * this.inspecting instead of this.target. Callers (gamecursor.js's
+     * movecursor(), when the mouse hovers off an entity) are responsible for
+     * only calling this while there's no real target set, so it never hides
+     * the GUI panel out from under an actual (click/attack-set) target.
+     */
+    hideTarget() {
+        if (this.inspecting) {
+            const id = this.inspecting.id;
+            this.inspecting = null;
+            if (this.removetarget_callback) {
+                this.removetarget_callback(id);
+            }
+        }
     }
 }
-
-export default CharacterTargeting;

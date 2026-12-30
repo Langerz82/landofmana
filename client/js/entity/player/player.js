@@ -18,13 +18,14 @@
 
 // TODO - Make Death Sprite seperate instead of changing Armor Sprite.
 import Character from '../character/character.js';
-import PlayerCombat from './playercombat.js';
-import PlayerItems from './playeritems.js';
+import { mixin } from '../../../shared/js/mixin.js';
+import SharedPlayer from '../../../shared/js/entity/player/player.js';
+import PlayerCombat from '../../../shared/js/entity/player/playercombat.js';
+import PlayerItems from '../../../shared/js/entity/player/playeritems.js';
 import AppearanceData from '../../data/appearancedata.js';
 import { game } from '../../context.js';
 import { G_LATENCY, G_UPDATE_INTERVAL } from '../../constants.js';
 import Types from '../../../shared/js/gametypes.js';
-import ItemTypes from '../../../shared/js/itemtypes.js';
 import Utils from '../../utils.js';
 import log from '../../log.js';
 
@@ -80,11 +81,6 @@ export default class Player extends Character {
         return this.sprites[1];
     }
 
-    isArcher() {
-        const weapon = this.items.getWeapon();
-        return !!(weapon && ItemTypes.isArcherWeapon(weapon.itemKind));
-    }
-
     // Whether this player's attacks fire arrows (renderer/skillfx.js
     // shootArrow()). Our own player knows its weapon; for others only the
     // weapon's look is sent, and bow looks are "weaponarcher" appearances.
@@ -98,27 +94,6 @@ export default class Player extends Character {
         }
         const a = AppearanceData[this.weaponAppearance];
         return !!a && a.type === 'weaponarcher';
-    }
-
-    setRange() {
-        this.setAttackRange(1);
-        if (this.isArcher()) {
-            this.setAttackRange(10);
-        }
-    }
-
-    // BALANCE: mirrors gameserver/js/entity/player/player.js. The server
-    // is authoritative and sends hpMax/epMax (setHpMax/setEpMax), so these
-    // only matter for local resets/previews. Falls back to the last
-    // server-sent value until stats have been received.
-    getHpMax() {
-        if (this.stats.health == null) return this.stats.hpMax;
-        return 200 + this.level * 20 + this.stats.health * 40;
-    }
-
-    getEpMax() {
-        if (this.stats.energy == null) return this.stats.epMax;
-        return 200 + this.level * 20 + this.stats.energy * 40;
     }
 
     move(time, orientation, state, x, y) {
@@ -198,11 +173,7 @@ export default class Player extends Character {
     setPosition(x, y) {
         super.setPosition(x, y);
         this.keyMove = false;
-
-        if (this.holdingBlock) {
-            const pos = this.getTilePositionNextTo(this.orientation, 1);
-            this.holdingBlock.setPosition(pos[0], pos[1]);
-        }
+        this.moveHeldBlock();
     }
 
     harvestOn(type) {
@@ -339,3 +310,5 @@ export default class Player extends Character {
         return nodes;
     }
 }
+
+mixin(Player, SharedPlayer);

@@ -16,23 +16,14 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Character's health, energy, damage and attackers. Mixed into Character
-// (character.js), so players and mobs both have these methods, on their own
-// fields.
+// Character's damage and attackers. Mixed into Character (character.js), so
+// players and mobs both have these methods, on their own fields. What the web
+// client's characters have too is in shared/js/entity/character/charactercombat.js.
 
 import Messages from '../../net/message.js';
-import Timer from '../../../shared/js/timer.js';
 import Utils from '../../../shared/server/serverutils.js';
 
 class CharacterCombat {
-    getHpMax() {
-        return this.stats ? this.stats.hpMax : 0;
-    }
-
-    getEpMax() {
-        return this.stats ? this.stats.epMax : 0;
-    }
-
     resetHp() {
         const max = this.getHpMax();
         this.stats.hpMax = max;
@@ -48,28 +39,12 @@ class CharacterCombat {
         this.stats.ep = max;
     }
 
-    setHpMax(val) {
-        val = val == null ? this.getHpMax() : val;
-        this.stats.hpMax = val;
-        this.stats.hp = val;
-    }
-
-    setEpMax(val) {
-        val = val == null ? this.getEpMax() : val;
-        this.stats.epMax = val;
-        this.stats.ep = val;
-    }
-
     hasFullHealth() {
         return this.stats.hp === this.stats.hpMax;
     }
 
     hasFullEnergy() {
         return this.stats.ep === this.stats.epMax;
-    }
-
-    setAttackRange(range) {
-        this.attackRange = range;
     }
 
     modHp(val) {
@@ -127,15 +102,6 @@ class CharacterCombat {
         this.map.entities.sendNeighbours(this, msg);
     }
 
-    hit(orientation) {
-        this.setOrientation(orientation);
-        this.stop();
-    }
-
-    onDeath(callback) {
-        this.death_callback = callback;
-    }
-
     /**
      * Makes the character attack another character. Same as Character.follow but with an auto-attacking behavior.
      * @see Character.follow
@@ -143,11 +109,6 @@ class CharacterCombat {
     engage(character) {
         this.attackingMode = true;
         this.setTarget(character);
-    }
-
-    disengage() {
-        this.attackingMode = false;
-        this.removeTarget();
     }
 
     /**
@@ -210,14 +171,6 @@ class CharacterCombat {
         }
     }
 
-    canAttack() {
-        return !this.isDead && this.attackCooldown.tryUse();
-    }
-
-    setAttackRate(rate) {
-        this.attackCooldown = new Timer(rate);
-    }
-
     createAttackLink(target) {
         if (this.hasTarget()) {
             this.removeTarget();
@@ -226,16 +179,6 @@ class CharacterCombat {
 
         target.addAttacker(this);
         this.addAttacker(target);
-    }
-
-    followAttack(entity) {
-        const spot = this.getClosestSpot(entity, 1, this.attackRange);
-
-        if (spot && spot.x != null && spot.y != null) {
-            this.moveTo_(spot.x, spot.y);
-            return spot;
-        }
-        return null;
     }
 }
 

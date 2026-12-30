@@ -8,7 +8,7 @@ process never talks to the database.
 |---|---|
 | `main.js` | Entry point: `node ./js/main [config file]`. |
 | `app/` | `config.js` lists the settings and their defaults, `bootstrap.js` starts the server, `lifecycle.js` saves and shuts down. |
-| `core/` | Used everywhere: `context.js` (config, login keys), `gameloop.js`, `scheduler.js`, constants. |
+| `core/` | Used everywhere: `context.js` (config, login keys), `gameloop.js`, `scheduler.js`, `serverflag.js`, constants. |
 | `net/`, `ws/` | Messages, their checks, and the connections. |
 | `user/` | The link to the userserver (`userserverlink.js`, `world.userServer`) and one client's connection, its login and saves (`playerconnection.js`). |
 | `packets/` | What a client can ask for, one handler per subject. |
@@ -32,6 +32,25 @@ process never talks to the database.
 checked and completed once, at startup (`shared/server/config.js`); after that the
 code reads `MainConfig.x` as it is. Give a new setting its default there, not
 where it is used.
+
+## Shared with the web client
+
+What the gameserver and the web client both do is in `shared/js`, once: entities
+and characters, movement, a player's combat ratings, map collisions, and reading
+the data files. Each side keeps a file of the same name with only what needs its
+own modules, such as messages here or drawing there.
+
+Where the two differ a little, the shared code asks `IS_SERVER`
+(`shared/js/serverflag.js`):
+
+```js
+if (IS_SERVER) this.map.entities.updateSpatial(this);
+```
+
+`core/serverflag.js` sets it to true, and `client/js/serverflag.js` to false. A file
+that uses shared code reading it imports that module too
+(`client/test/app/serverflag.test.js` checks this). Read it inside functions only,
+and never import something of one side in `shared/js`.
 
 ## Building classes
 

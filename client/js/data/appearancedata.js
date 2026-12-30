@@ -17,13 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 import fetchJson from '../lib/fetchjson.js';
+import { buildAppearances } from '../../shared/js/data/appearancedata.js';
 
-const appearanceParse = await fetchJson('shared/data/appearance.json');
-const Appearances = appearanceParse.map((val) => ({
-    name: val.name,
-    type: val.type,
-    sprite: val.sprite,
-    buy: val.buy
-}));
+const Appearances = buildAppearances(await fetchJson('shared/data/appearance.json'));
 
 export default Appearances;

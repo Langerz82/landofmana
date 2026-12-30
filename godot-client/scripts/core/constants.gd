@@ -28,7 +28,7 @@ const G_UPDATE_INTERVAL := 16
 # starting to move on screen. The move packet (CW_MOVE / CW_MOVEPATH) is sent
 # straight away; this wait gives it time to reach the server, so both sides
 # start walking at about the same moment. The server holds a packet that
-# arrives early until the same point (gameserver/js/core/constants.js's
+# arrives early until the same point (shared/js/constants.js's
 # G_MOVE_DELAY) -- keep the two equal.
 const G_MOVE_DELAY := 100
 
@@ -40,7 +40,7 @@ const ATTACK_MAX := 1000
 
 # How long after dying (ms) the player can respawn: the Respawn button counts
 # down to it. The server holds an earlier revive until then and ignores the
-# player's attacks and moves meanwhile (gameserver/js/packets/packethandler.js's
+# player's attacks and moves meanwhile (shared/js/constants.js's
 # REVIVE_DELAY_MS) -- keep the two equal, and never lower here.
 const REVIVE_DELAY_MS := 5000
 

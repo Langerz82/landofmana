@@ -16,134 +16,14 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
+import '../../core/serverflag.js';
+import SharedPlayerCombat from '../../../shared/js/entity/player/playercombat.js';
 import Utils from '../../../shared/server/serverutils.js';
-import { Types, ItemTypes } from '../../core/common.js';
 import { log } from '../../core/context.js';
 
-class PlayerCombat {
-    constructor(entity) {
-        this.entity = entity;
-    }
-
-    // BALANCE: these four are tuned against MobCombat's
-    // (entity/mob/mobcombat.js) so that, with level-appropriate gear and an
-    // even stat spread, a same-level mob dies in ~4-8 hits and takes ~9-12 hits
-    // to kill the player, at every level 1-50. Attack-heavy builds kill faster
-    // but die faster; defense/health builds the reverse.
-    //
-    // Crit: Formulas.crit() uses (25 + crit - critDef)/200, so ratings are kept
-    // close to level and stats/gear only nudge them (~11-20% normal, ~30% for
-    // an all-luck build).
-    baseCrit() {
-        const entity = this.entity;
-
-        const attack = entity.stats.attack + entity.stats.mod.attack;
-        let chance = entity.level + entity.stats.luck / 4 + attack / 6;
-        const item = entity.items.getWeapon();
-        if (item) {
-            chance +=
-                ItemTypes.getData(item.itemKind).modifier / 10 +
-                item.itemNumber / 2;
-        }
-        return ~~Utils.clamp(0, 500, chance);
-    }
-
-    baseCritDef() {
-        const entity = this.entity;
-
-        let gear = 0;
-        // forEachArmor() supplies real numeric slot ids and skips the
-        // weapon slot (items/equipment.js).
-        entity.items.equipment.forEachArmor((id, item) => {
-            if (item) {
-                gear +=
-                    ItemTypes.getData(item.itemKind).modifier / 10 +
-                    item.itemNumber / 2;
-            }
-        });
-        const chance =
-            entity.level +
-            entity.stats.luck / 4 +
-            (entity.stats.defense + entity.stats.mod.defense) / 6 +
-            gear / 2;
-        return ~~Utils.clamp(0, 500, chance);
-    }
-
-    baseDamage(defender) {
-        const entity = this.entity;
-        const level = entity.level;
-
-        // Weapon: modifier + upgrades, scaled by durability (50%-100%).
-        let weaponDmg = 0;
-        const weapon = entity.items.getWeapon();
-        if (weapon) {
-            weaponDmg =
-                ItemTypes.getData(weapon.itemKind).modifier * 2 +
-                weapon.itemNumber * 3;
-            weaponDmg *=
-                (weapon.itemDurability / weapon.itemDurabilityMax) * 0.5 + 0.5;
-        }
-
-        // Player stats, with what active skill effects add (stats.mod --
-        // Berserker, ...; entity/character/effectstats.js).
-        const attack = entity.stats.attack + entity.stats.mod.attack;
-        const statDmg = attack * 3 + entity.stats.luck;
-
-        // Attack + weapon skill levels (1-50 each) add up to +50%. Was a
-        // multiplicative (1+lvl/50)^2 (up to 4x) on top of a newbie
-        // multiplier of up to 12x at level 1, which one-shot early mobs.
-        const attackLvl = Types.getAttackLevel(entity.stats.exp.attack);
-        const weaponLvl = entity.items.getWeaponLevel();
-        const power = 1 + (attackLvl + weaponLvl) / 200;
-
-        const base = (10 + level * 6 + weaponDmg + statDmg) * power;
-        let dmg = Utils.randomRangeInt(~~(base * 0.9), ~~(base * 1.1));
-
-        // Bonus damage from active skill effects (Explosive / Deadly Attack).
-        dmg += entity.stats.mod.damage;
-
-        if (defender && defender.type === Types.EntityTypes.MOB) {
-            const type = entity.items.getWeaponType();
-            if (type) {
-                const mod = defender.data.modDamage[type];
-                dmg = ~~(dmg * mod);
-            }
-        }
-
-        return ~~dmg;
-    }
-
-    baseDamageDef(defender) {
-        const entity = this.entity;
-
-        // Armor: chest counts double. Scaled by durability (50%-100%).
-        let armorDef = 0;
-        entity.items.equipment.forEachArmor((id, item) => {
-            if (item) {
-                const multi = id === 1 ? 2 : 1;
-                const def =
-                    (ItemTypes.getData(item.itemKind).modifier +
-                        item.itemNumber) *
-                    multi;
-                armorDef +=
-                    def *
-                    ((item.itemDurability / item.itemDurabilityMax) * 0.5 +
-                        0.5);
-            }
-        });
-
-        // With what active skill effects add (stats.mod -- Shield, ...).
-        const defense = entity.stats.defense + entity.stats.mod.defense;
-        const statDef = defense * 2 + entity.stats.luck / 2;
-
-        // Defense skill level (1-50) adds up to +25%.
-        const defLvl = Types.getDefenseLevel(entity.stats.exp.defense);
-        const power = 1 + defLvl / 200;
-
-        const base = (entity.level * 2 + armorDef + statDef) * power;
-        return Utils.randomRangeInt(~~(base * 0.9), ~~(base * 1.1));
-    }
-
+// Damage, defense and crit ratings are the same code as the web client's stats
+// window: shared/js/entity/player/playercombat.js.
+class PlayerCombat extends SharedPlayerCombat {
     // What a kill brings and costs: XP, and wear and experience for the gear.
     onKillEntity(entity2, damage, dealt) {
         const entity = this.entity;

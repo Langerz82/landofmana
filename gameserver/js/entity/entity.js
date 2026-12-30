@@ -16,18 +16,17 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
+import '../core/serverflag.js';
+import SharedEntity from '../../shared/js/entity/entity.js';
 import { mapBaseIndex } from '../map/mapgroup.js';
 import Messages from '../net/message.js';
-import Utils from '../../shared/server/serverutils.js';
-import { G_TILESIZE } from '../core/constants.js';
 import { log } from '../core/context.js';
 
-class Entity {
+// Where it is, and how far from something else: shared/js/entity/entity.js. Here is
+// its map, and what the clients are told of it.
+class Entity extends SharedEntity {
     constructor(id, type, kind, x, y, map) {
-
-        this.type = type;
-        this.id = id;
-        this.kind = kind;
+        super(id, type, kind);
         this.map = map;
         this.mapIndex = map.index;
         // The map index an NPC's quests are keyed on (questid.js): the map's
@@ -39,116 +38,15 @@ class Entity {
         // map/entity area's spriteName; sent by Messages.Spawn.
         this.spriteOverride = null;
 
-        this.name = '';
-
         // Position
         this.setPosition(Number(x), Number(y));
-
-        this.orientation = 2;
-    }
-
-    setPosition(x, y) {
-        this._setPosition(x, y);
-    }
-
-    _setPosition(x, y) {
-        const ts = G_TILESIZE;
-
-        this.x = x;
-        this.y = y;
-
-        const gx = ~~(x / ts);
-        const gy = ~~(y / ts);
-
-        this.gx = gx;
-        this.gy = gy;
-
-        this.map.entities.updateSpatial(this);
     }
 
     setPositionSpawn(x, y) {
         log.info('setPositionSpawn - x:' + x + 'y:' + y);
 
-        this.setPosition(x, y);
-
-        this.spawnGx = this.gx;
-        this.spawnGy = this.gy;
+        super.setPositionSpawn(x, y);
     }
-
-    /**
-     *
-     */
-    getDistanceToEntity(entity) {
-        const distX = Math.abs(entity.x - this.x),
-            distY = Math.abs(entity.y - this.y);
-
-        return Math.max(distX, distY);
-    }
-
-    getTilePositionNextTo(orientation, dist) {
-        orientation = orientation || this.orientation;
-        dist = (dist || 1) * G_TILESIZE;
-
-        const pos = [this.x, this.y];
-        switch (orientation) {
-            case 3:
-                pos[0] -= dist;
-                break;
-            case 4:
-                pos[0] += dist;
-                break;
-            case 1:
-                pos[1] -= dist;
-                break;
-            case 2:
-                pos[1] += dist;
-                break;
-        }
-        return pos;
-    }
-
-    isWithinDist(x, y, dist) {
-        dist = dist || G_TILESIZE;
-        const rd = Utils.realDistance([this.x, this.y], [x, y]);
-        return rd <= dist;
-    }
-
-    isWithinDistEntity(entity, dist) {
-        return this.isWithinDist(entity.x, entity.y, dist);
-    }
-
-    isNextTooEntity(entity) {
-        return this.isWithinDist(entity.x, entity.y, G_TILESIZE);
-    }
-
-    isNextTooTile(x, y) {
-        const tileCenter = Utils.fixGridPosition(G_TILESIZE, x, y);
-        return this.isWithinDist(tileCenter.x, tileCenter.y, G_TILESIZE);
-    }
-
-    isNextTooPosition(x, y) {
-        return this.isWithinDist(x, y, G_TILESIZE);
-    }
-
-    isOverPosition(x, y) {
-        return this.isWithinDist(x, y, G_TILESIZE >> 1);
-    }
-
-    isOverlappingEntity(entity) {
-        return this.isWithinDist(entity.x, entity.y, G_TILESIZE - 1);
-    }
-
-    isOverlapping(entities) {
-        for (const entity of entities) {
-            if (!entity || this === entity) continue;
-            if (this.isOverlappingEntity(entity)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /* SERVER FUNCTIONS - START */
 
     _getBaseState() {
         return [
@@ -174,8 +72,6 @@ class Entity {
     despawn() {
         return new Messages.Despawn(this);
     }
-
-    /* SERVER FUNCTIONS - END */
 }
 
 export default Entity;

@@ -214,7 +214,7 @@ class PlayerHarvest {
 
         let res = true;
         const type = p.items.getWeaponType();
-        const tool = p.map.harvestToolAt(gp);
+        const tool = p.map.getHarvestTileType(gp);
         if (type !== tool || !tool) {
             if (tool) p.sendPlayer(new Messages.Notify('CHAT', 'HARVEST_WRONG_TYPE', tool));
             res = false;
@@ -249,7 +249,7 @@ class PlayerHarvest {
                 // the one equipped now -- see below.
                 if (type === 'axe') p.stats.exp.logging += 10;
                 p.map.entities.harvest[gp.gx + '_' + gp.gy] = Date.now();
-                // Only "axe" has an item: map.js's isHarvestTile() has no
+                // Only "axe" has an item: mapqueries.js's isHarvestTile() has no
                 // tiles for a "hammer", so none gets here (mining goes
                 // through nodes, onHarvestEntity() above). Whoever adds
                 // minable tiles must give them an item kind here.

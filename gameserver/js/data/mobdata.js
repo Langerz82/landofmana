@@ -16,62 +16,11 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
+import '../core/serverflag.js';
 import Mobs from '../../shared/data/mobs.json' with { type: 'json' };
-import { ATTACK_INTERVAL } from '../core/constants.js';
+import { buildMobData } from '../../shared/js/data/mobdata.js';
 
-const Properties = {};
-const Kinds = {};
-Object.entries(Mobs).forEach(function ([key, value]) {
-    const mob = (Properties[key.toLowerCase()] = {
-        key: key.toLowerCase(),
-        kind: value.kind,
-
-        attackMod: value.attackMod ? value.attackMod : 1,
-        defenseMod: value.defenseMod ? value.defenseMod : 1,
-        attackRateMod: value.attackRateMod ? 1 / value.attackRateMod : 1,
-        hpMod: value.hpMod ? value.hpMod : 1,
-
-        attack: value.attackMod ? value.attackMod * 3 : 3,
-
-        defense: value.defenseMod ? value.defenseMod * 3 : 3,
-
-        hp: value.hpMod ? value.hpMod * 150 : 150,
-        ep: value.epMod ? value.epMod * 50 : 0,
-        xp: value.xpMod ? value.xpMod * 10 : 10,
-
-        //level: (value.level) ? value.level : 0,
-        minLevel: value.minLevel ? value.minLevel : 1,
-        maxLevel: value.maxLevel ? value.maxLevel : 99,
-
-        aggroRange: value.aggroRange ? value.aggroRange + 1 : 4,
-        attackRange: value.attackRange ? value.attackRange : 1,
-        isAggressive: value.isAggressive === 1 ? true : false,
-
-        // Attack cooldown (ms): 1000 x attackRateMod, the same as the clients'
-        // mob data and players' 1000ms. The mob AI only looks every 300ms
-        // (worldserver.js), so the attack comes at the first look after it.
-        attackRate: value.attackRateMod ? value.attackRateMod * ATTACK_INTERVAL  : ATTACK_INTERVAL,
-
-        reactionDelay: value.reactionMod ? value.reactionMod * 256 : 256,
-        moveSpeed: value.moveSpeedMod
-            ? ~~(300 + 200 * value.moveSpeedMod)
-            : 500,
-        //tick: 1, //(value.moveSpeedMod) ? (value.moveSpeedMod*2) : 2,
-        respawn: value.respawnMod ? value.respawnMod * 30000 : 30000,
-        dropRate: value.dropRate === undefined ? 1 : value.dropRate,
-        spawnChance:
-            value.spawnChance === undefined ? 50 : value.spawnChance,
-
-        dropBonus: value.dropBonus ? value.dropBonus : 0,
-        drops: value.drops ? value.drops : null,
-        modDamage: { hammer: 1.0, axe: 1.0, sword: 1.0, bow: 0.9 }
-    });
-
-    if (value.modDamage) Object.assign(mob.modDamage, value.modDamage);
-
-    // Create a Kind map for fast retrieval.
-    Kinds[value.kind] = mob;
-});
+const { Properties, Kinds } = buildMobData(Mobs);
 
 const isMob = function (kind) {
     return Kinds[kind] ? true : false;

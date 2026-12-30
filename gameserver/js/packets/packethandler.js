@@ -29,21 +29,13 @@ import WorldActionHandler from './worldactionhandler.js';
 import PlayerHandler from './playerhandler.js';
 import { Types } from '../core/common.js';
 import SkillData from '../data/skilldata.js';
-import { G_DEBUG } from '../core/constants.js';
+import { G_DEBUG, REVIVE_DELAY_MS } from '../core/constants.js';
 import { hashes } from '../core/context.js';
 import { handleClientDataPacket } from '../net/clientdata.js';
 import { lingerLeftMs, REJOIN_MS } from '../net/linger.js';
 
 const LEADERBOARD_REQUEST_MS = 2000;
 const INVITE_INTERVAL_MS = 2000;
-// SECURITY: how long after death a revive is allowed. The normal clients count
-// down to it on their Respawn button, but a modified one could revive
-// immediately -- making PvP deaths free and letting two accounts farm kills on
-// each other. A revive that arrives earlier is held and carried out once the
-// delay is up. The clients have the same delay (REVIVE_DELAY_MS in
-// client/js/constants.js and godot-client/scripts/core/constants.gd): keep them
-// equal, as a client that revives sooner can't attack or move until this is up.
-const REVIVE_DELAY_MS = 5000;
 
 // A logged-in player's connection: which handler gets each packet, what may be
 // sent when and how often, and what happens when the connection is lost. The

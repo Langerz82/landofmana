@@ -18,6 +18,7 @@
 
 import Entity from './entity.js';
 import { NodeData } from '../data/entitykinddata.js';
+import { CHEST_KIND } from '../../shared/js/constants.js';
 import Types from '../../shared/js/gametypes.js';
 import Utils from '../utils.js';
 
@@ -52,7 +53,5 @@ export default class Node extends Entity {
     }
 }
 
-// Reserved Node "kind" that identifies a chest. Must match the server's
-// Node.CHEST_KIND (gameserver/js/entity/node.js) since it's transmitted
-// as-is over the wire (the `kind` field of every spawn message).
-Node.CHEST_KIND = 99;
+// Reserved Node "kind" that identifies a chest.
+Node.CHEST_KIND = CHEST_KIND;

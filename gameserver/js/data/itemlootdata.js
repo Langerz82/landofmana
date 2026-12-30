@@ -17,18 +17,9 @@
 // or <https://www.gnu.org/licenses/>.
 
 import ItemLootJson from '../../shared/data/itemloot.json' with { type: 'json' };
+import { buildItemLoot } from '../../shared/js/data/itemlootdata.js';
 
-const ItemLoot = [];
-
-ItemLootJson.forEach(function (val, key) {
-    ItemLoot[key] = {
-        name: val.name,
-        rarity: val.rarity,
-        sprite: val.sprite,
-        offset: val.offset,
-        include: val.include ? val.include : null
-    };
-});
+const ItemLoot = buildItemLoot(ItemLootJson);
 
 export { ItemLoot };
 export default { ItemLoot };

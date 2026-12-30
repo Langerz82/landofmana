@@ -25,6 +25,7 @@ import ItemLoot from '../data/itemlootdata.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import Utils from '../utils.js';
+import { getLangPath as findLangPath, normalizeLines } from '../../shared/js/questlang.js';
 import lang from '../data/langdata.js';
 
 const QuestType = Types.QuestType;
@@ -120,34 +121,7 @@ export function langVariant(container, key) {
 
 // Lang value at `path` (array of keys/indices into lang.data), or undefined.
 function getLangPath(path) {
-    if (!Array.isArray(path) || path.length === 0) return undefined;
-    let value = lang.data;
-    for (const key of path) {
-        if (value === undefined || value === null || typeof value !== 'object')
-            return undefined;
-        value = Array.isArray(value) ? value[key] : langVariant(value, key);
-    }
-    return value;
-}
-
-// Any lang dialogue shape -> [[speaker, text], ...] (same rules as the
-// server's questtext.js normalizeLines): "text", [0, "text"], ["a", "b"],
-// [[0, "a"], [1, "b"]].
-function normalizeLines(raw) {
-    if (raw === undefined || raw === null) return [];
-    if (!Array.isArray(raw)) return [[0, String(raw)]];
-    if (raw.length >= 2 && typeof raw[0] === 'number' && !Array.isArray(raw[1]))
-        return [[raw[0] ? 1 : 0, String(raw[1])]];
-    const lines = [];
-    for (const entry of raw) {
-        if (Array.isArray(entry)) {
-            if (entry.length < 2) continue;
-            lines.push([Number(entry[0]) ? 1 : 0, String(entry[1])]);
-        } else if (entry !== undefined && entry !== null) {
-            lines.push([0, String(entry)]);
-        }
-    }
-    return lines;
+    return findLangPath(lang.data, path, langVariant);
 }
 
 // Dialogue lines for a server-sent lang path, with the vars filled in.

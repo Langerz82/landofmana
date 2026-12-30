@@ -16,8 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
+import SharedPlayerItems from '../../../shared/js/entity/player/playeritems.js';
 import Messages from '../../net/message.js';
-import { Types, ItemTypes } from '../../core/common.js';
+import { ItemTypes } from '../../core/common.js';
 import ItemRoom from '../../items/itemroom.js';
 import Utils from '../../../shared/server/serverutils.js';
 
@@ -30,13 +31,13 @@ export const GOLD_MAX = 999999999;
 // get here a little sooner than the last one did.
 const CONSUME_EARLY_MS = 500;
 
-class PlayerItems {
+// The weapon in hand: shared/js/entity/player/playeritems.js, the same as in the web
+// client.
+class PlayerItems extends SharedPlayerItems {
     constructor(entity) {
-        this.entity = entity;
+        super(entity);
 
-        this.inventory = null;
         this.bank = null;
-        this.equipment = null;
         this.itemStore = new Array(3);
 
         this.gold = new Array(2);
@@ -45,41 +46,8 @@ class PlayerItems {
         this.consumeReadyAt = 0;
     }
 
-    hasWeaponType(type) {
-        if (type === 'any') return true;
-
-        const weapon = this.equipment.getWeapon();
-        if (!weapon) return false;
-
-        if (type) {
-            return this.getWeaponType() === type;
-        }
-        return ItemTypes.isHarvestWeapon(weapon.itemKind);
-    }
-
-    getWeapon() {
-        return this.equipment.getWeapon();
-    }
-
-    // `!!` also covers undefined, which the client's equivalent can hold for a
-    // slot never set; here empty slots are null.
     hasWeapon() {
         return !!this.getWeapon();
-    }
-
-    getWeaponLevel() {
-        const entity = this.entity;
-
-        const weapon = this.getWeapon();
-        if (!weapon) return 0;
-        const weaponData = ItemTypes.KindData[weapon.itemKind];
-        return Types.getWeaponLevel(entity.stats.exp[weaponData.type]);
-    }
-
-    getWeaponType() {
-        const weapon = this.getWeapon();
-        if (!weapon) return null;
-        return ItemTypes.getType(weapon.itemKind);
     }
 
     // Takes away the item in a slot that is sold, listed or dropped. A weapon was in

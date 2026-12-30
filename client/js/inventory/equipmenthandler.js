@@ -19,6 +19,8 @@
 import Items from '../data/items.js';
 import { game } from '../context.js';
 import ItemTypes from '../../shared/js/itemtypes.js';
+import { mixin } from '../../shared/js/mixin.js';
+import EquipmentSlots, { WEAPON_SLOT } from '../../shared/js/items/equipmentslots.js';
 
 export default class EquipmentHandler {
     constructor(game) {
@@ -26,7 +28,7 @@ export default class EquipmentHandler {
         this.rooms = [];
         this.maxNumber = 5;
         this.scale = 3;
-        this.weaponSlot = 4;
+        this.weaponSlot = WEAPON_SLOT;
 
         // Looked up when first needed, by getJqEquipmentSlot(): setEquipment() can be given more
         // slots than maxNumber.
@@ -159,19 +161,6 @@ export default class EquipmentHandler {
             this.equip(item, item.slot);
         }
     }
-
-    getWeapon() {
-        if (!this.rooms) return null;
-
-        return this.rooms[this.weaponSlot];
-    }
-
-    forEachArmor(callback) {
-        for (let id = 0; id < this.rooms.length; ++id) {
-            const item = this.rooms[id];
-            if (!item) continue;
-            if (id === this.weaponSlot) continue;
-            callback(id, this.rooms[id]);
-        }
-    }
 }
+
+mixin(EquipmentHandler, EquipmentSlots);

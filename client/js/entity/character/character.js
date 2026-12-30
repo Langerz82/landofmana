@@ -16,87 +16,38 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
+// Something that fights: players, mobs and walking NPCs. Most of it is the same code
+// as on the gameserver, in shared/js/entity/character/:
+//   character.js           what it starts with, and dying
+//   charactercombat.js     health and attacking
+//   charactertargeting.js  its target
 import EntityMoving from '../entitymoving.js';
-// Attacking is in charactercombat.js and targeting in charactertargeting.js, which add their
-// methods to Character.prototype below.
-import { installCharacterCombat } from './charactercombat.js';
-import { installCharacterTargeting } from './charactertargeting.js';
-import Types from '../../../shared/js/gametypes.js';
+import { mixin } from '../../../shared/js/mixin.js';
+import SharedCharacter from '../../../shared/js/entity/character/character.js';
+import CharacterCombat from '../../../shared/js/entity/character/charactercombat.js';
+import CharacterTargeting from '../../../shared/js/entity/character/charactertargeting.js';
 
 export default class Character extends EntityMoving {
     constructor(id, type, mapIndex, kind) {
         super(id, type, mapIndex, kind);
-
-        this.orientation = Types.Orientations.DOWN;
+        this.initCharacter();
 
         // Speeds
         this.atkSpeed = 64;
-
         this.setAttackRate(64);
-
-        // Combat
-        this.target = null;
-
-        // Health
-        this.stats = {};
-        this.stats.hp = 0;
-        this.stats.hpMax = 0;
-        this.stats.ep = 0;
-        this.stats.epMax = 0;
 
         // Modes
         this.isDying = false;
-        this.isDead = false;
         this.inspecting = null;
         this.isStunned = false;
-
-        this.freeze = false;
-    }
-
-    /*******************************************************************************
-     * BEGIN - Stat Functions.
-     ******************************************************************************/
-    getHpMax() {
-        return this.stats ? this.stats.hpMax : 0;
-    }
-
-    getEpMax() {
-        return this.stats ? this.stats.epMax : 0;
     }
 
     // ?? and not ||: an explicit 0 must not become the maximum.
     setHp(val) {
-        val = val == null ? this.getHpMax() : val;
-        this.stats.hp = val;
+        this.stats.hp = val ?? this.getHpMax();
     }
 
-    setHpMax(val) {
-        val = val == null ? this.getHpMax() : val;
-        this.stats.hpMax = val;
-        this.stats.hp = val;
-    }
-
-    setEpMax(val) {
-        val = val == null ? this.getEpMax() : val;
-        this.stats.epMax = val;
-        this.stats.ep = val;
-    }
-
-    setAttackRange(range) {
-        this.attackRange = range;
-    }
-
-    /*******************************************************************************
-     * END - Stat Functions.
-     ******************************************************************************/
-
-    /*******************************************************************************
-     * BEGIN - State Functions.
-     ******************************************************************************/
-
-    /**
-     *
-     */
+    // Its death (die()) has been played.
     dead() {
         this.isDead = true;
         this.isDying = false;
@@ -104,40 +55,11 @@ export default class Character extends EntityMoving {
         this.freeze = true;
     }
 
-    die(attacker) {
-        this.forceStop();
-        this.removeTarget();
-        this.isDying = true;
-        this.freeze = true;
-        clearTimeout(this.moveTimeout);
-
-        if (this.death_callback) {
-            this.death_callback(attacker);
-        }
-    }
-
-    /*******************************************************************************
-     * END - State Functions.
-     ******************************************************************************/
-
-    /*******************************************************************************
-     * BEGIN - Misc Functions.
-     ******************************************************************************/
-
-    onRemove(callback) {
-        this.remove_callback = callback;
-    }
-
     forceStop() {
         this._forceStop();
         if (!this.isDying && !this.isDead && !this.hasAnimation('atk'))
             this.idle();
     }
-
-    /*******************************************************************************
-     * END - Misc Function.
-     ******************************************************************************/
 }
 
-installCharacterCombat(Character.prototype);
-installCharacterTargeting(Character.prototype);
+mixin(Character, SharedCharacter, CharacterCombat, CharacterTargeting);

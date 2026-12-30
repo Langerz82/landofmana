@@ -17,6 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Character from './character/character.js';
+import { mixin } from '../../shared/js/mixin.js';
+import SharedMob from '../../shared/js/entity/mob.js';
 import MobData from '../data/mobdata.js';
 import Utils from '../utils.js';
 
@@ -31,32 +33,12 @@ export default class Mob extends Character {
             ~~((this.data.idleSpeed * 4) / 3)
         );
 
-        this.level = level || this.data.level;
-
         this.title = this.data.name;
 
-        this.stats.attack = this.data.attack * this.level;
-        this.stats.defense = this.data.defense * this.level;
+        this.initMob();
+        this.setLevelStats(level || this.data.level);
         this.stats.hp = this.data.hp * this.level;
         this.stats.hpMax = this.data.hp * this.level;
-        this.stats.xp = this.data.xp * this.level;
-
-        this.hatelist = [];
-        this.hateCount = 0;
-        this.tankerlist = [];
-
-        this.respawnTimeout = null;
-        this.returnTimeout = null;
-        this.isDead = false;
-
-        this.aggroRange = this.data.aggroRange;
-        this.attackRange = this.data.attackRange;
-        this.isAggressive = this.data.isAggressive;
-
-        this.moveSpeed = this.data.moveSpeed;
-        this.setMoveRate(this.moveSpeed);
-
-        this.setAttackRate(this.data.attackRate);
     }
 
     getSpriteName() {
@@ -64,3 +46,5 @@ export default class Mob extends Character {
         return data ? data.spriteName : null;
     }
 }
+
+mixin(Mob, SharedMob);

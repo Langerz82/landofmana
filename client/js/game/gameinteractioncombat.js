@@ -20,7 +20,7 @@
 // makePlayerHarvest). Added to Game.prototype by game.js.
 import Node from '../entity/node.js';
 import { game } from '../context.js';
-import { ATTACK_MAX } from '../constants.js';
+import { ATTACK_INTERVAL } from '../constants.js';
 import ItemTypes from '../../shared/js/itemtypes.js';
 import Utils from '../utils.js';
 import log from '../log.js';
@@ -57,7 +57,7 @@ export function installGameInteractionCombat(proto) {
                 p.attackCooldown.duration = 1000;
                 p.attackCooldown.lastTime = time;
 
-                this.scheduleAttackRetry(ATTACK_MAX);
+                this.scheduleAttackRetry(ATTACK_INTERVAL);
                 return true;
             }
 
@@ -79,7 +79,7 @@ export function installGameInteractionCombat(proto) {
             // in.
             case 'attack_toofar':
             case 'attack_aborted':
-                if (p.hasTarget()) this.scheduleAttackRetry(ATTACK_MAX);
+                if (p.hasTarget()) this.scheduleAttackRetry(ATTACK_INTERVAL);
                 return false;
 
             default: // null/undefined, "attack_moving", "attack_notfacing"
@@ -167,7 +167,7 @@ export function installGameInteractionCombat(proto) {
         const gpos = Utils.getGridPosition(px, py);
         const type = this.currentMap.getHarvestTileType(gpos);
         if (type === null) {
-            if (p.items.hasHarvestWeapon())
+            if (p.items.hasWeaponType())
                 game.showNotification([
                     'CHAT',
                     'HARVEST_WRONG_TYPE',
@@ -178,7 +178,7 @@ export function installGameInteractionCombat(proto) {
         }
 
         if (!this.ensureHarvestWeapon(type)) {
-            if (p.items.hasHarvestWeapon())
+            if (p.items.hasWeaponType())
                 game.showNotification(['CHAT', 'HARVEST_WRONG_TYPE', type]);
             else game.showNotification(['CHAT', 'HARVEST_NO_WEAPON']);
             return;
@@ -238,7 +238,7 @@ export function installGameInteractionCombat(proto) {
     // Holding a weapon of type `type`, or carrying one to swap to.
     proto.canHarvestWith = function (type) {
         return (
-            this.player.items.hasHarvestWeapon(type) ||
+            this.player.items.hasWeaponType(type) ||
             !!this.findHarvestWeapon(type)
         );
     };
@@ -248,7 +248,7 @@ export function installGameInteractionCombat(proto) {
     // the server handles them in order.
     proto.ensureHarvestWeapon = function (type) {
         const p = this.player;
-        if (type === 'any' || p.items.hasHarvestWeapon(type)) return true;
+        if (type === 'any' || p.items.hasWeaponType(type)) return true;
 
         const item = this.findHarvestWeapon(type);
         if (!item) return false;

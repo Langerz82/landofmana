@@ -17,6 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Character from '../character/character.js';
+import { mixin } from '../../../shared/js/mixin.js';
+import SharedMob from '../../../shared/js/entity/mob.js';
 import MobCombat from './mobcombat.js';
 import MobAggro from './mobaggro.js';
 import MobRespawn from './mobrespawn.js';
@@ -48,17 +50,17 @@ class Mob extends Character {
 
         this.data = MobData.Kinds[this.kind];
 
-        if (this.data.level > 0) this.level = this.data.level;
-        else {
+        let level = this.data.level;
+        if (!(level > 0)) {
             if (mobArea)
                 // Weighted by mobArea.weight when the area defines one (see
                 // MobArea.getRandomLevel); otherwise uniform.
-                this.level = mobArea.getRandomLevel(
+                level = mobArea.getRandomLevel(
                     Math.max(this.data.minLevel, mobArea.minLevel),
                     Math.min(this.data.maxLevel, mobArea.maxLevel)
                 );
             else
-                this.level = Utils.randomRangeInt(
+                level = Utils.randomRangeInt(
                     this.data.minLevel,
                     this.data.maxLevel
                 );
@@ -69,31 +71,13 @@ class Mob extends Character {
         this.spawnX = tx;
         this.spawnY = ty;
 
-        this.stats.attack = this.data.attack * this.level;
-        this.stats.defense = this.data.defense * this.level;
+        // (stats.mod, what active skill effects add, is installed by
+        // Character: entity/character/effectstats.js)
+        this.setLevelStats(level);
         this.stats.hpMax = this.getHpMax();
         this.stats.epMax = this.getEpMax();
 
-        this.stats.xp = this.data.xp * this.level;
-
-        // stats.mod (what active skill effects add) is installed by
-        // Character, see entity/character/effectstats.js.
-
-        this.hatelist = [];
-        this.hateCount = 0;
-
-        this.respawnTimeout = null;
-        this.returnTimeout = null;
-        this.isDead = false;
-
-        this.aggroRange = this.data.aggroRange;
-        this.attackRange = this.data.attackRange;
-        this.isAggressive = this.data.isAggressive;
-
-        this.moveSpeed = this.data.moveSpeed;
-        this.setMoveRate(this.moveSpeed);
-
-        this.setAttackRate(this.data.attackRate);
+        this.initMob();
         this.aggro.setAggroRate(this.data.reactionDelay >> 2);
 
         this.aiHandler.setMoveAI(Utils.randomRangeInt(50, 150));
@@ -141,10 +125,7 @@ class Mob extends Character {
     setLevel(level) {
         level = parseInt(level, 10);
         if (!(level > 0)) return;
-        this.level = level;
-        this.stats.attack = this.data.attack * level;
-        this.stats.defense = this.data.defense * level;
-        this.stats.xp = this.data.xp * level;
+        this.setLevelStats(level);
         // getHpMax() already applies creatureMulti (boss scaling).
         this.stats.hpMax = this.getHpMax();
         this.stats.epMax = this.getEpMax();
@@ -154,7 +135,8 @@ class Mob extends Character {
         this.resetEp();
     }
 
-    // BALANCE: overrides Character's (charactercombat.js), which just returns
+    // BALANCE: overrides Character's
+    // (shared/js/entity/character/charactercombat.js), which just returns
     // stats.hpMax. Computed from data + level so resetHp() and setLevel()
     // always agree. With MobCombat/PlayerCombat damage it takes ~4-8 hits to
     // kill a same-level mob. creatureMulti is the boss multiplier (createBoss).
@@ -329,5 +311,7 @@ class Mob extends Character {
         return this.combat.dropGold();
     }
 }
+
+mixin(Mob, SharedMob);
 
 export default Mob;

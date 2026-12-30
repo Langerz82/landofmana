@@ -17,6 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Character from '../character/character.js';
+import { mixin } from '../../../shared/js/mixin.js';
+import SharedPlayer from '../../../shared/js/entity/player/player.js';
 import { installEffectMods } from '../character/effectstats.js';
 import Messages from '../../net/message.js';
 import SkillHandler from '../../combat/skillhandler.js';
@@ -56,7 +58,8 @@ const PVP_REGEN_DELAY_MS = 10000;
 // Call them there (player.progression.incExp(xp)). Player itself has only what
 // every character has (getState, getXP, dropGold, onKillEntity, onDamage, ...),
 // which callers use without knowing whether they have a player or a mob, and the
-// player's connection, map and looks. Loading and saving: playerpersistence.js.
+// player's connection, map and looks (and shared/js/entity/player/player.js, the same
+// as in the web client). Loading and saving: playerpersistence.js.
 
 class Player extends Character {
     constructor(world, user, connection) {
@@ -337,20 +340,6 @@ class Player extends Character {
         );
     }
 
-    // BALANCE: Health/Energy points are the main source, with level worth less
-    // per point (40 vs 20) so HP still keeps pace with mob damage
-    // (MobCombat.baseDamage) for players who skip Health. Worth much more per
-    // point, a health/defense build is near-unkillable. Even spread: ~300 HP at
-    // lv1, ~2050 at lv25, ~3550 at lv50.
-    getHpMax() {
-        return 200 + this.level * 20 + this.stats.health * 40;
-    }
-
-    // Same curve as HP so Energy and Health points are worth the same.
-    getEpMax() {
-        return 200 + this.level * 20 + this.stats.energy * 40;
-    }
-
     save(update) {
         console.info('Player - save, name:' + this.name);
 
@@ -360,13 +349,6 @@ class Player extends Character {
             console.warn(
                 'Player, save called without playerConnection being set. '
             );
-        }
-    }
-
-    setRange() {
-        this.setAttackRange(1);
-        if (this.isArcher()) {
-            this.setAttackRange(10);
         }
     }
 
@@ -454,11 +436,7 @@ class Player extends Character {
 
     setPosition(x, y) {
         super.setPosition(x, y);
-
-        if (this.holdingBlock) {
-            const pos = this.getTilePositionNextTo();
-            this.holdingBlock.setPosition(pos[0], pos[1]);
-        }
+        this.moveHeldBlock();
     }
 
     isInScreen(pos) {
@@ -588,11 +566,6 @@ class Player extends Character {
         return path;
     }
 
-    isArcher() {
-        const weapon = this.items.getWeapon();
-        return !!(weapon && ItemTypes.isArcherWeapon(weapon.itemKind));
-    }
-
     dropGold() {
         return this.combat.dropGold();
     }
@@ -612,5 +585,7 @@ class Player extends Character {
         super.die(attacker);
     }
 }
+
+mixin(Player, SharedPlayer);
 
 export default Player;

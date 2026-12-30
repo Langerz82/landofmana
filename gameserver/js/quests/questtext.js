@@ -38,6 +38,7 @@
 // client can't know, not quest variables.
 
 import { Types } from '../core/common.js';
+import { getLangPath, normalizeLines } from '../../shared/js/questlang.js';
 import { Data as LangJson } from '../data/langdata.js';
 import { G_DIALOGUE_DELAY } from '../core/constants.js';
 import { Data as QuestData, hasReward } from '../data/questdata.js';
@@ -51,45 +52,9 @@ function getLang(key) {
     return table[key];
 }
 
-// Normalizes any lang dialogue shape into [[speaker, text], ...] (used here
-// only to count lines; both clients have the same normalization):
-//   "text"               -> [[0, "text"]]
-//   [0, "text"]          -> [[0, "text"]]
-//   ["a", "b"]           -> [[0, "a"], [0, "b"]]
-//   [[0, "a"], [1, "b"]] -> [[0, "a"], [1, "b"]]
-function normalizeLines(raw) {
-    if (raw === undefined || raw === null) return [];
-    if (!Array.isArray(raw)) return [[0, String(raw)]];
-    if (raw.length >= 2 && typeof raw[0] === 'number' && !Array.isArray(raw[1]))
-        return [[raw[0] ? 1 : 0, String(raw[1])]];
-
-    const lines = [];
-    for (const entry of raw) {
-        if (Array.isArray(entry)) {
-            if (entry.length < 2) continue;
-            lines.push([parseInt(entry[0], 10) ? 1 : 0, String(entry[1])]);
-        } else if (entry !== undefined && entry !== null) {
-            lines.push([0, String(entry)]);
-        }
-    }
-    return lines;
-}
-
-// Lang value at `path` (array of keys/indices), or undefined.
-function getLangPath(path) {
-    if (!Array.isArray(path) || path.length === 0) return undefined;
-    let value = LangJson[LANG] || {};
-    for (const key of path) {
-        if (value === undefined || value === null || typeof value !== 'object')
-            return undefined;
-        value = value[key];
-    }
-    return value;
-}
-
 // Number of dialogue lines the lang entry at `path` has.
 export function getLineCount(path) {
-    return normalizeLines(getLangPath(path)).length;
+    return normalizeLines(getLangPath(LangJson[LANG] || {}, path)).length;
 }
 
 const genericKeys = function (type) {

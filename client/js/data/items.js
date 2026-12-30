@@ -22,6 +22,7 @@ import Item from '../entity/item.js';
 import ItemLoot from './itemlootdata.js';
 import { game } from '../context.js';
 import ItemTypes from '../../shared/js/itemtypes.js';
+import { buildItemKinds } from '../../shared/js/data/itemdata.js';
 
 const [CraftData, Staticsheet, itemParse] = await Promise.all([
     fetchJson('shared/data/craft.json'),
@@ -30,22 +31,6 @@ const [CraftData, Staticsheet, itemParse] = await Promise.all([
 ]);
 
 const Items = {};
-let id = 0;
-for (let craft of CraftData) {
-    craft.id = id++;
-}
-
-const getCraftData = function (index) {
-    const data = [];
-    for (let craft of CraftData) {
-        if (craft.o === index) data.push(craft);
-    }
-    return data;
-};
-
-const kindData = {};
-kindData[0] = null;
-//log.info(JSON.stringify(itemParse));
 $.each(itemParse, function (itemKey, itemValue) {
     const kind = itemValue.id;
     if (
@@ -61,31 +46,9 @@ $.each(itemParse, function (itemKey, itemValue) {
             }
         };
     }
-    const itemData = {
-        name: itemValue.name,
-        type: itemValue.type || 'object',
-        damageType: itemValue.damageType || 'none',
-        typemod: itemValue.typemod || 'none',
-        modifier: itemValue.modifier || 0,
-        hand: itemValue.hand || 0,
-        sprite: itemValue.sprite || '',
-        spriteName: itemValue.spriteName || '',
-        offset: itemValue.offset || [0, 0],
-        buy: itemValue.buy || 0,
-        buyCount: itemValue.buyCount || 1,
-        staticsheet: itemValue.staticsheet > 0 ? itemValue.staticsheet : 0,
-        level: itemValue.level || itemValue.modifier,
-        legacy: itemValue.legacy || 0,
-        craft: getCraftData(kind)
-    };
-
-    if (itemData.type === 'object')
-        itemData.cooldown = itemValue.cooldown || 10;
-
-    kindData[kind] = itemData;
 });
 
-ItemTypes.setKindData(kindData);
+buildItemKinds(itemParse, CraftData);
 
 Items.itemLoad = {};
 

@@ -20,7 +20,8 @@
 // underscore (_), jQuery ($) and PIXI are classic <script> globals, not imports: underscore
 // attaches to the top-level `this`, which is undefined in a module. They are listed in
 // eslint.globals.js; everything of the client's own is imported by name.
-// utils.js comes first because it also extends built-in types (String.format() and others), which
+// serverflag.js comes first: it tells shared/js which side it runs on. utils.js is next because it also extends built-in types (String.format() and others), which
 // modules rely on without importing it.
+import './serverflag.js';
 import './utils.js';
 import './main/main.js';

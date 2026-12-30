@@ -16,26 +16,35 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Grid, collision and bounds queries on the map's own tile and collision data. Added to
-// Map.prototype by map.js.
+// Questions about a map's tiles: what blocks the way, and what can be harvested.
+// Mixed into GameMap on the gameserver and in the web client (js/map/map.js of
+// each), which load `tile` and `grid` (the collisions, 1 where nothing can walk),
+// both [gy][gx].
 import { G_TILESIZE } from '../constants.js';
-import Utils from '../utils.js';
+import { IS_SERVER } from '../serverflag.js';
 
 const HARVEST_TILE_TYPES = {
     axe: [678, 679, 698, 699, 855, 875, 274, 275, 294, 295]
 };
 
-export function installMapQueries(proto) {
-    proto.isCollidingPoint = function (x, y) {
+export default class MapQueries {
+    // The client can ask about a map whose data hasn't loaded yet (the next map
+    // during a teleport, e.g. crossing a map section's edge with mobs moving next
+    // to you). It has no grid: everything is blocked.
+    _hasNoGridYet() {
+        return !IS_SERVER && !this.tileDataLoaded;
+    }
+
+    isCollidingPoint(x, y) {
         const gx = Math.floor(x / G_TILESIZE),
             gy = Math.floor(y / G_TILESIZE);
 
         return this.isOutOfBounds(gx, gy) || this.isCollidingGrid(gx, gy);
-    };
+    }
 
     // Runs for every pixel a character moves, so it makes no arrays and reads each grid row once. d
     // > 0, so x1 <= x2 and y1 <= y2.
-    proto.isColliding = function (x, y) {
+    isColliding(x, y) {
         const gx = x / G_TILESIZE,
             gy = y / G_TILESIZE,
             d = 0.49, // A little less than 0.5.
@@ -46,79 +55,68 @@ export function installMapQueries(proto) {
             x2 = Math.floor(gx + d),
             y2 = Math.floor(gy + d);
 
-        // A map whose data hasn't loaded yet (the next map during a teleport, e.g. crossing a map
-        // section's edge with mobs moving next to you) has no grid yet: everything is blocked.
-        if (!this.tileDataLoaded) return true;
+        if (this._hasNoGridYet()) return true;
         if (x1 < 0 || y1 < 0 || x2 >= this.width || y2 >= this.height)
             return true;
 
-        const grid = this.collision,
+        const grid = this.grid,
             row1 = grid[y1],
             row2 = grid[y2];
 
         return (
             row1[x1] === 1 || row1[x2] === 1 || row2[x1] === 1 || row2[x2] === 1
         );
-    };
+    }
 
-    proto.isCollidingGrid = function (gx, gy) {
-        return this.isCollidingCell(gx, gy);
-    };
+    isCollidingGrid(gx, gy) {
+        if (this._hasNoGridYet()) return true;
+        const row = this.grid[gy];
+        return !row || row[gx] === 1;
+    }
 
     /**
      * Returns true if the given position is located within the dimensions of the map.
      *
      * @returns {Boolean} Whether the position is out of bounds.
      */
-    proto.isOutOfBounds = function (x, y) {
+    isOutOfBounds(x, y) {
+        const isValid = IS_SERVER
+            ? typeof x === 'number' && typeof y === 'number'
+            : x % 1 === 0 && y % 1 === 0;
         return (
-            !Utils.isInt(x) ||
-            !Utils.isInt(y) ||
+            !isValid ||
             x < 0 ||
             x >= this.width ||
             y < 0 ||
             y >= this.height
         );
-    };
+    }
 
-    // The weapon type a tile is harvested with ('axe', ...), or null when it
-    // isn't a harvest tile.
-    proto.getHarvestTileType = function (pos) {
+    // The weapon type the tile at grid position `pos` is harvested with ('axe',
+    // ...), or null when it isn't a harvest tile.
+    getHarvestTileType(pos) {
         for (const type in HARVEST_TILE_TYPES) {
             if (this.isHarvestTile(pos, type)) return type;
         }
         return null;
-    };
+    }
 
-    proto.isHarvestTile = function (pos, type) {
+    isHarvestTile(pos, type) {
         const tiles = this.getTiles(pos.gx, pos.gy);
         if (!tiles || tiles.length === 0) return false;
 
-        const types = HARVEST_TILE_TYPES;
-        if (!types.hasOwnProperty(type)) return false;
+        if (!Object.hasOwn(HARVEST_TILE_TYPES, type)) return false;
 
-        let res = false;
-        if (Array.isArray(tiles)) {
-            res = types[type].some(function (tile) {
-                return tiles.includes(tile);
-            });
-        } else {
-            res = types[type].includes(tiles);
-        }
-        return res;
-    };
+        // One tile id, or a list of them where tiles are layered. The server's
+        // lists are Uint32Arrays, for which Array.isArray() is false.
+        if (typeof tiles === 'number')
+            return HARVEST_TILE_TYPES[type].includes(tiles);
+        return HARVEST_TILE_TYPES[type].some((tile) => tiles.includes(tile));
+    }
 
-    proto.getTiles = function (gx, gy) {
-        if (this.isOutOfBounds(gx,gy))
-            return 0;
+    getTiles(gx, gy) {
+        if (this.isOutOfBounds(gx, gy)) return 0;
 
         return this.tile[gy][gx];
-    };
-
-    proto.getCollision = function (gx, gy) {
-        if (this.isOutOfBounds(gx,gy))
-            return 0;
-
-        return this.collision[gy][gx];
-    };
+    }
 }

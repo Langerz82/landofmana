@@ -16,15 +16,18 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Types from '../../../shared/js/gametypes.js';
-import ItemTypes from '../../../shared/js/itemtypes.js';
+// What a player wears and carries, and the weapon in their hand. The gameserver's
+// PlayerItems (js/entity/player/playeritems.js) adds the bank, gold and moving
+// items; the web client uses this one as it is.
+import Types from '../../gametypes.js';
+import ItemTypes from '../../itemtypes.js';
 
 export default class PlayerItems {
     constructor(entity) {
         this.entity = entity;
 
-        this.equipment = {};
-        this.inventory = {};
+        this.inventory = null;
+        this.equipment = null;
     }
 
     setItems(equipment, inventory) {
@@ -37,12 +40,10 @@ export default class PlayerItems {
     }
 
     getWeaponLevel() {
-        const entity = this.entity;
-
         const weapon = this.getWeapon();
         if (!weapon) return 0;
         const weaponData = ItemTypes.KindData[weapon.itemKind];
-        return Types.getWeaponLevel(entity.stats.exp[weaponData.type]);
+        return Types.getWeaponLevel(this.entity.stats.exp[weaponData.type]);
     }
 
     getWeaponType() {
@@ -51,16 +52,15 @@ export default class PlayerItems {
         return ItemTypes.getType(weapon.itemKind);
     }
 
-    hasHarvestWeapon(type) {
+    // Whether the weapon can harvest what needs a `type` ('axe', ...; 'any': also
+    // bare hands). Without a type: whether it can harvest at all.
+    hasWeaponType(type) {
         if (type === 'any') return true;
 
         const weapon = this.getWeapon();
         if (!weapon) return false;
 
-        const weaponData = ItemTypes.KindData[weapon.itemKind];
-        if (type) {
-            return weaponData.type === type;
-        }
+        if (type) return this.getWeaponType() === type;
         return ItemTypes.isHarvestWeapon(weapon.itemKind);
     }
 }

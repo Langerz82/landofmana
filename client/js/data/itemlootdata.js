@@ -17,15 +17,8 @@
 // or <https://www.gnu.org/licenses/>.
 
 import fetchJson from '../lib/fetchjson.js';
+import { buildItemLoot } from '../../shared/js/data/itemlootdata.js';
 
-const lootParse = await fetchJson('shared/data/itemloot.json');
-const ItemLoot = lootParse.map((val) => ({
-    name: val.name,
-    rarity: val.rarity,
-    sprite: val.sprite,
-    offset: val.offset,
-    staticsheet: val.staticsheet > 0 ? val.staticsheet : 0,
-    include: val.include || null
-}));
+const ItemLoot = buildItemLoot(await fetchJson('shared/data/itemloot.json'));
 
 export default ItemLoot;

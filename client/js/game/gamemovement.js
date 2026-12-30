@@ -160,7 +160,7 @@ export function installGameMovement(proto) {
             return null;
         }
 
-        const grid = this.currentMap.collision;
+        const grid = this.currentMap.grid;
         if (!grid) {
             console.error('game.js findPath: grid not ready for pathing.');
             return null;

@@ -69,11 +69,8 @@ test('it counts down again at the next death', (t) => {
     assert.deepEqual([el.label, el.disabled, button.isReady()], ['RESPAWN (5)', true, false]);
 });
 
-test('both clients wait as long as the server does', async () => {
-    const delayIn = async (path) => {
-        const text = await readFile(new URL('../../../' + path, import.meta.url), 'utf8');
-        return Number(text.match(/const REVIVE_DELAY_MS :?= (\d+)/)[1]);
-    };
-    assert.equal(await delayIn('gameserver/js/packets/packethandler.js'), REVIVE_DELAY_MS);
-    assert.equal(await delayIn('godot-client/scripts/core/constants.gd'), REVIVE_DELAY_MS);
+// The web client and the gameserver share theirs (shared/js/constants.js).
+test('the Godot client waits as long as the server does', async () => {
+    const text = await readFile(new URL('../../../godot-client/scripts/core/constants.gd', import.meta.url), 'utf8');
+    assert.equal(Number(text.match(/const REVIVE_DELAY_MS := (\d+)/)[1]), REVIVE_DELAY_MS);
 });

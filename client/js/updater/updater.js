@@ -19,17 +19,16 @@
 import Character from '../entity/character/character.js';
 import Player from '../entity/player/player.js';
 import EntityMoving from '../entity/entitymoving.js';
-import { installUpdaterMovement } from './updatermovement.js';
+import ClientUpdaterMovement from './updatermovement.js';
 import { game } from '../context.js';
 
 
-export default class Updater {
+export default class Updater extends ClientUpdaterMovement {
     constructor(game) {
+        super();
         this.game = game;
         this.performanceTime = 0;
         this.lastUpdateTime = Date.now();
-
-        installUpdaterMovement(this);
     }
 
     update() {

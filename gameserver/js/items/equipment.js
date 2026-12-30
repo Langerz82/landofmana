@@ -20,6 +20,8 @@ import BaseItemRoomStore from './baseitemroomstore.js';
 import Messages from '../net/message.js';
 import ItemData from '../data/itemdata.js';
 import { ItemTypes } from '../core/common.js';
+import { mixin } from '../../shared/js/mixin.js';
+import EquipmentSlots, { WEAPON_SLOT } from '../../shared/js/items/equipmentslots.js';
 import { itemSlots } from '../../shared/server/protocol/worlduser.js';
 
 // Equipment extends BaseItemRoomStore for the owner-agnostic slot
@@ -33,7 +35,7 @@ class Equipment extends BaseItemRoomStore {
     constructor(owner, items) {
         super(itemSlots(2), items);
         this.owner = owner;
-        this.weaponSlot = 4;
+        this.weaponSlot = WEAPON_SLOT;
     }
 
     putItem(item) {
@@ -89,17 +91,7 @@ class Equipment extends BaseItemRoomStore {
     }
 
     getItemTypeIndex(item) {
-        if (item) {
-            const kind = item.itemKind;
-            const data = ItemData.Kinds[kind];
-            if (!data) return -1; // a quest item
-            if (data.type === 'helm') return 0;
-            else if (data.type === 'chest') return 1;
-            else if (data.type === 'gloves') return 2;
-            else if (data.type === 'boots') return 3;
-            else if (ItemTypes.isWeapon(kind)) return this.weaponSlot;
-        }
-        return -1;
+        return item ? ItemTypes.getEquipmentSlot(item.itemKind) : -1;
     }
 
     // Extends BaseItemRoomStore.setItem(): reuses its bounds-check/
@@ -162,22 +154,10 @@ class Equipment extends BaseItemRoomStore {
         this.owner.sendPlayer(new Messages.ItemSlot(2, [item]));
     }
 
-    getWeapon() {
-        return this.rooms[this.weaponSlot];
-    }
-
-    // Every armor slot (all but weaponSlot) that has something in it, with its
-    // slot index.
-    forEachArmor(callback) {
-        for (let id = 0; id < this.rooms.length; ++id) {
-            const item = this.rooms[id];
-            if (!item) continue;
-            if (id === this.weaponSlot) continue;
-            callback(id, this.rooms[id]);
-        }
-    }
-
-    // (forEachItem(), inherited, includes the weapon: a death wears all of it)
+    // (getWeapon() and forEachArmor() are mixed in below; forEachItem(), inherited,
+    // includes the weapon: a death wears all of it)
 }
+
+mixin(Equipment, EquipmentSlots);
 
 export default Equipment;

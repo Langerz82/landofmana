@@ -16,50 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
+import '../core/serverflag.js';
 import SkillsJSON from '../../shared/data/skills2.json' with { type: 'json' };
+import { buildSkills } from '../../shared/js/data/skilldata.js';
 import { EffectType } from '../effecthandler/effecttype.js';
 import { G_DEBUG } from '../core/constants.js';
 
-const Skills = [];
-
-const getSkillEffects = function (data) {
-    const effects = [];
-    for (const rec of data) {
-        effects.push(
-            new EffectType(
-                rec[0] === 'target',
-                rec[1],
-                rec[2],
-                rec[3],
-                rec[4]
-            )
-        );
-    }
-    return effects;
-};
-
-for (const index in SkillsJSON) {
-    const value = SkillsJSON[index];
-    if (G_DEBUG) console.info(index + '=' + JSON.stringify(value));
-
-    //continue;
-
-    Skills.push({
-        // Client-side only.
-        //name:value.name,
-        //iconOffset: value.iconOffset,
-        //detail: value.detail,
-
-        skillType: value.skillType,
-        targetType: value.targetType ? value.targetType : 0,
-        duration: value.duration ? value.duration : 0,
-        durationPL: value.durationPL ? value.durationPL : 0,
-        recharge: value.recharge ? value.recharge * 1000 : 0,
-        aoe: value.aoe ? value.aoe : 0,
-        countTotal: value.countTotal ? value.countTotal : 0,
-        effectTypes: getSkillEffects(value.effects)
-    });
-}
+const Skills = buildSkills(SkillsJSON, EffectType);
 
 if (G_DEBUG) console.info('skills: ' + JSON.stringify(Skills));
 

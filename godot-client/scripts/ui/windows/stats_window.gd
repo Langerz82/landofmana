@@ -136,7 +136,7 @@ func _fill_grid(g: GridContainer, rows_in: Array, col := Color.WHITE) -> void:
 
 
 # ------------------------------------------------- playercombat.js formulas
-# BALANCE: mirrors gameserver/js/entity/player/playercombat.js (display
+# BALANCE: mirrors shared/js/entity/player/playercombat.js (display
 # only; the server is authoritative). Crit values are ratings, not
 # percentages -- the real chance per hit is (25 + crit - targetCritDef)/200.
 

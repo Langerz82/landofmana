@@ -18,8 +18,11 @@
 
 import fetchJson from '../lib/fetchjson.js';
 import { loadMapText } from '../net/clientdata.js';
+import '../serverflag.js';
+import { mixin } from '../../shared/js/mixin.js';
+import { readDoors } from '../../shared/js/map/mapdoors.js';
+import MapQueries from '../../shared/js/map/mapqueries.js';
 import { installMapObjects } from './mapobjects.js';
-import { installMapQueries } from './mapqueries.js';
 import { installMapCamera } from './mapcamera.js';
 import { game } from '../context.js';
 import log from '../log.js';
@@ -27,7 +30,7 @@ import log from '../log.js';
 
 // Map's methods are spread over several files, all added to Map.prototype below:
 // - mapobjects.js: doors, checkpoints, camera areas, high and animated tiles.
-// - mapqueries.js: grid, collision and bounds queries.
+// - shared/js/map/mapqueries.js: grid, collision and bounds queries, as on the gameserver.
 // - mapcamera.js: the part of the map that is on screen (tile window, scrolling, camera bounds). It
 //   loads nothing itself: loadMapData() below calls it once map<N>.json has been read.
 export default class GameMap {
@@ -202,7 +205,7 @@ export default class GameMap {
         }
 
         this.animated = map.animated;
-        this.doors = this._getDoors(map);
+        this.doors = readDoors(map, this.mapIndex);
         this.checkpoints = this._getCheckpoints(map);
         this.camera = this._getCameraArea(map);
 
@@ -223,9 +226,9 @@ export default class GameMap {
     }
 
     _generateCollisionGrid() {
-        this.collision = new Array(this.height);
+        this.grid = new Array(this.height);
         for (let i = 0; i < this.height; ++i) {
-            this.collision[i] = new Uint8Array(
+            this.grid[i] = new Uint8Array(
                 this.collisionData.slice(i * this.width, (i + 1) * this.width)
             );
         }
@@ -246,20 +249,13 @@ export default class GameMap {
         log.debug('tile grid generated.');
     }
 
-    // Single-cell, grid-coordinate collision check. Named isCollidingCell (not
-    // isColliding) so it doesn't collide with mapqueries.js's isColliding(x, y) below -
-    // that one is Map's public, pixel-coordinate, multi-corner collision API (the shape
-    // every external caller - game.currentMap.isColliding(x,y) and friends - and even
-    // the isomorphic entity-movement code's `this.map.isColliding(x,y)` on the server
-    // side already expect), and it's installed onto this same prototype. Used
-    // internally by mapqueries.js's isCollidingGrid(gx, gy).
-    isCollidingCell(gx, gy) {
-        // no grid yet (map still loading, e.g. mid-teleport): blocked
-        const row = this.tileDataLoaded && this.collision ? this.collision[gy] : null;
-        return !row || row[gx] === 1;
+    getCollision(gx, gy) {
+        if (this.isOutOfBounds(gx, gy)) return 0;
+
+        return this.grid[gy][gx];
     }
 }
 
+mixin(GameMap, MapQueries);
 installMapObjects(GameMap.prototype);
-installMapQueries(GameMap.prototype);
 installMapCamera(GameMap.prototype);

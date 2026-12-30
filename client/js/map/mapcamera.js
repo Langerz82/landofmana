@@ -156,7 +156,7 @@ export function installMapCamera(proto) {
         this.scrollGy1 = gy1;
 
         // The last local column/row where an entity is still fully on screen. isColliding()
-        // (mapqueries.js) lets an entity's centre get to within d tiles of the edge of the map, so
+        // (shared/js/map/mapqueries.js) lets an entity's centre get to within d tiles of the edge of the map, so
         // up to (1 - d) tiles past the start of the last tile, and that much must fit on the
         // screen. d has to be the same there and here.
         const d = 0.49;

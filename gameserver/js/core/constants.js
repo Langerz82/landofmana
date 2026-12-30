@@ -16,7 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-export { G_TILESIZE } from '../../shared/js/constants.js';
+// Shared with the web client.
+export {
+    G_TILESIZE,
+    G_MOVE_DELAY,
+    ATTACK_INTERVAL,
+    REVIVE_DELAY_MS
+} from '../../shared/js/constants.js';
 
 export const G_FRAME_INTERVALS = 2;
 export const G_FRAME_INTERVAL_EXACT = 1000 / 60;
@@ -39,11 +45,6 @@ export const G_SPATIAL_SIZE = 24;
 
 export const G_SCREEN_WIDTH = 34;
 export const G_SCREEN_HEIGHT = 18;
-
-// A player's attack rate: one attack per ATTACK_INTERVAL ms, the same 1000ms
-// cooldown the clients use. An attack that arrives early is held until it's
-// due (packets/combathandler.js handleAttack).
-export const ATTACK_INTERVAL = 1000;
 
 // STUCK is never set. mobai.js's checkReturn() accepts it, for a state visibly
 // different from chasing (e.g. for its own animation in the clients); a mob
@@ -79,14 +80,6 @@ export let G_MAX_LATENCY = 100;
 export function setG_MAX_LATENCY(ms) {
     G_MAX_LATENCY = ms;
 }
-
-// Constant movement delay (ms), matching the client's G_MOVE_DELAY
-// (client/js/constants.js): the client sends a move packet straight away and
-// starts walking G_MOVE_DELAY later. A move packet that reaches the server
-// sooner than that (by its client world-time stamp) is held until the same
-// point, at most G_MOVE_DELAY, so both sides start the move together
-// (packets/movementhandler.js's defer()).
-export const G_MOVE_DELAY = 100;
 
 // Makes an npcQuestId unique for every NPC (entity/npcstatic.js,
 // entity/npcmove.js): `npcQuestId = questMapIndex * G_NPC_QUEST_ID_MAP_OFFSET +

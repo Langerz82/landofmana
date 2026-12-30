@@ -16,20 +16,21 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
+import '../serverflag.js';
+import SharedEntity from '../../shared/js/entity/entity.js';
 import Timer from '../../shared/js/timer.js';
 import Utils from '../utils.js';
 import AppearanceData from '../data/appearancedata.js';
 import { game } from '../context.js';
-import { G_TILESIZE } from '../constants.js';
 import Types from '../../shared/js/gametypes.js';
 import log from '../log.js';
 
-export default class Entity {
+// Where it is, and how far from something else: shared/js/entity/entity.js. Here is
+// how it is drawn.
+export default class Entity extends SharedEntity {
     constructor(id, type, mapIndex, kind) {
-        this.id = id;
-        this.type = type;
+        super(id, type, kind);
         this.mapIndex = mapIndex;
-        this.kind = kind;
 
         // Renderer
         this.sprites = [null];
@@ -46,7 +47,6 @@ export default class Entity {
         this.visible = true;
 
         this.prevOrientation = null;
-        this.name = '';
 
         this.fadingTime = 1000;
         this.fadingTimer = new Timer(this.fadingTime, Utils.getTime());
@@ -56,8 +56,6 @@ export default class Entity {
         this.y = 0;
         this.gx = 0;
         this.gy = 0;
-
-        this.orientation = 2;
     }
 
     /* Sprite and Animation - START */
@@ -224,101 +222,12 @@ export default class Entity {
 
     /* Sprite and Animation - END */
 
-    setPosition(x, y) {
-        this._setPosition(x, y);
-    }
-
-    _setPosition(x, y) {
-        const ts = G_TILESIZE;
-
-        this.x = x;
-        this.y = y;
-
-        const gx = ~~(x / ts);
-        const gy = ~~(y / ts);
-
-        this.gx = gx;
-        this.gy = gy;
-    }
-
-    setPositionSpawn(x, y) {
-        this.setPosition(x, y);
-
-        this.spawnGx = this.gx;
-        this.spawnGy = this.gy;
-    }
-
     ready(f) {
         this.ready_func = f;
     }
 
     onRemove(callback) {
         this.remove_callback = callback;
-    }
-
-    getTilePositionNextTo(orientation, dist) {
-        orientation = orientation || this.orientation;
-        dist = (dist || 1) * G_TILESIZE;
-
-        const pos = [this.x, this.y];
-        switch (orientation) {
-            case 3:
-                pos[0] -= dist;
-                break;
-            case 4:
-                pos[0] += dist;
-                break;
-            case 1:
-                pos[1] -= dist;
-                break;
-            case 2:
-                pos[1] += dist;
-                break;
-        }
-        return pos;
-    }
-
-    isWithinDist(x, y, dist) {
-        dist = dist || G_TILESIZE;
-        const rd = Utils.realDistance([this.x, this.y], [x, y]);
-        return rd <= dist;
-    }
-
-    isWithinDistEntity(entity, dist) {
-        return this.isWithinDist(entity.x, entity.y, dist);
-    }
-
-    isNextTooEntity(entity) {
-        return this.isWithinDist(entity.x, entity.y, G_TILESIZE);
-    }
-
-    isNextTooTile(x, y) {
-        const tileCenter = Utils.fixGridPosition(G_TILESIZE, x, y);
-        return this.isWithinDist(tileCenter.x, tileCenter.y, G_TILESIZE);
-    }
-
-    isAdjacentEntity(entity, dist = G_TILESIZE) {
-        const dx = Math.abs(this.x - entity.x);
-        const dy = Math.abs(this.y - entity.y);
-        return dx + dy <= dist;
-    }
-
-    isOverPosition(x, y) {
-        return this.isWithinDist(x, y, G_TILESIZE >> 1);
-    }
-
-    isOverlappingEntity(entity) {
-        return this.isWithinDist(entity.x, entity.y, G_TILESIZE - 1);
-    }
-
-    isOverlapping(entities) {
-        for (const entity of entities) {
-            if (!entity || this === entity) continue;
-            if (this.isOverlappingEntity(entity)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     clean() {}

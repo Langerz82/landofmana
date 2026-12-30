@@ -22,9 +22,10 @@
 // bit string (Utils.BinArrayToBase64), one bit per entry here.
 
 import AppearancesJson from '../../shared/data/appearance.json' with { type: 'json' };
+import { buildAppearances } from '../../shared/js/data/appearancedata.js';
 
 // One entry per look, in the file's order: { name, type, sprite, buy }.
-export const Data = [];
+export const Data = buildAppearances(AppearancesJson);
 
 // Looks by gear type: { weapon, weaponarcher, armor, armorarcher } -> [{ key, val }].
 export const ItemGearTypes = {
@@ -35,12 +36,6 @@ export const ItemGearTypes = {
 };
 
 AppearancesJson.forEach(function (value, key) {
-    Data.push({
-        name: value.name,
-        type: value.type,
-        sprite: value.sprite,
-        buy: value.buy
-    });
     if (ItemGearTypes[value.type]) {
         ItemGearTypes[value.type].push({ key: key, val: value });
     }

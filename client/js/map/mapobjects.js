@@ -17,41 +17,11 @@
 // or <https://www.gnu.org/licenses/>.
 
 // Doors, checkpoints, camera areas, and high and animated tiles: reading them from the map's data
-// and looking them up. Added to Map.prototype by map.js.
-import Area from './area.js';
+// (doors: shared/js/map/mapdoors.js) and looking them up. Added to Map.prototype by map.js.
+import MapArea from '../../shared/js/map/maparea.js';
 import { G_TILESIZE } from '../constants.js';
 
 export function installMapObjects(proto) {
-    proto._getDoors = function (map) {
-        const self = this;
-
-        const doors = [];
-        let count = 0;
-        Object.values(map.doors || {}).forEach(function (door) {
-            door.width = door.width ? door.width : 1;
-            door.height = door.height ? door.height : 1;
-            const area = new Area(door.x, door.y, door.width, door.height);
-            area.minLevel = door.tminLevel || 0;
-            area.maxLevel = door.tmaxLevel || 200;
-            // Whether the map set a maximum (200 is only the default), like
-            // the gameserver's map.js -- the level check and its message
-            // only use the limits a door actually has.
-            area.hasMaxLevel = door.tmaxLevel > 0;
-            // A door without a target map leads to this map.
-            area.tmap = door.tmap >= 0 ? door.tmap : self.mapIndex;
-            // a destination of 0 is a real coordinate (map sections start at 0)
-            area.tx = door.tx >= 0 ? door.tx : -1;
-            area.ty = door.ty >= 0 ? door.ty : -1;
-            area.orientation = door.to || 2;
-            // edge door between map sections: the server keeps the player's position along it
-            area.rel = !!door.rel;
-
-            area.id = count++;
-            doors.push(area);
-        });
-        return doors;
-    };
-
     /**
      * Returns true if the given tile id is "high", i.e. above all entities.
      * Used by the renderer to know which tiles to draw after all the entities
@@ -73,7 +43,7 @@ export function installMapObjects(proto) {
     proto._getCheckpoints = function (map) {
         const checkpoints = [];
         Object.values(map.checkpoints || {}).forEach(function (cp) {
-            const area = new Area(cp.x, cp.y, cp.w, cp.h);
+            const area = new MapArea(cp.x, cp.y, cp.w, cp.h);
             area.id = cp.id;
             checkpoints.push(area);
         });
@@ -83,7 +53,7 @@ export function installMapObjects(proto) {
     proto._getCameraArea = function (map) {
         const areas = [];
         Object.values(map.camera || {}).forEach(function (ca) {
-            const area = new Area(ca.x, ca.y, ca.w, ca.h);
+            const area = new MapArea(ca.x, ca.y, ca.w, ca.h);
             area.id = ca.id;
             areas.push(area);
         });

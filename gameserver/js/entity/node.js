@@ -18,6 +18,7 @@
 
 import Entity from './entity.js';
 //import Utils from '../../shared/server/serverutils.js';
+import { CHEST_KIND } from '../../shared/js/constants.js';
 import Messages from '../net/message.js';
 import { Types } from '../core/common.js';
 import Area from '../area/area.js';
@@ -132,10 +133,8 @@ class Node extends Entity {
     }
 }
 
-// Reserved Node "kind" that identifies a chest. Must match the client's
-// Node.CHEST_KIND (client/js/entity/node.js) since it's transmitted as-is
-// over the wire (see Entity._getBaseState()'s `kind` field) and used
-// client-side to tell chest-nodes apart from ore/tree nodes.
-Node.CHEST_KIND = 99;
+// Reserved Node "kind" that identifies a chest: the client tells chests from
+// ore and trees by it.
+Node.CHEST_KIND = CHEST_KIND;
 
 export default Node;

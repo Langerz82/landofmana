@@ -16,17 +16,22 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// One movement step of a character or player, on a path or on the keys, and the four functions that
-// run them each tick (updateCharacterPathMovement() and so on). Updater installs these on itself.
-// The step functions use `self` (the Updater) rather than `this`: Transition keeps them as its
-// updateFunction and calls them as its own method, so `this` would be the Transition.
-
-import { game } from '../context.js';
+// What one pixel of a step does in the web client, for our own player (playerPath(), playerKey()) and
+// for everyone else (charPath(), charKey()). When a step starts, and which way, is the same code as on
+// the gameserver: shared/js/updatermovement.js.
+import '../serverflag.js';
+import UpdaterMovement from '../../shared/js/updatermovement.js';
 import Types from '../../shared/js/gametypes.js';
 import log from '../log.js';
 
-export function installUpdaterMovement(self) {
-    self.checkStopDanger = (c) => {
+export default class ClientUpdaterMovement extends UpdaterMovement {
+    constructor() {
+        super();
+        this.charKeyXF = (c, m) => this.charKey(c, c.x + m, c.y);
+        this.charKeyYF = (c, m) => this.charKey(c, c.x, c.y + m);
+    }
+
+    checkStopDanger(c) {
         const o = c.orientation;
         let res = false;
 
@@ -57,62 +62,38 @@ export function installUpdaterMovement(self) {
             log.info('ex:' + c.ex + ',ey:' + c.ey);
         }
         return res;
-    };
+    }
 
-    self.charPath = (c, x, y) => {
+    charPath(c, x, y) {
         if (c.hasChangedItsPath()) {
             return true;
         }
         if (
-            self.game.currentMap &&
-            self.game.currentMap.isColliding(x, y)
+            this.game.currentMap &&
+            this.game.currentMap.isColliding(x, y)
         ) {
             return true;
         }
         c.setPosition(x, y);
         return c.nextStep();
-    };
+    }
 
-    self.charPathXF = (c, m) => {
-        const x = c.x + m,
-            y = c.y;
-        return self.charPath(c, x, y);
-    };
-
-    self.charPathYF = (c, m) => {
-        const x = c.x,
-            y = c.y + m;
-        return self.charPath(c, x, y);
-    };
-
-    self.charKey = (c, x, y) => {
-        if (self.checkStopDanger(c)) {
+    charKey(c, x, y) {
+        if (this.checkStopDanger(c)) {
             c.forceStop();
             return true;
         }
-        const res = self.game.moveCharacter(c, x, y);
+        const res = this.game.moveCharacter(c, x, y);
         if (res) {
             c.setPosition(x, y);
         } else {
             c.forceStop();
         }
         return false;
-    };
+    }
 
-    self.charKeyXF = (c, m) => {
-        const x = c.x + m;
-        const y = c.y;
-        return self.charKey(c, x, y);
-    };
-
-    self.charKeyYF = (c, m) => {
-        const x = c.x;
-        const y = c.y + m;
-        return self.charKey(c, x, y);
-    };
-
-    self.playerKey = (c, x, y) => {
-        const res = self.game.moveCharacter(c, x, y);
+    playerKey(c, x, y) {
+        const res = this.game.moveCharacter(c, x, y);
         if (res) {
             c.setPosition(x, y);
         } else {
@@ -122,162 +103,24 @@ export function installUpdaterMovement(self) {
         // a door on the way fires as the player reaches its tile, not only when they stop. Also when the
         // move was refused: moveCharacter() snaps the player onto the tile centre when a key release or a
         // turn ends the step there, and that tile can be a door.
-        if (self.game.checkTeleportOnStep) self.game.checkTeleportOnStep();
+        if (this.game.checkTeleportOnStep) this.game.checkTeleportOnStep();
         return !res;
-    };
+    }
 
-    self.playerKeyXF = (c, m) => {
-        const x = c.x + m;
-        const y = c.y;
-        return self.playerKey(c, x, y);
-    };
-
-    self.playerKeyYF = (c, m) => {
-        const x = c.x;
-        const y = c.y + m;
-        return self.playerKey(c, x, y);
-    };
-
-    self.playerPath = (c, x, y) => {
+    playerPath(c, x, y) {
         c.setPosition(x, y);
         const res = c.nextStep();
         // a door on the path fires as the player reaches its tile, not only at the end of the path
-        if (self.game.checkTeleportOnStep) self.game.checkTeleportOnStep();
+        if (this.game.checkTeleportOnStep) this.game.checkTeleportOnStep();
         return res;
-    };
+    }
 
-    self.playerPathXF = (c, m) => {
-        const x = c.x + m;
-        const y = c.y;
-        return self.playerPath(c, x, y);
-    };
+    // Another player walking on the keys. (On the gameserver every player is updated by
+    // updatePlayerKeyMovement().)
+    updateCharacterKeyMovement(c) {
+        if (!this.canStep(c) || c.movement.inProgress || c.isMovingPath()) return;
+        if (!c.keyMove) return;
 
-    self.playerPathYF = (c, m) => {
-        const x = c.x;
-        const y = c.y + m;
-        return self.playerPath(c, x, y);
-    };
-
-    self.stopTransition = (c) => {};
-
-    self.updateCharacterPathMovement = function (c) {
-        const self = this;
-
-        const delay = c.moveDelay;
-        const o = c.orientation;
-
-        if (c.freeze || c.isStunned || c.isDying || c.isDead) {
-            return;
-        }
-
-        const canMove = c.movement.inProgress === false && c.isMovingPath();
-        if (canMove) {
-            if (o === Types.Orientations.LEFT) {
-                c.movement.start(self.charPathXF, self.stopTransition, -1, delay);
-            } else if (o === Types.Orientations.RIGHT) {
-                c.movement.start(self.charPathXF, self.stopTransition, 1, delay);
-            } else if (o === Types.Orientations.UP) {
-                c.movement.start(self.charPathYF, self.stopTransition, -1, delay);
-            } else if (o === Types.Orientations.DOWN) {
-                c.movement.start(self.charPathYF, self.stopTransition, 1, delay);
-            }
-        }
-    };
-
-    self.updateCharacterKeyMovement = function (c) {
-        if (c.freeze || c.isStunned || c.isMovingPath() || c.isDying || c.isDead) {
-            return;
-        }
-
-        const self = this;
-        const delay = c.moveDelay;
-        const o = c.orientation;
-
-        const canMove = c.movement.inProgress === false && c.keyMove && o > 0;
-        if (canMove) {
-            if (o === Types.Orientations.LEFT) {
-                c.movement.start(self.charKeyXF, null, -1, delay);
-            } else if (o === Types.Orientations.RIGHT) {
-                c.movement.start(self.charKeyXF, null, 1, delay);
-            } else if (o === Types.Orientations.UP) {
-                c.movement.start(self.charKeyYF, null, -1, delay);
-            } else if (o === Types.Orientations.DOWN) {
-                c.movement.start(self.charKeyYF, null, 1, delay);
-            }
-        }
-    };
-
-    self.updatePlayerPathMovement = function (c) {
-        if (
-            c.isDying ||
-            c.isDead ||
-            c.freeze ||
-            c.isStunned ||
-            c.keyMove ||
-            !c.isMovingPath()
-        ) {
-            return;
-        }
-
-        // Constant G_MOVE_DELAY wait after the path packet was sent (set in
-        // gamecallbacks.js's onRequestPath handler), so the walk starts about
-        // when the server starts it.
-        if (Date.now() < (c.moveStartAt || 0)) return;
-
-        const self = this;
-        const delay = c.moveDelay;
-        const o = c.orientation;
-
-        const canMove = c.movement.inProgress === false;
-        if (canMove) {
-            c.updateMovement();
-            if (o === Types.Orientations.LEFT) {
-                c.movement.start(self.playerPathXF, null, -1, delay);
-            } else if (o === Types.Orientations.RIGHT) {
-                c.movement.start(self.playerPathXF, null, 1, delay);
-            } else if (o === Types.Orientations.UP) {
-                c.movement.start(self.playerPathYF, null, -1, delay);
-            } else if (o === Types.Orientations.DOWN) {
-                c.movement.start(self.playerPathYF, null, 1, delay);
-            }
-        }
-    };
-
-    self.updatePlayerKeyMovement = function (c) {
-        if (!game.player) return;
-
-        if (
-            c.isDying ||
-            c.isDead ||
-            c.freeze ||
-            c.isStunned ||
-            c.isMovingPath()
-        ) {
-            return;
-        }
-
-        // Constant G_MOVE_DELAY wait after the start packet was sent (set in
-        // playerlocalmovement.js's startKeyMovement()), so the walk starts
-        // about when the server starts it.
-        if (Date.now() < (c.moveStartAt || 0)) return;
-
-        const self = this;
-        const delay = c.moveDelay;
-        const o = c.orientation;
-
-        // STRICT alignment requirement for key movement
-        const canMove = !c.movement.inProgress && c.keyMove && o > 0;
-
-        if (canMove) {
-            if (o === Types.Orientations.LEFT) {
-                c.movement.start(self.playerKeyXF, null, -1, delay);
-            } else if (o === Types.Orientations.RIGHT) {
-                c.movement.start(self.playerKeyXF, null, 1, delay);
-            } else if (o === Types.Orientations.UP) {
-                c.movement.start(self.playerKeyYF, null, -1, delay);
-            } else if (o === Types.Orientations.DOWN) {
-                c.movement.start(self.playerKeyYF, null, 1, delay);
-            }
-        }
-    };
+        this.startStep(c, c.orientation, this.charKeyXF, this.charKeyYF);
+    }
 }

@@ -18,9 +18,12 @@
 
 import fs from 'fs';
 
+import '../core/serverflag.js';
+import { mixin } from '../../shared/js/mixin.js';
+import { readDoors } from '../../shared/js/map/mapdoors.js';
+import MapQueries from '../../shared/js/map/mapqueries.js';
 import Checkpoint from '../area/checkpoint.js';
 import Area from '../area/area.js';
-import MapArea from '../area/maparea.js';
 import MobArea from '../area/mobarea.js';
 import { sealUnreachableAreaGround, sealUnreachableMapGround } from './mapreachability.js';
 import EntityArea from '../area/entityarea.js';
@@ -37,12 +40,9 @@ import {
     readGroupAreasToEdit,
     writeGroupAreas
 } from './mapgroup.js';
-import { log } from '../core/context.js';
 
-const HARVEST_TILE_TYPES = {
-    axe: [678, 679, 698, 699, 855, 875, 274, 275, 294, 295]
-};
-
+// What blocks the way and what can be harvested (isColliding(), isHarvestTile()...)
+// is mixed in below, from shared/js/map/mapqueries.js.
 class GameMap {
     constructor(world, id, name, filepath, filenameCollision) {
         this.id = this.index = id;
@@ -124,7 +124,8 @@ class GameMap {
 
         this.initCheckpoints(thismap.checkpoints);
 
-        this.doors = this._getDoors(thismap);
+        if (G_DEBUG) console.info(JSON.stringify(thismap.doors));
+        this.doors = readDoors(thismap, this.id);
 
         this.isLoaded = true;
         this.isReady = true;
@@ -456,63 +457,6 @@ class GameMap {
         }
     }
 
-    isCollidingPoint(x, y) {
-        const gx = Math.floor(x / G_TILESIZE),
-            gy = Math.floor(y / G_TILESIZE);
-
-        if (this.isOutOfBounds(gx, gy)) {
-            return true;
-        }
-
-        if (this.isCollidingGrid(gx, gy)) {
-            return true;
-        }
-        return false;
-    }
-
-    isColliding(x, y) {
-        const gx = x / G_TILESIZE,
-            gy = y / G_TILESIZE,
-            d = 0.49, // A little less than 0.5.
-            // (rounded down, as on the clients: ~~ would round -0.9 to 0 and let
-            // players half a tile off the top and left edges)
-            x1 = Math.floor(gx - d),
-            y1 = Math.floor(gy - d),
-            x2 = Math.floor(gx + d),
-            y2 = Math.floor(gy + d);
-
-        if (x1 < 0 || y1 < 0 || x2 >= this.width || y2 >= this.height)
-            return true;
-
-        const grid = this.grid,
-            row1 = grid[y1],
-            row2 = grid[y2];
-
-        return (
-            row1[x1] === 1 || row1[x2] === 1 || row2[x1] === 1 || row2[x2] === 1
-        );
-    }
-
-    isCollidingGrid(x, y) {
-        return this.grid[y][x] === 1;
-    }
-
-    /**
-     * Returns true if the given position is located within the dimensions of the map.
-     *
-     * @returns {Boolean} Whether the position is out of bounds.
-     */
-    isOutOfBounds(x, y) {
-        return (
-            typeof x !== 'number' ||
-            typeof y !== 'number' ||
-            x < 0 ||
-            x >= this.width ||
-            y < 0 ||
-            y >= this.height
-        );
-    }
-
     isValidPosition(x, y) {
         return (
             typeof x === 'number' &&
@@ -545,72 +489,8 @@ class GameMap {
         }
         return pos;
     }
-
-    _getDoors(map) {
-        const self = this;
-        if (G_DEBUG) console.info(JSON.stringify(map.doors));
-        const doors = [];
-        Object.values(map.doors || {}).forEach(function (door) {
-            door.width = door.width ? door.width : 1;
-            door.height = door.height ? door.height : 1;
-            const area = new MapArea(
-                map,
-                false,
-                door.x,
-                door.y,
-                door.width,
-                door.height,
-                -1
-            );
-            area.tmap = door.tmap >= 0 ? door.tmap : self.id;
-            area.minLevel = door.tminLevel || 0;
-            area.maxLevel = door.tmaxLevel || 200;
-            // Whether the map set a limit (vs the defaults above), so the
-            // "wrong level" message only mentions the limits a door has.
-            area.hasMinLevel = door.tminLevel > 0;
-            area.hasMaxLevel = door.tmaxLevel > 0;
-            area.orientation = door.to || 2;
-            area.tx = door.tx >= 0 ? door.tx : -1;
-            area.ty = door.ty >= 0 ? door.ty : -1;
-            // edge door between map sections (see tools/maps/generator/map2gen/split4.py): the
-            // destination keeps the player's position along the door -- tx/ty is where the door's
-            // first tile leads, and every other tile of the door leads the same offset further on.
-            area.rel = !!door.rel;
-            doors.push(area);
-        });
-        if (G_DEBUG) console.info('return doors');
-        return doors;
-    }
-
-    // The tool the tile at grid position `pos` is harvested with, or null.
-    harvestToolAt(pos) {
-        return Object.keys(HARVEST_TILE_TYPES).find((type) => this.isHarvestTile(pos, type)) || null;
-    }
-
-    isHarvestTile(pos, type) {
-        if (G_DEBUG) console.info('isHarvestTile');
-        if (this.isOutOfBounds(pos.gx, pos.gy)) return false;
-
-        const tiles = this.getTiles(pos.gx, pos.gy);
-        if (G_DEBUG) {
-            console.info('tiles: ' + JSON.stringify(tiles));
-            log.info('tiles=' + JSON.stringify(tiles));
-        }
-        if (!tiles || tiles.length === 0) return false;
-
-        if (!Object.hasOwn(HARVEST_TILE_TYPES, type)) return false;
-
-        // One tile id, or a Uint32Array of them where tiles are layered
-        // (loadTileGrid()) -- not an Array, so Array.isArray() missed every
-        // tree (always on top of a ground tile) and none could be harvested.
-        if (typeof tiles === 'number')
-            return HARVEST_TILE_TYPES[type].includes(tiles);
-        return HARVEST_TILE_TYPES[type].some((tile) => tiles.includes(tile));
-    }
-
-    getTiles(gx, gy) {
-        return this.tile[gy][gx];
-    }
 }
+
+mixin(GameMap, MapQueries);
 
 export default GameMap;

@@ -15,12 +15,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
-import { insideEllipse } from './area.js';
 
-class MapArea {
-    constructor(map, elipse, x, y, width, height) {
-        this.map = map;
-        this.elipse = elipse;
+// A rectangle of a map, in pixels: a door, or in the web client also a checkpoint
+// or camera area. (What the gameserver spawns things in is its js/area/area.js.)
+export default class MapArea {
+    constructor(x, y, width, height) {
         this.x = x;
         this.y = y;
         this.width = width;
@@ -28,36 +27,12 @@ class MapArea {
     }
 
     contains(entity) {
-        if (!this.elipse) {
-            if (entity) {
-                return (
-                    entity.x >= this.x &&
-                    entity.y >= this.y &&
-                    entity.x < this.x + this.width &&
-                    entity.y < this.y + this.height
-                );
-            } else {
-                return false;
-            }
-        }
-        if (this.elipse) {
-            if (entity) {
-                // a true ellipse (area/area.js insideEllipse())
-                const inElipse = insideEllipse(
-                    entity.x,
-                    entity.y,
-                    this.x,
-                    this.y,
-                    this.width,
-                    this.height
-                );
-
-                return inElipse;
-            } else {
-                return false;
-            }
-        }
+        return (
+            !!entity &&
+            entity.x >= this.x &&
+            entity.y >= this.y &&
+            entity.x < this.x + this.width &&
+            entity.y < this.y + this.height
+        );
     }
 }
-
-export default MapArea;

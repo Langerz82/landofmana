@@ -16,81 +16,39 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Something that fights: players, mobs and walking NPCs. Its combat and target
-// methods are mixed in below, from charactercombat.js and charactertargeting.js.
+// Something that fights: players, mobs and walking NPCs. Its methods are mixed in
+// below: charactercombat.js here, and the same code as in the web client from
+// shared/js/entity/character/ (what it starts with and dying, attacking, its target).
 import EntityMoving from '../entitymoving.js';
 import { mixin } from '../../../shared/js/mixin.js';
+import SharedCharacter from '../../../shared/js/entity/character/character.js';
+import SharedCharacterCombat from '../../../shared/js/entity/character/charactercombat.js';
+import CharacterTargeting from '../../../shared/js/entity/character/charactertargeting.js';
 import CharacterCombat from './charactercombat.js';
-import CharacterTargeting from './charactertargeting.js';
-import { G_DEBUG } from '../../core/constants.js';
 import { installEffectMods } from './effectstats.js';
 
 class Character extends EntityMoving {
     constructor(id, type, kind, x, y, map) {
         super(id, type, kind, x, y, map);
 
-        // Speeds
-        this.setMoveRate(100);
-        this.setAttackRate(1024);
-
-        // Combat
-        this.target = null;
-        this.attackers = new Map();
-
-        // Health
-        this.stats = {};
-        this.stats.hp = 0;
-        this.stats.hpMax = 0;
-        this.stats.ep = 0;
-        this.stats.epMax = 0;
+        this.initCharacter();
         installEffectMods(this);
 
-        // Modes
-        this.isDead = false;
+        // Speeds
+        this.setMoveRate(100);
+
+        // Combat
+        this.attackers = new Map();
         this.attackingMode = false;
-
-        this.step = 0;
-
-        this.orientation = 2;
-
-        this.attackCooldown = null;
-
-        this.freeze = false;
+        this.attackCooldown = null; // set by setAttackRate()
 
         this.activeEffects = [];
         this.effects = {};
         this.invincible = false;
     }
 
-    /*******************************************************************************
-     * BEGIN - State Functions.
-     ******************************************************************************/
-
     hasWeapon() {
         return false;
-    }
-
-    /**
-     *
-     */
-
-    die(attacker) {
-
-        if (G_DEBUG) console.info('character, die: called.');
-        // SECURITY: before forceStop(), which runs an attack queued while
-        // walking -- a player killed on the move must not get a last hit in.
-        this.isDead = true;
-        this.forceStop();
-        this.removeTarget();
-        this.freeze = true;
-        clearTimeout(this.moveTimeout);
-
-        this.removeAttackers();
-        this.endEffects();
-
-        if (this.death_callback) {
-            this.death_callback(attacker);
-        }
     }
 
     // Ends each effect on THIS character only (SkillEffect.endFor()): an
@@ -103,12 +61,14 @@ class Character extends EntityMoving {
         }
         this.activeEffects = [];
     }
-
-    /*******************************************************************************
-     * END - State Functions.
-     ******************************************************************************/
 }
 
-mixin(Character, CharacterCombat, CharacterTargeting);
+mixin(
+    Character,
+    SharedCharacter,
+    SharedCharacterCombat,
+    CharacterCombat,
+    CharacterTargeting
+);
 
 export default Character;

@@ -16,7 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
+import '../serverflag.js';
 import fetchJson from '../lib/fetchjson.js';
+import { buildSkills } from '../../shared/js/data/skilldata.js';
 
 class EffectType {
     constructor(isTarget, phase, stat, modValue) {
@@ -29,34 +31,8 @@ class EffectType {
     }
 }
 
-const getSkillEffects = function (data) {
-    const effects = [];
-    for (let rec of data) {
-        effects.push(
-            new EffectType(rec[0] === 'target', rec[1], rec[2], rec[3])
-        );
-    }
-    return effects;
-};
-
 const Skill = {};
-Skill.Data = [];
-const skillsParse = await fetchJson('shared/data/skills2.json');
-for (const value of skillsParse) {
-    Skill.Data.push({
-        name: value.name,
-        iconOffset: value.iconOffset,
-        detail: value.detail,
-        skillType: value.skillType,
-        targetType: value.targetType || 0,
-        duration: value.duration || 0,
-        durationPL: value.durationPL || 0,
-        recharge: value.recharge ? value.recharge * 1000 : 0,
-        aoe: value.aoe || 0,
-        countTotal: value.countTotal || 0,
-        effectTypes: getSkillEffects(value.effects)
-    });
-}
+Skill.Data = buildSkills(await fetchJson('shared/data/skills2.json'), EffectType);
 
 Skill.jqShowSkill = function (jq, skillId, jqn, size) {
     const scale = 3;
