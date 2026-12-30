@@ -28,7 +28,7 @@ func run() -> void:
 	world.teleport.map_cache.clear()
 	await wait(300)
 	await watch_teleport("sync_to_town", func(): world.warp_to_town())
-	check("no loader thread used", world.teleport.loading_thread == null)
+	check("no loader thread used", world.teleport.loading_threads.is_empty())
 	check("map drawn", world.current_map != null and world.current_map.loaded and world.map_renderer.used_cell_count() > 0)
 	var door = await walk_to_door()
 	if door:

@@ -52,7 +52,6 @@ const SHEET_MARGIN := 6.0      # gap between a window sheet and the screen edges
 const SHEET_MIN_SIZE := Vector2(240, 180)   # smaller than this: back to normal windows
 var gamepad: Gamepad
 const BAR_MARGIN := 12.0      # gap between the menu / shortcut bars and the screen edge, and between the two bars
-var _hover = null
 var styled_panels: Array = []
 var _landscape = null   # last screen orientation seen on mobile (null = not known yet)
 

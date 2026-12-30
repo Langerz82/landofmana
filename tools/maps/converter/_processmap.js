@@ -360,6 +360,10 @@ module.exports = function processMap(json, jsontsx, options) {
                          for(var i = 0; i < areas.length; i++){
                              var prop = getPropertyList(areas[i].properties);
                              //console.info(JSON.stringify(prop));
+                             if (prop.type === undefined) {
+                                 console.error(objectName(areas[i], 'entity ' + i) + ': no "type" property; it is left out.');
+                                 continue;
+                             }
                              var entity = {
                                  x: ~~(areas[i].x),
                                  y: ~~(areas[i].y),
@@ -518,6 +522,10 @@ function mapIndexOf(name) {
     var i = files.indexOf(name);
     return i < 0 ? -1 : Number(m[1]) * 100 + i;
 }
+// What to call a Tiled object in a message: its name, or where it is on the map.
+function objectName(object, what) {
+    return (object.name || what) + ' (at pixel ' + ~~object.x + ',' + ~~object.y + ')';
+}
 function setDoorTarget(doorArea, prop) {
     var t = prop.tmap;
     if (t === undefined || t === null || t === '') return;
@@ -630,6 +638,10 @@ var entityAreasOf = function (layer) {
                  var area = areas[ai];
                  console.info(area);
                  var prop = getPropertyList(area.properties);
+                 if (prop.type === undefined) {
+                     console.error(objectName(area, 'entity area ' + ai) + ': no "type" property; the entity area is left out.');
+                     continue;
+                 }
                  // ellipse -> centre x/y, as for mob areas above
                  var elipse = !!(area.ellipse || prop.elipse);
                  var entityarea = {
@@ -725,9 +737,10 @@ var getPropertyXmlList = function (properties) {
     return props;
 };
 
+// Tiled leaves "properties" out of an object that has none.
 var getPropertyList = function (properties) {
     props = {}
-    for (var prop of properties) {
+    for (var prop of properties || []) {
         if (prop.type === "bool")
             props[prop.name] = prop.value;
         if (prop.type === "string")

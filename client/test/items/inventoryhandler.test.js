@@ -51,7 +51,6 @@ test('items are counted over all their stacks', () => {
     assert.equal(handler.getItemTotalCount(KIND), 5);
     assert.equal(handler.hasItems(KIND, 5), true);
     assert.equal(handler.hasItems(KIND, 6), false);
-    assert.equal(handler.hasItem(KIND, 5), false, 'no single stack of 5');
 });
 
 test('using up a stack empties its slot', () => {

@@ -47,7 +47,7 @@ export function installGameInteractionInput(proto) {
         const pos = this.getMousePosition();
         const p = game.player;
 
-        if (this.joystick && this.joystick.isActive()) return;
+        if (this.joystick && (this.joystick.isActive() || this.joystick.dragged)) return;
 
         if (p.dialogueEntity) {
             if (game.tryShowDialogue()) return;

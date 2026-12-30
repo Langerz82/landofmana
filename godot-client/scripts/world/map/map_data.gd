@@ -114,12 +114,6 @@ func is_colliding_cell(gx: int, gy: int) -> bool:
 	return collision[gy * width + gx] == 1
 
 
-func get_collision(gx: int, gy: int) -> bool:
-	if is_out_of_bounds(gx, gy):
-		return false
-	return is_colliding_cell(gx, gy)
-
-
 ## Tile ids at a cell as an Array (empty if none).
 func get_tiles(gx: int, gy: int) -> Array:
 	if is_out_of_bounds(gx, gy):

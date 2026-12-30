@@ -33,6 +33,9 @@ func _ready() -> void:
 	get_window().title = "Land of Mana"
 	UiStyle.load_settings()
 	UiStyle.install_font_scaling(get_tree())   # Settings -> Font size
+	# Settings -> Fullscreen. Not on the web: a page may only do it on a click.
+	if not OS.has_feature("web") and bool(Config.get_setting("ui", "fullscreen", false)):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	_show_login()
 
 

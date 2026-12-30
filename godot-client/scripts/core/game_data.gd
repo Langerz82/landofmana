@@ -19,7 +19,6 @@ extends Node
 ## Static game data shared with the servers (shared/data/*.json) plus sprite
 ## definitions (client/data/sprites/sprites.json). Port of client/js/data/*.js.
 
-const SHARED := "res://assets/data/shared/"
 const SPRITE_ROOT := "res://assets/img/2/sprites/"
 const SPRITE_SCALE := 2  # sprite sheets are stored at 2x the logical size
 
@@ -50,9 +49,6 @@ class SpriteDef:
 	var offset_y: int
 	var animations: Dictionary = {}   # name -> {length, col, row}
 	var texture: Texture2D
-
-	func has_anim(anim_name: String) -> bool:
-		return animations.has(anim_name)
 
 
 func _ready() -> void:

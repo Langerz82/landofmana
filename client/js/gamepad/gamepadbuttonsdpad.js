@@ -26,24 +26,6 @@ export function installGamepadButtonsDpad(self) {
     self.jqStoreDialogStore = $('#storeDialogStore');
     self.jqCraftDialog = $('#craftDialog');
 
-    /*var switchInventoryDialogPage = function (mod) {
-        var l = self.playerInventoryButtons.length;
-        var i = (l+self.invPageIndex+mod) % l;
-        self.invPageIndex = i;
-        var jq = $(self.playerInventoryButtons[i]);
-
-        self.setSelectedItem(jq);
-      }*/
-
-    /*var switchBankDialogPage = function (mod) {
-        var l = self.bankPages.length;
-        var i = (l+self.bankPageIndex+mod) % l;
-        self.bankPageIndex = i;
-        var jq = $(self.bankPages[i]);
-
-        self.setSelectedItem(jq);
-      }*/
-
     const switchShopDialogPage = function (mod) {
         let sides = self.storeDialogSide;
         if (game.appearanceDialog.visible) sides = self.looksDialogSide;
@@ -66,10 +48,10 @@ export function installGamepadButtonsDpad(self) {
     };
 
     const switchCraftDialogPage = function (mod) {
-        const l = 3;
+        const l = self.craftDialogSide.length;
         const i = (l + self.craftPageIndex + mod) % l;
         self.craftPageIndex = i;
-        const jq = $(self.craftDialogButtons.format(i));
+        const jq = $(self.craftDialogSide[i]);
 
         self.setSelectedItem(jq);
     };

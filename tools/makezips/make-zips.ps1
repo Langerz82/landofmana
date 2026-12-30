@@ -17,7 +17,7 @@ $OutDir = Join-Path $PSScriptRoot 'output'
 
 # Never in the server zips: config.json and config_local.json hold passwords and keys, and the
 # logs (console.log, chat.log, reject.log, failed_saves.log, ...) hold players' data.
-$ServerExclude = 'node_modules', 'package-lock.json', 'config*.json', '*.log'
+$ServerExclude = 'node_modules', 'config*.json', '*.log'
 
 function New-Zip {
     param(

@@ -124,12 +124,6 @@ func refresh() -> void:
 	pass
 
 
-func set_title(t: String) -> void:
-	title = t
-	if _title_label:
-		_title_label.text = t
-
-
 func open() -> void:
 	visible = true
 	_user_moved = false   # every window opens centred on the screen
@@ -247,13 +241,6 @@ func _deferred_fit() -> void:
 	_fit_queued = false
 	if visible and not _placing:
 		fit_content()
-
-
-## Forget a dragged position so the window is centred again.
-func recenter() -> void:
-	_user_moved = false
-	if visible:
-		_place()
 
 
 func close() -> void:

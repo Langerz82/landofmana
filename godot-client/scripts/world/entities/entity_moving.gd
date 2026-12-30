@@ -23,7 +23,6 @@ extends Entity
 var move_speed := 100
 var walk_speed := 150
 var move_delay := 0.0       # ms to move 1 pixel on the fixed 60fps timeline
-var move_cooldown: GTimer
 var movement: Transition
 var move_path = null        # Array of [x, y] waypoints (JS: this.path)
 var step := 0
@@ -78,7 +77,6 @@ func set_freeze(ms: int, callback: Callable = Callable()) -> void:
 func set_move_rate(rate: int) -> void:
 	move_speed = rate
 	walk_speed = int(rate / 4)
-	move_cooldown = GTimer.new(rate)
 	# move_delay = ms it takes to move 1 pixel, on a fixed 60 fps frame
 	# (Constants.MOVE_FRAME_MS). move_speed / 1000 is frames per pixel, so
 	# move_speed 500 -> 0.5 frames/px -> 8.33 ms/px, then divided by
@@ -169,10 +167,6 @@ func next_dist(px: int, py: int, o: int, dist: int) -> Vector2i:
 		Types.Orientation.LEFT: return Vector2i(px - dist, py)
 		Types.Orientation.RIGHT: return Vector2i(px + dist, py)
 	return Vector2i(px, py)
-
-
-func next_move(px: int, py: int, o: int = 0) -> Vector2i:
-	return next_dist(px, py, o if o != 0 else orientation, 1)
 
 
 func next_tile(o: int = 0) -> Vector2i:
@@ -419,7 +413,3 @@ func server_move(_time: int, o: int, state: int, px: int, py: int) -> void:
 	elif state == 0 or state == 2 or o == Types.Orientation.NONE:
 		force_stop()
 		set_pos(px, py)
-
-
-func can_move() -> bool:
-	return not is_dead and move_cooldown.try_use()

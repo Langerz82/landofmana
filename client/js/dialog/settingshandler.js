@@ -92,20 +92,18 @@ export default class SettingsHandler {
         });
 
         const funcJoystick = function (bJoystick) {
-            if (self.game) {
-                if (bJoystick) {
-                    self.game.usejoystick = true;
-                    log.info('Loading Joystick');
-                    self.game.joystick = new VirtualJoystick({
-                        game: self.game,
-                        container: document.getElementById('canvas'),
-                        mouseSupport: true
-                    });
-                } else {
-                    self.game.usejoystick = false;
-                    self.game.joystick = null;
-                    VirtualJoystick._touchIdx = null;
-                }
+            if (!self.game) return;
+            // Takes its listeners and its two pictures off the page.
+            if (self.game.joystick) self.game.joystick.destroy();
+            self.game.joystick = null;
+            self.game.usejoystick = bJoystick;
+            if (bJoystick) {
+                log.info('Loading Joystick');
+                self.game.joystick = new VirtualJoystick({
+                    game: self.game,
+                    container: document.getElementById('canvas'),
+                    mouseSupport: true
+                });
             }
         };
 

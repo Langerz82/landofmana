@@ -116,12 +116,13 @@ export default class Gamepad {
         // Used by runGamepadNavigation() (gamepadnavigation.js), which runs every tick.
         self.jqStorePageNavPrev = $('#storePageNavPrev');
         self.jqStorePageNavNext = $('#storePageNavNext');
+        self.jqCraftPageNavPrev = $('#craftPageNavPrev');
+        self.jqCraftPageNavNext = $('#craftPageNavNext');
         self.jqChangeLookPrev = $('#changeLookPrev');
         self.jqChangeLookNext = $('#changeLookNext');
 
         self.shopPageIndex = 0;
         self.craftPageIndex = 0;
-        self.invPageIndex = 0;
         self.storeDialogSide = [
             '#storeDialogStore0Button',
             '#storeDialogStore1Button',
@@ -132,18 +133,13 @@ export default class Gamepad {
             '#storeDialogStore0Button',
             '#storeDialogStore3Button'
         ];
-        self.craftDialogButtons = '#craftDialogStore{0}Button';
-        self.storeDialogBuyButton = '#storeDialogStore{0}BuyButton';
-
-        self.bankPages = [
-            '#bankDialog0Button',
-            '#bankDialog1Button',
-            '#bankDialog2Button',
-            '#bankDialog3Button',
-            '#bankDialogStoreButton',
-            '#bankGoldFrame'
+        self.craftDialogSide = [
+            '#craftDialogStore0Button',
+            '#craftDialogStore1Button',
+            '#craftDialogStore2Button'
         ];
-        self.bankPageIndex = 0;
+        self.storeDialogBuyButton = '#storeDialogStore{0}BuyButton';
+        self.craftDialogBuyButton = '#craftDialogStore{0}BuyButton';
 
         self.playerInventory = '#inventoryitembackground{0}';
         self.playerBank = '#bankDialogBank{0}Background';
@@ -270,10 +266,6 @@ export default class Gamepad {
         self.joystickX = 0;
         self.joystickY = 0;
         self.dpadActive = false;
-        /*if (self.pxgamepad.getGamepad())
-	{
-		self.enableSelectItem();
-	}*/
 
         installGamepadButtonsFace(self);
         installGamepadButtonsAction(self);
@@ -282,41 +274,71 @@ export default class Gamepad {
     }
 
     interval() {
-        if (this.pxgamepad.getGamepad() === null) return;
-
         const self = this;
+        const connected = self.isActive();
+        // The on-screen joystick (Settings) walks too, with or without a gamepad.
+        const joystick = game.usejoystick ? game.joystick : null;
+        // movePad: still walking for one of them, which was unplugged or turned off.
+        if (!connected && !joystick && !self.movePad) return;
 
-        self.pxgamepad.update();
+        if (connected) {
+            self.pxgamepad.update();
 
-        applyDeadZone(self.pxgamepad.leftStick, 0.1);
-        applyDeadZone(self.pxgamepad.rightStick, 0.1);
+            applyDeadZone(self.pxgamepad.leftStick, 0.1);
+            applyDeadZone(self.pxgamepad.rightStick, 0.1);
+        }
 
         self.navigate = Navigate.NONE;
 
         const p = game.player;
         if (!p || !game.started || !game.ready) return;
 
-        if (game.joystick && game.usejoystick) {
-            if (!game.joystick.isActive()) {
-                self.navigate = Navigate.NONE;
-            }
-            if (game.joystick.right()) {
-                self.navigate = Navigate.RIGHT;
-            }
-            if (game.joystick.left()) {
-                self.navigate = Navigate.LEFT;
-            }
-            if (game.joystick.up()) {
-                self.navigate = Navigate.UP;
-            }
-            if (game.joystick.down()) {
-                self.navigate = Navigate.DOWN;
-            }
-        }
-        if (game.joystick && game.joystick.isActive()) {
+        if (joystick && joystick.isActive()) {
+            if (joystick.right()) self.navigate = Navigate.RIGHT;
+            else if (joystick.left()) self.navigate = Navigate.LEFT;
+            else if (joystick.up()) self.navigate = Navigate.UP;
+            else self.navigate = Navigate.DOWN;
             clearInterval(game.autotalk);
         }
+        if (connected) self.readSticks();
 
+        const navigate = self.navigate;
+
+        // Walk like a held movement key (main/maininput.js's keyboard() press / release): press
+        // once when the pad direction changes, release when it changes again or goes neutral, and
+        // never re-press while it's held - each press resets the walk animation. Don't go by
+        // p.keyMove for this: it's briefly false at every tile step. A window opening or cursor
+        // mode also releases the walk.
+        let padDir = 0;
+        if (navigate !== Navigate.NONE && !self.isDialogOpen() && !self.navMouse) {
+            if (navigate === Navigate.LEFT) padDir = 3;
+            else if (navigate === Navigate.RIGHT) padDir = 4;
+            else if (navigate === Navigate.UP) padDir = 1;
+            else if (navigate === Navigate.DOWN) padDir = 2;
+        }
+        if (padDir !== (this.movePad || 0)) {
+            if (this.movePad) p.move(this.movePad, false);
+            this.movePad = padDir;
+            if (padDir) p.move(padDir, true);
+        }
+
+        if (connected) {
+            game.movecursor();
+            game.updateCursorLogic();
+        }
+
+        if (navigate !== 0) {
+            if (!self.navInterval) self.funcNavigation();
+            if (self.navInterval == null) self.resetNavInterval(200);
+        } else {
+            clearInterval(self.navInterval);
+            self.navInterval = null;
+        }
+    }
+
+    // The gamepad's sticks and d-pad: a direction to walk or navigate in, and moving the cursor.
+    readSticks() {
+        const self = this;
         const ignorezone = 0.25;
         const modx = self.dpadX || self.pxgamepad.leftStick.x,
             mody = self.dpadY || self.pxgamepad.leftStick.y;
@@ -355,41 +377,6 @@ export default class Gamepad {
 
         game.mouse.x = ~~Utils.clamp(0, width - 1, mouse.x);
         game.mouse.y = ~~Utils.clamp(0, height - 1, mouse.y);
-
-        const navigate = self.navigate;
-
-        // Walk like a held movement key (main/maininput.js's keyboard() press / release): press
-        // once when the pad direction changes, release when it changes again or goes neutral, and
-        // never re-press while it's held - each press resets the walk animation. Don't go by
-        // p.keyMove for this: it's briefly false at every tile step. A window opening or cursor
-        // mode also releases the walk.
-        let padDir = 0;
-        if (!self.isDialogOpen() && !self.navMouse) {
-            if (navigate === Navigate.LEFT) padDir = 3;
-            else if (navigate === Navigate.RIGHT) padDir = 4;
-            else if (navigate === Navigate.UP) padDir = 1;
-            else if (navigate === Navigate.DOWN) padDir = 2;
-        }
-        if (padDir !== (this.movePad || 0)) {
-            if (this.movePad) p.move(this.movePad, false);
-            this.movePad = padDir;
-            if (padDir) p.move(padDir, true);
-        }
-
-        game.movecursor();
-        game.updateCursorLogic();
-
-        /*if (!self.isDialogOpen()) {
-        self.funcNavigation();
-      }*/
-
-        if (navigate !== 0) {
-            if (!self.navInterval) self.funcNavigation();
-            if (self.navInterval == null) self.resetNavInterval(200);
-        } else {
-            clearInterval(self.navInterval);
-            self.navInterval = null;
-        }
     }
 
     // Runs every gamepad tick. The cheap `visible` properties come first, because each

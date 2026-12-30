@@ -149,10 +149,6 @@ func close_action_sheet() -> void:
 	_sheet = null
 
 
-func is_action_sheet_open() -> bool:
-	return _sheet != null and is_instance_valid(_sheet)
-
-
 func _on_player_menu(id: int) -> void:
 	var p = _menu_player
 	if p == null or not is_instance_valid(p):

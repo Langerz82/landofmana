@@ -24,7 +24,6 @@ signal direction_changed(o: int)
 
 var radius := 60.0
 var _touch := -1
-var _center := Vector2.ZERO
 var _knob := Vector2.ZERO
 var _dir := 0
 

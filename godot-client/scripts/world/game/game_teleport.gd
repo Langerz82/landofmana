@@ -26,7 +26,7 @@ const WARP_PORTAL := -2         # portal id of the admin-only "/warp" command (t
 ## Load maps on the main thread. Forced on builds without thread support
 ## (the default Web export), where Thread.start() never runs the loader.
 var sync_map_loading := not can_use_threads()
-var loading_thread: Thread = null
+var loading_threads: Array[Thread] = []   # more than one when a teleport replaces another
 var map_cache: Dictionary = {}  # map index -> MapData
 var pending_request = null      # the teleport to ask for once its map has loaded
 var reveal_token := 0           # cancels a pending reveal when a new teleport starts
@@ -34,8 +34,8 @@ var _load_token := 0
 
 
 func _exit_tree() -> void:
-	if loading_thread and loading_thread.is_started():
-		loading_thread.wait_to_finish()
+	for thread in loading_threads:
+		thread.wait_to_finish()
 
 
 func teleport_maps(index: int, tx: int = -1, ty: int = -1, portal_id: int = -1) -> void:
@@ -56,10 +56,9 @@ func teleport_maps(index: int, tx: int = -1, ty: int = -1, portal_id: int = -1) 
 	if current_map != null:
 		world.prev_map = current_map
 		if index == current_map.map_index:
-			world.map_status = 0
+			cancel_loading()
 			client.send_teleport_map(index, 0, tx, ty, portal_id)
 			return
-	world.map_status = 0
 	if hud:
 		hud.set_loading(true, "Loading %s..." % world.map_list.maps[index])
 	pending_request = [index, tx, ty, portal_id]
@@ -74,11 +73,19 @@ func teleport_maps(index: int, tx: int = -1, ty: int = -1, portal_id: int = -1) 
 	if token != _load_token:
 		return   # a newer teleport replaced this one
 	if not sync_map_loading:
-		loading_thread = Thread.new()
-		if loading_thread.start(_thread_load_map.bind(index)) == OK:
+		var thread := Thread.new()
+		if thread.start(_thread_load_map.bind(thread, index, token)) == OK:
+			loading_threads.append(thread)
 			return
-		loading_thread = null
-	_sync_load_map(index, _load_token)
+	_sync_load_map(index, token)
+
+
+## Forgets the map being loaded, if any: the player isn't going there after all.
+func cancel_loading() -> void:
+	_load_token += 1
+	pending_request = null
+	if hud:
+		hud.set_loading(false)
 
 
 ## True when this build can run a Thread (desktop, or a Web export with
@@ -102,17 +109,17 @@ func _sync_load_map(index: int, token: int) -> void:
 	_on_map_loaded(m)
 
 
-func _thread_load_map(index: int) -> void:
+func _thread_load_map(thread: Thread, index: int, token: int) -> void:
 	var m := MapData.load_map(index, world.map_list.maps[index])
-	call_deferred("_on_map_thread_done", m)
+	call_deferred("_on_map_thread_done", thread, m, token)
 
 
-func _on_map_thread_done(m: MapData) -> void:
-	if loading_thread:
-		loading_thread.wait_to_finish()
-		loading_thread = null
+func _on_map_thread_done(thread: Thread, m: MapData, token: int) -> void:
+	thread.wait_to_finish()
+	loading_threads.erase(thread)
 	map_cache[m.map_index] = m
-	_on_map_loaded(m)
+	if token == _load_token:   # else a newer teleport replaced this one
+		_on_map_loaded(m)
 
 
 ## Makes `m` the map that is drawn and walked on.

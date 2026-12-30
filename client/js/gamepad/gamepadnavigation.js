@@ -23,9 +23,21 @@ import { game } from '../context.js';
 import uiState from '../uistate.js';
 import Utils from '../utils.js';
 
+// The shop window that's open: its tabs, rows' buttons and page arrows. The store, auction and looks
+// windows share theirs, and don't each show every tab; craft has its own.
+function shopWindow(self) {
+    const craft = game.craftDialog.visible;
+    return {
+        tabs: (craft ? self.craftDialogSide : self.storeDialogSide).filter((tab) => $(tab).is(':visible')),
+        buyButton: craft ? self.craftDialogBuyButton : self.storeDialogBuyButton,
+        jqPrev: craft ? self.jqCraftPageNavPrev : self.jqStorePageNavPrev,
+        jqNext: craft ? self.jqCraftPageNavNext : self.jqStorePageNavNext
+    };
+}
+
 // jqBankWindow/jqInventoryWindow/jqLeaderWindow/jqLooksPreview/jqMenuWindow/
 // jqSettingsWindow/jqSkillWindow/jqStatWindow/jqStorePageNavPrev/jqStorePageNavNext/
-// jqChangeLookPrev/jqChangeLookNext are all cached once on `self` (the Gamepad instance) by
+// jqCraftPageNavPrev/jqCraftPageNavNext/jqChangeLookPrev/jqChangeLookNext are all cached once on `self` (the Gamepad instance) by
 // Gamepad's constructor (gamepad.js) - runGamepadNavigation runs on every navigation tick, so
 // unlike the install*(self) mixins, it can't do its own one-time caching itself.
 export function runGamepadNavigation(self, navigate) {
@@ -35,58 +47,34 @@ export function runGamepadNavigation(self, navigate) {
         (game.appearanceDialog.visible && !self.jqLooksPreview.is(':visible')) ||
         game.craftDialog.visible
     ) {
+        const shop = shopWindow(self);
+        const selectTab = (index) => {
+            self.joystickX = Utils.clamp(0, shop.tabs.length - 1, index);
+            const tab = shop.tabs[self.joystickX];
+            // SELL or LOOKS: it opens another window.
+            if (tab === self.storeDialogSide[3]) self.joystickX = 0;
+            const jqTab = $(tab);
+            self.setSelectedItem(jqTab);
+            jqTab.trigger('click');
+        };
+        const selectRow = () => self.setSelectedItem($(shop.buyButton.format(self.joystickY - 1)));
+
         if (navigate === Navigate.UP) {
             self.joystickY = Utils.clamp(0, 5, self.joystickY - 1);
-            if (self.joystickY === 0) {
-                const index = self.storeDialogSide[self.joystickX];
-                const jqIndex = $(index);
-                self.setSelectedItem(jqIndex);
-                if (self.joystickX === 3) {
-                    self.joystickX = 0;
-                    self.joystickY = 0;
-                }
-                jqIndex.trigger('click');
-            } else {
-                const index = self.storeDialogBuyButton.format(
-                    self.joystickY - 1
-                );
-                self.setSelectedItem($(index));
-            }
+            if (self.joystickY === 0) selectTab(self.joystickX);
+            else selectRow();
         }
         if (navigate === Navigate.DOWN) {
             self.joystickY = Utils.clamp(0, 5, self.joystickY + 1);
-            if (self.joystickY >= 1) {
-                const index = self.storeDialogBuyButton.format(
-                    self.joystickY - 1
-                );
-                self.setSelectedItem($(index));
-            }
+            selectRow();
         }
         if (navigate === Navigate.LEFT) {
-            if (self.joystickY === 0) {
-                self.joystickX = Utils.clamp(0, 3, self.joystickX - 1);
-                const index = self.storeDialogSide[self.joystickX];
-                const jqIndex = $(index);
-                self.setSelectedItem(jqIndex);
-                jqIndex.trigger('click');
-            } else {
-                self.jqStorePageNavPrev.trigger('click');
-            }
+            if (self.joystickY === 0) selectTab(self.joystickX - 1);
+            else shop.jqPrev.trigger('click');
         }
         if (navigate === Navigate.RIGHT) {
-            if (self.joystickY === 0) {
-                self.joystickX = Utils.clamp(0, 3, self.joystickX + 1);
-                const index = self.storeDialogSide[self.joystickX];
-                if (self.joystickX === 3) {
-                    self.joystickX = 0;
-                    self.joystickY = 0;
-                }
-                const jqIndex = $(index);
-                self.setSelectedItem(jqIndex);
-                jqIndex.trigger('click');
-            } else {
-                self.jqStorePageNavNext.trigger('click');
-            }
+            if (self.joystickY === 0) selectTab(self.joystickX + 1);
+            else shop.jqNext.trigger('click');
         }
     } else if (self.jqLooksPreview.is(':visible')) {
         if (!game.appearanceDialog.unlockLookMode) {
@@ -274,23 +262,23 @@ export function runGamepadNavigation(self, navigate) {
         }
     } else if (self.jqStatWindow.is(':visible')) {
         if (navigate === Navigate.UP) {
-            self.joystickY = Utils.clamp(0, 4, self.joystickY - 1);
+            self.joystickY = Utils.clamp(0, self.playerDialogStat.length - 1, self.joystickY - 1);
             const index = self.playerDialogStat[self.joystickY];
             self.setSelectedItem($(index));
         }
         if (navigate === Navigate.DOWN) {
-            self.joystickY = Utils.clamp(0, 4, self.joystickY + 1);
+            self.joystickY = Utils.clamp(0, self.playerDialogStat.length - 1, self.joystickY + 1);
             const index = self.playerDialogStat[self.joystickY];
             self.setSelectedItem($(index));
         }
     } else if (self.jqSettingsWindow.is(':visible')) {
         if (navigate === Navigate.UP) {
-            self.joystickY = Utils.clamp(0, 5, self.joystickY - 1);
+            self.joystickY = Utils.clamp(0, self.playerSettings.length - 1, self.joystickY - 1);
             const index = self.playerSettings[self.joystickY];
             self.setSelectedItem($(index));
         }
         if (navigate === Navigate.DOWN) {
-            self.joystickY = Utils.clamp(0, 5, self.joystickY + 1);
+            self.joystickY = Utils.clamp(0, self.playerSettings.length - 1, self.joystickY + 1);
             const index = self.playerSettings[self.joystickY];
             self.setSelectedItem($(index));
         }

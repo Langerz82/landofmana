@@ -100,10 +100,6 @@ func set_cooldown(seconds_left: int) -> void:
 		queue_redraw()
 
 
-func has_content() -> bool:
-	return icon != null
-
-
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	if background:

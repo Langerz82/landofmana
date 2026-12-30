@@ -64,16 +64,6 @@ export default class InventoryHandler {
         return true;
     }
 
-    hasItem(kind, count) {
-        for (let i = 0; i < this.maxNumber; i++) {
-            const item = this.rooms[i];
-            if (item && kind === item.itemKind && item.itemNumber >= count) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     getItemTotalCount(kind) {
         let total = 0;
         for (let i = 0; i < this.maxNumber; i++) {

@@ -189,10 +189,6 @@ func set_orientation(o: int) -> void:
 		orientation = o
 
 
-func get_distance_to_entity(e) -> int:
-	return maxi(absi(e.x - x), absi(e.y - y))
-
-
 func is_within_dist(px: int, py: int, dist: int = TS) -> bool:
 	return Types.real_distance(x, y, px, py) <= dist
 
@@ -219,10 +215,6 @@ func is_over_position(px: int, py: int) -> bool:
 	return is_within_dist(px, py, TS >> 1)
 
 
-func is_overlapping_entity(e) -> bool:
-	return is_within_dist(e.x, e.y, TS - 1)
-
-
 func get_tile_position_next_to(o: int = 0, dist: int = 1) -> Vector2i:
 	if o == 0:
 		o = orientation
@@ -234,10 +226,6 @@ func get_tile_position_next_to(o: int = 0, dist: int = 1) -> Vector2i:
 		Types.Orientation.UP: p.y -= d
 		Types.Orientation.DOWN: p.y += d
 	return p
-
-
-func clean() -> void:
-	pass
 
 
 # --------------------------------------------------------------------- view

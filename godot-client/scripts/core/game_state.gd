@@ -20,7 +20,6 @@ extends Node
 ## networking layer, the world and the UI, plus time helpers that mirror
 ## Utils.getTime()/getWorldTime() from the JS client.
 
-signal log_message(text: String)
 
 var user_client = null        # UserClient
 var game_client = null        # GameClient
@@ -63,12 +62,6 @@ func after(ms: int, callable: Callable) -> Delay:
 	# directly would not keep the RefCounted Delay alive.
 	t.timeout.connect(func(): d._fire())
 	return d
-
-
-func log_debug(text: String) -> void:
-	if Config.is_debug():
-		print(text)
-	log_message.emit(text)
 
 
 class Delay:

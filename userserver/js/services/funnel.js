@@ -40,10 +40,6 @@
 import crypto from 'crypto';
 import { DBLogic, MainConfig } from '../core/context.js';
 
-export const FUNNEL_STEPS = [
-    'visit', 'account', 'character', 'enter', 'kill', 'level2', 'saved', 'day1', 'returned'
-];
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 // An account's record (and so its "returned") is kept this long.
 const ACCOUNT_KEEP_MS = 60 * DAY_MS;

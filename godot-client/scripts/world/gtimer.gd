@@ -44,7 +44,3 @@ func try_use(time: int = 0) -> bool:
 		last_time = time
 		return true
 	return false
-
-
-func get_ratio(time: int) -> float:
-	return minf(float(time - last_time) / maxf(duration, 1), 1.0)

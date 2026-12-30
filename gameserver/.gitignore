@@ -1,6 +1,5 @@
 node_modules/
 .git
-package-lock.json
 console.log
 chat.log
 game.zip

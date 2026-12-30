@@ -23,9 +23,6 @@ var atk_speed := 64
 var attack_cooldown: GTimer
 var attack_range := 1
 var target = null
-var attackers: Dictionary = {}
-var attacking_mode := false
-var inspecting = null
 var is_stunned := false
 
 # Timed skill effects on this character (WC_SKILLEFFECTS), drawn as icons over
@@ -36,7 +33,6 @@ var _fx_auras: Dictionary = {}   # skill index -> CPUParticles2D
 var _fx_tint := Color.WHITE
 
 var death_cb: Callable = Callable()
-var remove_cb: Callable = Callable()
 var settarget_cb: Callable = Callable()
 var removetarget_cb: Callable = Callable()
 
@@ -62,10 +58,6 @@ func set_hp(v: int) -> void:
 	stats.hp = v
 
 
-func set_ep(v: int) -> void:
-	stats.ep = v
-
-
 func set_hp_max(v: int) -> void:
 	stats.hpMax = v
 	stats.hp = v
@@ -74,20 +66,6 @@ func set_hp_max(v: int) -> void:
 func set_ep_max(v: int) -> void:
 	stats.epMax = v
 	stats.ep = v
-
-
-func mod_hp(v: int) -> int:
-	var prev: int = stats.hp
-	stats.hp = clampi(stats.hp + v, 0, stats.hpMax)
-	if stats.hp == 0:
-		die()
-	return prev - stats.hp
-
-
-func mod_ep(v: int) -> int:
-	var prev: int = stats.ep
-	stats.ep = clampi(stats.ep + v, 0, stats.epMax)
-	return prev - stats.ep
 
 
 # ----------------------------------------------------------------- combat
@@ -128,31 +106,6 @@ func force_stop() -> void:
 		idle(orientation)
 
 
-func engage(c) -> void:
-	attacking_mode = true
-	set_target(c)
-
-
-func disengage() -> void:
-	attacking_mode = false
-	remove_target()
-
-
-func add_attacker(c) -> void:
-	attackers[c.id] = c
-
-
-func remove_attacker(c) -> void:
-	attackers.erase(c.id)
-
-
-func clean() -> void:
-	for a in attackers.values():
-		if is_instance_valid(a):
-			a.disengage()
-			a.idle(a.orientation)
-
-
 func follow_attack(e) -> bool:
 	var spot = get_closest_spot(e, 1, attack_range)
 	if spot != null:
@@ -177,8 +130,6 @@ func set_target(c) -> void:
 
 func remove_target() -> void:
 	if target != null:
-		if is_instance_valid(target) and target.is_character():
-			target.remove_attacker(self)
 		if removetarget_cb.is_valid():
 			removetarget_cb.call(target.id if is_instance_valid(target) else 0)
 		target = null

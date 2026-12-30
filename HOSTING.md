@@ -27,7 +27,7 @@ The engine began as BrowserQuest and the extended BrowserQuest-Asky engine, and 
 - **tmux** on Linux, which the start and stop scripts use.
 - A web server (nginx, Apache, IIS, …) to serve the web client.
 
-The userserver and gameserver run straight from their source code, so there's nothing to build. Their start scripts run `npm install` and then `node js/main`. Only the web client has a build step (see [Building the web client](#building-the-web-client)).
+The userserver and gameserver run straight from their source code, so there's nothing to build. Their start scripts run `npm install` and then `node js/main`. Each folder's package-lock.json says which version of every package to install, so all machines get the ones that were tested; to move to newer ones, run `npm update` in the folder, run its tests and commit the changed file. Only the web client has a build step (see [Building the web client](#building-the-web-client)).
 
 ### Setup steps
 1. Clone this repository.
@@ -340,7 +340,7 @@ run userserver-win.bat
 Start the userserver first, then run gameserver-win.bat
 
 ### Debug mode:
-Run userserver-inspect-win.bat or gameserver-inspect-win.bat. These start the server with Node's debugger, reachable from this machine only (connect with Chrome's `chrome://inspect` or VS Code). Both use port 9229, so only one of them can run at a time. They also run `npm update`, which can upgrade packages beyond the versions in package-lock.json.
+Run userserver-inspect-win.bat or gameserver-inspect-win.bat. These start the server with Node's debugger, reachable from this machine only (connect with Chrome's `chrome://inspect` or VS Code). Both use port 9229, so only one of them can run at a time.
 
 ### Stopping the servers:
 To stop everything, switch to the userserver's window and type `quit` (or press Ctrl+C). The userserver saves and closes every gameserver connected to it, then exits. To stop only a gameserver, type `quit` or press Ctrl+C in its window.

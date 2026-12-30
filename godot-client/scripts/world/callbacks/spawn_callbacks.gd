@@ -146,7 +146,7 @@ func _on_entity_death(c) -> void:
 	if c == player:
 		return
 	if player.target == c:
-		player.disengage()
+		player.remove_target()
 		player.cancel_attack_delay()
 		player.target_index = 0
 	c.is_dying = true
@@ -176,4 +176,3 @@ func on_despawn(d: Array) -> void:
 			e.die()
 	else:
 		world.remove_entity(e)
-	e.clean()

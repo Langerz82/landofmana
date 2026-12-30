@@ -262,11 +262,14 @@ VirtualJoystick.prototype._onMove	= function(x, y)
 
 VirtualJoystick.prototype._onMouseUp	= function(event)
 {
+	// The click that follows isn't one on the map (game.click()).
+	this.dragged	= this.isActive();
 	return this._onUp();
 }
 
 VirtualJoystick.prototype._onMouseDown	= function(event)
 {
+	this.dragged	= false;
 	var offsetWidth = $('#canvas').offset().left;
 	var x = Math.round(event.pageX / this.getZoom() - offsetWidth);
 	var y = Math.round(event.pageY / this.getZoom() - $('#canvas').offset().top);

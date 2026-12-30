@@ -25,6 +25,7 @@ extends GameWindow
 
 var _scroll: ScrollContainer
 var _zoom: SpinBox
+var _fullscreen: CheckButton
 var _pickers: Dictionary = {}   # setting key -> [ColorPickerButton, default]
 
 const BAR_SPEEDS := [["Instant", 0], ["Fast (250 ms)", 250], ["Normal (500 ms)", 500], ["Slow (1000 ms)", 1000]]
@@ -57,7 +58,7 @@ func build() -> void:
 	_toggle("Touch buttons", "ui", "touchbuttons", UiStyle.is_mobile(), func(v): hud.set_touch_buttons_visible(v))
 	# CrazyGames has its own fullscreen button; in-game ones are not allowed there.
 	if not CrazySDK.is_build():
-		_toggle("Fullscreen", "ui", "fullscreen", false, func(v):
+		_fullscreen = _toggle("Fullscreen", "ui", "fullscreen", false, func(v):
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v else DisplayServer.WINDOW_MODE_WINDOWED))
 	# Zoom: a number field in steps of 0.1; lower = closer, higher = further.
 	var zoom := SpinBox.new()
@@ -82,8 +83,13 @@ func build() -> void:
 	content.add_child(UiStyle.button(leave, func(): hud.back_to_login.emit()))
 
 
-## The zoom can also change by pinching the map: show the current one.
+## The zoom can also change by pinching the map, and a browser leaves fullscreen
+## on Escape: show how they are now.
 func refresh() -> void:
+	if _fullscreen and OS.has_feature("web"):
+		var on := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		_fullscreen.set_pressed_no_signal(on)
+		_fullscreen.text = "On" if on else "Off"
 	if _zoom:
 		_zoom.set_value_no_signal(snappedf(float(Config.get_setting("ui", "gamezoom", World.default_zoom())), World.ZOOM_STEP))
 
@@ -119,7 +125,7 @@ func _row(text: String, c: Control) -> void:
 	content.add_child(h)
 
 
-func _toggle(text: String, section: String, key: String, default_value: bool, apply: Callable) -> void:
+func _toggle(text: String, section: String, key: String, default_value: bool, apply: Callable) -> CheckButton:
 	var b := CheckButton.new()
 	b.button_pressed = bool(Config.get_setting(section, key, default_value))
 	b.text = "On" if b.button_pressed else "Off"
@@ -128,6 +134,7 @@ func _toggle(text: String, section: String, key: String, default_value: bool, ap
 		Config.set_setting(section, key, v)
 		apply.call(v))
 	_row(text, b)
+	return b
 
 
 ## A colour setting; `with_alpha` also lets the player pick the opacity.

@@ -37,7 +37,7 @@ func on_teleport_map(d: Array) -> void:
 		# go back to it if another map was already loaded.
 		if world.prev_map != null and world.prev_map.map_index == map_id and current_map != world.prev_map:
 			world.teleport.use_map(world.prev_map)
-		world.teleport.pending_request = null
+		world.teleport.cancel_loading()
 		world.map_index = map_id
 		world.map_status = 2
 		p.force_stop()
@@ -46,7 +46,6 @@ func on_teleport_map(d: Array) -> void:
 		p.suppress_teleport_check = false
 		world.doors.refused_pos = Vector2(p.x, p.y)
 		if hud:
-			hud.set_loading(false)
 			hud.set_blackout(false)
 		return
 	if status == 1:

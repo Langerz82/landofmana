@@ -96,9 +96,10 @@ func run() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var r := sw.get_global_rect()
 	check("dragged window still on screen", r.position.x >= -1 and r.end.x <= vp.x + 1 and r.position.y >= -1, str(r))
-	sw.recenter()
-	await wait(100)
-	check("recenter() puts it back", centred(sw), str(centre_off(sw)))
+	sw.close()
+	sw.open()
+	await wait(300)
+	check("opening it again puts it back", centred(sw), str(centre_off(sw)))
 	sw.close()
 	# Other windows opened after the scale change are centred too.
 	for wn in ["inventory", "stats", "quests"]:
