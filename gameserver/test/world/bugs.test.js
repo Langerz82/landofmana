@@ -92,7 +92,7 @@ test('things the shop pays nothing for are kept, not sold', (t) => {
     send(p, M.CW_STORESELL, 0, 0);
     assert.deepEqual([p.items.inventory.hasItemCount(INGOT), p.items.gold[0]], [50, 0]);
     send(p, M.CW_STORESELL, 0, 1);
-    assert.deepEqual([p.items.inventory.hasItemCount(SWORD), p.items.gold[0]], [0, 50]);
+    assert.deepEqual([p.items.inventory.hasItemCount(SWORD), p.items.gold[0]], [0, 125]);
 });
 
 test('only what buyers are shown can be auctioned', (t) => {

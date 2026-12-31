@@ -65,8 +65,9 @@ export function installInventoryDialogSelection(proto) {
             this.jqActionButton.show();
 
             if (game.inventoryMode === InventoryMode.MODE_AUCTION) {
-                const value = ~~(ItemTypes.getEnchantSellPrice(item) / 2);
-                this.jqInventorySellGold.html(parseInt(value));
+                this.jqInventorySellGold.html(
+                    parseInt(ItemTypes.getAuctionPrice(item))
+                );
             } else if (game.inventoryMode === InventoryMode.MODE_SELL) {
                 this.jqInventorySellGold.html(
                     parseInt(ItemTypes.getEnchantSellPrice(item))
@@ -142,7 +143,7 @@ export function installInventoryDialogSelection(proto) {
                 )
                     return;
 
-                const value = ~~(ItemTypes.getEnchantSellPrice(item) / 2);
+                const value = ItemTypes.getAuctionPrice(item);
                 game.app.priceDialog.ask(
                     (price) => {
                         if (this.isStillThere(type, slot, item))

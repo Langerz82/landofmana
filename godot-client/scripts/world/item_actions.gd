@@ -195,7 +195,7 @@ func activate_item(store_type: int, slot: int, from_button := false) -> void:
 		Mode.AUCTION:
 			if ItemTypes.is_loot_item(kind) or ItemTypes.is_consumable(kind):
 				return
-			var value := int(ItemTypes.get_enchant_sell_price(r) / 2)
+			var value := ItemTypes.get_auction_price(r)
 			if hud():
 				hud().ask_count("Auction price for %s (gold)" % ItemTypes.name_of(kind), value, 99999999, func(price: int):
 					if price > 0:
@@ -229,7 +229,7 @@ func mode_price(store_type: int, slot: int) -> int:
 	if r == null:
 		return -1
 	match mode:
-		Mode.AUCTION: return int(ItemTypes.get_enchant_sell_price(r) / 2)
+		Mode.AUCTION: return ItemTypes.get_auction_price(r)
 		Mode.SELL: return ItemTypes.get_enchant_sell_price(r)
 		Mode.REPAIR: return ItemTypes.get_repair_price(r)
 		Mode.ENCHANT: return ItemTypes.get_enchant_price(r)

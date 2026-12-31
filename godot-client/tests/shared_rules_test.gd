@@ -133,8 +133,8 @@ func _item(k) -> Dictionary:
 
 func _prices(room: Dictionary) -> Dictionary:
 	return {
-		"enchant": ItemTypes.get_enchant_price(room), "current": ItemTypes.get_enchant_price(room, true),
-		"sell": ItemTypes.get_enchant_sell_price(room), "repair": ItemTypes.get_repair_price(room), "canRepair": ItemTypes.can_repair(room),
+		"enchant": ItemTypes.get_enchant_price(room),
+		"sell": ItemTypes.get_enchant_sell_price(room), "auction": ItemTypes.get_auction_price(room), "repair": ItemTypes.get_repair_price(room), "canRepair": ItemTypes.can_repair(room),
 	}
 
 

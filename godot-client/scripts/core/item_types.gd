@@ -165,31 +165,76 @@ static func _exp_for_item_level(lvl: int) -> int:
 	return int(floor(lvl * 150 * pow(2, lvl / 10.0)))
 
 
-## ItemTypes.getEnchantPrice(item, current). Returns -1 when not possible (NaN in JS).
-static func get_enchant_price(room: Dictionary, current := false) -> int:
+## Items can't be enchanted to this level or higher.
+const ENCHANT_MAX := 25
+## The parts of an item's value that the shop pays and that is suggested at the auction,
+## and what a whole repair costs of its buy price and of its levels' value. (The
+## balance: itemtypes.js.)
+const SELL_PART := 1.0 / 4
+const AUCTION_PART := 1.0 / 2
+const REPAIR_ITEM_PART := 1.0 / 40
+const REPAIR_LEVELS_PART := 1.0 / 80
+
+
+## What a level costs, for each experience it takes. Half for armor, which gains it
+## about twice as fast as a weapon.
+const ARMOR_EXP_PART := 1.0 / 2
+
+
+static func _gold_per_exp(kind: int) -> float:
+	if not is_equipment(kind):
+		return 0.0
+	var gold := sqrt(get_buy_price(kind) / 5.0)
+	return gold * ARMOR_EXP_PART if is_armor(kind) else gold
+
+
+## The experience an item's price counts: at least what its level takes, and no more
+## than the last level does.
+static func _priced_exp(room: Dictionary) -> int:
 	_ensure_item_exp()
-	var lvl: int = int(room.number) if current else int(room.number) + 1
-	if lvl >= 25 or lvl < 0:
-		return -1
-	return _enchant_cost(room, lvl)
+	var lvl := clampi(int(room.number), 1, ITEM_LEVELS)
+	return clampi(int(room.exp), item_exp_for_level[lvl - 1], item_exp_for_level[ITEM_LEVELS - 1])
 
 
-## The same for any level, enchantable to or not: what an item is sold and
-## repaired for follows from it, also at the highest levels (itemtypes.js).
-static func _enchant_cost(room: Dictionary, lvl: int) -> int:
-	var d := data(int(room.kind))
-	if d.is_empty():
+## What an item's levels are worth.
+static func _levels_value(room: Dictionary) -> float:
+	return _priced_exp(room) * _gold_per_exp(int(room.kind))
+
+
+## Each repair lowers the maximum durability for good, and every price with it.
+static func _life_left(room: Dictionary) -> float:
+	return float(room.durMax) / 900.0
+
+
+## What an item would cost new: its buy price and that of its levels.
+static func _item_value(room: Dictionary) -> float:
+	return (get_buy_price(int(room.kind)) + _levels_value(room)) * _life_left(room)
+
+
+## The part of its durability an item has lost, 0 to 1.
+static func _worn_part(room: Dictionary) -> float:
+	if int(room.durMax) <= 0:
+		return 0.0
+	return clampf(1.0 - float(room.dur) / float(room.durMax), 0, 1)
+
+
+static func _repair_cost(room: Dictionary) -> float:
+	return (get_buy_price(int(room.kind)) * REPAIR_ITEM_PART + _levels_value(room) * REPAIR_LEVELS_PART) \
+		* _life_left(room) * _worn_part(room)
+
+
+## ItemTypes.getEnchantPrice(item). Returns -1 when not possible (NaN in JS).
+static func get_enchant_price(room: Dictionary) -> int:
+	var lvl := int(room.number)
+	if data(int(room.kind)).is_empty() or lvl + 1 >= ENCHANT_MAX or lvl < 0:
 		return -1
-	var base := float(d.modifier)
-	# An item at the last level goes on earning experience, but none that counts.
-	var xp := _exp_for_item_level(ITEM_LEVELS - 1) if int(room.number) >= ITEM_LEVELS else int(room.exp)
-	return int(floor(base * base * 10 * pow(2, lvl) * maxf(0, 1 - float(xp) / _exp_for_item_level(lvl))))
+	_ensure_item_exp()
+	var missing: int = item_exp_for_level[lvl] - _priced_exp(room)
+	return maxi(1, int(floor(missing * _gold_per_exp(int(room.kind)))))
 
 
 ## What a repair takes off an item's maximum durability, for good.
 const REPAIR_WEAR := 50
-## The most gold a player can carry: no sale or repair is priced higher.
-const PRICE_MAX := 999999999
 
 
 ## Whether an item can take another repair, or is too worn out.
@@ -197,25 +242,20 @@ static func can_repair(room: Dictionary) -> bool:
 	return int(room.durMax) > REPAIR_WEAR
 
 
+## What the shop pays.
 static func get_enchant_sell_price(room: Dictionary) -> int:
-	var value := get_buy_price(int(room.kind)) / 10.0
-	if int(room.number) > 1:
-		var ep := _enchant_cost(room, int(room.number) + 1)
-		if ep >= 0:
-			value += int(ep / 10)
-	value *= float(room.durMax) / 900.0
-	return mini(PRICE_MAX, int(floor(value)))
+	return int(floor(_item_value(room) * SELL_PART - _repair_cost(room)))
+
+
+## The suggested price of an auction listing.
+static func get_auction_price(room: Dictionary) -> int:
+	return int(floor(_item_value(room) * AUCTION_PART))
 
 
 static func get_repair_price(room: Dictionary) -> int:
-	var value := get_buy_price(int(room.kind)) / 10.0
 	if int(room.dur) == int(room.durMax):
 		return 0
-	if int(room.number) > 1:
-		value = _enchant_cost(room, int(room.number)) / 10.0
-	var mp := (float(room.durMax) / 900.0) * (1.0 - float(room.dur) / maxf(1, float(room.durMax)))
-	value *= clampf(mp, 0, 1)
-	return mini(PRICE_MAX, 1 + int(value))
+	return 1 + int(floor(_repair_cost(room)))
 
 
 # ------------------------------------------------------------- store lists

@@ -154,8 +154,8 @@ function buildRules() {
     rules.prices = times(150, () => {
         const room = itemRoom(pick(gear));
         return [plainRoom(room), {
-            enchant: orNone(ItemTypes.getEnchantPrice(room)), current: orNone(ItemTypes.getEnchantPrice(room, true)),
-            sell: ItemTypes.getEnchantSellPrice(room), repair: ItemTypes.getRepairPrice(room), canRepair: ItemTypes.canRepair(room)
+            enchant: orNone(ItemTypes.getEnchantPrice(room)),
+            sell: ItemTypes.getEnchantSellPrice(room), auction: ItemTypes.getAuctionPrice(room), repair: ItemTypes.getRepairPrice(room), canRepair: ItemTypes.canRepair(room)
         }];
     });
     rules.lists = [1, 2, 3, 4].flatMap((type) => [[0, 100], [1, 9], [10, 30]].map(([min, max]) => [[type, min, max],

@@ -115,17 +115,10 @@ ItemTypes.getCraftPrice = (k) => {
     return ~~(ItemTypes.getBuyPrice(k) / 4);
 };
 
-// The most gold a player can carry: no sale or repair is priced higher.
-const PRICE_MAX = 999999999;
-
-ItemTypes.getEnchantSellPrice = (item) => {
-    let value = ItemTypes.getBuyPrice(item.itemKind) / 10;
-    const enchantLevel = item.itemNumber;
-    if (enchantLevel > 1) {
-        value += Math.floor(enchantCost(item, enchantLevel + 1) / 10) || 0;
-    }
-    value *= item.itemDurabilityMax / 900;
-    return Math.min(PRICE_MAX, Math.floor(value));
+const Clamp = (min, max, value) => {
+    if (value < min) return min;
+    if (value > max) return max;
+    return value;
 };
 
 // Items can't be enchanted to this level or higher.
@@ -136,44 +129,80 @@ const ITEM_LEVELS = 30;
 
 const expForItemLevel = (level) => Math.floor(level * 150 * Math.pow(2, level / 10));
 
-ItemTypes.getEnchantPrice = (item, current = false) => {
-    if (!item) return NaN;
+// BALANCE: what an item's level is worth follows from the experience it takes, as
+// each level makes an item better by the same amount (entity/player/playercombat.js),
+// and from the item's own tier, as the gold a monster drops grows with its level.
+// Buying a level costs about the gold earned while the item gains it by being used:
+// 1 gold per experience for every point of a weapon's modifier. Armor is measured
+// by its buy price, so that a helmet's levels cost less than a chest's, and at half
+// of that: it gains experience about twice as fast as a weapon (onKillEntity() in
+// gameserver/js/entity/player/playercombat.js).
+const ARMOR_EXP_PART = 1 / 2;
 
-    const data = KindData[item.itemKind];
-    // An item kind that no longer exists.
-    if (!data) return NaN;
-    const enchantLevel = current ? item.itemNumber : item.itemNumber + 1;
-    if (enchantLevel >= ENCHANT_MAX) return NaN;
-    return enchantCost(item, enchantLevel);
+const goldPerExp = (kind) => {
+    if (!ItemTypes.isEquipment(kind)) return 0;
+    const gold = Math.sqrt(ItemTypes.getBuyPrice(kind) / 5);
+    return ItemTypes.isArmor(kind) ? gold * ARMOR_EXP_PART : gold;
 };
 
-// The same for any level, enchantable to or not: what an item is sold and
-// repaired for follows from it, also at the highest levels. NaN if unknown.
-const enchantCost = (item, enchantLevel) => {
-    const data = KindData[item.itemKind];
-    if (!data) return NaN;
+// The parts of an item's value the shop pays for it, and a player is advised to ask
+// for it at the auction.
+const SELL_PART = 1 / 4;
+const AUCTION_PART = 1 / 2;
 
-    // An item at the last level goes on earning experience, but none that counts.
-    const experience =
-        item.itemNumber >= ITEM_LEVELS
-            ? expForItemLevel(ITEM_LEVELS - 1)
-            : item.itemExperience;
+// The part of its buy price, and of the value of its levels, that repairing all of
+// its durability costs. Together less than SELL_PART: what a repair costs comes off
+// the price of worn gear.
+const REPAIR_ITEM_PART = 1 / 40;
+const REPAIR_LEVELS_PART = 1 / 80;
 
-    const baseLevel = data.modifier;
-    const cost = Math.floor(
-        baseLevel *
-            baseLevel *
-            10 *
-            Math.pow(2, enchantLevel) *
-            Math.max(0, 1 - experience / expForItemLevel(enchantLevel))
+// The experience an item's price counts: at least what its level takes. An item at
+// the last level goes on earning experience, but none that counts.
+const pricedExp = (item) => {
+    const level = Clamp(1, ITEM_LEVELS, item.itemNumber);
+    return Clamp(
+        ItemTypes.itemExpForLevel[level - 1],
+        ItemTypes.itemExpForLevel[ITEM_LEVELS - 1],
+        item.itemExperience || 0
     );
-    return cost;
 };
 
-const Clamp = (min, max, value) => {
-    if (value < min) return min;
-    if (value > max) return max;
-    return value;
+// What an item's levels are worth.
+const levelsValue = (item) => pricedExp(item) * goldPerExp(item.itemKind);
+
+// Each repair lowers the maximum durability for good, and every price with it.
+const lifeLeft = (item) => item.itemDurabilityMax / 900;
+
+// What an item would cost new: its buy price and that of its levels.
+const itemValue = (item) =>
+    (ItemTypes.getBuyPrice(item.itemKind) + levelsValue(item)) * lifeLeft(item);
+
+// The part of its durability an item has lost, 0 to 1.
+const wornPart = (item) =>
+    item.itemDurabilityMax > 0
+        ? Clamp(0, 1, 1 - item.itemDurability / item.itemDurabilityMax)
+        : 0;
+
+const repairCost = (item) =>
+    (ItemTypes.getBuyPrice(item.itemKind) * REPAIR_ITEM_PART +
+        levelsValue(item) * REPAIR_LEVELS_PART) *
+    lifeLeft(item) *
+    wornPart(item);
+
+// What the shop pays.
+ItemTypes.getEnchantSellPrice = (item) =>
+    Math.floor(itemValue(item) * SELL_PART - repairCost(item));
+
+// What the clients suggest as the price of an auction listing.
+ItemTypes.getAuctionPrice = (item) => Math.floor(itemValue(item) * AUCTION_PART);
+
+// The price of the experience missing to the next level. NaN if it can't be
+// enchanted, or for an item kind that no longer exists.
+ItemTypes.getEnchantPrice = (item) => {
+    if (!item || !KindData[item.itemKind]) return NaN;
+    if (item.itemNumber + 1 >= ENCHANT_MAX) return NaN;
+    const missing = ItemTypes.itemExpForLevel[item.itemNumber] - pricedExp(item);
+    return Math.max(1, Math.floor(missing * goldPerExp(item.itemKind)));
 };
 
 // What a repair takes off an item's maximum durability, for good.
@@ -183,17 +212,8 @@ ItemTypes.REPAIR_WEAR = 50;
 ItemTypes.canRepair = (item) => item.itemDurabilityMax > ItemTypes.REPAIR_WEAR;
 
 ItemTypes.getRepairPrice = (item) => {
-    let value = ItemTypes.getBuyPrice(item.itemKind) / 10;
     if (item.itemDurability == item.itemDurabilityMax) return 0;
-
-    if (item.itemNumber > 1) {
-        value = enchantCost(item, item.itemNumber) / 10;
-    }
-    const mp =
-        (item.itemDurabilityMax / 900) *
-        (1 - item.itemDurability / item.itemDurabilityMax);
-    value *= Clamp(0, 1, mp);
-    return Math.min(PRICE_MAX, 1 + Math.floor(value));
+    return 1 + Math.floor(repairCost(item));
 };
 
 ItemTypes.isEquippable = (kind) =>

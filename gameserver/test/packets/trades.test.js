@@ -90,10 +90,10 @@ test('nothing is charged when there is no room for what is bought', (t) => {
 test('selling takes the item and pays for it', (t) => {
     const { join } = setup(t);
     const p = join('Hero', 0, [item(0, SWORD), item(1, FLASK, 5)]);
-    assert.deepEqual(p.does(M.CW_STORESELL, 0, 0), ['slot', 'gold', 'GOLD_ADDED 200', 'SHOP_SOLD ' + sword]);
+    assert.deepEqual(p.does(M.CW_STORESELL, 0, 0), ['slot', 'gold', 'GOLD_ADDED 500', 'SHOP_SOLD ' + sword]);
     assert.deepEqual(p.does(M.CW_STORESELL, 0, 0), []);
     assert.deepEqual(p.does(M.CW_STORESELL, 0, 1), []);
-    assert.deepEqual([p.items.gold[0], p.has(SWORD), p.has(FLASK)], [200, 0, 5]);
+    assert.deepEqual([p.items.gold[0], p.has(SWORD), p.has(FLASK)], [500, 0, 5]);
 });
 
 test('crafting charges gold and ingredients, or nothing', (t) => {
@@ -218,17 +218,81 @@ test('an item is worth more with every level, also the highest', () => {
         itemKind: BEGINNER_SWORD, itemNumber: level, itemDurability: durability, itemDurabilityMax: 900,
         itemExperience: ItemTypes.itemExpForLevel[level - 1]
     });
-    const MAX = 999999999; // the most gold a player can carry
-    const dearer = (price, than) => price > than || (price === MAX && than === MAX);
     for (let level = 2; level <= 30; level++) {
-        assert.ok(dearer(ItemTypes.getEnchantSellPrice(at(level)), ItemTypes.getEnchantSellPrice(at(level - 1))), 'sell +' + level);
-        assert.ok(dearer(ItemTypes.getRepairPrice(at(level, 1)), ItemTypes.getRepairPrice(at(level - 1, 1))), 'repair +' + level);
+        assert.ok(ItemTypes.getEnchantSellPrice(at(level)) > ItemTypes.getEnchantSellPrice(at(level - 1)), 'sell +' + level);
+        assert.ok(ItemTypes.getRepairPrice(at(level, 1)) > ItemTypes.getRepairPrice(at(level - 1, 1)), 'repair +' + level);
+        if (level < 24) assert.ok(ItemTypes.getEnchantPrice(at(level)) > ItemTypes.getEnchantPrice(at(level - 1)), 'enchant +' + level);
     }
     assert.ok(Number.isNaN(ItemTypes.getEnchantPrice(at(24))));
-    for (const kind of Object.keys(ItemTypes.KindData).map(Number).filter(ItemTypes.isEquipment)) {
-        const top = { ...at(30, 1), itemKind: kind };
-        for (const price of [ItemTypes.getEnchantSellPrice(top), ItemTypes.getRepairPrice(top)])
-            assert.ok(price > 0 && price <= MAX, kind + ': ' + price);
+});
+
+const gearKinds = () =>
+    Object.keys(ItemTypes.KindData).map(Number).filter((k) => ItemTypes.isEquipment(k) && !ItemTypes.KindData[k].legacy);
+const gear = (itemKind, level, itemDurability = 900, itemDurabilityMax = 900) => ({
+    itemKind, itemNumber: level, itemDurability, itemDurabilityMax, itemExperience: ItemTypes.itemExpForLevel[level - 1]
+});
+
+test('no gold is made by buying, crafting, enchanting or repairing gear to sell it', () => {
+    const sell = ItemTypes.getEnchantSellPrice;
+    for (const kind of gearKinds()) {
+        const name = ItemTypes.getName(kind);
+        assert.ok(sell(gear(kind, 1)) <= ItemTypes.getCraftPrice(kind), name + ' crafted');
+        for (let level = 1; level <= 30; level++) {
+            const at = gear(kind, level);
+            if (level < 24)
+                assert.ok(sell(gear(kind, level + 1)) - sell(at) < ItemTypes.getEnchantPrice(at), name + ' enchanted from ' + level);
+            for (const max of [900, 500, 100])
+                for (const left of [0, 1, max >> 1, max - 1]) {
+                    const worn = gear(kind, level, left, max);
+                    const repaired = gear(kind, level, max - ItemTypes.REPAIR_WEAR, max - ItemTypes.REPAIR_WEAR);
+                    assert.ok(sell(repaired) - ItemTypes.getRepairPrice(worn) <= sell(worn), name + ' repaired, level ' + level);
+                }
+        }
+    }
+});
+
+test('the shop pays a quarter of what gear is worth, half is suggested at the auction', () => {
+    const sell = ItemTypes.getEnchantSellPrice, auction = ItemTypes.getAuctionPrice;
+    const buy = ItemTypes.getBuyPrice(SWORD);
+    assert.deepEqual([sell(gear(SWORD, 1)), auction(gear(SWORD, 1))], [buy / 4, buy / 2]);
+    // with what its levels cost, bought one by one
+    let value = buy;
+    for (let level = 1; level < 10; level++) value += ItemTypes.getEnchantPrice(gear(SWORD, level));
+    assert.deepEqual([sell(gear(SWORD, 10)), auction(gear(SWORD, 10))], [Math.floor(value / 4), Math.floor(value / 2)]);
+    // both go down with the maximum durability
+    assert.deepEqual([sell(gear(SWORD, 10, 450, 450)), auction(gear(SWORD, 10, 450, 450))], [Math.floor(value / 8), Math.floor(value / 4)]);
+    // what is to be repaired comes off the shop's price only
+    const worn = gear(SWORD, 10, 300);
+    assert.ok(Math.abs(sell(worn) - (Math.floor(value / 4) - ItemTypes.getRepairPrice(worn))) <= 1);
+    assert.equal(auction(worn), Math.floor(value / 2));
+});
+
+test('an armor level costs half as much as that of a weapon with the same price', () => {
+    const kindOf = (type, modifier) =>
+        gearKinds().find((k) => ItemTypes.KindData[k].type === type && ItemTypes.KindData[k].modifier === modifier);
+    const [sword, chest] = [kindOf('sword', 40), kindOf('chest', 40)];
+    assert.equal(ItemTypes.getBuyPrice(chest), ItemTypes.getBuyPrice(sword));
+    for (const level of [1, 10, 23])
+        assert.equal(ItemTypes.getEnchantPrice(gear(chest, level)), ItemTypes.getEnchantPrice(gear(sword, level)) / 2);
+});
+
+test('prices keep step with the gold monsters drop', () => {
+    for (const kind of gearKinds()) {
+        const { level, modifier } = ItemTypes.KindData[kind];
+        if (level < 10 || level > 50) continue;
+        // in monsters of the level the item is for (MobCombat.dropGold()); armor's
+        // levels are priced at half, as it gains experience twice as fast
+        const kills = (price) => (price / (level * 2.5)) * (ItemTypes.isArmor(kind) ? 2 : 1);
+        const name = ItemTypes.getName(kind) + ' (' + modifier + '): ';
+        const [enchant, sale, repair] = [
+            kills(ItemTypes.getEnchantPrice(gear(kind, 10))),
+            kills(ItemTypes.getEnchantSellPrice(gear(kind, 20))),
+            kills(ItemTypes.getRepairPrice(gear(kind, 20, 0)))
+        ];
+        assert.ok(enchant > 75 && enchant < 300, name + 'level 10 to 11 costs ' + enchant + ' kills');
+        assert.ok(sale > 400 && sale < 1200, name + 'level 20 sells for ' + sale + ' kills');
+        // it takes 900 kills to wear out
+        assert.ok(repair < 75, name + 'a repair at level 20 costs ' + repair + ' kills');
     }
 });
 
