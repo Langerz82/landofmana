@@ -22,7 +22,7 @@
   "server_name" : "RRO2",
   "world_id": 1,
   "production": "heroku",
-  "version":154,
+  "version":155,
   "client_data": {
     "shared_dir": "shared"
   },
