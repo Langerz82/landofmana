@@ -45,7 +45,12 @@ class Looks {
             return;
         }
 
-        this.prices = Utils.ArrayParseInt(data);
+        // A look with no usable saved price (added since the last save) keeps its
+        // starting price.
+        this.reset();
+        Utils.ArrayParseInt(data).forEach((price, i) => {
+            if (i < this.prices.length && Number.isFinite(price)) this.prices[i] = price;
+        });
         this.inUse = true;
     }
 

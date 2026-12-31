@@ -347,20 +347,39 @@ class UserServerLink {
         );
     }
 
-    sendAuctionsData(data) {
-        this.sendToUserServer(new UserMessages.SavePlayerAuctions(data));
+    // `list` as the userserver will accept it. It refuses a list with one bad entry
+    // whole, so such an entry is left out (protocol.repairWorldList) and logged in
+    // full, to be put back by hand. `message(list)` is the message that carries it.
+    _savableList(list, message) {
+        const wire = message(list).serialize();
+        const res = protocol.check(JSON.parse(JSON.stringify(wire)));
+        if (res.ok) return list;
+        const fixed = protocol.repairWorldList(wire[0], JSON.parse(JSON.stringify(list)));
+        console.error('userServerLink: ' + res.name + ' -- ' + res.reason + ' -- saving with that corrected.');
+        for (const entry of fixed.dropped)
+            console.error('userServerLink: ' + res.name + ' -- NOT SAVED: ' + JSON.stringify(entry));
+        return fixed.list;
     }
 
+    _sendList(list, message) {
+        this.sendToUserServer(message(this._savableList(list, message)));
+    }
+
+    sendAuctionsData(data) {
+        this._sendList(data, (list) => new UserMessages.SavePlayerAuctions(list));
+    }
+
+    // json: the guild list (world/guildmanager.js serialize()).
     sendGuildsData(json) {
-        this.sendToUserServer(new UserMessages.SaveGuilds(json));
+        this._sendList(JSON.parse(json), (list) => new UserMessages.SaveGuilds(JSON.stringify(list)));
     }
 
     sendLooksData(data) {
-        this.sendToUserServer(new UserMessages.SavePlayerLooks(data));
+        this._sendList(data, (list) => new UserMessages.SavePlayerLooks(list));
     }
 
     sendBansData(data) {
-        this.sendToUserServer(new UserMessages.SaveUserBans(data));
+        this._sendList(data, (list) => new UserMessages.SaveUserBans(list));
     }
 
     sendPlayerGold(name, gold) {

@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 
-import { G_FRAME_INTERVAL, G_MAX_LATENCY } from '../core/constants.js';
+import { G_FRAME_INTERVAL, G_MAX_LATENCY, G_UPDATE_INTERVAL } from '../core/constants.js';
 
 // Server-authoritative validation for player movement packets (CW_MOVE /
 // CW_MOVEPATH).
@@ -41,6 +41,10 @@ import { G_FRAME_INTERVAL, G_MAX_LATENCY } from '../core/constants.js';
 // behind the previous accepted packet, so slack can't be banked or re-earned by
 // spamming packets: sustained speed is capped at the real move speed, with a
 // one-off burst of at most about twice the slack to absorb network jitter.
+//
+// The clock alone would let time spent standing still count as walking time, so
+// a position may also only be that same burst ahead of where the server itself
+// has walked the player to (maxLeadMs()).
 
 // The latency slack is G_MAX_LATENCY (constants.js): config.json's
 // "max_latency" in ms.
@@ -52,13 +56,37 @@ import { G_FRAME_INTERVAL, G_MAX_LATENCY } from '../core/constants.js';
 // behind the server only by the time its stop took to arrive.
 const MAX_REWIND_MS = 1000;
 
-// Pixels between the server's position and (x,y), not counting being further
-// along the same route (the clock below limits that).
-function serverPositionGap(p, anchor, x, y, dist) {
+// The most the server's own walk ever catches up on after a stall
+// (shared/js/transition.js).
+const MAX_STALL_MS = 1000;
+
+// SECURITY: how far (ms of walking) a reported position may be ahead of where
+// the server has walked the player to. Without a limit a client could stand
+// still for a few seconds, never say it started walking, and then report being
+// that many seconds' walk away. An honest client says when it starts, so it is
+// ahead only by the network jitter, by the update a walk starts in, and by the
+// time since the server last moved anyone (longer when the process stalled).
+function maxLeadMs(p, now) {
+    const updater = p.map.updater;
+    const sinceUpdate = updater ? Math.min(MAX_STALL_MS, Math.max(0, now - updater.time)) : 0;
+    return 2 * G_MAX_LATENCY + 2 * G_UPDATE_INTERVAL + sinceUpdate;
+}
+
+// Pixels the server has walked the player along the route from the anchor.
+function serverWalkedDistance(p, anchor) {
     const pathfinder = p.map.entities.pathfinder;
     if (anchor.path && pathfinder.isInPath(anchor.path, [p.x, p.y]))
-        return Math.max(0, pathfinder.getPathSubDistance(anchor.path, p.x, p.y) - dist);
-    const walked = Math.abs(p.x - anchor.x) + Math.abs(p.y - anchor.y);
+        return pathfinder.getPathSubDistance(anchor.path, p.x, p.y);
+    return Math.abs(p.x - anchor.x) + Math.abs(p.y - anchor.y);
+}
+
+// Pixels between the server's position and (x,y), not counting being further
+// along the same route (maxLeadMs() limits that).
+function serverPositionGap(p, anchor, x, y, dist) {
+    const pathfinder = p.map.entities.pathfinder;
+    const walked = serverWalkedDistance(p, anchor);
+    if (anchor.path && pathfinder.isInPath(anchor.path, [p.x, p.y]))
+        return Math.max(0, walked - dist);
     const gap = Math.abs(p.x - x) + Math.abs(p.y - y);
     return gap - Math.max(0, dist - walked);
 }
@@ -112,6 +140,7 @@ export function tryMoveTo(p, x, y, now = Date.now()) {
         Math.max(p.moveClock, anchor.at - G_MAX_LATENCY) +
         dist * msPerPixel;
     if (clock > now + G_MAX_LATENCY) return false;
+    if ((dist - serverWalkedDistance(p, anchor)) * msPerPixel > maxLeadMs(p, now)) return false;
     if (serverPositionGap(p, anchor, x, y, dist) * msPerPixel > MAX_REWIND_MS) return false;
 
     p.moveAnchor = { map: p.map, x: x, y: y, path: null, at: now };

@@ -122,8 +122,17 @@ class GuildManager {
         for (const row of rows) {
             if (!Array.isArray(row) || row.length < 4) continue;
             const id = parseInt(row[0]);
-            const name = cleanGuildName(row[1]);
-            if (!(id > 0) || !name || this.guilds.has(id)) continue;
+            // Not cleanGuildName(): the rules for a new name (the profanity list
+            // above all) may have changed since this guild was founded, and a
+            // guild left out here is gone for good with the next save.
+            const name = typeof row[1] === 'string' ? row[1].trim() : '';
+            if (!(id > 0) || !name || name.length > protocol.LIMITS.guildNameLenMax || this.guilds.has(id)) {
+                console.error('guilds - load: unusable guild left out: ' + JSON.stringify(row));
+                continue;
+            }
+            if (!cleanGuildName(name))
+                console.warn('guilds - load: the name of guild ' + id + ', "' + name +
+                    '", is no longer allowed for new guilds. Kept.');
             const members = [];
             const list = Array.isArray(row[3]) ? row[3] : [];
             // leader (row[2]) first, then the rest in their saved order

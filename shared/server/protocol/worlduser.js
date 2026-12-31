@@ -66,6 +66,8 @@ export const LIMITS = {
     // WU_SAVE_GUILDS: the whole world's guild list as one JSON string. Keep in
     // step with gameserver/js/world/guildmanager.js's GUILDS_JSON_MAX.
     guildsJsonMax: 600000,
+    guildNameLenMax: 32,
+    guildMembersMax: 100,
 
     achievementIndexMax: 99,
     achievementRankMax: 10,
@@ -387,9 +389,9 @@ export function createWorldUserProtocol(z) {
     const guildsSchema = z.array(
         z.tuple([
             z.number().int().min(1),
-            stringField(1, 32),
+            stringField(1, L.guildNameLenMax),
             stringField(L.playerNameLenMin, L.playerNameLenMax),
-            z.array(stringField(L.playerNameLenMin, L.playerNameLenMax)).min(1).max(100)
+            z.array(stringField(L.playerNameLenMin, L.playerNameLenMax)).min(1).max(L.guildMembersMax)
         ])
     );
 
@@ -662,6 +664,41 @@ export function createWorldUserProtocol(z) {
             data[4 + type] = keepValid(data[4 + type], itemObject(itemSlots(type)), itemSlots(type));
     }
 
+    // The same for a list the whole world shares: refused whole because of one bad
+    // entry, nothing that happened since the last good save would be kept. `list`
+    // is plain JSON, changed in place: the auctions, bans, guilds (parsed) or look
+    // prices of the WU_SAVE_* message `type`. Returns { list, dropped }: what can
+    // be saved, and the entries that can't.
+    function repairWorldList(type, list) {
+        const validName = (n) =>
+            stringField(L.playerNameLenMin, L.playerNameLenMax).safeParse(n).success;
+        const fits = {
+            [UM.WU_SAVE_PLAYER_AUCTIONS]: (v) => clampTo(auctionSchema, v),
+            [UM.WU_SAVE_USER_BANS]: (v) => clampTo(banSchema, v),
+            // A bad member doesn't cost the others their guild.
+            [UM.WU_SAVE_GUILDS]: (v) => {
+                if (!Array.isArray(v) || !Array.isArray(v[3])) return false;
+                v[3] = v[3].filter(validName).slice(0, L.guildMembersMax);
+                if (!validName(v[2])) v[2] = v[3][0];
+                return guildsSchema.safeParse([v]).success;
+            }
+        }[type];
+        // Prices go by their place in the list, so none can be left out.
+        if (!fits) {
+            clampTo(WU[type], [list]);
+            return { list, dropped: [] };
+        }
+        const max = {
+            [UM.WU_SAVE_PLAYER_AUCTIONS]: L.auctionEntriesMax,
+            [UM.WU_SAVE_USER_BANS]: L.userBansTotal
+        }[type];
+        const kept = [];
+        const dropped = [];
+        for (const entry of list)
+            (fits(entry) && !(kept.length >= max) ? kept : dropped).push(entry);
+        return { list: kept, dropped };
+    }
+
     // Logs (console.error) an outgoing message that doesn't match the
     // protocol. Returns true when it matches. Called on every send; the
     // message is still sent either way -- the receiver rejects it and logs
@@ -696,6 +733,7 @@ export function createWorldUserProtocol(z) {
         check,
         checkOutgoing,
         repairPlayerSave,
+        repairWorldList,
         isWorldToUser,
         isUserToWorld,
         LIMITS,

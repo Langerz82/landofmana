@@ -191,6 +191,21 @@ test('a player back in the middle of a fight goes to where they were, not to tow
     assert.deepEqual(arrive(), [1, 2, 200, 216]);
 });
 
+test('a refused request does not lose them their place in the fight', (t) => {
+    const { world, map, p, door, go, arrive } = setup(t);
+    map.doors = [door()];
+    p.setPosition(400, 400);
+    p.mapStatus = 0;
+    p.returnTo = { map, x: 400, y: 400 };
+    p.lastPvpHit = Date.now();
+    assert.deepEqual(go(1, 0), [[0, -1, 400, 400]]); // not at that door
+    assert.deepEqual(go(0), [[0, 1, 400, 400]]);
+    assert.deepEqual(arrive(), [0, 2, 400, 400]);
+    // and it is used up once they are in
+    assert.equal(p.returnTo, null);
+    assert.equal(p.map, world.maps[0]);
+});
+
 test('a new player gets in with monsters already after them', (t) => {
     const { p, go, arrive } = setup(t);
     p.mapStatus = 0;

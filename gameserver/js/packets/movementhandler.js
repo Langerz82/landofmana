@@ -221,6 +221,10 @@ class MovementHandler {
             );
             return;
         }
+        // SECURITY: used up only now that they really go. A refused request must
+        // leave it, or entering their own map next would put them at its start,
+        // out of the fight they came back to.
+        p.returnTo = null;
         this._moveToMap(request.map, dest.at);
         this._sendTeleportMap(request.mapId, 1, request.portalId);
     }
@@ -319,7 +323,6 @@ class MovementHandler {
         const { mapId, map, portalId, x, y } = request;
         // Entering the world: back to where they were when they left it.
         const back = p.returnTo;
-        p.returnTo = null;
 
         if (portalId === WARP_PORTAL && x >= 0 && y >= 0) return this._warpDestination(request);
         if (portalId >= 0) {

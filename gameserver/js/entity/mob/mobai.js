@@ -118,8 +118,21 @@ class MobAI {
         for (let i = this.mobsToRespawn.length - 1; i >= 0; i--) {
             const mob = this.mobsToRespawn[i];
             if (now - mob.respawnTime >= mob.spawnDelay) {
-                mob.respawner.execRespawn();
+                // Out of the queue first, and an error stays with this mob: it
+                // would come up again every time, before any other mob's turn.
                 this.mobsToRespawn.splice(i, 1);
+                try {
+                    mob.respawner.execRespawn();
+                } catch (err) {
+                    console.error(
+                        'mobAI: respawn of mob ' + mob.id + ' (kind ' + mob.kind + ') on ' +
+                            this.map.name + ' failed, trying again later: ' + ((err && err.stack) || err)
+                    );
+                    if (mob.isDead) {
+                        mob.respawnTime = now;
+                        this.mobsToRespawn.push(mob);
+                    }
+                }
             }
         }
 

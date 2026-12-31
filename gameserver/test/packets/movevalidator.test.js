@@ -59,6 +59,12 @@ function makePlayer(t0) {
     return p;
 }
 
+// Where the server's own walk (js/map/updater.js) has taken the player.
+function serverWalkedTo(p, x, y) {
+    p.x = x;
+    p.y = y;
+}
+
 const t0 = 1000000;
 
 test('nothing is accepted before the player has entered the map', () => {
@@ -70,6 +76,7 @@ test('nothing is accepted before the player has entered the map', () => {
 test('a straight move at the real speed is accepted and becomes the anchor', () => {
     const p = makePlayer(t0);
     const dist = 2 * T; // 32 px = 320 ms
+    serverWalkedTo(p, 3 * T, T);
     assert.equal(tryMoveTo(p, 3 * T, T, t0 + dist * MS_PER_PIXEL), true);
     assert.equal(p.moveAnchor.x, 3 * T);
     assert.equal(p.moveAnchor.y, T);
@@ -85,14 +92,36 @@ test('a move faster than the real speed (beyond the latency slack) is refused', 
 test('up to G_MAX_LATENCY early is allowed, for network jitter', () => {
     const p = makePlayer(t0);
     const early = t0 + 2 * T * MS_PER_PIXEL - G_MAX_LATENCY;
+    serverWalkedTo(p, 3 * T - G_MAX_LATENCY / MS_PER_PIXEL, T);
     assert.equal(tryMoveTo(p, 3 * T, T, early), true);
 });
 
 test('spamming moves cannot bank extra distance', () => {
     const p = makePlayer(t0);
     const when = t0 + 2 * T * MS_PER_PIXEL;
+    serverWalkedTo(p, 3 * T, T);
     assert.equal(tryMoveTo(p, 3 * T, T, when), true);
+    serverWalkedTo(p, 3 * T, 3 * T);
     assert.equal(tryMoveTo(p, 3 * T, 3 * T, when), false, 'a second 32 px at the same moment');
+});
+
+test('time spent standing still is not walking time', () => {
+    const late = t0 + 60000;
+    assert.equal(tryMoveTo(makePlayer(t0), 3 * T, T, late), false, 'on a straight line');
+    assert.equal(tryMoveTo(makePlayer(t0), 2 * T, T, late), true, 'within the latency slack');
+
+    const p = makePlayer(t0);
+    assert.equal(tryStartPath(p, [[T, T], [T, 6 * T], [8 * T, 6 * T]], t0), true);
+    assert.equal(tryMoveTo(p, 4 * T, 6 * T, late), false, 'along a path the server is not walking');
+});
+
+test('a client is not refused for being ahead of a server that stalled', () => {
+    const p = makePlayer(t0);
+    const now = t0 + 2 * T * MS_PER_PIXEL;
+    p.map.updater = { time: now };
+    assert.equal(tryMoveTo(p, 3 * T, T, now), false);
+    p.map.updater.time = t0;
+    assert.equal(tryMoveTo(p, 3 * T, T, now), true);
 });
 
 test('moving into a wall, diagonally, or through a wall is refused', () => {
@@ -107,6 +136,7 @@ test('a click-to-move path is accepted, then moves along it are measured on it',
     const path = [[T, T], [T, 6 * T], [8 * T, 6 * T]];
     assert.equal(tryStartPath(p, path, t0), true);
     // 5 tiles down then 3 along: 8 tiles = 128 px = 1280 ms
+    serverWalkedTo(p, 4 * T, 6 * T);
     assert.equal(tryMoveTo(p, 4 * T, 6 * T, t0 + 128 * MS_PER_PIXEL), true);
 });
 
