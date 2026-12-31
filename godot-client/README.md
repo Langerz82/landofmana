@@ -155,8 +155,8 @@ scripts/ui/gamepad/      the gamepad's parts: scrolling, fields, dropdowns, colo
 scripts/ui/widgets/      GameWindow, ItemSlot (drag & drop), modals, shortcut bar, touch joystick
 scripts/ui/windows/      inventory, bank, store, craft, auction, looks, stats, skills, quests, ...
 assets/                  copies of client/img, audio, fonts, maps/*.json, data and shared/data
-tests/                   headless integration tests (need running servers, except connection_test, server_messages_test,
-                         shared_rules_test and compile_all)
+tests/                   integration tests (need running servers, except connection_test, server_messages_test,
+                         shared_rules_test, delay_test, alarm_test and compile_all)
 ```
 
 To handle a new game server message: its type in `scripts/core/types.gd`, a line in
@@ -315,7 +315,18 @@ or upload the build to the CrazyGames QA Tool as an HTML5 game.
 
 ## Tests
 
-With redis, the user server and the game server running locally:
+GitHub runs these for every push (`.github/workflows/tests.yml`), with redis and both
+servers. On Linux, `run-tests-linux.sh` does the same and says which failed:
+
+```
+GODOT=/path/to/Godot_v4.7-stable_linux.x86_64 ./run-tests-linux.sh offline   # those that need no server
+GODOT=/path/to/Godot_v4.7-stable_linux.x86_64 ./run-tests-linux.sh online    # the others
+```
+
+A new `tests/*_test.tscn` is run too. When moving to another version of Godot, change
+`GODOT_VERSION` and `GODOT_SHA512` in `tests.yml` as well.
+
+One at a time, with redis, the user server and the game server running locally:
 
 ```
 godot --headless --path godot-client res://tests/compile_all.tscn

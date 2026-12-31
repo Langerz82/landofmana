@@ -40,3 +40,75 @@ jobs:
         if: matrix.folder == 'client'
         run: npm run build -- --check
         working-directory: client
+
+  # The Godot client's own tests (godot-client/tests): those that need no server, then
+  # those that play the game, with redis and both servers running.
+  godot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # The version godot-client is made with. Its SHA512 is in the release's SHA512-SUMS.txt.
+      GODOT_VERSION: 4.7.2-stable
+      GODOT_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+      LOGS: /tmp/lom-godot-tests
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            gameserver/package-lock.json
+            userserver/package-lock.json
+      - name: Link the shared folder
+        run: bash link-shared-linux.sh
+      - name: Install the servers' packages
+        run: |
+          npm ci --ignore-scripts --prefix gameserver
+          npm ci --ignore-scripts --prefix userserver
+      - name: Install Godot, and a screen for it
+        run: |
+          file=Godot_v${GODOT_VERSION}_linux.x86_64
+          curl -fsSL --retry 5 --retry-all-errors -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/$file.zip"
+          echo "$GODOT_SHA512  /tmp/godot.zip" | sha512sum --check
+          unzip -q /tmp/godot.zip -d "$HOME/godot"
+          echo "GODOT=$HOME/godot/$file" >> "$GITHUB_ENV"
+          sudo apt-get update -q
+          sudo apt-get install -qy xvfb libgl1-mesa-dri
+      # The release packs the pictures as small as they go, which takes over ten minutes
+      # and makes no difference here: plain PNG takes seconds.
+      - name: Import the pictures and sounds
+        run: |
+          sed -i 's/^\[rendering\]\r\{0,1\}$/&\ntextures\/lossless_compression\/force_png=true/' godot-client/project.godot
+          "$GODOT" --headless --path godot-client --import
+      - name: Tests without a server
+        run: bash godot-client/run-tests-linux.sh offline
+      # All the tests' accounts come from one address, more than config.json allows.
+      - name: Start the servers
+        run: |
+          mkdir -p "$LOGS"
+          node -e '
+            const fs = require("fs");
+            const config = JSON.parse(fs.readFileSync("userserver/config.json", "utf8"));
+            config.max_accounts_per_ip_per_hour = config.max_guests_per_ip_per_hour = 1000;
+            fs.writeFileSync("userserver/config_local.json", JSON.stringify(config));'
+          # waits until the log file $1 says $2
+          ready() { timeout 90 bash -c 'until grep -q "$2" "$1"; do sleep 0.5; done' - "$1" "$2" || { cat "$1"; exit 1; }; }
+          (cd userserver && exec nohup node js/main.js < /dev/null > "$LOGS/userserver.log" 2>&1) &
+          ready "$LOGS/userserver.log" "listening on port 1341"
+          (cd gameserver && exec nohup node js/main.js < /dev/null > "$LOGS/gameserver.log" 2>&1) &
+          ready "$LOGS/gameserver.log" "maps ready"
+          ready "$LOGS/userserver.log" "registered as world"
+      - name: Tests with the servers
+        run: bash godot-client/run-tests-linux.sh online
+      - name: Keep the logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: godot-test-logs
+          path: /tmp/lom-godot-tests
