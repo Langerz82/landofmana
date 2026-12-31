@@ -25,6 +25,7 @@ import MobCallback from '../../js/callbacks/mobcallback.js';
 import Updater from '../../js/map/updater.js';
 import Types from '../../shared/js/gametypes.js';
 import SkillData from '../../shared/data/skills2.json' with { type: 'json' };
+import { pack } from '../../shared/js/packets.js';
 
 const EXPS = ['base', 'attack', 'defense', 'move', 'sword', 'bow', 'hammer', 'axe', 'logging', 'mining'];
 const skillId = (name) => SkillData.findIndex((s) => s.name === name);
@@ -45,7 +46,7 @@ function setup(t) {
     bob.setPosition(184, 168);
     alice.attackedTime = { tryUse: () => true };
     const messages = [];
-    map.entities.sendBroadcast = (m) => messages.push(JSON.stringify(m.serialize()));
+    map.entities.sendBroadcast = (m) => messages.push(JSON.stringify(pack(m.serialize())));
     const killMessages = () => messages.filter((m) => m.includes('COMBAT_PLAYERKILLED')).length;
     const hit = () => alice.packetHandler.combatHandler.handleHitEntity(alice, [0, bob.id, RIGHT, -1]);
     return { world, map, sent, alice, bob, hit, killMessages };

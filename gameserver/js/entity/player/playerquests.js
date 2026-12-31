@@ -185,9 +185,7 @@ class PlayerQuests {
     // by their npcQuestIds -- EntityQuests.hasQuestsFor()), so it stops
     // pointing guide arrows at them. Sent at login, on entering a map
     // (`force`) and whenever the player's quests change -- only when the
-    // list actually changed. Straight down the connection, like
-    // Player.sendAdminMode(): at login the player isn't on a map's
-    // broadcaster yet.
+    // list actually changed.
     sendNpcQuestState(force) {
         const p = this.player;
         if (!p.map || !p.map.entities || !p.packetHandler) return;
@@ -202,9 +200,7 @@ class PlayerQuests {
         const key = p.map.id + ':' + ids.join(',');
         if (!force && key === this._npcQuestStateKey) return;
         this._npcQuestStateKey = key;
-        p.packetHandler.send(
-            new Messages.Notify('NPC_NO_QUESTS', '', ids).serialize()
-        );
+        p.sendPlayer(new Messages.Notify('NPC_NO_QUESTS', '', ids));
     }
 
     // Tells the client where the player stands with the main story
@@ -216,11 +212,11 @@ class PlayerQuests {
         if (!p.map || !p.map.entities || !p.packetHandler) return;
         const state = Storyline.storyState(p);
         if (!state) return;
-        const msg = new Messages.Story(state).serialize();
-        const key = p.map.id + ':' + JSON.stringify(msg);
+        const msg = new Messages.Story(state);
+        const key = p.map.id + ':' + JSON.stringify(msg.serialize());
         if (!force && key === this._storyKey) return;
         this._storyKey = key;
-        p.packetHandler.send(msg);
+        p.sendPlayer(msg);
     }
 
     // Pays for the story chapters the player has finished, once each.
@@ -228,8 +224,7 @@ class PlayerQuests {
         const p = this.player;
         for (const chapter of Storyline.claimChapters(p)) {
             p.items.receiveGold(chapter.gold);
-            // straight down the connection like sendStory(), so it comes first
-            if (p.packetHandler) p.packetHandler.send(new Messages.StoryChapter(chapter).serialize());
+            if (p.packetHandler) p.sendPlayer(new Messages.StoryChapter(chapter));
         }
     }
 
@@ -253,9 +248,7 @@ class PlayerQuests {
                 ids.push(npcQuestId);
         }
         if (ids.length === 0) return;
-        p.packetHandler.send(
-            new Messages.Notify('QUEST_REWARDS_PENDING', '', ids).serialize()
-        );
+        p.sendPlayer(new Messages.Notify('QUEST_REWARDS_PENDING', '', ids));
     }
 
     progressQuest(quest) {

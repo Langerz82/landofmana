@@ -66,17 +66,12 @@ class Item extends Entity {
     }
 
     getState() {
-        return [
-            parseInt(this.id, 10),
-            parseInt(this.type),
-            parseInt(this.room.itemKind),
-            this.data && Object.hasOwn(this.data, 'name') ? this.data.name : '',
-            parseInt(this.map.index),
-            parseInt(this.x),
-            parseInt(this.y),
-            parseInt(this.orientation),
-            parseInt(this.room.itemNumber)
-        ];
+        return {
+            ...this._getBaseState(),
+            kind: parseInt(this.room.itemKind),
+            name: this.data && Object.hasOwn(this.data, 'name') ? this.data.name : '',
+            count: parseInt(this.room.itemNumber)
+        };
     }
 
     getName() {

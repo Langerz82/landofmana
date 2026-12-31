@@ -160,10 +160,20 @@ test('players come back where they left, on whatever map, even if they died ther
     assert.ok(join);
 });
 
-test('the daily tasks are sent at login, not queued on the map the player is about to leave', (t) => {
-    const { join } = makeWorld(t);
+test('what is sent at login reaches the player on the map they enter, once', (t) => {
+    const { world, join } = makeWorld(t, 2);
     const p = join('Hero');
-    const daily = () => p.connection.got.filter((m) => m[0] === Types.Messages.WC_DAILY_TASKS);
+    p.mapStatus = 0; // still loading the map they logged in to
+    const daily = () => p.connection.got.flat().filter((m) => m[0] === Types.Messages.WC_DAILY_TASKS);
+    const tick = () => world.maps.forEach((map) => map.entities.processPackets());
+    tick();
+    assert.equal(daily().length, 0);
+    p.packetHandler.movementHandler._moveToMap(world.maps[1], { x: 168, y: 168 });
+    tick();
+    assert.equal(daily().length, 0);
+    p.packetHandler.movementHandler._arriveOnMap(1, -1);
+    tick();
+    tick();
     assert.equal(daily().length, 1);
     assert.equal(daily()[0][2].length, p.daily.tasks.length);
 });

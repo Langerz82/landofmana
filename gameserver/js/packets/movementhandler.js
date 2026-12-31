@@ -18,7 +18,6 @@
 
 import Messages from '../net/message.js';
 import Tutorial from '../quests/tutorial.js';
-import { Types } from '../core/common.js';
 import { G_TILESIZE, G_DEBUG, G_MOVE_DELAY } from '../core/constants.js';
 import { tryMoveTo, tryStartPath } from './movevalidator.js';
 
@@ -231,7 +230,7 @@ class MovementHandler {
 
     _sendTeleportMap(mapId, status, portalId) {
         const p = this.player;
-        this.ph.send([Types.Messages.WC_TELEPORT_MAP, mapId, status, p.x, p.y, portalId]);
+        this.ph.sendPlayer(new Messages.TeleportMap(mapId, status, p.x, p.y, portalId));
     }
 
     // A refused request is answered with status -1 and the player's current map,
@@ -259,13 +258,13 @@ class MovementHandler {
         if (p.freeze && !p.returnTo) return 'Player is stunned.';
         if (p.isAdmin) return null;
         if (portalId === WARP_PORTAL) {
-            this.ph.send(new Messages.Notify('CHAT', 'ADMIN_DENIED').serialize());
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'ADMIN_DENIED'));
             return 'Warp command from a player who is not an admin rejected.';
         }
         if (portalId === -1 && map !== p.map && mapId !== 0)
             return 'Teleport without a door to map ' + mapId + ' rejected.';
         if (portalId === -1 && this._isLeavingFight(map)) {
-            this.ph.send(new Messages.Notify('CHAT', 'TELEPORT_IN_COMBAT').serialize());
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'TELEPORT_IN_COMBAT'));
             return 'Teleport without a door while in combat rejected.';
         }
         return null;
@@ -354,9 +353,7 @@ class MovementHandler {
         if (!why) return { at };
 
         const tile = gx + ',' + gy;
-        this.ph.send(
-            new Messages.Notify('CHAT', 'ADMIN_MESSAGE', ['Cannot warp: tile ' + tile + ' ' + why + '.']).serialize()
-        );
+        this.ph.sendPlayer(new Messages.Notify('CHAT', 'ADMIN_MESSAGE', ['Cannot warp: tile ' + tile + ' ' + why + '.']));
         return { refused: 'Warp to tile ' + tile + ' of map ' + mapId + ' refused: ' + why };
     }
 

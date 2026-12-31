@@ -22,16 +22,6 @@ import { buildMobData } from '../../shared/js/data/mobdata.js';
 
 const { Properties, Kinds } = buildMobData(Mobs);
 
-const isMob = function (kind) {
-    return Kinds[kind] ? true : false;
-};
-
-const forEachMobKind = function (callback) {
-    for (const k in Kinds) {
-        callback(Kinds[k][0], k);
-    }
-};
-
 // The kinds that have a level between min and max.
 const getByLevelRange = function (min, max) {
     let levelRange = [];
@@ -50,5 +40,5 @@ const getByLevelRange = function (min, max) {
     return levelRange;
 };
 
-export { Properties, Kinds, isMob, forEachMobKind, getByLevelRange };
-export default { Properties, Kinds, isMob, forEachMobKind, getByLevelRange };
+export { Properties, Kinds, getByLevelRange };
+export default { Properties, Kinds, getByLevelRange };

@@ -72,8 +72,8 @@ export default class QuestHandler {
 
     // WC_DAILY_TASKS: [secondsUntilReset, [[kind, target, progress, xp, gold], ...]].
     setDailyTasks(data) {
-        const seconds = Number(data[0]) || 0;
-        const rows = Array.isArray(data[1]) ? data[1] : [];
+        const seconds = data.secondsLeft || 0;
+        const rows = Array.isArray(data.tasks) ? data.tasks : [];
         const tasks = rows
             .filter((r) => Array.isArray(r) && r.length >= 5)
             .map((r) => ({

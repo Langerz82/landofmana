@@ -41,23 +41,22 @@ export function chapterTitle(number, id) {
 }
 
 export default class Story {
-    // data: [mode, chapter, chapters, chapterId, npcsDone, npcs, npcQuestId,
-    // npcKey, npcName, level, [[x, y], ...], town]
+    // data: WC_STORY:1's fields (shared/js/packets.js).
     constructor(data) {
-        this.mode = Number(data[0]);
-        this.chapter = Number(data[1]);
-        this.chapters = Number(data[2]);
-        this.chapterId = String(data[3]);
-        this.done = Number(data[4]);
-        this.total = Number(data[5]);
-        this.npcQuestId = Number(data[6]);
-        this.npcKey = String(data[7]);
-        this.npcName = String(data[8]);
-        this.level = Number(data[9]); // the level to reach first, 0 if ready
+        this.mode = data.mode;
+        this.chapter = data.chapter;
+        this.chapters = data.chapters;
+        this.chapterId = data.chapterId;
+        this.done = data.done; // of the `total` NPCs with quests
+        this.total = data.total;
+        this.npcQuestId = data.npcQuestId;
+        this.npcKey = data.npcKey;
+        this.npcName = data.npcName;
+        this.level = data.level; // the level to reach first, 0 if ready
         // Where to leave this map for the one the NPC is on (pixels), and whether
         // only MENU >> TOWN leads there.
-        this.exits = Array.isArray(data[10]) ? data[10].map((e) => [Number(e[0]), Number(e[1])]) : [];
-        this.town = Number(data[11]) === 1;
+        this.exits = Array.isArray(data.exits) ? data.exits.map((e) => [Number(e[0]), Number(e[1])]) : [];
+        this.town = data.town === 1;
     }
 
     // Whether to point the player at the NPC with the story's own arrow.

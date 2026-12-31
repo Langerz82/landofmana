@@ -22,17 +22,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setMainConfig } from '../../js/core/context.js';
 import { withDefaults } from '../../js/app/config.js';
-import { allowGuestFrom, allowResetFrom, allowShopRequestFrom, takeAccountPlace } from '../../js/user/limits.js';
+import { newAccounts, newGuests, resets, shopRequests } from '../../js/user/limits.js';
 
 test('one IPv6 network has one allowance, and so has an IPv4 address however it is written', () => {
     setMainConfig(withDefaults({ port: 1, max_accounts_per_ip_per_hour: 3, max_guests_per_ip_per_hour: 3 }));
-    for (const allow of [allowGuestFrom, takeAccountPlace, allowResetFrom, allowShopRequestFrom]) {
+    for (const [name, limit] of Object.entries({ newAccounts, newGuests, resets, shopRequests })) {
+        const allow = (address) => limit.take(address);
         let n = 0;
         while (allow('2001:db8:9:9::' + (n + 1).toString(16)) && n < 100) n++;
-        assert.ok(n >= 3 && n <= 30, allow.name + ': ' + n);
-        assert.ok(!allow('2001:db8:9:9:1:2:3:4'), allow.name);
-        assert.ok(allow('2001:db8:9:a::1'), allow.name + ': another network');
+        assert.ok(n >= 3 && n <= 30, name + ': ' + n);
+        assert.ok(!allow('2001:db8:9:9:1:2:3:4'), name);
+        assert.ok(allow('2001:db8:9:a::1'), name + ': another network');
         while (allow('9.9.9.9'));
-        assert.ok(!allow('::ffff:9.9.9.9'), allow.name);
+        assert.ok(!allow('::ffff:9.9.9.9'), name);
     }
 });

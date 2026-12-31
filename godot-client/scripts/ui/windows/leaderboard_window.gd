@@ -70,11 +70,11 @@ func refresh() -> void:
 	_render()
 
 
-func _on_leaderboard(d: Array) -> void:
-	if d.is_empty() or not (d[0] is Array):
+func _on_leaderboard(p: Dictionary) -> void:
+	if not (p.categories is Array):
 		return
 	_data = {}
-	for c in d[0]:
+	for c in p.categories:
 		if c is Array and c.size() >= 4 and c[1] is Array:
 			_data[str(c[0])] = {"top": c[1], "rank": Types.to_int(c[2]), "value": c[3]}
 	_add_achievement_modes()

@@ -240,13 +240,11 @@ class PlayerItems extends SharedPlayerItems {
 
         diff = parseInt(diff);
         if (entity.user.gems + diff < 0) {
-            entity.connection.send(
-                new Messages.Notify('SHOP', 'SHOP_NOGEMS').serialize()
-            );
+            entity.sendPlayer(new Messages.Notify('SHOP', 'SHOP_NOGEMS'));
             return false;
         }
         entity.user.gems += diff;
-        entity.connection.send(new Messages.Gold(entity).serialize());
+        entity.sendPlayer(new Messages.Gold(entity));
         return true;
     }
 

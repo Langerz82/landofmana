@@ -88,6 +88,8 @@ func _ready() -> void:
 		return shown[0].id if shown[0] != null else -1)
 	compare("lines", rules.lines, func(raw): return Quest.normalize_lines(raw))
 	compare("shortNumbers", rules.shortNumbers, func(n): return ItemTypes.short_number(int(n[0]), int(n[1])))
+	compare("messages", rules.messages, func(_in): return Types.Messages)
+	compare("packets", rules.packets, func(m): return Packets.read(Types.Messages[m[0]], m[1]))
 	compare("names", rules.names, func(n): return Types.strip_name(n))
 
 	for rule in rules:

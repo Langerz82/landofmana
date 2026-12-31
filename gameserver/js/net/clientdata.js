@@ -48,6 +48,7 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { Types } from '../core/common.js';
+import AttemptLimit from '../../shared/server/attemptlimit.js';
 import { addressGroup } from '../../shared/server/ws/connectionlimit.js';
 import {
     FOLDERS,
@@ -69,19 +70,7 @@ const MAX_REQUESTS = 200;
 // router).
 const FULL_PUSHES_PER_IP = 10;
 const FULL_PUSH_WINDOW_MS = 10 * 60 * 1000;
-const fullPushesByIp = new Map(); // ip -> [push times]
-
-function allowFullPush(ip) {
-    const now = Date.now();
-    const times = (fullPushesByIp.get(ip) || []).filter((t) => now - t < FULL_PUSH_WINDOW_MS);
-    if (times.length >= FULL_PUSHES_PER_IP) {
-        fullPushesByIp.set(ip, times);
-        return false;
-    }
-    times.push(now);
-    fullPushesByIp.set(ip, times);
-    return true;
-}
+const fullPushes = new AttemptLimit(FULL_PUSHES_PER_IP, FULL_PUSH_WINDOW_MS, addressGroup);
 
 // SECURITY: single files are counted per address too, or a client could have them
 // all again on every new connection: in FULL_PUSH_WINDOW_MS, as much as
@@ -104,9 +93,6 @@ setInterval(() => {
     const now = Date.now();
     for (const [ip, sent] of fileBytesByIp) {
         if (now - sent.since >= FULL_PUSH_WINDOW_MS) fileBytesByIp.delete(ip);
-    }
-    for (const [ip, times] of fullPushesByIp) {
-        if (!times.some((t) => now - t < FULL_PUSH_WINDOW_MS)) fullPushesByIp.delete(ip);
     }
 }, FULL_PUSH_WINDOW_MS).unref();
 
@@ -185,7 +171,7 @@ class ClientData {
             // hello: push everything when the client's files aren't this server's
             if (String(message[1]) === this.hash || this.files.size === 0) return;
             if (conn.clientDataPushed) return; // once per connection
-            if (!allowFullPush(connIp(conn))) {
+            if (!fullPushes.take(connIp(conn))) {
                 console.warn('ClientData: full push refused for ' + connIp(conn) + ' (too many recently).');
                 return;
             }

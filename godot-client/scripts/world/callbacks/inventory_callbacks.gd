@@ -21,37 +21,35 @@ extends WorldModule
 ## client/js/clientcallback/clientcallbacksinventory.js.
 
 
-func on_gold(d: Array) -> void:
+func on_gold(p: Dictionary) -> void:
 	var before := int(player.gold[0]) + int(player.gold[1])
-	player.gold = [Types.to_int(d[0]), Types.to_int(d[1])]
+	player.gold = [p.gold, p.bankGold]
 	# Gold gained (not just moved between inventory and bank).
 	if int(player.gold[0]) + int(player.gold[1]) > before and audio:
 		audio.play_sound("gold")
-	player.gems = Types.to_int(d[2]) if d.size() > 2 else player.gems
+	player.gems = p.gems
 	data.set_gold(player.gold[0], player.gold[1], player.gems)
 	if hud:
 		hud.update_bars(player)
 
 
-func on_item_slot(d: Array) -> void:
-	data.apply_item_slot(d)
-	if Types.to_int(d[0]) == PlayerData.Store.EQUIPMENT:
+func on_item_slot(p: Dictionary) -> void:
+	data.apply_item_slot(p.store, p.count, p.items)
+	if p.store == PlayerData.Store.EQUIPMENT:
 		world.callbacks.player_state.update_weapon()
 
 
-## WC_HARVEST: [entityId, action (1 start, 2 stop), gx, gy, duration?]
-func on_harvest(d: Array) -> void:
-	var e = entities.get(Types.to_int(d[0]))
+func on_harvest(p: Dictionary) -> void:
+	var e = entities.get(p.id)
 	if e == null or not (e is Player):
 		return
-	var action := Types.to_int(d[1])
-	if action == 1:
+	if p.action == 1:
 		if e.fsm != "HARVEST":
-			e.look_at_tile(Types.to_int(d[2]), Types.to_int(d[3]))
+			e.look_at_tile(p.x, p.y)
 			e.harvest_on("")
-		if e == player and d.size() > 4:
-			player.harvest_duration = Types.to_int(d[4])
-	elif action == 2:
+		if e == player and p.duration != null:
+			player.harvest_duration = p.duration
+	elif p.action == 2:
 		if e != player:   # (our own player's force_stop() ends its harvest itself)
 			e.end_harvest()
 		e.force_stop()

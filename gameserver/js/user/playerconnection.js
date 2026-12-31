@@ -19,6 +19,7 @@
 import { check as formatCheck } from '../net/format.js';
 import UserMessages from './usermessage.js';
 import Messages from '../net/message.js';
+import { pack } from '../../shared/js/packets.js';
 import PacketHandler from '../packets/packethandler.js';
 import { Types } from '../core/common.js';
 import { playerSaveData } from '../entity/player/playerpersistence.js';
@@ -107,7 +108,7 @@ class PlayerConnection {
     }
 
     sendPlayerMessage(msg) {
-        this.connection.send(msg.serialize());
+        this.connection.send(pack(msg.serialize()));
     }
 
     handleLoginPlayer(msg) {

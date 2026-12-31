@@ -21,25 +21,19 @@ import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 
 export function installClientCallbacksSkills(proto) {
-    proto.onSkillLoad = function (datas) {
-        const skillIndex = Number(datas[0]);
-        const skillExp = Number(datas[1]);
+    proto.onSkillLoad = function ({ skill: skillIndex, exp: skillExp }) {
 
         const skillLevel = Types.getSkillLevel(skillExp);
         game.player.setSkill(skillIndex, skillExp);
         game.skillDialog.page.setSkill(skillIndex, skillLevel);
     };
 
-    proto.onSkillXP = function (data) {
-        const skillCount = Number(data.shift());
-
-        if (skillCount === 0) return;
-
+    proto.onSkillXP = function ({ skills }) {
         const sh = game.player.skillHandler;
-        for (let i = 0; i < skillCount; ++i) {
-            const index = Number(data[i * 2]);
+        for (let i = 0; i + 1 < skills.length; i += 2) {
+            const [index, exp] = [skills[i], skills[i + 1]];
             const before = sh.skills[index] ? sh.skills[index].getLevel() : Types.getSkillLevel(0);
-            game.player.setSkill(index, Number(data[i * 2 + 1]));
+            game.player.setSkill(index, exp);
             const skill = sh.skills[index];
             const after = skill ? skill.getLevel() : 0;
             // A skill levelled up: text over the player and an alert with the
@@ -56,25 +50,24 @@ export function installClientCallbacksSkills(proto) {
         }
     };
 
-    // [entityId, skillId, remainingMs, ...]: the timed skill effects now on
-    // an entity (icons, tint, aura particles, stun) -- renderer/skillfx.js.
+    // The timed skill effects now on an entity (icons, tint, aura particles,
+    // stun) -- renderer/skillfx.js.
     proto.onSkillEffects = function (data) {
         if (game.renderer && game.renderer.skillFx)
             game.renderer.skillFx.onEffects(data);
     };
 
-    // [sourceId, skillId, targetId, ...]: a skill was cast; particle burst on
-    // each target.
-    proto.onSkillCast = function (data) {
+    // A skill was cast; particle burst on each target.
+    proto.onSkillCast = function (cast) {
         // Our own cast went through: its cooldown starts now (skillhandler.js
         // confirm()); a rejected cast never gets here.
-        if (game.player && Number(data[0]) === game.player.id) {
+        if (game.player && cast.source === game.player.id) {
             const skill =
                 game.player.skillHandler &&
-                game.player.skillHandler.skills[Number(data[1])];
+                game.player.skillHandler.skills[cast.skill];
             if (skill && skill.confirm) skill.confirm();
         }
         if (game.renderer && game.renderer.skillFx)
-            game.renderer.skillFx.onCast(data);
+            game.renderer.skillFx.onCast(cast);
     };
 }

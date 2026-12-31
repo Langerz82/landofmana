@@ -44,6 +44,11 @@ func connect_to_server(url: String, playername: String, player_hash: String) -> 
 	open(url)
 
 
+## By field (Packets).
+func _read(type: int, data: Array):
+	return Packets.read(type, data)
+
+
 func _on_connected() -> void:
 	# our shared data version, before the login: the game server pushes its files
 	# if they're another version (ClientData)
@@ -69,8 +74,8 @@ func _on_version(data: Array) -> void:
 
 ## WC_ERROR: a lang.json key ("USER_BANNED", ...). The server closes the
 ## connection right after each one, so it's also kept as the reason for that.
-func _on_server_error(data: Array) -> void:
-	disconnect_reason = GameData.tr_lang(str(data[0]) if data.size() > 0 else "")
+func _on_server_error(p: Dictionary) -> void:
+	disconnect_reason = GameData.tr_lang(p.text)
 	server_error.emit(disconnect_reason)
 
 

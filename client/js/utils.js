@@ -54,14 +54,6 @@ Utils.getWorldTime = function () {
     return WORLDTIME + (Date.now() - LOCALTIME);
 };
 
-Utils.isInt = function (n) {
-    return n % 1 === 0;
-};
-
-Utils.padding = function (val, size) {
-    return String(val).padStart(size, '0');
-};
-
 Utils.setWorldTime = function (localTime, remoteTime) {
     const diff = ~~((Date.now() - localTime) / 2);
     WORLDTIME = parseInt(remoteTime);

@@ -50,7 +50,7 @@ func stun_skill() -> int:
 
 ## What the server sends when `e` is stunned for `ms` (0: it wore off).
 func set_stun(e: Character, ms: int) -> void:
-	world.callbacks.skills.on_skill_effects([e.id, stun_skill(), ms] if ms > 0 else [e.id])
+	world.callbacks.skills.on_skill_effects({"id": e.id, "effects": [stun_skill(), ms] if ms > 0 else []})
 
 
 ## A direction with `tiles` free tiles, 0 if there's none now.

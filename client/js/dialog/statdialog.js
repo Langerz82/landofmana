@@ -116,7 +116,7 @@ class StatPage extends TabPage {
         this.jqCharAddLuck.css('display', addDisplay);
     }
 
-    assign(data) {
+    assign(exp) {
         if (game.renderer) {
             if (game.isMobile) {
                 this.scale = 1;
@@ -127,18 +127,8 @@ class StatPage extends TabPage {
             this.scale = 2;
         }
 
-        data = Utils.ArrayParseInt(data);
-
         const p = game.player;
-        p.stats.exp.base = data.shift();
-        p.stats.exp.attack = data.shift();
-        p.stats.exp.defense = data.shift();
-        p.stats.exp.sword = data.shift();
-        p.stats.exp.bow = data.shift();
-        p.stats.exp.hammer = data.shift();
-        p.stats.exp.axe = data.shift();
-        p.stats.exp.logging = data.shift();
-        p.stats.exp.mining = data.shift();
+        Object.assign(p.stats.exp, exp);
 
         this.refreshStats();
 

@@ -34,15 +34,13 @@ import { cleanUsername, unwrapPassword } from './credentials.js';
 import { decryptPassword, makeTempPassword, BCRYPT_SALT_ROUNDS } from './security.js';
 import { SessionState } from './sessionstate.js';
 import {
-    loginFailures,
+    clearLoginFailures,
+    newAccounts,
+    newGuests,
     resetByName,
     resetInProgress,
-    GUEST_NAME_RE,
-    allowGuestFrom,
-    allowResetFrom,
-    loginKey,
-    takeAccountPlace,
-    releaseAccountPlace
+    resets,
+    GUEST_NAME_RE
 } from './limits.js';
 
 const PASSWORD_CHANGE_MS = 5000;
@@ -71,7 +69,7 @@ class AccountHandler {
             this.sendError('invalidusername');
             return;
         }
-        this.accountPlace = takeAccountPlace(this.remoteIp());
+        this.accountPlace = newAccounts.take(this.remoteIp());
         if (!this.accountPlace) {
             console.info('handleCreateUser: account limit reached for ' + this.remoteIp());
             this.sendError('accountlimit');
@@ -93,7 +91,7 @@ class AccountHandler {
             this.sendError('invalidusername');
             return;
         }
-        if (!allowGuestFrom(this.remoteIp())) {
+        if (!newGuests.take(this.remoteIp())) {
             console.info('handleCreateGuest: guest limit reached for ' + this.remoteIp());
             this.sendError('guestlimit');
             return;
@@ -149,7 +147,7 @@ class AccountHandler {
 
     // The account wasn't made: don't count it (limits.js).
     releaseAccountPlace() {
-        releaseAccountPlace(this.accountPlace);
+        newAccounts.giveBack(this.accountPlace);
         this.accountPlace = null;
     }
 
@@ -330,7 +328,7 @@ class AccountHandler {
             return;
         }
         const now = Date.now();
-        if (!allowResetFrom(this.remoteIp())) {
+        if (!resets.take(this.remoteIp())) {
             this.sendError('resetwait');
             return;
         }
@@ -383,7 +381,7 @@ class AccountHandler {
         // (not sent: nothing stored, nothing changes)
         if (!(await sendMail(stored, serverName + ' - your temporary password', text))) return;
         resetByName.set(name, Date.now());
-        loginFailures.delete(loginKey({ connection: this.connection, name }));
+        clearLoginFailures(this.remoteIp(), name);
         await DBLogic.setUserFields(name, {
             resetHash,
             resetExpires: String(Date.now() + resetHours * 3600 * 1000)

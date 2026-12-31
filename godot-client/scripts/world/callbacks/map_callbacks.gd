@@ -21,12 +21,12 @@ extends WorldModule
 ## client/js/clientcallback/clientcallbacksmap.js.
 
 
-func on_teleport_map(d: Array) -> void:
-	var map_id := Types.to_int(d[0])
-	var status := Types.to_int(d[1])
-	var tx := Types.to_int(d[2])
-	var ty := Types.to_int(d[3])
-	var portal_id := Types.to_int(d[4]) if d.size() > 4 else -1
+func on_teleport_map(to: Dictionary) -> void:
+	var map_id: int = to.map
+	var status: int = to.status
+	var tx: int = to.x
+	var ty: int = to.y
+	var portal_id: int = to.portal
 	# status 2 (placed on the new map) only counts once the player stands on it (below): until then the
 	# player stays frozen (freeze_for_teleport(), Player.stop())
 	if status != 2:

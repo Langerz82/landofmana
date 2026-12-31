@@ -22,10 +22,7 @@ import { ItemRoom } from '../entity/item.js';
 import { game } from '../context.js';
 
 export function installClientCallbacksInventory(proto) {
-    proto.onGold = function (data) {
-        const gold = Number(data[0]);
-        const bankgold = Number(data[1]);
-        const gems = Number(data[2]);
+    proto.onGold = function ({ gold, bankGold: bankgold, gems }) {
 
         game.player.gold[0] = gold;
         game.player.gold[1] = bankgold;
@@ -35,29 +32,17 @@ export function installClientCallbacksInventory(proto) {
         game.bankHandler.setGold(bankgold);
     };
 
-    proto.onItemSlot = function (data) {
-        const type = Number(data.shift());
-        const count = Number(data.shift());
+    proto.onItemSlot = function ({ store: type, count, items: fields }) {
         const items = [];
         let t = 0;
         for (let i = 0; i < count; ++i) {
-            const slot = Number(data[t]);
-            const kind = Number(data[t + 1]);
-            if (kind === -1) {
-                items.push({ slot: slot, itemKind: -1 });
+            if (fields[t + 1] === -1) {
+                items.push({ slot: fields[t], itemKind: -1 });
                 t += 2;
                 continue;
             }
-            const itemRoom = new ItemRoom(
-                Number(slot),
-                Number(kind),
-                Number(data[t + 2]),
-                Number(data[t + 3]),
-                Number(data[t + 4]),
-                Number(data[t + 5])
-            );
+            items.push(new ItemRoom(...fields.slice(t, t + 6)));
             t += 6;
-            items.push(itemRoom);
         }
         if (type === 0) {
             game.inventory.setInventory(items);
@@ -73,51 +58,31 @@ export function installClientCallbacksInventory(proto) {
         }
     };
 
-    proto.onAuction = function (data) {
-        const type = Number(data.shift());
-        const itemCount = Number(data.shift());
+    proto.onAuction = function ({ tab, count, listings }) {
 
         const itemData = [];
-        for (let i = 0; i < itemCount; ++i) {
-            const j = i * 9;
-            itemData.push({
-                index: Number(data[j]),
-                player: data[j + 1],
-                buy: Number(data[j + 2]),
-                item: new ItemRoom(
-                    Number(data[j + 3]),
-                    Number(data[j + 4]),
-                    Number(data[j + 5]),
-                    Number(data[j + 6]),
-                    Number(data[j + 7]),
-                    Number(data[j + 8])
-                )
-            });
+        for (let i = 0; i < count; ++i) {
+            const [index, player, buy, ...item] = listings.slice(i * 9, i * 9 + 9);
+            itemData.push({ index: Number(index), player, buy: Number(buy), item: new ItemRoom(...item.map(Number)) });
         }
 
-        game.auctionDialog.setListings(type, itemData);
+        game.auctionDialog.setListings(tab, itemData);
     };
 
     proto.onAppearance = function (data) {
         game.appearanceDialog.assign(data);
     };
 
-    proto.onHarvest = function (data) {
-        const id = Number(data.shift());
+    proto.onHarvest = function ({ id, action, x, y, duration }) {
         const p = game.getEntityById(id);
         if (!p) return;
-
-        const action = Number(data.shift());
-
-        const x = Number(data.shift()),
-            y = Number(data.shift());
 
         if (action === 1) {
             if (p.fsm !== 'HARVEST') {
                 p.lookAtTile(x, y);
                 p.harvestOn();
             }
-            if (p === game.player) p.harvestDuration = Number(data.shift());
+            if (p === game.player) p.harvestDuration = duration;
         }
         if (action === 2) {
             // (our own player's forceStop() ends its harvest itself)

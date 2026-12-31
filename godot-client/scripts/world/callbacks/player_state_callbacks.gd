@@ -102,10 +102,10 @@ func update_weapon() -> void:
 	player.set_range()
 
 
-func on_stat(d: Array) -> void:
-	var stat_type := str(d[0])
-	var value := Types.to_int(d[1])
-	var change := Types.to_int(d[2])
+func on_stat(p: Dictionary) -> void:
+	var stat_type: String = p.stat
+	var value: int = p.value
+	var change: int = p.change
 	var parts := stat_type.split(".")
 	if parts.size() == 2:
 		if not player.stats.has(parts[0]) or not (player.stats[parts[0]] is Dictionary):
@@ -121,20 +121,20 @@ func on_stat(d: Array) -> void:
 			hud.update_bars(player)
 
 
-func on_stat_info(d: Array) -> void:
-	var keys := ["attack", "defense", "health", "luck", "free"]
-	for bar in Types.BARS:
-		keys.append_array([bar, bar + "Max"])
-	for i in range(mini(keys.size(), d.size())):
-		player.stats[keys[i]] = Types.to_int(d[i])
+func on_stat_info(p: Dictionary) -> void:
+	for key in ["attack", "defense", "health", "luck", "free"]:
+		player.stats[key] = p[key]
+	for i in range(Types.BARS.size()):
+		player.stats[Types.BARS[i]] = p.bars[i * 2]
+		player.stats[Types.BARS[i] + "Max"] = p.bars[i * 2 + 1]
 	data.stats_changed.emit()
 	if hud:
 		hud.update_bars(player)
 
 
-func on_level_up(d: Array) -> void:
-	var t := str(d[0])
-	var lvl := Types.to_int(d[1])
+func on_level_up(p: Dictionary) -> void:
+	var t: String = p.type
+	var lvl: int = p.level
 	if t == "base":
 		# lang.json LEVELUP_STRONGER, same as the web client.
 		var msg := GameData.tr_lang("LEVELUP_STRONGER")
@@ -150,14 +150,13 @@ func on_level_up(d: Array) -> void:
 	else:
 		world.texts.level_info("%s Level %d" % [t.capitalize(), lvl], "minorLevelUp", 3500)
 		world.texts.level_alarm("%s level %d" % [t.capitalize(), lvl])
-		if player.stats.exp is Dictionary and d.size() > 2:
-			player.stats.exp[t] = Types.to_int(d[2])
+		if player.stats.exp is Dictionary:
+			player.stats.exp[t] = p.exp
 
 
-func on_item_level_up(d: Array) -> void:
-	var t := Types.to_int(d[0])
-	var lvl := Types.to_int(d[1])
-	# d[0] is the equipment slot the item sits in.
+func on_item_level_up(p: Dictionary) -> void:
+	var t: int = p.slot   # the equipment slot the item sits in
+	var lvl: int = p.level
 	var r = data.equipment[t] if t >= 0 and t < data.equipment.size() else null
 	var item_name := ItemTypes.name_of(int(r.kind)) if r != null else ("Weapon" if t == PlayerData.WEAPON_SLOT else "Armor")
 	world.texts.level_info("%s +%d" % [item_name, lvl], "minorLevelUp", 3500)
@@ -165,10 +164,8 @@ func on_item_level_up(d: Array) -> void:
 
 
 ## WC_PLAYERINFO (stat dialog): exp values.
-func on_player_info(d: Array) -> void:
-	var keys := ["base", "attack", "defense", "sword", "bow", "hammer", "axe", "logging", "mining"]
+func on_player_info(p: Dictionary) -> void:
 	if not (player.stats.get("exp") is Dictionary):
 		player.stats["exp"] = {}
-	for i in range(mini(keys.size(), d.size())):
-		player.stats.exp[keys[i]] = Types.to_int(d[i])
+	player.stats.exp.merge(p, true)
 	data.player_info_changed.emit()

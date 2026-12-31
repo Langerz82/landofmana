@@ -22,8 +22,8 @@ extends WorldModule
 
 
 ## WC_SPEECH (NPC speech / quest dialogue).
-## [npcId, langPath, vars(, delay)] -- the gameserver picks the lang
-## entry (gameserver/js/quests/questtext.js) and sends its path; the client retrieves
+## The gameserver picks the lang entry
+## (gameserver/js/quests/questtext.js) and sends its `path`; the client retrieves
 ## the lang value and fills in the variables. `vars` are the server's
 ## positional {0},{1}... values (NPC names etc.). Quest variables (%name%,
 ## %count%...) come from the player's active quest belonging to this NPC, if
@@ -32,12 +32,12 @@ extends WorldModule
 ## server-side when it ends; show_dialogue() reports the end (CW_QUEST) so a
 ## player who skipped through doesn't wait -- ignored if nothing is pending.
 ## delay is only sent when it differs from Types.DIALOGUE_DELAY_DEFAULT.
-func on_speech(pkt: Array) -> void:
-	var npc = entities.get(Types.to_int(pkt[0]) if pkt.size() > 0 else -1)
+func on_speech(p: Dictionary) -> void:
+	var npc = entities.get(p.id)
 	if npc == null or not (npc is Npc):
 		return
-	var path = pkt[1] if pkt.size() > 1 else []
-	var vars = pkt[2] if pkt.size() > 2 else []
+	var path = p.path
+	var vars = p.vars
 	# The NPC handing over a quest reward (gameserver EntityQuests.giveReward()):
 	# collected, no more going back to it. (Not sent when the inventory is full
 	# -- the reward stays pending.)
@@ -72,7 +72,7 @@ func on_speech(pkt: Array) -> void:
 		return
 	npc.dialogue = message
 	npc.dialogue_index = 0
-	npc.dialogue_delay = Types.to_int(pkt[3]) if pkt.size() > 3 else 0
+	npc.dialogue_delay = p.delay if p.delay != null else 0
 	npc.report_speech_end = true
 	player.dialogue_entity = npc
 	world.dialogue.show_dialogue()
@@ -89,8 +89,8 @@ func quest_alarm(q) -> void:
 
 ## WC_DAILY_TASKS (gameserver world/dailytasks.js): the Quests window's Daily
 ## tab, and the alert for a task that just completed.
-func on_daily_tasks(d: Array) -> void:
-	var just_done: Array = data.set_daily(d)
+func on_daily_tasks(p: Dictionary) -> void:
+	var just_done: Array = data.set_daily(p)
 	if hud == null:
 		return
 	for t in just_done:
@@ -135,20 +135,19 @@ func on_quest(d: Array) -> void:
 		quest_alarm(q)
 
 
-## WC_STORY: [1, ...] where the player stands with the main story (Story),
-## [2, chapter, chapterId, gold] a chapter's reward.
-func on_story(d: Array) -> void:
-	var type := Types.to_int(d[0])
-	if type == 2:
+## WC_STORY, kind 1: where the player stands with the main story (Story), 2: a
+## chapter's reward.
+func on_story(p: Dictionary) -> void:
+	if p.kind == 2:
 		if hud:
-			var text := GameData.tr_lang("STORY_CHAPTER_REWARD", [Story.chapter_title(Types.to_int(d[1]), str(d[2])), Types.to_int(d[3])])
+			var text := GameData.tr_lang("STORY_CHAPTER_REWARD", [Story.chapter_title(p.chapter, p.chapterId), p.gold])
 			# tagged: nothing else tells of the reward, so it's shown however late
 			hud.alarm(GameData.tr_lang("STORY_CHAPTER_DONE") + "\n" + text, 0, "achievement", null, "chapter")
 		return
-	if type != 1:
+	if p.kind != 1:
 		return
 	var prev: Story = world.story
-	var story := Story.from_array(d.slice(1))
+	var story := Story.from_packet(p)
 	world.story = story
 	data.quests_changed.emit()
 	# An alert for the next step, and when the player reaches the level for it.

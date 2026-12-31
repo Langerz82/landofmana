@@ -25,7 +25,6 @@ import NpcData from './npcdata.js';
 import LangData from './langdata.js';
 import QuestData from './questdata.js';
 import NotifyData from './notificationdata.js';
-import EntitySpawnData from './entityspawndata.js';
 
 export {
     MobData,
@@ -36,6 +35,5 @@ export {
     NpcData,
     LangData,
     QuestData,
-    NotifyData,
-    EntitySpawnData
+    NotifyData
 };

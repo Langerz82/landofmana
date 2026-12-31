@@ -16,48 +16,36 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Sprite/animation/block state updates (onSetSprite, onSetAnimation, onBlockModify). Added to
+// Sprite and block state updates (onSetSprite, onBlockModify). Added to
 // ClientCallbacks.prototype by clientcallbacks.js.
 import Player from '../entity/player/player.js';
 import AppearanceData from '../data/appearancedata.js';
 import { game } from '../context.js';
 
 export function installClientCallbacksUpdates(proto) {
-    proto.onSetSprite = function (data) {
-        const entity = game.getEntityById(Number(data[0]));
+    proto.onSetSprite = function ({ id, sprite0, sprite1 }) {
+        const entity = game.getEntityById(id);
         if (!entity) return;
 
         if (entity instanceof Player) {
-            entity.setSpriteByIndex(0, Number(data[1]));
-            entity.setSpriteByIndex(1, Number(data[2]));
+            entity.setSpriteByIndex(0, sprite0);
+            entity.setSpriteByIndex(1, sprite1);
 
             game.app.bars.showLook();
         } else {
-            const num = Number(data[1]);
-            const sprite = game.sprites[AppearanceData[num].sprite];
+            const sprite = game.sprites[AppearanceData[sprite0].sprite];
             entity.setSprite(sprite);
         }
     };
 
-    proto.onSetAnimation = function (data) {
-        const entity = game.getEntityById(Number(data[0]));
-        if (!entity) return;
-
-        // TODO - Not yet implemented.
-    };
-
-    proto.onBlockModify = function (data) {
-        const entityId = Number(data[0]);
-        const type = Number(data[1]);
-        const blockId = Number(data[2]);
-
-        const entity = game.getEntityById(entityId);
+    proto.onBlockModify = function ({ id, action, block: blockId }) {
+        const entity = game.getEntityById(id);
         const block = game.getEntityById(blockId);
         if (!entity || !block) return;
 
-        if (type === 0) {
+        if (action === 0) {
             block.pickup(entity);
-        } else if (type === 1) {
+        } else if (action === 1) {
             block.place(entity);
             entity.holdingBlock = null;
         }

@@ -28,6 +28,7 @@ import EntityFactory from '../entity/entityfactory.js';
 import { sendHello as sendClientDataHello } from '../net/clientdata.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
+import { unpack } from '../../shared/js/packets.js';
 import lang from '../data/langdata.js';
 // The sendXxx() methods, added to GameClient.prototype below.
 import { installGameClientSend } from './gameclientsend.js';
@@ -42,6 +43,11 @@ export default class GameClient extends Connection {
     connect(url, playername, hash) {
         this.login = { playername, hash };
         this.open(url);
+    }
+
+    // By field (shared/js/packets.js).
+    read(type, data) {
+        return unpack(type, data);
     }
 
     onConnected() {
@@ -63,24 +69,19 @@ export default class GameClient extends Connection {
     // WC_ERROR: a shared/data/lang.json key ('USER_BANNED', ...), or plain text
     // from an older game server. The server closes the connection right after
     // each one, so it's also kept as the reason for that.
-    onServerError(data) {
-        this.disconnectReason = lang.data[data[0]] || data[0];
+    onServerError({ text }) {
+        this.disconnectReason = lang.data[text] || text;
         this.showError(this.disconnectReason);
     }
 
-    onSpawn(data) {
-        const id = parseInt(data[0]),
-            type = parseInt(data[1]),
-            kind = parseInt(data[2]),
-            name = data[3].length > 0 ? data[3] : null,
-            mapIndex = parseInt(data[4]),
-            x = parseInt(data[5]),
-            y = parseInt(data[6]);
+    onSpawn(spawn) {
+        const { id, type, kind, map: mapIndex, x, y } = spawn;
+        const name = spawn.name || null;
 
         // currentMap.mapLoaded, not currentMap.ready, which is a method.
         if (
             !game.currentMap.mapLoaded ||
-            game.currentMap.mapIndex !== parseInt(mapIndex) ||
+            game.currentMap.mapIndex !== mapIndex ||
             id === game.player.id
         )
             return;
@@ -102,22 +103,21 @@ export default class GameClient extends Connection {
                 mapIndex,
                 name
             );
-            item.orientation = parseInt(data[7]);
-            item.count = parseInt(data[8]);
+            item.orientation = spawn.orientation;
+            item.count = spawn.count;
             item.setPosition(x, y);
-            this.callbacks.onSpawnItem(data, item); // from 8
+            this.callbacks.onSpawnItem(spawn, item);
         } else {
-            const level = parseInt(data[8]);
             const entity = EntityFactory.createEntity(
                 type,
                 kind,
                 id,
                 mapIndex,
                 name,
-                level
+                spawn.level
             );
             entity.setPosition(x, y);
-            this.callbacks.onSpawnCharacter(data, entity); // from 6
+            this.callbacks.onSpawnCharacter(spawn, entity);
         }
     }
 }

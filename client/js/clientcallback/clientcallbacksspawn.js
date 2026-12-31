@@ -34,40 +34,23 @@ import ItemTypes from '../../shared/js/itemtypes.js';
 import log from '../log.js';
 
 export function installClientCallbacksSpawn(proto) {
-    proto.onSpawnItem = function (data, item) {
+    // `spawn`: WC_SPAWN's fields (shared/js/packets.js), as gameclient.js onSpawn() read them.
+    proto.onSpawnItem = function (spawn, item) {
         if (!item) return;
-
-        const x = Number(data[5]),
-            y = Number(data[6]),
-            count = Number(data[8]);
 
         item.setSprite(game.sprites[item.getSpriteName()]);
         item.wasDropped = true;
-        item.setPosition(x, y);
-        item.count = parseInt(count);
+        item.setPosition(spawn.x, spawn.y);
+        item.count = spawn.count;
 
         game.addItem(item);
         game.updateCursor();
         game.updateCameraEntity(item.id, item);
     };
 
-    // Where a spawn message carries its optional sprite override: right after
-    // each type's own fields (see the gameserver's Messages.Spawn).
-    // Missing or empty means "draw the kind's own sprite".
-    const SPRITE_OVERRIDE_INDEX = {
-        [Types.EntityTypes.MOB]: 12,
-        [Types.EntityTypes.NODE]: 10,
-        [Types.EntityTypes.NPCSTATIC]: 9,
-        [Types.EntityTypes.NPCMOVE]: 9,
-        [Types.EntityTypes.TRAP]: 9,
-        [Types.EntityTypes.BLOCK]: 8
-    };
-
     // Sets a spawned entity's sprite: the server's override if it sent one
     // that exists, otherwise the sprite its kind names in the shared data.
-    function setSpawnSprite(entity, data) {
-        const index = SPRITE_OVERRIDE_INDEX[entity.type];
-        const override = index !== undefined && data.length > index ? data[index] : '';
+    function setSpawnSprite(entity, override) {
         if (override) {
             if (game.sprites[override]) {
                 entity.setSprite(game.sprites[override]);
@@ -82,8 +65,8 @@ export function installClientCallbacksSpawn(proto) {
         entity.setSprite(sprite);
     }
 
-    proto.spawnEntity = function (data, entity) {
-        const id = Number(data[0]);
+    proto.spawnEntity = function (spawn, entity) {
+        const { id, orientation } = spawn;
         if (id === game.playerId) return;
 
         // DEBUG-VERIFY (monster teleport bug): if a MOVE/MOVE_PATH for this id was dropped
@@ -94,8 +77,7 @@ export function installClientCallbacksSpawn(proto) {
         const droppedMove =
             game.unknownEntityDrops && game.unknownEntityDrops[id];
         if (droppedMove) {
-            const spawnX = Number(data[5]),
-                spawnY = Number(data[6]);
+            const { x: spawnX, y: spawnY } = spawn;
             const dist = Math.hypot(
                 spawnX - droppedMove.x,
                 spawnY - droppedMove.y
@@ -121,40 +103,37 @@ export function installClientCallbacksSpawn(proto) {
             delete game.unknownEntityDrops[id];
         }
 
-        entity.setPosition(Number(data[5]), Number(data[6]));
-        const orientation = Number(data[7]);
-        entity.level = Number(data[8]);
-        if (data.length > 10 && entity instanceof Character) {
+        entity.setPosition(spawn.x, spawn.y);
+        entity.level = spawn.level ?? 0;
+        if (spawn.hpMax !== undefined) {
             // setHpMax() also fills hp up to the maximum, so the real hp comes after it.
-            entity.setHpMax(Number(data[10]));
-            entity.setHp(Number(data[9]));
+            entity.setHpMax(spawn.hpMax);
+            entity.setHp(spawn.hp);
         }
-        // A mob's real aggro (its area's "aggro" can override its kind's
-        // isAggressive); older servers don't send it, so keep the kind's.
-        if (entity.type === Types.EntityTypes.MOB && data.length > 11)
-            entity.isAggressive = Number(data[11]) === 1;
+        // Its area's "aggro" can override its kind's isAggressive.
+        if (entity.type === Types.EntityTypes.MOB) entity.isAggressive = spawn.aggressive === 1;
 
         if (entity.type === Types.EntityTypes.PLAYER) {
-            entity.setSpriteByIndex(0, Number(data[12]));
-            entity.setSpriteByIndex(1, Number(data[13]));
+            entity.setSpriteByIndex(0, spawn.sprite0);
+            entity.setSpriteByIndex(1, spawn.sprite1);
         }
         if (entity.type === Types.EntityTypes.NODE) {
-            entity.name = data[3];
+            entity.name = spawn.name;
             entity.isDying = entity.isDead = false;
-            entity.weaponType = data[9];
-            setSpawnSprite(entity, data);
+            entity.weaponType = spawn.weaponType;
+            setSpawnSprite(entity, spawn.sprite);
             entity.animate('idle_down', entity.idleSpeed);
         }
 
         if (entity instanceof Mob) {
             entity.name = entity.getSpriteName();
-            setSpawnSprite(entity, data);
+            setSpawnSprite(entity, spawn.sprite);
         } else if (entity instanceof Block) {
-            const nameData = data[3].split('-');
-            setSpawnSprite(entity, data);
+            const nameData = spawn.name.split('-');
+            setSpawnSprite(entity, spawn.sprite);
             entity.animate(nameData[1], entity.idleSpeed);
         } else if (entity.type === Types.EntityTypes.TRAP) {
-            setSpawnSprite(entity, data);
+            setSpawnSprite(entity, spawn.sprite);
 
             // spriteId is never set: the spawn message has no on/off state for traps that we know
             // of, so every trap shows as 'on'.
@@ -162,14 +141,14 @@ export function installClientCallbacksSpawn(proto) {
             const animName = spriteId === 0 ? 'off' : 'on';
             entity.animate(animName, entity.idleSpeed);
         } else if (entity instanceof NpcStatic) {
-            setSpawnSprite(entity, data);
+            setSpawnSprite(entity, spawn.sprite);
             // game.getNpcByQuestKind() finds NPCs by this, to show the "quest in progress"
             // dialogue.
-            entity.npcQuestId = Number(data[8]);
+            entity.npcQuestId = spawn.npcQuestId;
             game.npc[entity.id] = entity;
         } else if (entity instanceof NpcMove) {
-            setSpawnSprite(entity, data);
-            entity.npcQuestId = Number(data[8]);
+            setSpawnSprite(entity, spawn.sprite);
+            entity.npcQuestId = spawn.npcQuestId;
             game.npc[entity.id] = entity;
         }
 
@@ -281,14 +260,14 @@ export function installClientCallbacksSpawn(proto) {
         }
     };
 
-    proto.onSpawnCharacter = function (data, entity) {
-        this.spawnEntity(data, entity);
+    proto.onSpawnCharacter = function (spawn, entity) {
+        this.spawnEntity(spawn, entity);
     };
 
-    proto.onDespawnEntity = function (data) {
-        if (game.mapIndex !== Number(data[1])) return;
+    proto.onDespawnEntity = function ({ id, map }) {
+        if (game.mapIndex !== map) return;
 
-        const entity = game.getEntityById(Number(data[0]));
+        const entity = game.getEntityById(id);
         if (entity) {
             // Only for the log. Moving NPCs aren't in the data, but have a name.
             let data;

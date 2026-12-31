@@ -18,7 +18,8 @@
 
 // Every message the game server sends, and what handles it. To add one: its
 // type in shared/js/gametypes.js, a line here, and the method it calls (most
-// are in clientcallback/, by subject). `data` is the message without its type.
+// are in clientcallback/, by subject). `data` is what is in the message, by
+// field (shared/js/packets.js; a few come as arrays, see there).
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import { onMessage as onClientData } from '../net/clientdata.js';
@@ -48,7 +49,6 @@ const GAME_MESSAGES = new Map([
     [M.WC_MOVE, (client, data) => client.callbacks.onEntityMove(data)],
     [M.WC_MOVEPATH, (client, data) => client.callbacks.onEntityMovePath(data)],
     [M.WC_SET_SPRITE, (client, data) => client.callbacks.onSetSprite(data)],
-    [M.WC_SET_ANIMATION, (client, data) => client.callbacks.onSetAnimation(data)],
     [M.WC_BLOCK_MODIFY, (client, data) => client.callbacks.onBlockModify(data)],
 
     // combat and skills (clientcallbackscombat.js, clientcallbacksskills.js)

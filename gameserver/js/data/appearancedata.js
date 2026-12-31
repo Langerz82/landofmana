@@ -27,25 +27,7 @@ import { buildAppearances } from '../../shared/js/data/appearancedata.js';
 // One entry per look, in the file's order: { name, type, sprite, buy }.
 export const Data = buildAppearances(AppearancesJson);
 
-// Looks by gear type: { weapon, weaponarcher, armor, armorarcher } -> [{ key, val }].
-export const ItemGearTypes = {
-    weapon: [],
-    weaponarcher: [],
-    armor: [],
-    armorarcher: []
-};
-
-AppearancesJson.forEach(function (value, key) {
-    if (ItemGearTypes[value.type]) {
-        ItemGearTypes[value.type].push({ key: key, val: value });
-    }
-});
-
 // Looks every account owns from the start.
 export const STARTER_LOOKS = [0, 50, 77, 151];
 
-export function getSpriteByID(id) {
-    return Data[id].sprite;
-}
-
-export default { ItemGearTypes, Data, STARTER_LOOKS, getSpriteByID };
+export default { Data, STARTER_LOOKS };

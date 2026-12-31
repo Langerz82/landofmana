@@ -17,7 +17,6 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Messages from '../net/message.js';
-import { Types } from '../core/common.js';
 import Block from '../entity/block.js';
 import Node from '../entity/node.js';
 import Utils from '../../shared/server/serverutils.js';
@@ -39,7 +38,7 @@ class WorldActionHandler {
 
     handleChat(message) {
         if (!this.player.chatCooldown.tryUse()) {
-            this.ph.send([Types.Messages.WC_NOTIFY, 'CHAT', 'CHATFLOOD']);
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'CHATFLOOD'));
             return;
         }
 
@@ -56,7 +55,7 @@ class WorldActionHandler {
             this.player.chatBanEndTime &&
             Date.now() < this.player.chatBanEndTime
         ) {
-            this.ph.send([Types.Messages.WC_NOTIFY, 'CHAT', 'CHATMUTED']);
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'CHATMUTED'));
             return;
         }
 
@@ -83,12 +82,7 @@ class WorldActionHandler {
                     if (msg.startsWith('/')) {
                         const line = this.colourChat(msg);
                         if (!line) {
-                            this.ph.send([
-                                Types.Messages.WC_NOTIFY,
-                                'CHAT',
-                                'Unknown command: {0}',
-                                cmdName.substring(0, 32)
-                            ]);
+                            this.ph.sendPlayer(new Messages.Notify('CHAT', 'Unknown command: {0}', [cmdName.substring(0, 32)]));
                             break;
                         }
                         if (!line.text) break; // nothing said
@@ -139,25 +133,20 @@ class WorldActionHandler {
         const body = censor(rawBody);
 
         if (!targetName || !body) {
-            this.ph.send([Types.Messages.WC_NOTIFY, 'CHAT', 'WHISPER_USAGE']);
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'WHISPER_USAGE'));
             return;
         }
 
         const target = this.world.getPlayerByName(targetName);
         if (!target) {
-            this.ph.send([
-                Types.Messages.WC_NOTIFY,
-                'CHAT',
-                'NO_PLAYER_EXIST',
-                targetName
-            ]);
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'NO_PLAYER_EXIST', [targetName]));
             return;
         }
 
         // Also guards against sending the echoed copy twice below (target
         // === this.player would hit both sendToPlayer and sendPlayer).
         if (target === this.player) {
-            this.ph.send([Types.Messages.WC_NOTIFY, 'CHAT', 'WHISPER_SELF']);
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'WHISPER_SELF'));
             return;
         }
 

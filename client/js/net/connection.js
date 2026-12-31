@@ -22,8 +22,9 @@
 // other end is shared/server/ws/wsbase.js.
 //
 // A subclass passes its message table to super(): a Map from a message's type
-// to (client, data) => ..., where data is the message without its type. It
-// also has onConnected(), and can override onFailed().
+// to (client, data) => ..., where data is the message without its type, as
+// read() returns it. It also has onConnected(), and can override read() and
+// onFailed().
 import { app } from '../context.js';
 import Utils from '../utils.js';
 import lang from '../data/langdata.js';
@@ -121,8 +122,13 @@ export default class Connection {
     dispatch(message) {
         const type = Number(message.shift());
         const handler = this.handlers.get(type);
-        if (handler) handler(this, message);
+        if (handler) handler(this, this.read(type, message));
         else log.error('Unknown message type: ' + type);
+    }
+
+    // What a handler gets of a message, from what came after its type.
+    read(type, data) {
+        return data;
     }
 
     // BI_SYNCTIME, from either server.

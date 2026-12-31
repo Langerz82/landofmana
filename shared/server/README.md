@@ -17,6 +17,7 @@ from the server instead -- e.g. `configureWs({ IoServer })` in
 | `redact.js` | Strips player password material out of log text. |
 | `logging.js` | Tees console output to `console.log` (redacted), hides `console.debug` unless `log_level` is `debug`, and builds the `log` object. |
 | `logfile.js` | A log file that starts a new one when it gets big, and keeps the last few. |
+| `attemptlimit.js` | How often something may be done by each address or account: logins, sign-ups, resets, downloads. |
 | `gempacks.js` | The gem packs sold in the shop: their prices and gems. |
 | `ids.js` | The id ranges for connections (players) and other map entities. |
 | `config.js` | Loads a server's settings, checks them and fills in the defaults, from the list in that server's `js/app/config.js`. |

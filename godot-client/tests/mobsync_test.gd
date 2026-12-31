@@ -29,8 +29,7 @@ func _process(_d: float) -> void:
 		hooked = true
 		var orig: Callable = world.client.handlers[Types.Messages.WC_MOVEPATH]
 		world.client.on(Types.Messages.WC_MOVEPATH, func(d):
-			var id := int(d[2])
-			last_end[id] = [d[d.size() - 1], Time.get_ticks_msec()]
+			last_end[d.id] = [d.path[-1], Time.get_ticks_msec()]
 			orig.call(d))
 	if world.map_status < 2 or not world.started:
 		return

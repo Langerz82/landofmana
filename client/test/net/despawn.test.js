@@ -40,6 +40,6 @@ test('a moving NPC of a kind that npcs.json does not have can leave', () => {
     game.getEntityById = (id) => (id === 7 ? npc : null);
     const callbacks = {};
     installClientCallbacksSpawn(callbacks);
-    callbacks.onDespawnEntity([7, 100]);
+    callbacks.onDespawnEntity({ id: 7, map: 100 });
     assert.equal(died, 1);
 });

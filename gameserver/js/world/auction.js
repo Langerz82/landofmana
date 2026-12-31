@@ -18,7 +18,7 @@
 
 import Messages from '../net/message.js';
 import ItemRoom from '../items/itemroom.js';
-import { GameTypes, ItemTypes } from '../core/common.js';
+import { ItemTypes } from '../core/common.js';
 import { auctionEntriesMax } from '../net/format.js';
 import { MainConfig } from '../core/context.js';
 
@@ -197,8 +197,6 @@ class Auction {
 
     // Sends the player the listings of a tab. Returns how many there are.
     list(player, type) {
-        const msg = [GameTypes.Messages.WC_AUCTIONOPEN, type, 0];
-        let recCount = 0;
         // Remember exactly which listing each index pointed at when this
         // player was shown the list -- see ShopHandler._shownListing().
         const view = new Map();
@@ -214,15 +212,12 @@ class Auction {
                 (type === 2 && !pc && ItemTypes.isWeapon(kind)) ||
                 (type === 0 && pc)
             ) {
-                msg.push(index, ...auction.toArray());
                 view.set(index, auction);
-                ++recCount;
             }
         }
-        msg[2] = recCount;
         player.auctionView = view;
-        player.sendPlayer(new Messages.AuctionOpen(msg));
-        return recCount;
+        player.sendPlayer(new Messages.AuctionOpen(type, [...view]));
+        return view.size;
     }
 }
 

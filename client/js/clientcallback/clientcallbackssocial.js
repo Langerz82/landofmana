@@ -21,10 +21,7 @@
 import { game } from '../context.js';
 
 export function installClientCallbacksSocial(proto) {
-    proto.onChatMessage = function (data) {
-        // [playerId, group, message]
-        const entityId = Number(data[0]);
-        const message = data[2];
+    proto.onChatMessage = function ({ id: entityId, text: message, name }) {
 
         if (!game.chathandler.processReceiveMessage(entityId, message)) {
             const entity = game.getEntityById(entityId);
@@ -33,73 +30,64 @@ export function installClientCallbacksSocial(proto) {
                     game.bubbleManager.create(entity, message);
 
                 game.chathandler.addNormalChat(entity, message);
-            } else if (data[3]) {
+            } else if (name) {
                 // Someone we can't see (another map): the server sends the name.
-                game.chathandler.addNormalChat({ name: String(data[3]) }, message);
+                game.chathandler.addNormalChat({ name }, message);
             }
         }
         game.audioManager.playSound('chat');
     };
 
-    proto.onNotify = function (data) {
+    proto.onNotify = function ({ group, text, vars }) {
         // The server telling us whether admin mode is on (gameserver
         // player.js sendAdminMode()): not a chat message.
-        if (data[0] === 'ADMIN_MODE') {
+        if (group === 'ADMIN_MODE') {
             // kept on the game, not the player object, so it holds whenever
             // the player object is created
-            game.adminMode = Number(data[2]) === 1;
+            game.adminMode = Number(vars[0]) === 1;
             if (game.chathandler) game.chathandler.setAdminLog(game.adminMode);
             return;
         }
         // NPCs on this map with no more quests for us (gameserver
         // PlayerQuests.sendNpcQuestState()): no guide arrows to them.
-        if (data[0] === 'NPC_NO_QUESTS') {
+        if (group === 'NPC_NO_QUESTS') {
             game.npcNoQuests = {};
-            for (const id of data.slice(2)) game.npcNoQuests[Number(id)] = true;
+            for (const id of vars) game.npcNoQuests[Number(id)] = true;
             return;
         }
         // At login: NPCs holding a quest reward we haven't collected yet
         // (gameserver PlayerQuests.sendPendingRewards()) -- go back to them.
-        if (data[0] === 'QUEST_REWARDS_PENDING') {
-            for (const id of data.slice(2)) game.questReturn[Number(id)] = true;
+        if (group === 'QUEST_REWARDS_PENDING') {
+            for (const id of vars) game.questReturn[Number(id)] = true;
             return;
         }
-        game.showNotification(data);
+        game.showNotification([group, text, ...vars]);
     };
 
-    proto.onParty = function (data) {
-        const partyType = Number(data.shift());
-        if (partyType === 1) {
-            game.socialHandler.setPartyMembers(data);
+    proto.onParty = function ({ kind, members, id, name }) {
+        if (kind === 1) {
+            game.socialHandler.setPartyMembers(members);
         }
-        if (partyType === 2) {
-            const id = Number(data[0]);
+        if (kind === 2) {
             const player = game.getEntityById(id);
             // (not in view, e.g. on another map: just the name the server sent)
-            if (player || data[1]) game.socialHandler.inviteParty(player || { name: String(data[1]) });
+            if (player || name) game.socialHandler.inviteParty(player || { name });
         }
     };
 
-    // WC_GUILD (gameserver/js/net/message.js Messages.Guild/GuildInvite/GuildChat)
-    proto.onGuild = function (data) {
-        const type = Number(data.shift());
+    proto.onGuild = function (news) {
         const sh = game.socialHandler;
-        if (type === 1) {
-            // [guildId, guildName, name, online, name, online, ...]
-            const id = Number(data.shift());
-            const name = String(data.shift() || '');
+        if (news.kind === 1) {
             const members = [];
-            for (let i = 0; i + 1 < data.length; i += 2) {
-                members.push({ name: String(data[i]), online: Number(data[i + 1]) === 1 });
+            for (let i = 0; i + 1 < news.members.length; i += 2) {
+                members.push({ name: String(news.members[i]), online: Number(news.members[i + 1]) === 1 });
             }
-            sh.setGuild(id, name, members);
-        } else if (type === 2) {
-            // [guildId, guildName, inviterName]
-            sh.inviteGuild(Number(data[0]), String(data[1]), String(data[2]));
-        } else if (type === 3) {
-            // [senderName, message]
+            sh.setGuild(news.id, news.name, members);
+        } else if (news.kind === 2) {
+            sh.inviteGuild(news.id, news.name, news.inviter);
+        } else if (news.kind === 3) {
             game.chathandler.addLine(
-                '[Guild] ' + data[0] + ': ' + data[1],
+                '[Guild] ' + news.sender + ': ' + news.text,
                 'rgba(120, 255, 140, 1)'
             );
             game.audioManager.playSound('chat');

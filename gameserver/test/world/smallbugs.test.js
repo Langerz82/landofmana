@@ -29,6 +29,7 @@ import MobData, { getByLevelRange } from '../../js/data/mobdata.js';
 import EntityQuests from '../../js/quests/entityquests.js';
 import AppearanceData from '../../js/data/appearancedata.js';
 import protocol from '../../js/net/protocol.js';
+import { pack } from '../../shared/js/packets.js';
 
 const M = Types.Messages;
 const queued = (p, type) => p.map.entities.broadcaster.packets.get(p.id).filter((m) => m[0] === type);
@@ -55,8 +56,8 @@ test('who enters the world is announced to the others, not to themselves', (t) =
 
 test('0 is a position like any other', () => {
     const entity = { id: 5, x: 300, y: 400, moveSpeed: 500, map: { index: 0 } };
-    assert.deepEqual(new Messages.Move(entity, 1, 0, 0, 0).serialize().slice(-2), [0, 0]);
-    assert.deepEqual(new Messages.Move(entity, 1, 0).serialize().slice(-2), [300, 400]);
+    assert.deepEqual(pack(new Messages.Move(entity, 1, 0, 0, 0).serialize()).slice(-2), [0, 0]);
+    assert.deepEqual(pack(new Messages.Move(entity, 1, 0).serialize()).slice(-2), [300, 400]);
 });
 
 test('a rectangle finds its spots at the first try, all over itself', () => {

@@ -18,7 +18,7 @@
 
 // The gameserver's console admin commands (typed at the "Command:" prompt,
 // prompt.js): notify/say/announce, banplayer, banuser, unbanuser, modgems,
-// modgold, reloadauction, save, exit/quit, forcequit.
+// modgold, save, exit/quit, forcequit.
 
 // These change a character in the world, not one in the database.
 function onlinePlayer(cmd, world, playerName) {
@@ -137,18 +137,8 @@ export function runCommand(cmd, server) {
         case 'forcequit':
             server.closeServer();
             break;
-        case 'reloadauction':
-            reloadAuction();
-            break;
         default:
             console.info('Unknown command.');
     }
 }
 
-function reloadAuction() {
-    console.info(
-        'reloadauction: no on-demand auction data source from the ' +
-            'userserver exists -- auction data is only refreshed via ' +
-            'UW_LOAD_PLAYER_AUCTIONS pushes. No-op.'
-    );
-}

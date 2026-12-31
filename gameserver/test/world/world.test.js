@@ -60,7 +60,7 @@ test('a player who never takes their packets is disconnected', async (t) => {
     let disconnects = 0;
     const b = new MapBroadcaster({ server: { socket: { getConnection: () => ({ disconnect: () => disconnects++ }) } } });
     b.registerPlayer(1);
-    for (let i = 0; i < 10050; i++) b.sendBroadcast({ serialize: () => [1] });
+    for (let i = 0; i < 10050; i++) b.sendBroadcast({ serialize: () => [1, []] });
     await new Promise((r) => setImmediate(r));
     assert.equal(disconnects, 1);
     assert.equal(b.packets.get(1).length, 10000);

@@ -240,10 +240,6 @@ class Player extends Character {
         return this.progression.getState();
     }
 
-    send(message) {
-        this.connection.send(message);
-    }
-
     onKillEntity(entity, damage, dealt) {
         return this.combat.onKillEntity(entity, damage, dealt);
     }
@@ -307,14 +303,8 @@ class Player extends Character {
     // clicking an NPC selects it for /addquest. Sent at login (when on) and
     // whenever /setadmin switches it (packets/admincommands.js). The server
     // still checks isAdmin on every admin command.
-    //
-    // Sent straight down this player's connection: sendPlayer() queues on the
-    // player's map (mapbroadcaster.js), and at login they aren't on one yet.
     sendAdminMode() {
-        if (!this.packetHandler) return;
-        this.packetHandler.send(
-            new Messages.Notify('ADMIN_MODE', '', [this.isAdmin ? 1 : 0]).serialize()
-        );
+        if (this.packetHandler) this.sendPlayer(new Messages.Notify('ADMIN_MODE', '', [this.isAdmin ? 1 : 0]));
     }
 
     // If this player's stats were reset on load (playerpersistence.js
@@ -496,6 +486,8 @@ class Player extends Character {
         this.setPosition(x, y);
     }
 
+    // Waits on their map until they are on it, and comes along if they change maps
+    // first (map/mapbroadcaster.js): also for one who is still logging in.
     sendPlayer(msg) {
         this.map.entities.sendToPlayer(this, msg);
     }

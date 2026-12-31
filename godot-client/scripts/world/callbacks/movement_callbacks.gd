@@ -21,18 +21,12 @@ extends WorldModule
 ## client/js/clientcallback/clientcallbacksmovement.js.
 
 
-func on_entity_move(d: Array) -> void:
-	var time := Types.to_int(d[0])
-	var m := Types.to_int(d[1])
-	var id := Types.to_int(d[2])
-	var o := Types.to_int(d[3])
-	var state := Types.to_int(d[4])
-	var speed := Types.to_int(d[5])
-	var px := Types.to_int(d[6])
-	var py := Types.to_int(d[7])
-	if world.map_status < 2 or world.map_index != m or m != player.map_index:
+func on_entity_move(p: Dictionary) -> void:
+	var px: int = p.x
+	var py: int = p.y
+	if world.map_status < 2 or world.map_index != p.map or p.map != player.map_index:
 		return
-	var e = entities.get(id)
+	var e = entities.get(p.id)
 	if e == null or e.is_dying or e.is_dead or not (e is EntityMoving):
 		return
 	if e == player:
@@ -42,28 +36,22 @@ func on_entity_move(d: Array) -> void:
 			client.send_sync_time(Game.unix_ms())
 		return
 	e.cancel_path_delay()
-	e.set_move_rate(speed)
-	e.server_move(time, o, state, px, py)
+	e.set_move_rate(p.speed)
+	e.server_move(p.time, p.orientation, p.state, px, py)
 
 
-func on_entity_move_path(pkt: Array) -> void:
-	var d := pkt.duplicate()
-	var time := Types.to_int(d.pop_front())
-	var m := Types.to_int(d.pop_front())
-	var id := Types.to_int(d.pop_front())
-	d.pop_front() # orientation
-	d.pop_front() # interrupted
-	var speed := Types.to_int(d.pop_front())
+func on_entity_move_path(p: Dictionary) -> void:
+	var speed: int = p.speed
 	var path: Array = []
-	for n in d:
+	for n in p.path:
 		if n is Array and n.size() >= 2:
 			path.append([Types.to_int(n[0]), Types.to_int(n[1])])
-	if world.map_status < 2 or world.map_index != m or m != player.map_index or path.is_empty():
+	if world.map_status < 2 or world.map_index != p.map or p.map != player.map_index or path.is_empty():
 		return
-	var e = entities.get(id)
+	var e = entities.get(p.id)
 	if e == null or e == player or e.is_dying or e.is_dead or not (e is EntityMoving):
 		return
-	var lock := Constants.G_LATENCY - (Game.world_time() - time) + Constants.G_UPDATE_INTERVAL
+	var lock: int = Constants.G_LATENCY - (Game.world_time() - p.time) + Constants.G_UPDATE_INTERVAL
 	lock = clampi(lock, 0, Constants.G_LATENCY)
 	# (this path is newer than any move still waiting for its moment)
 	e.cancel_path_delay()

@@ -34,22 +34,15 @@ class PlayerProgression {
 
     getState() {
         const entity = this.entity;
-        const basestate = entity._getBaseState();
-        const sprite1 = entity.getSprite(0),
-            sprite2 = entity.getSprite(1);
-
-        const state = [
-            entity.level,
-            entity.stats.hp,
-            entity.stats.hpMax,
-            0,
-            sprite1,
-            sprite2,
-            0,
-            0
-        ];
-
-        return basestate.concat(state);
+        return {
+            ...entity._getBaseState(),
+            level: entity.level,
+            hp: entity.stats.hp,
+            hpMax: entity.stats.hpMax,
+            aggressive: 0,
+            sprite0: entity.getSprite(0),
+            sprite1: entity.getSprite(1)
+        };
     }
 
     getLevel() {

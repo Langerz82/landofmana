@@ -21,12 +21,9 @@ extends WorldModule
 ## client/js/clientcallback/clientcallbacksskills.js.
 
 
-## [entityId, skillId, remainingMs, skillId, remainingMs, ...]: the timed
-## skill effects now on an entity (empty list = none left).
-func on_skill_effects(d: Array) -> void:
-	if d.is_empty():
-		return
-	var e = entities.get(Types.to_int(d[0]))
+## The timed skill effects now on an entity (none = none left).
+func on_skill_effects(p: Dictionary) -> void:
+	var e = entities.get(p.id)
 	if e == null or not (e is Character) or not is_instance_valid(e):
 		return
 	var now := Time.get_ticks_msec()
@@ -34,11 +31,9 @@ func on_skill_effects(d: Array) -> void:
 	for se in e.skill_effects:
 		old[se.skill] = se
 	var list: Array = []
-	var i := 1
-	while i + 1 < d.size():
-		var idx := Types.to_int(d[i])
-		var ms := Types.to_int(d[i + 1])
-		i += 2
+	for i in range(0, p.effects.size() - 1, 2):
+		var idx: int = p.effects[i]
+		var ms: int = p.effects[i + 1]
 		if GameData.get_skill(idx).is_empty():
 			continue
 		var until := now + ms if ms > 0 else 0
@@ -54,34 +49,31 @@ func on_skill_effects(d: Array) -> void:
 	e.set_skill_effects(list)
 
 
-## [sourceId, skillId, targetId, ...]: a skill was cast; play its particle
-## burst on each target (the first is the main one).
-func on_skill_cast(d: Array) -> void:
-	if d.size() < 2:
-		return
-	var idx := Types.to_int(d[1])
+## A skill was cast; play its particle burst on each target (the first is the
+## main one).
+func on_skill_cast(p: Dictionary) -> void:
+	var idx: int = p.skill
 	# Our own cast went through: its cooldown starts now (a rejected cast
 	# never gets here, so it starts none).
-	if player != null and Types.to_int(d[0]) == player.id:
+	if player != null and p.source == player.id:
 		actions.skill_confirmed(idx)
-	for i in range(2, d.size()):
-		var e = entities.get(Types.to_int(d[i]))
+	for i in range(p.targets.size()):
+		var e = entities.get(p.targets[i])
 		if e != null and is_instance_valid(e) and world.queries.is_visible_entity(e, 2):
-			SkillFx.burst(world, e, idx, i == 2)
+			SkillFx.burst(world, e, idx, i == 0)
 
 
-func on_skill_xp(d: Array) -> void:
-	var n := Types.to_int(d[0])
-	for i in range(n):
-		if d.size() > 2 + i * 2:
-			var idx := Types.to_int(d[1 + i * 2])
-			var before := data.skill_level_of(idx)
-			data.set_skill_exp(idx, Types.to_int(d[2 + i * 2]))
-			var after := data.skill_level_of(idx)
-			if after > before:
-				world.texts.level_info("%s Level %d" % [str(GameData.get_skill(idx).get("name", "Skill")), after])
-				world.texts.level_alarm("%s skill level %d" % [str(GameData.get_skill(idx).get("name", "Skill")), after], ItemTypes.skill_icon(idx))
+func on_skill_xp(p: Dictionary) -> void:
+	var skills: Array = p.skills
+	for i in range(0, skills.size() - 1, 2):
+		var idx: int = skills[i]
+		var before := data.skill_level_of(idx)
+		data.set_skill_exp(idx, skills[i + 1])
+		var after := data.skill_level_of(idx)
+		if after > before:
+			world.texts.level_info("%s Level %d" % [str(GameData.get_skill(idx).get("name", "Skill")), after])
+			world.texts.level_alarm("%s skill level %d" % [str(GameData.get_skill(idx).get("name", "Skill")), after], ItemTypes.skill_icon(idx))
 
 
-func on_skill_load(d: Array) -> void:
-	data.set_skill_exp(Types.to_int(d[0]), Types.to_int(d[1]))
+func on_skill_load(p: Dictionary) -> void:
+	data.set_skill_exp(p.skill, p.exp)

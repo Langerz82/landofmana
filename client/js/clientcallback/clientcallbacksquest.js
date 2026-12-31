@@ -94,20 +94,18 @@ export function installClientCallbacksQuest(proto) {
         }
     };
 
-    // WC_DAILY_TASKS: [secondsUntilReset, [[kind, target, progress, xp, gold], ...]]
-    // (gameserver world/dailytasks.js) -- the quest window's Daily tab.
+    // The quest window's Daily tab (gameserver world/dailytasks.js).
     proto.onDailyTasks = function (data) {
         game.questhandler.setDailyTasks(data);
     };
 
-    // WC_STORY: [1, ...] where the player stands with the main story
-    // (quest/story.js), [2, chapter, chapterId, gold] a chapter's reward.
-    proto.onStory = function (data) {
-        const type = Number(data[0]);
-        if (type === 2) {
+    // Kind 1: where the player stands with the main story (quest/story.js), 2: a
+    // chapter's reward.
+    proto.onStory = function (news) {
+        if (news.kind === 2) {
             game.userAlarm.alert(
                 lang.data['STORY_CHAPTER_DONE'],
-                String(lang.data['STORY_CHAPTER_REWARD']).format([chapterTitle(Number(data[1]), data[2]), Number(data[3])]),
+                String(lang.data['STORY_CHAPTER_REWARD']).format([chapterTitle(news.chapter, news.chapterId), news.gold]),
                 'achievement',
                 0,
                 null,
@@ -115,10 +113,10 @@ export function installClientCallbacksQuest(proto) {
             );
             return;
         }
-        if (type !== 1) return;
+        if (news.kind !== 1) return;
 
         const prev = game.story;
-        const story = (game.story = new Story(data.slice(1)));
+        const story = (game.story = new Story(news));
         game.questhandler.storyChanged();
         // An alert for the next step, and when the player reaches the level for
         // it. Not for the first one after logging in: it's in the quest log.
@@ -140,8 +138,7 @@ export function installClientCallbacksQuest(proto) {
     };
 
     // WC_SPEECH (NPC speech / quest dialogue).
-    // data: [npcId, langPath, vars(, delay)] -- the gameserver picks
-    // the lang entry (gameserver/js/quests/questtext.js) and sends its path; the
+    // The gameserver picks the lang entry (gameserver/js/quests/questtext.js) and sends its `path`; the
     // client retrieves the lang value and fills in the variables. `vars` are
     // the server's positional {0},{1}... values (NPC names etc.). Quest
     // variables (%name%, %count%...) come from the player's active quest
@@ -152,16 +149,11 @@ export function installClientCallbacksQuest(proto) {
     // dialogue (CW_QUEST) so a player who skipped through doesn't have to
     // wait -- the server ignores it if no offer is pending. `delay` is only
     // sent when it differs from Types.DIALOGUE_DELAY_DEFAULT.
-    proto.onSpeech = function (data) {
-        const npcId = Number(data[0]);
-        const path = data[1];
-        const vars = data[2];
-        const delay = Number(data[3]);
-
-        const npc = game.getEntityById(npcId);
+    proto.onSpeech = function ({ id, path, vars, delay }) {
+        const npc = game.getEntityById(id);
         const p = game.player;
 
-        // Server-driven npcId with no matching client-side entity (e.g. despawned/unknown) -
+        // Server-driven id with no matching client-side entity (e.g. despawned/unknown) -
         // avoid crashing on the npc.dialogue writes below.
         if (!npc) return;
 

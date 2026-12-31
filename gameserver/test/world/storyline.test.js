@@ -28,6 +28,7 @@ import NpcMove from '../../js/entity/npcmove.js';
 import QuestData from '../../js/data/questdata.js';
 import { Data as Story } from '../../js/data/storydata.js';
 import Storyline, { StoryMode } from '../../js/quests/storyline.js';
+import { pack } from '../../shared/js/packets.js';
 
 const M = Types.Messages;
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -159,7 +160,7 @@ test('a chapter pays once, also after logging in again', (t) => {
     const chapter = Story.chapters[1];
     const { p } = setUp(t, { info: { completeQuests: finish(chapter.npcs.flatMap(questsOf)) } });
     const sent = [];
-    p.packetHandler.send = (m) => sent.push(m);
+    p.sendPlayer = (m) => sent.push(pack(m.serialize()));
     const gold = p.items.gold[0];
     p.quests.claimChapters();
     p.quests.claimChapters();

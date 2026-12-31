@@ -159,9 +159,10 @@ tests/                   integration tests (need running servers, except connect
                          shared_rules_test, delay_test, alarm_test and compile_all)
 ```
 
-To handle a new game server message: its type in `scripts/core/types.gd`, a line in
-`scripts/net/game_messages.gd`, and the function it calls in `scripts/world/callbacks/`. A new part of
-the world extends `WorldModule` and is listed in `world.gd`; state that several parts use goes in `World`,
+To handle a new game server message: its type in `scripts/core/types.gd`, what is in it in
+`shared/js/packets.js`, a line in `scripts/net/game_messages.gd`, and the function it calls in
+`scripts/world/callbacks/`, which gets it by field (`Packets.read()`). `scripts/net/packet_fields.gd` is a copy of
+the list in `packets.js`, written by `sharedrules.test.js` (below). A new part of the world extends `WorldModule` and is listed in `world.gd`; state that several parts use goes in `World`,
 the rest stays in the part.
 
 `shared/test/servermessages.json` holds messages the gameserver really sends and what each should lead to. The

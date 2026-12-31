@@ -30,7 +30,6 @@ const { default: Character } = await import('../../js/entity/character/character
 const { default: ChatHandler } = await import('../../js/chathandler/chathandler.js');
 const { default: AchievementHandler } = await import('../../js/quest/achievementhandler.js');
 const { default: GameClient } = await import('../../js/gameclient/gameclient.js');
-const { default: GAME_MESSAGES } = await import('../../js/gameclient/gamemessages.js');
 
 const SITUATIONS = JSON.parse(readFileSync(new URL('../../shared/test/servermessages.json', import.meta.url), 'utf8'));
 
@@ -63,7 +62,7 @@ for (const { name, bob: before, messages, expect } of SITUATIONS) {
         game.chathandler.addLine = (text) => void seen.chat.push(text);
 
         const client = new GameClient();
-        for (const [type, ...data] of messages) GAME_MESSAGES.get(type)(client, data);
+        for (const message of messages) client.dispatch([...message]);
         const { hp, hpMax } = bob.stats;
         assert.deepEqual({ bob: [hp, hpMax], died: bob.deaths, ...seen }, expect);
     });

@@ -44,15 +44,7 @@ function recordUnknownEntityDrop(id, entry) {
 }
 
 export function installClientCallbacksMovement(proto) {
-    proto.onEntityMove = function (data) {
-        const time = Number(data[0]),
-            map = Number(data[1]),
-            id = Number(data[2]),
-            orientation = Number(data[3]),
-            state = Number(data[4]),
-            moveSpeed = Number(data[5]),
-            x = Number(data[6]),
-            y = Number(data[7]);
+    proto.onEntityMove = function ({ time, map, id, orientation, state, speed: moveSpeed, x, y }) {
 
         if (
             game.mapStatus < 2 ||
@@ -110,15 +102,8 @@ export function installClientCallbacksMovement(proto) {
         entity.move(time, orientation, state, x, y);
     };
 
-    proto.onEntityMovePath = function (data) {
-        const time = Number(data.shift()),
-            map = Number(data.shift()),
-            id = Number(data.shift());
-        data.shift(); // orientation: the path gives it
-        data.shift(); // whether it was interrupted
-        const moveSpeed = Number(data.shift());
-
-        const path = data;
+    proto.onEntityMovePath = function ({ time, map, id, speed: moveSpeed, path }) {
+        // (the path itself says which way it faces)
 
         if (
             game.mapStatus < 2 ||

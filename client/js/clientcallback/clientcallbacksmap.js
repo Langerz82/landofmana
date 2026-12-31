@@ -22,12 +22,7 @@ import { game } from '../context.js';
 import log from '../log.js';
 
 export function installClientCallbacksMap(proto) {
-    proto.onPlayerTeleportMap = function (data) {
-        const mapId = Number(data[0]),
-            x = Number(data[2]),
-            y = Number(data[3]),
-            portalId = Number(data[4]);
-        const status = Number(data[1]);
+    proto.onPlayerTeleportMap = function ({ map: mapId, status, x, y, portal: portalId }) {
         // status 2 (placed on the new map) only counts once the map has loaded and the player stands on it
         // (fnReady below sets mapStatus to 2 then): until then the player stays frozen (gamemovement.js's
         // freezeForTeleport(), playerlocalmovement.js's stop())

@@ -135,7 +135,7 @@ class AdminCommands {
         // "/setadmin" stays open to an admin account whose admin mode is switched off, so it can switch it
         // back on
         if (!p.isAdmin && !(cmd === '/setadmin' && p.isAdminAccount)) {
-            this.ph.send(new Messages.Notify('CHAT', 'ADMIN_DENIED').serialize());
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'ADMIN_DENIED'));
             return true;
         }
 
@@ -153,9 +153,7 @@ class AdminCommands {
     }
 
     reply(text) {
-        this.ph.send(
-            new Messages.Notify('CHAT', 'ADMIN_MESSAGE', [text]).serialize()
-        );
+        this.ph.sendPlayer(new Messages.Notify('CHAT', 'ADMIN_MESSAGE', [text]));
     }
 
     store() {

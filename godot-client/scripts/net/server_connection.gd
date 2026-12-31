@@ -26,7 +26,8 @@ extends Node
 ## A subclass fills `handlers` and overrides _on_connected() and _on_failed().
 
 var sio: SocketIOClient
-## Message type -> Callable(data: Array); data is the message without its type.
+## Message type -> Callable(data); data is the message without its type, as _read()
+## returns it.
 var handlers: Dictionary = {}
 ## Why the server is about to close this connection, when it said so: shown
 ## instead of the vaguer reason the socket gives.
@@ -87,9 +88,14 @@ func _dispatch(message: Array) -> void:
 	var type := Types.to_int(message.pop_front())
 	var handler: Callable = handlers.get(type, Callable())
 	if handler.is_valid():
-		handler.call(message)
+		handler.call(_read(type, message))
 	else:
 		push_warning("Unknown message type %d from the %s server" % [type, log_name])
+
+
+## What a handler gets of a message, from what came after its type.
+func _read(_type: int, data: Array):
+	return data
 
 
 ## BI_SYNCTIME, from either server.

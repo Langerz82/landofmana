@@ -118,10 +118,9 @@ func read_rooms(t: int, d: Array, count: int, clear_first := false) -> void:
 
 
 ## WC_ITEMSLOT: [type, count, (slot, kind [, number, dur, durMax, exp])...]
-func apply_item_slot(data: Array) -> void:
-	var d := data.duplicate()
-	var t := Types.to_int(d.pop_front())
-	var count := Types.to_int(d.pop_front())
+## items: WC_ITEMSLOT's, `count` of them (shared/js/packets.js).
+func apply_item_slot(t: int, count: int, items: Array) -> void:
+	var d := items.duplicate()
 	var s := store(t)
 	for _i in range(count):
 		var slot := Types.to_int(d.pop_front())
@@ -240,10 +239,10 @@ func set_quest(arr: Array) -> Quest:
 ## WC_DAILY_TASKS: [secondsUntilReset, [[kind, target, progress, xp, gold], ...]].
 ## Returns the tasks that just reached their target (same day's list), for the
 ## completion alert.
-func set_daily(d: Array) -> Array:
+func set_daily(p: Dictionary) -> Array:
 	var tasks: Array = []
-	if d.size() > 1 and d[1] is Array:
-		for r in d[1]:
+	if p.tasks is Array:
+		for r in p.tasks:
 			if r is Array and r.size() >= 5:
 				tasks.append({
 					"kind": str(r[0]),
@@ -265,7 +264,7 @@ func set_daily(d: Array) -> Array:
 				done.append(tasks[i])
 	daily_tasks = tasks
 	daily_loaded = true
-	daily_reset_at = Time.get_ticks_msec() + (Types.to_int(d[0]) if d.size() > 0 else 0) * 1000
+	daily_reset_at = Time.get_ticks_msec() + p.secondsLeft * 1000
 	daily_changed.emit()
 	return done
 
@@ -353,10 +352,9 @@ func set_shortcut(slot: int, type: int, id: int) -> void:
 
 # ---------------------------------------------------------- appearances
 
-## WC_APPEARANCE: [base64 bit-packed unlocked flags, price per appearance...]
-func apply_appearances(data: Array) -> void:
-	var d := data.duplicate()
-	var b64 := str(d.pop_front()).strip_edges()
+## WC_APPEARANCE
+func apply_appearances(p: Dictionary) -> void:
+	var b64: String = p.looks.strip_edges()
 	while b64.length() % 4 != 0:      # server omits '=' padding
 		b64 += "="
 	var packed := Marshalls.base64_to_raw(b64) if b64 != "" else PackedByteArray()
@@ -367,7 +365,7 @@ func apply_appearances(data: Array) -> void:
 		appearances[i] = ((packed[b] >> (i & 7)) & 1) if b < packed.size() else 0
 	appearance_prices = []
 	for i in range(n):
-		appearance_prices.append(Types.to_int(d.pop_front()) if not d.is_empty() else 0)
+		appearance_prices.append(p.prices[i] if i < p.prices.size() else 0)
 	appearances_changed.emit()
 
 
@@ -377,36 +375,26 @@ func has_appearance(i: int) -> bool:
 
 # --------------------------------------------------------------- social
 
-func apply_party(data: Array) -> void:
-	var d := data.duplicate()
-	var t := Types.to_int(d.pop_front())
-	if t == 1:
-		party = []
-		for n in d:
-			party.append(str(n))
-		party_changed.emit()
-	elif t == 2 and not d.is_empty():
-		party_invite.emit(str(d[0]))
+func set_party(names: Array) -> void:
+	party = names
+	party_changed.emit()
 
 
-## WC_GUILD types 1 (member list) and 2 (invite); 3 (chat) is shown by World.
-func apply_guild(data: Array) -> void:
-	var d := data.duplicate()
-	var t := Types.to_int(d.pop_front())
-	if t == 1 and d.size() >= 2:
-		guild_id = Types.to_int(d[0])
-		guild_name = str(d[1]) if guild_id > 0 else ""
-		guild = []
-		var i := 2
-		while guild_id > 0 and i + 1 < d.size():
-			guild.append({"name": str(d[i]), "online": Types.to_int(d[i + 1]) == 1})
-			i += 2
-		if guild_id > 0:
-			guild_invite_at = 0
-		guild_changed.emit()
-	elif t == 2 and d.size() >= 3:
-		guild_invite_at = Time.get_ticks_msec()
-		guild_invite.emit(str(d[1]), str(d[2]))
+## members: name, online, name, online, ...; the leader first. id 0: in no guild.
+func set_guild(id: int, guild_title: String, members: Array) -> void:
+	guild_id = id
+	guild_name = guild_title if guild_id > 0 else ""
+	guild = []
+	if guild_id > 0:
+		for i in range(0, members.size() - 1, 2):
+			guild.append({"name": str(members[i]), "online": Types.to_int(members[i + 1]) == 1})
+		guild_invite_at = 0
+	guild_changed.emit()
+
+
+func invite_to_guild(guild_title: String, inviter: String) -> void:
+	guild_invite_at = Time.get_ticks_msec()
+	guild_invite.emit(guild_title, inviter)
 
 
 func has_guild() -> bool:
@@ -438,13 +426,11 @@ func is_party_member(n: String) -> bool:
 
 # -------------------------------------------------------------- auction
 
-## WC_AUCTIONOPEN: [type, count, (index, player, price, slot, kind, number, dur, durMax, exp)...]
-func apply_auction(data: Array) -> void:
-	var d := data.duplicate()
-	var t := Types.to_int(d.pop_front())
-	var count := Types.to_int(d.pop_front())
+## WC_AUCTIONOPEN
+func apply_auction(p: Dictionary) -> void:
+	var d: Array = p.listings
 	var list: Array = []
-	for _i in range(count):
+	for _i in range(p.count):
 		if d.size() < 9:
 			break
 		var e := {"index": Types.to_int(d.pop_front()), "player": str(d.pop_front()),
@@ -457,5 +443,5 @@ func apply_auction(data: Array) -> void:
 		if a.room.kind != b.room.kind:
 			return a.room.kind < b.room.kind
 		return a.price < b.price)
-	auctions[t] = list
-	auction_changed.emit(t)
+	auctions[p.tab] = list
+	auction_changed.emit(p.tab)

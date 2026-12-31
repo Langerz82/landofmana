@@ -54,7 +54,7 @@ class Node extends Entity {
     }
 
     getState() {
-        return this._getBaseState().concat([this.level, this.weaponType]);
+        return { ...this._getBaseState(), level: this.level, weaponType: this.weaponType };
     }
 
     onDeath(callback) {

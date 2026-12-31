@@ -421,35 +421,34 @@ export default class SkillFx {
         });
     }
 
-    // WC_SKILL_CAST: [sourceId, skillId, targetId, ...]
-    onCast(data) {
-        const skillId = Number(data[1]);
-        const s = Skill.Data[skillId];
+    // WC_SKILL_CAST
+    onCast({ skill, targets }) {
+        const s = Skill.Data[skill];
         if (!s) return;
-        const st = skillStyle(skillId);
-        for (let i = 2; i < data.length; i++) {
-            const e = game.getEntityById(Number(data[i]));
+        const st = skillStyle(skill);
+        for (const [i, id] of targets.entries()) {
+            const e = game.getEntityById(id);
             if (!e || e.isDead || !this._onScreen(e)) continue;
             let preset = st.burst;
-            if (s.aoe > 0) preset = i > 2 ? 'flash' : preset === 'explode' ? 'explode' : 'nova';
+            if (s.aoe > 0) preset = i > 0 ? 'flash' : preset === 'explode' ? 'explode' : 'nova';
             this.emitters.push(
                 new Emitter(this, PRESETS[preset] || PRESETS.flash, st.color, e.x, e.y, true, null, s.aoe)
             );
         }
     }
 
-    // WC_SKILLEFFECTS: [entityId, skillId, remainingMs, ...]
-    onEffects(data) {
-        const e = game.getEntityById(Number(data[0]));
+    // WC_SKILLEFFECTS
+    onEffects({ id, effects }) {
+        const e = game.getEntityById(id);
         if (!e) return;
         const now = Date.now();
         const old = this.effects.get(e.id);
         const prev = {};
         if (old) for (const se of old.list) prev[se.skill] = se;
         const list = [];
-        for (let i = 1; i + 1 < data.length; i += 2) {
-            const skill = Number(data[i]),
-                ms = Number(data[i + 1]);
+        for (let i = 0; i + 1 < effects.length; i += 2) {
+            const skill = effects[i],
+                ms = effects[i + 1];
             const s = Skill.Data[skill];
             if (!s) continue;
             let until = ms > 0 ? now + ms : 0,

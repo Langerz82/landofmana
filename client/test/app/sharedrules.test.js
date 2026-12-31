@@ -24,7 +24,8 @@
 // The file has its own items, mobs and map, so changing shared/data or a map
 // doesn't change it. After changing a rule in shared/js:
 //     UPDATE=1 node --test test/app/sharedrules.test.js
-// and then change the Godot client until its test passes too.
+// and then change the Godot client until its test passes too. That also writes the
+// Godot client's copy of the list of what is in each message (shared/js/packets.js).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,9 +48,11 @@ const constants = await import('../../shared/js/constants.js');
 const transition = await import('../../shared/js/transition.js');
 const { buildItemKinds } = await import('../../shared/js/data/itemdata.js');
 const { buildMobData } = await import('../../shared/js/data/mobdata.js');
+const { PACKETS, unpack } = await import('../../shared/js/packets.js');
 const { normalizeLines } = await import('../../shared/js/questlang.js');
 
 const FILE = new URL('../../shared/test/rules.json', import.meta.url);
+const GODOT_FIELDS = new URL('../../../godot-client/scripts/net/packet_fields.gd', import.meta.url);
 
 // The same "random" numbers every time.
 let seed = 1;
@@ -253,9 +256,44 @@ function buildRules() {
     rules.lines = [null, 'a', [0, 'a'], [1, 'a'], ['a', 'b'], [[0, 'a'], [1, 'b']], [[1, 'a']], [[1], 'b', null], []].map((raw) => [raw, normalizeLines(raw)]);
     rules.shortNumbers = [[0, 2], [1000, 2], [1001, 0], [15300, 1], [1000000, 0], [2340000, 2], [1000000000, 0], [7200000000, 1], [3400000000000, 1]]
         .map(([value, fixed]) => [[value, fixed], String(Utils.getNumShortHand(value, fixed))]);
+    rules.messages = [[null, Types.Messages]];
+    // Every message of the list: whole, without what may be missing, and with nothing in it.
+    rules.packets = Object.entries(PACKETS).flatMap(([name, list]) => {
+        const [message, kind] = name.split(':');
+        const fields = list.split(' ');
+        const value = (field, i) => (field.endsWith('#') ? Number(kind ?? 99) : /\$\??$/.test(field) ? 'text ' + i : /\*\??$/.test(field) ? [i, 'any'] : i + 3);
+        const whole = fields.flatMap((field, i) => (field.startsWith('...') ? [value(field, i), value(field, i + 1)] : [value(field, i)]));
+        const least = fields.filter((field) => !/^\.\.\.|\?$/.test(field)).map(value);
+        const empty = fields.filter((field) => !field.startsWith('...')).map((field, i) => (field.endsWith('#') ? value(field, i) : null));
+        return [whole, least, empty, []].map((data) => [[message, data], unpack(Types.Messages[message], data)]);
+    });
     rules.names = ['Bob', 'B ob<b>', 'Zo\u00eb_9', ''].map((name) => [name, Utils.stripNameChars(name)]);
     return JSON.parse(JSON.stringify(rules));
 }
+
+// Its own file, with nothing else in it: PACKETS as the Godot client has it.
+function godotFields(old) {
+    const licence = old.slice(0, old.search(/\r?\n\r?\n/)).replaceAll('\r', '');
+    const lines = Object.entries(PACKETS).map(([name, list]) => `\t"${name}": "${list}",`);
+    const text = `${licence}
+
+class_name PacketFields
+## What is in each message the game server sends: a copy of the list in
+## shared/js/packets.js, which explains it. Don't change it here:
+## client/test/app/sharedrules.test.js writes it. Packets reads messages with it.
+
+const FIELDS := {
+${lines.join('\n')}
+}
+`;
+    return old.includes('\r\n') ? text.replaceAll('\n', '\r\n') : text;
+}
+
+test('the Godot client has the same list of what is in each message', () => {
+    const old = readFileSync(GODOT_FIELDS, 'utf8');
+    if (process.env.UPDATE) writeFileSync(GODOT_FIELDS, godotFields(old));
+    else assert.equal(old, godotFields(old), 'see the top of this file');
+});
 
 test('shared/test/rules.json has the answers of shared/js', () => {
     const rules = buildRules();

@@ -51,9 +51,7 @@ class QuestNpc {
     }
 
     getState() {
-        // The clients read npcQuestId right after the base state
-        // (client/js/clientcallback/clientcallbacksspawn.js, godot-client spawn_callbacks.gd).
-        return this._getBaseState().concat(this.npcQuestId);
+        return { ...this._getBaseState(), npcQuestId: this.npcQuestId };
     }
 
     talk(player) {

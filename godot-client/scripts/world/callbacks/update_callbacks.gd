@@ -21,26 +21,25 @@ extends WorldModule
 ## client/js/clientcallback/clientcallbacksupdates.js.
 
 
-func on_set_sprite(d: Array) -> void:
-	var e = entities.get(Types.to_int(d[0]))
+func on_set_sprite(p: Dictionary) -> void:
+	var e = entities.get(p.id)
 	if e == null:
 		return
 	if e is Player:
-		e.set_sprite_by_index(0, Types.to_int(d[1]))
-		e.set_sprite_by_index(1, Types.to_int(d[2]))
+		e.set_sprite_by_index(0, p.sprite0)
+		e.set_sprite_by_index(1, p.sprite1)
 	else:
-		var def = GameData.get_sprite(GameData.get_appearance_sprite(Types.to_int(d[1])))
+		var def = GameData.get_sprite(GameData.get_appearance_sprite(p.sprite0))
 		if def:
 			e.set_sprite(def)
 
 
-## WC_BLOCK_MODIFY: [entityId, type (0 pickup, 1 place), blockId]
-func on_block_modify(d: Array) -> void:
-	var e = entities.get(Types.to_int(d[0]))
-	var b = entities.get(Types.to_int(d[2]))
+func on_block_modify(p: Dictionary) -> void:
+	var e = entities.get(p.id)
+	var b = entities.get(p.block)
 	if e == null or b == null or not (e is Player):
 		return
-	if Types.to_int(d[1]) == 0:
+	if p.action == 0:
 		e.holding_block = b
 	else:
 		e.holding_block = null

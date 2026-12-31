@@ -32,7 +32,9 @@ const { installRendererDrawHud } = await import('../../js/renderer/rendererdrawh
 const { installGameEntityQueries } = await import('../../js/game/gameentityqueries.js');
 const { default: Container } = await import('../../js/renderer/container.js');
 const { default: Types } = await import('../../shared/js/gametypes.js');
+const { unpack } = await import('../../shared/js/packets.js');
 
+const { WC_STORY } = Types.Messages;
 const HALIUS = 1000071;
 const state = (parts = {}) => {
     const s = { mode: StoryMode.FIND, done: 1, id: HALIUS, key: '100:71', name: 'Halius', level: 0, exits: [], town: 0, ...parts };
@@ -40,7 +42,7 @@ const state = (parts = {}) => {
 };
 
 test('the quest log says where the story goes next', () => {
-    const story = (parts) => new Story(state(parts));
+    const story = (parts) => new Story(unpack(WC_STORY, [1, ...state(parts)]));
     assert.equal(story().title(), 'Chapter 1: Missing Things');
     assert.equal(story().progress(), '1 of 17');
     assert.match(story().description(), /^Next: find Halius /);
@@ -62,13 +64,13 @@ test('an alert for the next step, for reaching its level and for a finished chap
         userAlarm: { alert: (title, text) => alerts.push([title, text]), remove() {} }
     });
     const callbacks = Object.create(ClientCallbacks.prototype);
-    callbacks.onStory([1, ...state()]);
+    callbacks.onStory(unpack(WC_STORY, [1, ...state()]));
     assert.deepEqual(alerts, []); // just logged in
-    callbacks.onStory([1, ...state({ mode: StoryMode.HELP })]);
+    callbacks.onStory(unpack(WC_STORY, [1, ...state({ mode: StoryMode.HELP })]));
     assert.deepEqual(alerts, []);
-    callbacks.onStory([1, ...state({ id: 1000074, key: '100:74', name: 'Eldius', level: 2 })]);
-    callbacks.onStory([1, ...state({ id: 1000074, key: '100:74', name: 'Eldius' })]);
-    callbacks.onStory([2, 1, 'missing', 500]);
+    callbacks.onStory(unpack(WC_STORY, [1, ...state({ id: 1000074, key: '100:74', name: 'Eldius', level: 2 })]));
+    callbacks.onStory(unpack(WC_STORY, [1, ...state({ id: 1000074, key: '100:74', name: 'Eldius' })]));
+    callbacks.onStory(unpack(WC_STORY, [2, 1, 'missing', 500]));
     assert.equal(alerts.length, 3);
     assert.match(alerts[0][1], /^Reach level 2, then find Eldius/);
     assert.match(alerts[1][1], /^Next: find Eldius/);
@@ -92,7 +94,7 @@ function draw(story, npcs, { noQuests = {}, area = null } = {}) {
     installGameEntityQueries(queries);
     const player = { x: 5000, y: 5000, quests: {} };
     setGame(Object.assign(Object.create(queries), {
-        player, story: story && new Story(story), questReturn: {}, npcNoQuests: noQuests, entities: new Map(),
+        player, story: story && new Story(unpack(WC_STORY, [1, ...story])), questReturn: {}, npcNoQuests: noQuests, entities: new Map(),
         npc: Object.fromEntries(npcs.map((n, i) => [i, { id: i, ...n }])),
         currentMap: { currentCameraArea: area }
     }));

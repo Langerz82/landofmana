@@ -75,7 +75,7 @@ func _ready() -> void:
 		world.data.achievement_completed.connect(func(_a): completed[0] += 1)
 		var handlers := GameMessages.for_world(world)
 		for m in s.messages:
-			handlers[int(m[0])].call(m.slice(1))
+			handlers[int(m[0])].call(Packets.read(int(m[0]), m.slice(1)))
 		var st := bob.stats
 		check("Bob " + s.name, {
 			"bob": [st.hp, st.hpMax], "died": bob.deaths,

@@ -202,19 +202,14 @@ export default class DailyTasks {
         if (task.gold > 0) p.items.receiveGold(task.gold);
     }
 
-    // The client asked (CW_REQUEST 5), or the player just logged in. Straight
-    // down the connection, like Player.sendAdminMode(): the queue sendPlayer()
-    // puts it on is thrown away when the player changes maps, and logging in
-    // starts with that.
+    // The client asked (CW_REQUEST 5), or the player just logged in.
     send() {
         if (this.sendTimer) {
             clearTimeout(this.sendTimer);
             this.sendTimer = null;
         }
         this.ensureToday();
-        const { packetHandler } = this.player;
-        if (!packetHandler) return;
-        packetHandler.send(new Messages.DailyTasks(secondsUntilReset(), this.tasks).serialize());
+        if (this.player.packetHandler) this.player.sendPlayer(new Messages.DailyTasks(secondsUntilReset(), this.tasks));
     }
 
     // Progress: at most one update a second.

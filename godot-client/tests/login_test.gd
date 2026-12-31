@@ -121,11 +121,21 @@ func run() -> void:
 	check("a new guest gets the character list", await until(func(): return l.characters.box.visible))
 	var entered := [""]
 	l.enter_world.connect(func(info): entered[0] = str(info.playername))
-	l.characters.new_name.text = "T" + account.substr(1)
+	l.characters.new_name.text = "T" + in_letters(account.substr(1))
 	l.characters.update_create_btn()
 	check("a character can be made", not l.characters.create_btn.disabled)
 	l.characters.create()
 	check("and enters the world", await until(func(): return entered[0] != ""), str(entered[0] == l.characters.new_name.text))
+
+
+## A number as letters that never make a word. In a name the server reads digits as
+## letters (7 as t, 1 as i...) and refuses bad words: "T98721687" is one to it
+## (shared/server/profanity.js).
+func in_letters(digits: String) -> String:
+	var out := ""
+	for d in digits:
+		out += "bdghjlmnqz"[int(d)]
+	return out
 
 
 func says(key: String) -> bool:

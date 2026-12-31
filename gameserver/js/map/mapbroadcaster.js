@@ -21,6 +21,7 @@
 // (processPackets). Used through map.entities, which has the same methods.
 
 import { Types } from '../core/common.js';
+import { pack } from '../../shared/js/packets.js';
 
 // A queue only empties while its player is in the map (mapStatus 2). A client
 // that never confirms a map change is disconnected at this many.
@@ -29,12 +30,16 @@ const MAX_QUEUED_PACKETS = 10000;
 // Packets about someone or something on one map: worth nothing on another.
 const MAP_PACKETS = new Set(
     [
-        'WC_SPAWN', 'WC_DESPAWN', 'WC_MOVE', 'WC_MOVEPATH', 'WC_SET_SPRITE', 'WC_SET_ANIMATION', 'WC_BLOCK_MODIFY',
+        'WC_SPAWN', 'WC_DESPAWN', 'WC_MOVE', 'WC_MOVEPATH', 'WC_SET_SPRITE', 'WC_BLOCK_MODIFY',
         'WC_DAMAGE', 'WC_CHANGEPOINTS', 'WC_SKILL_CAST', 'WC_SKILLEFFECTS', 'WC_HARVEST', 'WC_SPEECH'
     ].map((name) => Types.Messages[name])
 );
 // Those of them that still say something about the player themself: [type, id, ...].
 const OWN_PACKETS = new Set([Types.Messages.WC_CHANGEPOINTS, Types.Messages.WC_SET_SPRITE]);
+
+// What can't wait in the queue: the change of maps itself, which the queue waits
+// for, and why the connection is about to be closed.
+const AT_ONCE = new Set([Types.Messages.WC_TELEPORT_MAP, Types.Messages.WC_ERROR]);
 
 class MapBroadcaster {
     constructor(mapEntities) {
@@ -111,17 +116,19 @@ class MapBroadcaster {
         if (!message) return;
 
         if (player) {
+            const packet = pack(message.serialize());
             const queue = this.packets.get(player.id);
-            if (queue) this._push(player.id, queue, message.serialize());
+            if (AT_ONCE.has(packet[0])) player.connection.send(packet);
+            else if (queue) this._push(player.id, queue, packet);
         }
     }
 
     sendBroadcast(message, ignoredPlayer) {
         if (!message) return;
 
-        const serialized = message.serialize();
-        for (const [id, packet] of this.packets) {
-            if (id !== ignoredPlayer) this._push(id, packet, serialized);
+        const packet = pack(message.serialize());
+        for (const [id, queue] of this.packets) {
+            if (id !== ignoredPlayer) this._push(id, queue, packet);
         }
     }
 
@@ -131,12 +138,12 @@ class MapBroadcaster {
         const players = self.me.getPlayerAround(entity, areaLength);
         players.push(entity);
 
-        const serialized = message.serialize();
+        const packet = pack(message.serialize());
 
         for (const player of players) {
             const queue = self.packets.get(player.id);
             if (queue && (!ignoredPlayer || player !== ignoredPlayer)) {
-                this._push(player.id, queue, serialized);
+                this._push(player.id, queue, packet);
             }
         }
     }

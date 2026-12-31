@@ -27,16 +27,11 @@ import Utils from '../utils.js';
 import lang from '../data/langdata.js';
 
 export function installClientCallbacksCombat(proto) {
-    proto.onCharacterDamage = function (data) {
-        const sEntity = game.getEntityById(Number(data[0])),
-            tEntity = game.getEntityById(Number(data[1])),
-            orientation = Number(data[2]),
-            hpMod = Number(data[3]),
-            hp = Number(data[4]),
-            hpMax = Number(data[5]),
-            crit = Number(data[6]),
-            // 1 = a weapon attack (not a DoT tick / trap)
-            isAttack = Number(data[7]) === 1;
+    proto.onCharacterDamage = function (hit) {
+        const { orientation, change: hpMod, hp, hpMax, crit } = hit;
+        const sEntity = game.getEntityById(hit.source),
+            tEntity = game.getEntityById(hit.target),
+            isAttack = hit.isAttack === 1; // a weapon attack (not a DoT tick / trap)
 
         if (!sEntity || !tEntity) return;
 
@@ -76,10 +71,7 @@ export function installClientCallbacksCombat(proto) {
         }
     };
 
-    proto.onPlayerStat = function (data) {
-        const statType = data[0];
-        const statValue = Number(data[1]);
-        const statChange = Number(data[2]);
+    proto.onPlayerStat = function ({ stat: statType, value: statValue, change: statChange }) {
         const p = game.player;
 
         Utils.setValueByPath(p.stats, statType, statValue);
@@ -115,10 +107,7 @@ export function installClientCallbacksCombat(proto) {
     proto.levelAlarm = levelAlarm;
     proto.levelInfo = levelInfo;
 
-    proto.onPlayerLevelUp = function (data) {
-        const type = String(data[0]);
-        const level = Number(data[1]);
-        const exp = Number(data[2]);
+    proto.onPlayerLevelUp = function ({ type, level, exp }) {
         const p = game.player;
         const id = p.id;
 
@@ -137,16 +126,13 @@ export function installClientCallbacksCombat(proto) {
         }
         levelInfo('l' + type + 'u' + id + '_' + level, capitalize(type) + ' Level ' + level, 3500, 'minorLevelUp');
         levelAlarm(capitalize(type) + ' level ' + level);
-        if (p.stats.exp && p.stats.exp.hasOwnProperty(type) && !isNaN(exp)) {
+        if (p.stats.exp && p.stats.exp.hasOwnProperty(type)) {
             p.stats.exp[type] = exp;
         }
     };
 
-    // [equipment slot, item level, item exp]: an equipped item levelled up
-    // (gameserver items/equipment.js). Named like the Godot client: "<item> +N".
-    proto.onPlayerItemLevelUp = function (data) {
-        const slot = Number(data[0]);
-        const level = Number(data[1]);
+    // An equipped item levelled up (gameserver items/equipment.js). Named like the Godot client: "<item> +N".
+    proto.onPlayerItemLevelUp = function ({ slot, level }) {
         const eh = game.equipmentHandler;
         const item = eh && eh.rooms ? eh.rooms[slot] : null;
         let name = item && item.itemKind >= 0 ? ItemTypes.getName(item.itemKind) : '';
@@ -155,17 +141,10 @@ export function installClientCallbacksCombat(proto) {
         levelAlarm(name + ' is now +' + level);
     };
 
-    proto.onStatInfo = function (data) {
-        const stats = {
-            attack: Number(data[0]),
-            defense: Number(data[1]),
-            health: Number(data[2]),
-            luck: Number(data[3]),
-            free: Number(data[4])
-        };
+    proto.onStatInfo = function ({ bars, ...stats }) {
         Types.Bars.forEach((bar, i) => {
-            stats[bar] = Number(data[5 + i * 2]);
-            stats[bar + 'Max'] = Number(data[6 + i * 2]);
+            stats[bar] = bars[i * 2];
+            stats[bar + 'Max'] = bars[i * 2 + 1];
         });
 
         Object.assign(game.player.stats, stats);
@@ -198,13 +177,12 @@ export function installClientCallbacksCombat(proto) {
         }
     };
 
-    // [id, then of each of Types.Bars: the amount, the maximum, the change]
-    proto.onCharacterChangePoints = function (data) {
-        const entity = game.getEntityById(Number(data[0]));
+    proto.onCharacterChangePoints = function ({ id, bars }) {
+        const entity = game.getEntityById(id);
         if (!(entity instanceof Character)) return;
 
         Types.Bars.forEach((bar, i) => {
-            const [value, max, change] = data.slice(1 + i * 3, 4 + i * 3).map(Number);
+            const [value, max, change] = bars.slice(i * 3, i * 3 + 3);
             this.changeBar(entity, bar, value, max, change);
         });
         this.showBars(entity);

@@ -78,10 +78,10 @@ func _on_world_ready(info: Dictionary) -> void:
 		gc.send_teleport_map(int(d[4]), 0, -1, -1, -1))   # the map the server names
 	gc.on(Types.Messages.WC_TELEPORT_MAP, func(d):
 		print("[WC_TELEPORT_MAP] ", d)
-		teleport_states.append(int(d[1]))
-		if int(d[1]) == 1:
-			gc.send_teleport_map(int(d[0]), 1, int(d[2]), int(d[3]), -1)
-		elif int(d[1]) == 2:
+		teleport_states.append(d.status)
+		if d.status == 1:
+			gc.send_teleport_map(d.map, 1, d.x, d.y, -1)
+		elif d.status == 2:
 			get_tree().create_timer(2.0).timeout.connect(func(): _finish(0)))
 	gc.on(Types.Messages.WC_SPAWN, func(d): spawns += 1)
 	gc.connect_to_server(info.url, info.playername, info.hash)

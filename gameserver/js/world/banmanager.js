@@ -85,9 +85,7 @@ class BanManager {
                     ').'
             );
             try {
-                player.connection.send(
-                    new Messages.Error('USER_BANNED').serialize()
-                );
+                player.sendPlayer(new Messages.Error('USER_BANNED'));
             } catch (err) {
                 console.warn('BanManager: ban notice send failed: ' + err);
             }

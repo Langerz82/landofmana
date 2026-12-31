@@ -70,9 +70,7 @@ export default class LeaderboardHandler {
         client.sendLeaderboard();
     }
 
-    // data: [[[key, top, myRank, myValue], ...]] (WC_LEADERBOARD)
-    receive(data) {
-        const categories = Array.isArray(data) ? data[0] : null;
+    receive({ categories }) {
         if (!Array.isArray(categories)) return;
         this.data = {};
         for (const c of categories) {

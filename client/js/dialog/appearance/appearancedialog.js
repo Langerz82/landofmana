@@ -72,10 +72,10 @@ export default class AppearanceDialog extends ShopDialog {
     // WC_APPEARANCE, the answer to sendAppearanceList() and to unlocking one:
     // which looks the player has, as bits (Utils.BinArrayToBase64), then the
     // price of each.
-    assign(data) {
+    assign({ looks, prices }) {
         const { player } = game;
-        player.appearances = Utils.Base64ToBinArray(data[0], AppearanceData.length);
-        AppearanceData.forEach((look, i) => (look.buy = parseInt(data[i + 1])));
+        player.appearances = Utils.Base64ToBinArray(looks, AppearanceData.length);
+        AppearanceData.forEach((look, i) => (look.buy = prices[i]));
 
         const type = player.isArcher() ? 'armorarcher' : 'armor';
         const owned = (look, i) => look.type === type && player.appearances[i] !== 0;

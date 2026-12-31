@@ -53,7 +53,7 @@ test('news goes once to each player near, and to the one it is about unless left
     near.setPosition(200, 168);
     far.setPosition(600, 600);
     const queue = (p) => map.entities.broadcaster.packets.get(p.id);
-    const message = { serialize: () => ['news'] };
+    const message = { serialize: () => [1, ['news']] };
     const heard = (...args) => {
         for (const p of [near, about, far]) queue(p).length = 0;
         map.entities.sendNeighbours(about, message, ...args);

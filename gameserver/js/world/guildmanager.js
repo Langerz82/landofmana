@@ -29,11 +29,6 @@ import protocol from '../net/protocol.js';
 //
 // Members are kept by player name, leader first, in the case the player
 // typed it; every lookup is case-insensitive.
-//
-// All client-facing messages go straight down each member's own connection
-// (sendDirect) rather than through player.sendToPlayer(), which queues on the
-// SENDER's map and so silently drops anything for a player on another map --
-// guildmates are rarely on the same map.
 
 export const GUILD_NAME_MIN = 3;
 export const GUILD_NAME_MAX = 16;
@@ -217,12 +212,12 @@ class GuildManager {
 
     // ---- sending -----------------------------------------------------
 
-    sendDirect(player, msg) {
-        if (player && player.packetHandler) player.packetHandler.send(msg.serialize());
+    sendTo(player, msg) {
+        if (player && player.packetHandler) player.sendPlayer(msg);
     }
 
     notify(player, key, vars) {
-        this.sendDirect(player, new Messages.Notify('CHAT', key, vars || []));
+        this.sendTo(player, new Messages.Notify('CHAT', key, vars || []));
     }
 
     // Every online member except `exceptName`.
@@ -252,12 +247,12 @@ class GuildManager {
     // who is logging out and still listed as online for a moment.
     sendMembers(guild, offlineName) {
         const msg = this.membersMessage(guild, offlineName);
-        this.forOnlineMembers(guild, (p) => this.sendDirect(p, msg), offlineName);
+        this.forOnlineMembers(guild, (p) => this.sendTo(p, msg), offlineName);
     }
 
     sendMembersTo(player) {
         const guild = this.getGuildOf(player.name);
-        this.sendDirect(
+        this.sendTo(
             player,
             guild ? this.membersMessage(guild) : new Messages.Guild(0, '', [])
         );
@@ -390,7 +385,7 @@ class GuildManager {
             inviter: player.name,
             expires: Date.now() + GUILD_INVITE_MS
         };
-        this.sendDirect(target, new Messages.GuildInvite(guild.id, guild.name, player.name));
+        this.sendTo(target, new Messages.GuildInvite(guild.id, guild.name, player.name));
         this.notify(player, 'GUILD_INVITE_SENT', [target.name]);
     }
 
@@ -438,7 +433,7 @@ class GuildManager {
         }
         this.removeMember(guild, player.name);
         this.notify(player, 'GUILD_YOU_LEFT', [guild.name]);
-        this.sendDirect(player, new Messages.Guild(0, '', []));
+        this.sendTo(player, new Messages.Guild(0, '', []));
         if (this.guilds.has(guild.id)) {
             this.notifyGuild(guild, 'GUILD_PLAYER_LEFT', [player.name]);
         }
@@ -469,7 +464,7 @@ class GuildManager {
         const target = this.onlinePlayer(name);
         if (target) {
             this.notify(target, 'GUILD_YOU_KICKED', [guild.name]);
-            this.sendDirect(target, new Messages.Guild(0, '', []));
+            this.sendTo(target, new Messages.Guild(0, '', []));
         }
         this.notifyGuild(guild, 'GUILD_PLAYER_KICKED', [name]);
     }
@@ -508,7 +503,7 @@ class GuildManager {
             return;
         }
         const msg = new Messages.GuildChat(player.name, text);
-        this.forOnlineMembers(guild, (p) => this.sendDirect(p, msg));
+        this.forOnlineMembers(guild, (p) => this.sendTo(p, msg));
     }
 
     // Removes a member (by stored name); the next member becomes leader if
@@ -536,7 +531,7 @@ class GuildManager {
             const p = this.onlinePlayer(m);
             if (p) {
                 this.notify(p, 'GUILD_DISBANDED', [guild.name]);
-                this.sendDirect(p, new Messages.Guild(0, '', []));
+                this.sendTo(p, new Messages.Guild(0, '', []));
             }
         }
         this.guilds.delete(guild.id);

@@ -25,7 +25,7 @@
 //
 // An error is { error }: a code the page has a text for.
 
-import { allowShopRequestFrom } from '../user/limits.js';
+import { shopRequests } from '../user/limits.js';
 import { completeGemOrder, createGemOrder, shopInfo, shopIsOpen } from '../services/gemshop.js';
 import { PAYPAL_ORDER_ID_RE, PayPalError } from '../services/paypal.js';
 
@@ -80,7 +80,7 @@ async function handle(req, res, path, lifecycle, address) {
     if (!shopIsOpen() || (!lifecycle.isRunning && !orderId)) return answer(res, 503, { error: 'closed' });
     if (path === '/shop') return answer(res, 200, shopInfo());
 
-    if (!allowShopRequestFrom(address)) return answer(res, 429, { error: 'toomany' });
+    if (!shopRequests.take(address)) return answer(res, 429, { error: 'toomany' });
     if (orderId) {
         const result = PAYPAL_ORDER_ID_RE.test(orderId) ? await completeGemOrder(orderId) : null;
         return result ? answer(res, 200, result) : answer(res, 404, { error: 'unknownorder' });

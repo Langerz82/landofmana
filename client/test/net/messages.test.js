@@ -31,9 +31,6 @@ const { default: USER_MESSAGES } = await import('../../js/userclient/usermessage
 
 setApp(anything());
 
-// Types the servers never send.
-const NOT_SENT = ['WC_COLOR_TINT', 'WC_LIST', 'WC_LOG'];
-
 // Calls every handler in a table with stand-ins for the client, and returns
 // the methods that were called on them.
 function calledMethods(table) {
@@ -54,7 +51,7 @@ function calledMethods(table) {
 
 test('every message type a server sends has a handler', () => {
     const missing = (types, prefix, table) =>
-        Object.keys(types).filter((name) => name.startsWith(prefix) && !NOT_SENT.includes(name) && !table.has(types[name]));
+        Object.keys(types).filter((name) => name.startsWith(prefix) && !table.has(types[name]));
     assert.deepEqual(missing(Types.Messages, 'WC_', GAME_MESSAGES), []);
     assert.deepEqual(missing(Types.UserMessages, 'UC_', USER_MESSAGES), []);
     for (const table of [GAME_MESSAGES, USER_MESSAGES])
@@ -70,6 +67,15 @@ test('every handler calls a method that exists', () => {
     }
     for (const [, method] of calledMethods(USER_MESSAGES))
         assert.equal(typeof UserClient.prototype[method], 'function', 'UserClient.' + method);
+});
+
+test('a handler gets the message by field, or as it came if it is not in packets.js', () => {
+    const client = new GameClient();
+    const got = [];
+    client.callbacks = { onGold: (data) => got.push(data), onQuest: (data) => got.push(data) };
+    client.dispatch([Types.Messages.WC_GOLD, 1, 2, 3]);
+    client.dispatch([Types.Messages.WC_QUEST, 7, 8]);
+    assert.deepEqual(got, [{ gold: 1, bankGold: 2, gems: 3 }, [7, 8]]);
 });
 
 test('the game client logs in once connected', () => {

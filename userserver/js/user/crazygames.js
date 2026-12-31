@@ -40,7 +40,7 @@
 
 import crypto from 'crypto';
 import { MainConfig, DBLogic } from '../core/context.js';
-import { allowGuestFrom } from './limits.js';
+import { newGuests } from './limits.js';
 import { SessionState } from './sessionstate.js';
 
 const PUBLIC_KEY_URL = 'https://sdk.crazygames.com/publicKey.json';
@@ -175,7 +175,7 @@ class CrazyGamesHandler {
             refuse('cgnotlinked');
             return;
         }
-        if (!allowGuestFrom(this.remoteIp())) {
+        if (!newGuests.take(this.remoteIp())) {
             refuse('guestlimit');
             return;
         }

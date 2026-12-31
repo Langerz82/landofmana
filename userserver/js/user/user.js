@@ -102,7 +102,7 @@ class User {
         // --- attempts left (max_password_attempts, max_username_attempts)
         this.passwordTries = 0;
         this.usernameTries = 0;
-        this.accountPlace = null; // limits.js takeAccountPlace()
+        this.accountPlace = null; // limits.js newAccounts
 
         // --- one at a time / once per connection
         this.changingPassword = false;

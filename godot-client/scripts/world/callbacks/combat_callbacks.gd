@@ -21,19 +21,18 @@ extends WorldModule
 ## client/js/clientcallback/clientcallbackscombat.js.
 
 
-func on_damage(d: Array) -> void:
-	var s = entities.get(Types.to_int(d[0]))
-	var t = entities.get(Types.to_int(d[1]))
+func on_damage(p: Dictionary) -> void:
+	var s = entities.get(p.source)
+	var t = entities.get(p.target)
 	if s == null or t == null:
 		return
-	var o := Types.to_int(d[2])
-	var hp_mod := Types.to_int(d[3])
-	var is_attack := Types.to_int(d[7]) == 1   # by weapon (not a DoT tick / trap)
+	var hp_mod: int = p.change
+	var is_attack: bool = p.isAttack == 1   # by weapon (not a DoT tick / trap)
 	# Another player's bow attack: draw its arrow (ours was drawn when we attacked).
 	if s != player and s is Player and is_attack \
 			and s.shoots_arrows() and (world.queries.is_visible_entity(s, 2) or world.queries.is_visible_entity(t, 2)):
 		SkillFx.shoot_arrow(world, s, t)
-	change_bar(t, "hp", Types.to_int(d[4]), Types.to_int(d[5]), hp_mod, Types.to_int(d[6]))
+	change_bar(t, "hp", p.hp, p.hpMax, hp_mod, p.crit)
 	_show_bars(t)
 	# An attack that took no health missed.
 	if hp_mod == 0 and is_attack:
@@ -43,20 +42,18 @@ func on_damage(d: Array) -> void:
 	if is_attack and s != player and s is Character and is_instance_valid(s):
 		# The server's orientation is the attacker's own facing; if it doesn't
 		# face the target (stale, or an older client), turn it to.
-		s.set_orientation(o)
+		s.set_orientation(p.orientation)
 		if not s.is_facing_entity(t):
 			s.look_at_entity(t)
 		s.hit(s.orientation)
 
 
-## [id, then of each of Types.BARS: the amount, the maximum, the change]
-func on_change_points(d: Array) -> void:
-	var e = entities.get(Types.to_int(d[0]))
+func on_change_points(p: Dictionary) -> void:
+	var e = entities.get(p.id)
 	if e == null or not (e is Character):
 		return
 	for i in range(Types.BARS.size()):
-		var at := 1 + i * 3
-		change_bar(e, Types.BARS[i], Types.to_int(d[at]), Types.to_int(d[at + 1]), Types.to_int(d[at + 2]))
+		change_bar(e, Types.BARS[i], p.bars[i * 3], p.bars[i * 3 + 1], p.bars[i * 3 + 2])
 	_show_bars(e)
 
 

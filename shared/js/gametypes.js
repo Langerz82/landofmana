@@ -55,28 +55,6 @@ const InventoryMode = {
     MODE_AUCTION: 5
 };
 
-const SkillEffects = {
-    SkillType: {
-        SELF: 0,
-        TARGET: 1,
-        ATTACK: 2
-    },
-    TargetType: {
-        SELF: 0,
-        ENEMY: 1,
-        PLAYER_AOE: 2,
-        ENEMY_AOE: 3
-    },
-    EffectStat: {
-        HP: 0,
-        ATTACK: 2,
-        DEFENSE: 3,
-        DAMAGE: 4,
-        FREEZE: 5,
-        MOVESPEED: 6
-    }
-};
-
 const Types = {
     UserMessages: {
         CU_CONNECT_USER: 1,
@@ -220,10 +198,7 @@ const Types = {
         CW_AUCTIONDELETE: 206,
         CW_AUCTIONOPEN: 207,
         CW_AUCTIONSELL: 208,
-        CW_BANKRETRIEVE: 209,
-        CW_BANKSTORE: 210,
         CW_CHAT: 211,
-        CW_COLOR_TINT: 212,
         CW_BLOCK_MODIFY: 213,
         CW_GOLD: 214,
         CW_PARTY: 215,
@@ -260,10 +235,8 @@ const Types = {
         WC_ITEMSLOT: 304,
         WC_CHANGEPOINTS: 305,
         WC_CHAT: 306,
-        WC_COLOR_TINT: 307,
         WC_DAMAGE: 308,
         WC_DESPAWN: 309,
-        //    WC_SWAPSPRITE: 310, // removed WC_SET_SPRITE replacement.
         WC_APPEARANCE: 311,
         WC_GOLD: 312,
         WC_PARTY: 313,
@@ -271,9 +244,6 @@ const Types = {
         WC_ITEMLEVELUP: 315,
         WC_STAT: 316,
         WC_LEVELUP: 317,
-        WC_LIST: 318,
-        //      WC_LOOKS: 319, // removed WC_SET_SPRITE replacement.
-        WC_LOG: 320,
         WC_HARVEST: 321,
         WC_MOVE: 322,
         WC_MOVEPATH: 323,
@@ -287,7 +257,6 @@ const Types = {
         WC_TELEPORT_MAP: 331,
         WC_SKILL_XP: 332,
         WC_SET_SPRITE: 334,
-        WC_SET_ANIMATION: 335,
         WC_BLOCK_MODIFY: 336,
         WC_VERSION: 338,
         // client data updates pushed by the game server (gameserver/js/net/clientdata.js)
@@ -363,48 +332,18 @@ const Types = {
         KEY_7: 55,
         KEY_8: 56,
         KEY_9: 57
-    },
-
-    Skills: {
-        BLOODSUCKING: 1,
-        RECOVERHEALTH: 2,
-        HEALANDHEAL: 3,
-        AVOIDATTACK: 4,
-        ADDEXPERIENCE: 5,
-        ATTACKWITHBLOOD: 6,
-        CRITICALATTACK: 7,
-        CRITICALRATIO: 8
-    },
-
-    PlayerClass: {
-        FIGHTER: 0,
-        ARCHER: 1,
-        DEFENDER: 2,
-        MAGE: 3
-    },
-
-    PlayerState: {
-        Roaming: 0,
-        Moving: 1,
-        Following: 2,
-        Aggro: 3,
-        Hurting: 4,
-        GettingItems: 5,
-        FollowPlayer: 6
     }
 };
 
 Types.expForLevel = [];
 Types.defenseExp = [];
 Types.attackExp = [];
-Types.moveExp = [];
 Types.skillExp = [];
 Types.weaponExp = [];
 
 Types.expForLevel[0] = 0;
 Types.defenseExp[0] = 0;
 Types.attackExp[0] = 0;
-Types.moveExp[0] = 0;
 Types.skillExp[0] = 0;
 Types.weaponExp[0] = 0;
 
@@ -413,7 +352,6 @@ for (let i = 1; i < 50; i++) {
     Types.expForLevel[i] = points;
     Types.defenseExp[i] = points * 10 + 50;
     Types.attackExp[i] = points * 10 + 50;
-    Types.moveExp[i] = points * 5 + 20;
     Types.skillExp[i] = ~~(points / 1.5);
     Types.weaponExp[i] = points * 10 + 50;
 }
@@ -561,6 +499,5 @@ Types.EventType = EventType;
 Types.QuestType = QuestType;
 Types.QuestStatus = QuestStatus;
 Types.InventoryMode = InventoryMode;
-Types.SkillEffects = SkillEffects;
 
 export default Types;

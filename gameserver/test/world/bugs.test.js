@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
 import { Types, ItemTypes } from '../../js/core/common.js';
 import NpcData from '../../js/data/npcdata.js';
+import SkillData from '../../js/data/skilldata.js';
 import Scheduler from '../../js/core/scheduler.js';
 import EntityArea from '../../js/area/entityarea.js';
 import Player from '../../js/entity/player/player.js';
@@ -550,4 +551,24 @@ test('gear that is legacy now still counts in a fight', (t) => {
     t.after(() => kinds.forEach((k) => (k.legacy = 0)));
     for (const k of kinds) k.legacy = 1;
     assert.deepEqual(values(), before);
+});
+
+test('an area attack hits the monsters around once, not with every hit after it', (t) => {
+    const { world, map, join } = makeWorld(t);
+    world.mobCallback = new MobCallback();
+    const p = join('Bob');
+    const [target, near] = [184, 200].map((x) => map.entities.addMob(1, x, 168, null));
+    const hits = [];
+    for (const mob of [target, near]) mob.onDamage = () => hits.push(mob === target ? 'target' : 'near');
+    const EXPLOSIVE = SkillData.Skills.findIndex((s) => s.skillType === 'attack' && s.targetType === 'enemy_aoe');
+    const attack = (skill) => {
+        p.attackedTime = { tryUse: () => true };
+        p.packetHandler.combatHandler.handleHitEntity(p, [0, target.id, 4, skill]);
+        return hits.splice(0).sort();
+    };
+    assert.deepEqual(attack(-1), ['target']);
+    assert.deepEqual(attack(EXPLOSIVE), ['near', 'target']);
+    assert.deepEqual(attack(-1), ['target']);
+    assert.deepEqual(attack(EXPLOSIVE), ['target'], 'nor again before it has recharged');
+    assert.deepEqual(p.activeEffects, []);
 });

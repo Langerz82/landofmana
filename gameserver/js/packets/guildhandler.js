@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Utils from '../../shared/server/serverutils.js';
-import { Types } from '../core/common.js';
+import Messages from '../net/message.js';
 import { logChat } from '../core/chatlog.js';
 import { censor } from '../../shared/server/profanity.js';
 
@@ -69,11 +69,11 @@ class GuildHandler {
     handleChat(text) {
         const p = this.player;
         if (!p.chatCooldown.tryUse()) {
-            this.ph.send([Types.Messages.WC_NOTIFY, 'CHAT', 'CHATFLOOD']);
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'CHATFLOOD'));
             return;
         }
         if (p.chatBanEndTime && Date.now() < p.chatBanEndTime) {
-            this.ph.send([Types.Messages.WC_NOTIFY, 'CHAT', 'CHATMUTED']);
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'CHATMUTED'));
             return;
         }
         const msg = Utils.cleanText(text).substr(0, 256);

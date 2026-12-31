@@ -43,24 +43,23 @@ var exits: Array[Vector2] = []      # where to leave this map for the one the NP
 var town := false                   # only MENU >> TOWN leads there
 
 
-## d: [mode, chapter, chapters, chapterId, npcsDone, npcs, npcQuestId, npcKey,
-## npcName, level, [[x, y], ...], town]
-static func from_array(d: Array) -> Story:
+## p: WC_STORY:1's fields (shared/js/packets.js).
+static func from_packet(p: Dictionary) -> Story:
 	var s := Story.new()
-	s.mode = clampi(Types.to_int(d[0]), Mode.FIND, Mode.ALL_DONE) as Mode
-	s.chapter = Types.to_int(d[1])
-	s.chapters = Types.to_int(d[2])
-	s.chapter_id = str(d[3])
-	s.done = Types.to_int(d[4])
-	s.total = Types.to_int(d[5])
-	s.npc_quest_id = Types.to_int(d[6])
-	s.npc_key = str(d[7])
-	s.npc_name = str(d[8])
-	s.level = Types.to_int(d[9])
-	if d.size() > 10 and d[10] is Array:
-		for e in d[10]:
+	s.mode = clampi(p.mode, Mode.FIND, Mode.ALL_DONE) as Mode
+	s.chapter = p.chapter
+	s.chapters = p.chapters
+	s.chapter_id = p.chapterId
+	s.done = p.done
+	s.total = p.total
+	s.npc_quest_id = p.npcQuestId
+	s.npc_key = p.npcKey
+	s.npc_name = p.npcName
+	s.level = p.level
+	if p.exits is Array:
+		for e in p.exits:
 			s.exits.append(Vector2(Types.to_int(e[0]), Types.to_int(e[1])))
-	s.town = d.size() > 11 and Types.to_int(d[11]) == 1
+	s.town = p.town == 1
 	return s
 
 

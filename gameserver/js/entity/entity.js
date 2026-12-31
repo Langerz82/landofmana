@@ -48,17 +48,19 @@ class Entity extends SharedEntity {
         super.setPositionSpawn(x, y);
     }
 
+    // What the clients are told when it appears: WC_SPAWN's fields for its type
+    // (shared/js/packets.js).
     _getBaseState() {
-        return [
-            parseInt(this.id, 10),
-            parseInt(this.type),
-            parseInt(this.kind),
-            this.name,
-            parseInt(this.map.index),
-            parseInt(this.x),
-            parseInt(this.y),
-            parseInt(this.orientation || 0)
-        ];
+        return {
+            id: parseInt(this.id, 10),
+            type: parseInt(this.type),
+            kind: parseInt(this.kind),
+            name: this.name,
+            map: parseInt(this.map.index),
+            x: parseInt(this.x),
+            y: parseInt(this.y),
+            orientation: parseInt(this.orientation || 0)
+        };
     }
 
     getState() {

@@ -74,7 +74,7 @@ func _ready() -> void:
 	var world := World.new()
 	world.hud = hud
 	var tip_from_server := func(key: String, part: Array = []) -> void:
-		world.callbacks.social.on_notify(["TUTORIAL", key] + part)
+		world.callbacks.social.on_notify({"group": "TUTORIAL", "text": key, "vars": part})
 	tip_from_server.call("TUTORIAL_GUIDE_GOLD", ["STEP"])
 	while not hud.is_alarm_showing():
 		await get_tree().process_frame

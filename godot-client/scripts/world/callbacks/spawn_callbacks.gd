@@ -21,27 +21,11 @@ extends WorldModule
 ## client/js/clientcallback/clientcallbacksspawn.js, onSpawn() in
 ## client/js/gameclient/gameclient.js and client/js/entity/entityfactory.js.
 
-## Where a spawn packet carries its optional sprite override: right after each
-## type's own fields (gameserver Messages.Spawn; the JS client's
-## SPRITE_OVERRIDE_INDEX). Missing or empty means "draw the kind's own sprite".
-const SPRITE_OVERRIDE_INDEX := {
-	Types.EntityType.MOB: 12,
-	Types.EntityType.NODE: 10,
-	Types.EntityType.NPCSTATIC: 9,
-	Types.EntityType.NPCMOVE: 9,
-	Types.EntityType.TRAP: 9,
-	Types.EntityType.BLOCK: 8,
-}
 
-
-func on_spawn(pkt: Array) -> void:
-	var id := Types.to_int(pkt[0])
-	var type := Types.to_int(pkt[1])
-	var kind := Types.to_int(pkt[2])
-	var ename := str(pkt[3]) if pkt[3] != null else ""
-	var midx := Types.to_int(pkt[4])
-	var px := Types.to_int(pkt[5])
-	var py := Types.to_int(pkt[6])
+func on_spawn(p: Dictionary) -> void:
+	var id: int = p.id
+	var type: int = p.type
+	var midx: int = p.map
 	if current_map == null or not current_map.loaded or current_map.map_index != midx or id == player.id:
 		return
 	if entities.has(id):
@@ -50,11 +34,11 @@ func on_spawn(pkt: Array) -> void:
 		var item := ItemEntity.new()
 		item.id = id
 		item.type = type
-		item.kind = kind
+		item.kind = p.kind
 		item.map_index = midx
-		item.orientation = Types.to_int(pkt[7]) if pkt.size() > 7 else 0
-		item.count = Types.to_int(pkt[8]) if pkt.size() > 8 else 1
-		item.set_pos(px, py)
+		item.orientation = p.orientation
+		item.count = p.count
+		item.set_pos(p.x, p.y)
 		world.add_entity(item)
 		item.setup_item()
 		return
@@ -72,19 +56,18 @@ func on_spawn(pkt: Array) -> void:
 			return
 	e.id = id
 	e.type = type
-	e.kind = kind
+	e.kind = p.kind
 	e.map_index = midx
-	e.ename = ename
+	e.ename = p.name
 	e.world = world
-	_spawn_entity(pkt, e)
+	_spawn_entity(p, e)
 
 
 ## The server's sprite override if it sent one that exists, otherwise the
 ## sprite the entity's kind names in the shared data.
-func _spawn_sprite(pkt: Array, e):
-	var i: int = SPRITE_OVERRIDE_INDEX.get(e.type, -1)
-	var sprite_override: String = str(pkt[i]) if i >= 0 and pkt.size() > i else ""
-	if sprite_override != "":
+func _spawn_sprite(p: Dictionary, e):
+	var sprite_override = p.get("sprite")
+	if sprite_override:
 		var def = GameData.get_sprite(sprite_override)
 		if def != null:
 			return def
@@ -92,48 +75,46 @@ func _spawn_sprite(pkt: Array, e):
 	return GameData.get_sprite(e.get_sprite_name())
 
 
-func _spawn_entity(pkt: Array, e) -> void:
-	e.set_pos(Types.to_int(pkt[5]), Types.to_int(pkt[6]))
-	var o := Types.to_int(pkt[7]) if pkt.size() > 7 else 2
-	e.level = Types.to_int(pkt[8]) if pkt.size() > 8 else 0
+## `p`: WC_SPAWN's fields (shared/js/packets.js); which there are depends on the type.
+func _spawn_entity(p: Dictionary, e) -> void:
+	e.set_pos(p.x, p.y)
+	e.level = p.get("level", 0)
 	if e is Mob:
 		e.setup_kind(e.kind, e.level)
-		# The mob's real aggro (its area's "aggro" can override its kind's
-		# isAggressive); older servers don't send it, so keep the kind's.
-		if pkt.size() > 11:
-			e.is_aggressive = Types.to_int(pkt[11]) == 1
-	if pkt.size() > 10 and e is Character:
-		e.set_hp_max(Types.to_int(pkt[10]))
-		e.set_hp(Types.to_int(pkt[9]))
+		# Its area's "aggro" can override its kind's isAggressive.
+		e.is_aggressive = p.aggressive == 1
+	if p.has("hpMax"):
+		e.set_hp_max(p.hpMax)
+		e.set_hp(p.hp)
 	world.add_entity(e)
 	if e is Player:
-		e.set_sprite_by_index(0, Types.to_int(pkt[12]) if pkt.size() > 12 else 0)
-		e.set_sprite_by_index(1, Types.to_int(pkt[13]) if pkt.size() > 13 else 0)
+		e.set_sprite_by_index(0, p.sprite0)
+		e.set_sprite_by_index(1, p.sprite1)
 	elif e is Mob:
-		e.set_sprite(_spawn_sprite(pkt, e))
+		e.set_sprite(_spawn_sprite(p, e))
 	elif e is Npc:
-		e.set_sprite(_spawn_sprite(pkt, e))
-		e.npc_quest_id = Types.to_int(pkt[8]) if pkt.size() > 8 else 0
+		e.set_sprite(_spawn_sprite(p, e))
+		e.npc_quest_id = p.npcQuestId
 		if e.ename == "" and e.type == Types.EntityType.NPCSTATIC:
 			e.ename = e.title()
 		world.npcs[e.id] = e
 	elif e is StaticEntity:
 		match e.type:
 			Types.EntityType.NODE:
-				e.set_sprite(_spawn_sprite(pkt, e))
-				e.weapon_type = str(pkt[9]) if pkt.size() > 9 else ""
+				e.set_sprite(_spawn_sprite(p, e))
+				e.weapon_type = p.weaponType
 				e.idle_speed = 150 + randi_range(0, 150)
 				e.animate("idle_down", e.idle_speed)
 			Types.EntityType.BLOCK:
-				e.set_sprite(_spawn_sprite(pkt, e))
+				e.set_sprite(_spawn_sprite(p, e))
 				var parts: PackedStringArray = str(e.ename).split("-")
 				e.animate(parts[1] if parts.size() > 1 else "idle", e.idle_speed)
 			Types.EntityType.TRAP:
-				e.set_sprite(_spawn_sprite(pkt, e))
+				e.set_sprite(_spawn_sprite(p, e))
 				e.animate("on", e.idle_speed)
 	if e is EntityMoving:
-		e.set_orientation(o)
-		e.idle(o)
+		e.set_orientation(p.orientation)
+		e.idle(p.orientation)
 	if e is Character:
 		var c: Character = e
 		c.request_path_cb = func(px: int, py: int):
@@ -165,10 +146,10 @@ func _on_entity_death(c) -> void:
 		audio.play_sound("kill%d" % randi_range(1, 2))
 
 
-func on_despawn(d: Array) -> void:
-	if d.size() > 1 and world.map_index != Types.to_int(d[1]):
+func on_despawn(p: Dictionary) -> void:
+	if world.map_index != p.map:
 		return
-	var e = entities.get(Types.to_int(d[0]))
+	var e = entities.get(p.id)
 	if e == null or e == player:
 		return
 	if e is Character:

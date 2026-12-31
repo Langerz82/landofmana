@@ -18,7 +18,8 @@
 class_name GameMessages
 ## Every message the game server sends about the world, and what handles it. To
 ## add one: its type in core/types.gd (shared/js/gametypes.js), a line here, and
-## the function it calls. Each gets the message without its type. The messages
+## the function it calls. Each gets what is in the message, by field
+## (Packets; a few get an array, see shared/js/packets.js). The messages
 ## about the connection itself are GameClient's own; WC_LEADERBOARD is handled
 ## by the rankings window. Port of client/js/gameclient/gamemessages.js.
 
@@ -41,7 +42,6 @@ static func for_world(world: World) -> Dictionary:
 		M.WC_MOVE: c.movement.on_entity_move,
 		M.WC_MOVEPATH: c.movement.on_entity_move_path,
 		M.WC_SET_SPRITE: c.updates.on_set_sprite,
-		M.WC_SET_ANIMATION: func(_d): pass,   # not used here
 		M.WC_BLOCK_MODIFY: c.updates.on_block_modify,
 
 		# combat and skills

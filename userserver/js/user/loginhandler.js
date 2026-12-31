@@ -33,8 +33,7 @@ import { NO_ACCOUNT, cleanUsername, unwrapPassword, verifyCredential } from './c
 import { LOGIN_TOKEN_TTL, LOGIN_TOKEN_RE, tokenHash } from './security.js';
 import { SessionState } from './sessionstate.js';
 import {
-    loginFailures,
-    loginKey,
+    clearLoginFailures,
     isAddressGuessing,
     isLoginBlocked,
     recordLoginFailure,
@@ -103,7 +102,7 @@ class LoginHandler {
         try {
             if (!(await DBLogic.useLoginToken(name, tokenHash(token), LOGIN_TOKEN_TTL))) {
                 console.info('Token login refused: ' + name);
-                recordLoginFailure(loginKey(this));
+                recordLoginFailure(this.remoteIp(), this.name);
                 this.endAuthAttempt();
                 this.sendError('invalidtoken');
                 return;
@@ -118,7 +117,7 @@ class LoginHandler {
 
     // Too many failed logins to this account from this address.
     refuseBlocked() {
-        if (!isLoginBlocked(loginKey(this))) return false;
+        if (!isLoginBlocked(this.remoteIp(), this.name)) return false;
         this.sendError('invalidlogin', 0);
         this.connection.close('Too many failed logins: ' + this.name);
         return true;
@@ -196,7 +195,7 @@ class LoginHandler {
         if (result.status === 'renamed') {
             // SECURITY: counted, though not as one of this connection's tries: it
             // says that the password didn't match. A real player needs it once.
-            recordLoginFailure(loginKey(this));
+            recordLoginFailure(this.remoteIp(), this.name);
             this.sendError('legacyname', ...result.names);
             return false;
         }
@@ -204,7 +203,7 @@ class LoginHandler {
             this.refusePassword();
             return false;
         }
-        loginFailures.delete(loginKey(this));
+        clearLoginFailures(this.remoteIp(), this.name);
         if (result.newHash) inBackground(DBLogic.savePassword(this.name, result.newHash), 'savePassword');
         if (result.clear.length > 0) inBackground(DBLogic.clearUserFields(this.name, result.clear), 'clearUserFields');
         if (result.wasReset) {
@@ -217,7 +216,7 @@ class LoginHandler {
     // Counts a wrong password and says how many tries are left; none left closes
     // the connection ("max_password_attempts" in config.json; 0 is a real value).
     refusePassword() {
-        recordLoginFailure(loginKey(this));
+        recordLoginFailure(this.remoteIp(), this.name);
         const triesRemaining = Math.max(0, MainConfig.max_password_attempts - ++this.passwordTries);
         this.sendError('invalidlogin', triesRemaining);
         if (triesRemaining === 0) this.connection.close('Wrong Password: ' + this.name);

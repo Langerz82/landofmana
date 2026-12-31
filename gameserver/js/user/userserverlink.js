@@ -159,7 +159,7 @@ class UserServerLink {
         const player = this.world.players.getByUsername(username);
         if (!player) return;
         console.warn('userServerLink: disconnecting ' + username + ' -- in game on another world.');
-        player.connection.send(new Messages.Error('USER_ALREADY_LOGGEDIN').serialize());
+        player.sendPlayer(new Messages.Error('USER_ALREADY_LOGGEDIN'));
         player.packetHandler.leave();
     }
 

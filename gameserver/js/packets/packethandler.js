@@ -489,7 +489,7 @@ class PacketHandler {
     canInvite() {
         const now = Date.now();
         if (now - this._lastInviteTime < INVITE_INTERVAL_MS) {
-            this.send([Types.Messages.WC_NOTIFY, 'CHAT', 'CHATFLOOD']);
+            this.sendPlayer(new Messages.Notify('CHAT', 'CHATFLOOD'));
             return false;
         }
         this._lastInviteTime = now;
@@ -500,9 +500,7 @@ class PacketHandler {
         if (this.player.idleKicked) return;
         this.player.idleKicked = true;
         try {
-            this.connection.send(
-                new Messages.Error('DISCONNECT_TIMEOUT').serialize()
-            );
+            this.sendPlayer(new Messages.Error('DISCONNECT_TIMEOUT'));
         } catch (err) {
             console.warn('PacketHandler: idle notice send failed: ' + err);
         }
@@ -518,10 +516,6 @@ class PacketHandler {
         p.map.entities.sendBroadcast(message, skipSelf ? p.id : null);
     }
 
-    send(message) {
-        this.connection.send(message);
-    }
-
     sendPlayer(message) {
         this.player.sendPlayer(message);
     }
@@ -533,7 +527,7 @@ class PacketHandler {
     handleSyncTime(message) {
         console.debug('handleSyncTime');
         const clientTime = parseInt(message[0]);
-        this.send([Types.Messages.BI_SYNCTIME, clientTime, Date.now()]);
+        this.connection.send([Types.Messages.BI_SYNCTIME, clientTime, Date.now()]);
     }
 
     handleRequest(msg) {
