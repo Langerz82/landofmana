@@ -17,7 +17,6 @@
 		"GOLD_TO_BANK": "You can't carry any more gold: {0} went to your bank.",
 		"GOLD_KEPT": "Your bank is full too: {0} gold is kept for you until you log in with room for it.",
 		"HEALTH_FULL": "Your health is already full.",
-		"ENERGY_FULL": "Your energy is already full.",
 
 		"EQUIPMENT_LEVEL": "You need to be level {0} to equip this.",
 		"STATS_RESET": "Your stat points have been reset because the stat system changed. You have {0} free Stat Points to assign: open MENU >> PLAYER and press + next to Attack, Defense, Health or Luck.",
@@ -151,7 +150,7 @@
 		"TUTORIAL_GUIDE_QUESTLOG": "Your quests and their progress are listed in MENU >> QUESTS.",
 		"TUTORIAL_GUIDE_RETURN": "Objective complete! Go back to Guide Aria and talk to her to claim your reward.",
 		"TUTORIAL_GUIDE_GOLD": "Quests reward you with gold and experience. Your gold is shown in MENU >> ITEMS.",
-		"TUTORIAL_GUIDE_LEVEL": "Experience from monsters and quests fills your experience bar. When it's full you go up a level and grow stronger: more health and energy, harder hits and tougher defense.",
+		"TUTORIAL_GUIDE_LEVEL": "Experience from monsters and quests fills your experience bar. When it's full you go up a level and grow stronger: more health, harder hits and tougher defense.",
 		"TUTORIAL_GUIDE_NEXT": "Talk to Guide Aria again for your next lesson.",
 		"TUTORIAL_GUIDE_LOOT": "Defeated monsters sometimes drop items. Click or tap an item on the ground to pick it up.",
 		"TUTORIAL_GUIDE_INVENTORY": "Everything you pick up goes into your inventory. Open MENU >> ITEMS to see it.",
@@ -7241,7 +7240,7 @@
 			],
 			"1010000023705": [
 				[
-					[0, "Every level you gain makes you stronger, %player_name%: more health and energy, harder hits and tougher defense."],
+					[0, "Every level you gain makes you stronger, %player_name%: more health, harder hits and tougher defense."],
 					[0, "Go up one more level, then come back to me. I'll pay you 100 gold for every level you have."]
 				],
 				[

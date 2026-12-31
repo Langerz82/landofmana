@@ -355,7 +355,7 @@ test('an auction price has a limit', (t) => {
     assert.equal(listed(), 1);
 });
 
-test('burgers are not sold while energy has no use, and those in the bag stay', (t) => {
+test('burgers are no longer sold, and those in the bag stay and heal', (t) => {
     const { join } = setup(t);
     const BURGER = 35;
     const p = join('Hero', 5000, [item(0, BURGER, 3)]);
@@ -364,4 +364,10 @@ test('burgers are not sold while energy has no use, and those in the bag stay', 
     // bought anyway
     assert.deepEqual(p.does(M.CW_STOREBUY, 1, BURGER, 10), []);
     assert.deepEqual([p.items.gold[0], p.has(BURGER)], [5000, 3]);
+    const eat = () => p.does(M.CW_ITEMSLOT, 0, 0, 0, 1);
+    eat(); // not hurt
+    assert.equal(p.has(BURGER), 3);
+    p.stats.hp = 1;
+    eat();
+    assert.deepEqual([p.stats.hp, p.has(BURGER)], [Math.min(501, p.stats.hpMax), 2]);
 });

@@ -29,7 +29,7 @@ const LEVEL_12 = Types.expForLevel[11] + 1;
 const EXPS = ['base', 'attack', 'defense', 'move', 'sword', 'bow', 'hammer', 'axe', 'logging', 'mining'];
 const stats = (level) => {
     const s = Types.defaultStatsForLevel(level);
-    return Object.fromEntries(['attack', 'defense', 'health', 'energy', 'luck', 'free'].map((k, i) => [k, s[i]]));
+    return Object.fromEntries(['attack', 'defense', 'health', 'luck', 'free'].map((k, i) => [k, s[i]]));
 };
 const item = (slot, kind, count, durability, durabilityMax, experience) =>
     ({ slot, kind, count, durability, durabilityMax, experience });
@@ -106,13 +106,37 @@ test('a record from before some fields existed is filled in', (t) => {
 test('stats that do not fit the level are reset, and the player is told', (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const { map, join } = makeWorld(t);
-    const p = join('Hero', { info: { stats: { attack: 50, defense: 2, health: 2, energy: 2, luck: 2, free: 0 } } });
+    const p = join('Hero', { info: { stats: { attack: 50, defense: 2, health: 2, luck: 2, free: 0 } } });
     const s = Types.defaultStatsForLevel(1);
-    assert.deepEqual([p.stats.attack, p.stats.defense, p.stats.health, p.stats.energy, p.stats.luck, p.stats.free], s);
+    assert.deepEqual([p.stats.attack, p.stats.defense, p.stats.health, p.stats.luck, p.stats.free], s);
     assert.equal(p.stats.hp, p.stats.hpMax);
     t.mock.timers.tick(3000);
     const queue = map.entities.broadcaster.packets.get(p.id);
     assert.ok(queue.some((m) => m.includes('STATS_RESET')));
+});
+
+test('points spent stay where they are, at any level', (t) => {
+    const { sent, join } = makeWorld(t);
+    // What the levels gave: 2 of each a level up to level 4, then 5 free ones.
+    for (const level of [1, 2, 4, 5, 12, 50]) {
+        const auto = 2 * Math.min(level, 4);
+        const free = 5 * Math.max(level - 4, 0);
+        const spent = { attack: auto + free, defense: auto, health: auto, luck: auto, free: 0 };
+        const exps = { ...Object.fromEntries(EXPS.map((n) => [n, 0])), base: Types.expForLevel[level - 1] };
+        const name = 'Hero' + String.fromCharCode(64 + level);
+        const p = join(name, { info: { exps, stats: spent } });
+        assert.equal(p.level, level);
+        p.save(true);
+        assert.deepEqual(saved(sent, name)[2][1].stats, spent);
+    }
+});
+
+test('stats saved under the old level rules are reset', (t) => {
+    const { join } = makeWorld(t);
+    // Level 12: 2 of each for 9 levels, then 5 free ones.
+    const exps = { ...Object.fromEntries(EXPS.map((n) => [n, 0])), base: LEVEL_12 };
+    const p = join('Hero', { info: { exps, stats: { attack: 18, defense: 18, health: 18, luck: 18, free: 15 } } });
+    assert.deepEqual([p.stats.attack, p.stats.free], [8, 40]);
 });
 
 test('a save that fails for one player is logged and leaves the next ones alone', (t) => {

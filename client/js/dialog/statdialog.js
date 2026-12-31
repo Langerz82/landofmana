@@ -44,7 +44,6 @@ class StatPage extends TabPage {
         this.jqCharacterAttack = $('#characterAttack');
         this.jqCharacterDefense = $('#characterDefense');
         this.jqCharacterHealth = $('#characterHealth');
-        this.jqCharacterEnergy = $('#characterEnergy');
         this.jqCharacterLuck = $('#characterLuck');
         this.jqCharacterBaseCrit = $('#characterBaseCrit');
         this.jqCharacterBaseCritDef = $('#characterBaseCritDef');
@@ -74,10 +73,6 @@ class StatPage extends TabPage {
             game.client.sendAddStat(3, 1);
             self.refreshStats();
         });
-        /*$('#charAddEnergy').click(function(e) {
-            	game.client.sendAddStat(4, 1);
-              self.refreshStats();
-            });*/
         this.jqCharAddLuck.click(function (e) {
             game.client.sendAddStat(4, 1);
             self.refreshStats();
@@ -91,7 +86,6 @@ class StatPage extends TabPage {
         this.jqCharacterAttack.text('Attack:\t\t' + stats.attack);
         this.jqCharacterDefense.text('Defense:\t\t' + stats.defense);
         this.jqCharacterHealth.text('Health:\t\t' + stats.health);
-        this.jqCharacterEnergy.text('Energy:\t\t' + stats.energy);
         this.jqCharacterLuck.text('Luck:\t\t' + stats.luck);
 
         this.jqCharacterBaseCrit.text(
@@ -114,8 +108,7 @@ class StatPage extends TabPage {
         );
 
         // Hide the + buttons once the free points are spent (the server ignores clicks with 0
-        // free). #charAddEnergy is never shown: energy-point allocation is disabled (its click
-        // handler is commented out above, and gamepad.js leaves it out of its stat-button list).
+        // free).
         const addDisplay = stats.free > 0 ? 'inline-block' : 'none';
         this.jqCharAddAttack.css('display', addDisplay);
         this.jqCharAddDefense.css('display', addDisplay);

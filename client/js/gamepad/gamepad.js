@@ -165,7 +165,7 @@ export default class Gamepad {
             '#charAddAttack',
             '#charAddDefense',
             '#charAddHealth',
-            /*"#charAddEnergy",*/ '#charAddLuck'
+            '#charAddLuck'
         ];
         self.playerSettings = [
             '#buttonchat',

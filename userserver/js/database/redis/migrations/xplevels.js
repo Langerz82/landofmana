@@ -27,9 +27,9 @@
 // existing character up or down a level. Two saved things depend on the
 // level and are fixed here:
 //
-//   1. "stats" (attack,defense,health,energy,luck,free). The gameserver's
+//   1. "stats" (attack,defense,health,luck,free). The gameserver's
 //      playerpersistence.js loadStats() checks the stat total against the
-//      level (Types.statTotalForLevel(): 10 per level up to 4, then 5 free
+//      level (Types.statTotalForLevel(): 8 per level up to 4, then 5 free
 //      points per level) and, if it doesn't
 //      match, resets the player to the default layout. This migration
 //      resets EVERY character to that default layout for their new level
@@ -49,7 +49,7 @@
 //      and reported. Nothing is ever deleted.
 //
 // Everything else derived from XP (attack/defense/move/weapon/skill levels,
-// leaderboard levels, HP/EP max) is recalculated on load and needs nothing.
+// leaderboard levels, HP max) is recalculated on load and needs nothing.
 //
 // SAFETY
 //   - "xplevels" / "xplevels dry" writes nothing; it prints what would
@@ -162,7 +162,7 @@ const parseItems = (json) => {
 const levelFromExp = (exp) =>
     Number.isFinite(exp) && exp > 0 ? Types.getLevel(exp) : 1;
 
-// Default stat layout for `lvl` -- [atk,def,hp,ep,luck,free] -- or null
+// Default stat layout for `lvl` -- [atk,def,hp,luck,free] -- or null
 // when the saved stats already are exactly that.
 function fixStats(stats, lvl) {
     const layout = Types.defaultStatsForLevel(lvl);
@@ -232,7 +232,7 @@ async function runXpLevelPass(mode, isOnline) {
                     raw.slice(idx * 5, idx * 5 + 5);
                 const exps = parseInts(expsCodec, expsRaw);
                 const stats = parseInts(statsCodec, statsRaw);
-                if (!exps || !stats || stats.length !== 6) {
+                if (!exps || !stats || stats.length !== STAT_FIELDS.length) {
                     acct.skippedBadData++;
                     lines.push('  ' + name + ': skipped (missing/invalid stats or exps)');
                     return;

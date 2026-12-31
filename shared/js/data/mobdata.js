@@ -74,7 +74,6 @@ export function buildMobData(mobs) {
             mob.defenseMod = value.defenseMod || 1;
             mob.attackRateMod = value.attackRateMod ? 1 / value.attackRateMod : 1;
             mob.hpMod = value.hpMod || 1;
-            mob.ep = value.epMod ? value.epMod * 50 : 0;
         } else {
             mob.level = value.level || 0;
             mob.idleSpeed = (value.idleSpeedMod || 1) * 1000;

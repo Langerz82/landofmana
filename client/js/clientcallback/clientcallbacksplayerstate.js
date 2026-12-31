@@ -56,8 +56,7 @@ export function installClientCallbacksPlayerState(proto) {
         ((p.x = Number(data.shift())), (p.y = Number(data.shift())));
         p.setPositionSpawn(p.x, p.y);
 
-        p.setHpMax(Number(data.shift()));
-        p.setEpMax(Number(data.shift()));
+        for (const bar of Types.Bars) p.setBarMax(bar, Number(data.shift()));
 
         p.stats.exp = {
             base: parseInt(data.shift()),
@@ -91,7 +90,6 @@ export function installClientCallbacksPlayerState(proto) {
         p.stats.attack = parseInt(data.shift());
         p.stats.defense = parseInt(data.shift());
         p.stats.health = parseInt(data.shift());
-        p.stats.energy = parseInt(data.shift());
         p.stats.luck = parseInt(data.shift());
         p.stats.free = parseInt(data.shift());
 

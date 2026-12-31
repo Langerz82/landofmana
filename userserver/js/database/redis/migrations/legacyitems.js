@@ -20,7 +20,7 @@
 // gone from shared/data/items2.json: the servers and clients don't know them.
 //
 //   removeLegacyItems(callback)
-//       Runs once at startup, last, when everything is in the readable format.
+//       Runs once at startup, near the end, when everything is in the readable format.
 //       Players get nothing for them. Removed from:
 //         p:<name>             inventory, equipment, bank, inventory_overflow,
 //                              and the shortcuts to them

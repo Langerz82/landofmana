@@ -20,6 +20,7 @@
 // into Character on both sides (js/entity/character/character.js), with
 // charactercombat.js and charactertargeting.js.
 import { IS_SERVER } from '../../serverflag.js';
+import Types from '../../gametypes.js';
 
 export default class SharedCharacter {
     // The fields of a character, for its constructor.
@@ -29,12 +30,9 @@ export default class SharedCharacter {
         // Combat
         this.target = null;
 
-        // Health
+        // Health, and any other bar
         this.stats = {};
-        this.stats.hp = 0;
-        this.stats.hpMax = 0;
-        this.stats.ep = 0;
-        this.stats.epMax = 0;
+        for (const bar of Types.Bars) this.stats[bar] = this.stats[bar + 'Max'] = 0;
 
         // Modes
         this.isDead = false;

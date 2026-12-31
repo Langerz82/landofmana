@@ -31,6 +31,13 @@ export const GOLD_MAX = 999999999;
 // get here a little sooner than the last one did.
 const CONSUME_EARLY_MS = 500;
 
+// What the items that fill a bar (Types.Bars) do, by their typemod in items2.json.
+// `full` is the lang.json text for a bar that is full already.
+const BAR_ITEMS = {
+    health: { bar: 'hp', full: 'HEALTH_FULL' },
+    healthpercent: { bar: 'hp', full: 'HEALTH_FULL', percent: true }
+};
+
 // The weapon in hand: shared/js/entity/player/playeritems.js, the same as in the web
 // client.
 class PlayerItems extends SharedPlayerItems {
@@ -260,16 +267,9 @@ class PlayerItems extends SharedPlayerItems {
         const kind = item.itemKind;
         const itemData = ItemTypes.KindData[kind];
 
-        const healthMod =
-            itemData.typemod === 'health' || itemData.typemod === 'healthpercent';
-        const energyMod = itemData.typemod === 'energy';
-        if (
-            (healthMod && entity.hasFullHealth()) ||
-            (energyMod && entity.hasFullEnergy())
-        ) {
-            entity.sendPlayer(
-                new Messages.Notify('CHAT', healthMod ? 'HEALTH_FULL' : 'ENERGY_FULL')
-            );
+        const use = BAR_ITEMS[itemData.typemod];
+        if (use && entity.hasFullBar(use.bar)) {
+            entity.sendPlayer(new Messages.Notify('CHAT', use.full));
             this.resendSlot(0, slot);
             return;
         }
@@ -283,24 +283,10 @@ class PlayerItems extends SharedPlayerItems {
         this.consumeReadyAt =
             Math.max(now, this.consumeReadyAt) + itemData.cooldown * 1000;
 
-        let amount;
-
-        if (itemData.typemod === 'health') {
-            amount = itemData.modifier;
-            if (!entity.hasFullHealth()) {
-                entity.modHp(amount);
-            }
-        } else if (itemData.typemod === 'healthpercent') {
-            amount = ~~((entity.stats.hpMax * itemData.modifier) / 100);
-            if (!entity.hasFullHealth()) {
-                entity.modHp(amount);
-            }
-        }
-        if (itemData.typemod === 'energy') {
-            amount = itemData.modifier;
-            if (!entity.hasFullEnergy()) {
-                entity.modEp(amount);
-            }
+        if (use) {
+            const { modifier } = itemData;
+            const max = entity.stats[use.bar + 'Max'];
+            entity.modBar(use.bar, use.percent ? ~~((max * modifier) / 100) : modifier);
         }
 
         this.inventory.takeOutItems(slot, 1);

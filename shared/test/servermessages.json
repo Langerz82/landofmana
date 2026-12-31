@@ -1,15 +1,14 @@
 [
- {"name":"levels up, then takes a hit","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[[305,2,620,620,0,620,620,0],[305,2,620,620,0,620,620,0],[308,1,2,2,-300,320,620,0,620,620,0,1]],"expect":{"bob":[320,620,620,620],"died":0,"texts":["300"],"chat":[],"completed":0}},
- {"name":"is killed","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[[308,1,2,2,-300,0,300,0,300,300,1,1]],"expect":{"bob":[0,300,300,300],"died":1,"texts":["300"],"chat":[],"completed":0}},
- {"name":"an attack misses","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[[308,1,2,2,0,300,300,0,300,300,0,1]],"expect":{"bob":[300,300,300,300],"died":0,"texts":["miss"],"chat":[],"completed":0}},
- {"name":"poison takes nothing","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[[308,1,2,2,0,300,300,0,300,300,0,0]],"expect":{"bob":[300,300,300,300],"died":0,"texts":[],"chat":[],"completed":0}},
- {"name":"uses energy","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[[305,2,300,300,0,250,300,-50]],"expect":{"bob":[300,300,250,300],"died":0,"texts":[],"chat":[],"completed":0}},
- {"name":"respawns","bob":{"hp":0,"hpMax":300,"ep":300,"epMax":300,"dead":true},"messages":[[305,2,300,300,300,300,300,0],[305,2,300,300,0,300,300,0]],"expect":{"bob":[300,300,300,300],"died":0,"texts":["300"],"chat":[],"completed":0}},
- {"name":"chats","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[[306,2,"world","hello all","Bob"]],"expect":{"bob":[300,300,300,300],"died":0,"texts":[],"chat":["Bob: hello all"],"completed":0}},
- {"name":"chats in blue","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[[306,2,"world","// Bob: hello all","Bob"]],"expect":{"bob":[300,300,300,300],"died":0,"texts":[],"chat":["Bob: hello all"],"completed":0}},
- {"name":"chats in orange, as someone else","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[[306,2,"world","/// Bob: Viewer: I quit","Bob"]],"expect":{"bob":[300,300,300,300],"died":0,"texts":[],"chat":["Bob: Viewer: I quit"],"completed":0}},
- {"name":"whispers","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[[306,2,"whisper","(whisper) psst","Bob"]],"expect":{"bob":[300,300,300,300],"died":0,"texts":[],"chat":["Bob: (whisper) psst"],"completed":0}},
- {"name":"makes up a line of the server","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[],"expect":{"bob":[300,300,300,300],"died":0,"texts":[],"chat":[],"completed":0}},
- {"name":"an achievement gets closer","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[[302,2,4,0,0,0,5,1000]],"expect":{"bob":[300,300,300,300],"died":0,"texts":[],"chat":[],"completed":0}},
- {"name":"an achievement is completed","bob":{"hp":300,"hpMax":300,"ep":300,"epMax":300,"dead":false},"messages":[[302,2,4,0,0,0,1000,1000],[302,2,4,1,0,0,0,2500]],"expect":{"bob":[300,300,300,300],"died":0,"texts":[],"chat":[],"completed":1}}
+ {"name":"levels up, then takes a hit","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[305,2,620,620,0],[308,1,2,2,-300,320,620,0,1]],"expect":{"bob":[320,620],"died":0,"texts":["300"],"chat":[],"completed":0}},
+ {"name":"is killed","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[308,1,2,2,-300,0,300,1,1]],"expect":{"bob":[0,300],"died":1,"texts":["300"],"chat":[],"completed":0}},
+ {"name":"an attack misses","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[308,1,2,2,0,300,300,0,1]],"expect":{"bob":[300,300],"died":0,"texts":["miss"],"chat":[],"completed":0}},
+ {"name":"poison takes nothing","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[308,1,2,2,0,300,300,0,0]],"expect":{"bob":[300,300],"died":0,"texts":[],"chat":[],"completed":0}},
+ {"name":"respawns","bob":{"hp":0,"hpMax":300,"dead":true},"messages":[[305,2,300,300,300]],"expect":{"bob":[300,300],"died":0,"texts":["300"],"chat":[],"completed":0}},
+ {"name":"chats","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[306,2,"world","hello all","Bob"]],"expect":{"bob":[300,300],"died":0,"texts":[],"chat":["Bob: hello all"],"completed":0}},
+ {"name":"chats in blue","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[306,2,"world","// Bob: hello all","Bob"]],"expect":{"bob":[300,300],"died":0,"texts":[],"chat":["Bob: hello all"],"completed":0}},
+ {"name":"chats in orange, as someone else","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[306,2,"world","/// Bob: Viewer: I quit","Bob"]],"expect":{"bob":[300,300],"died":0,"texts":[],"chat":["Bob: Viewer: I quit"],"completed":0}},
+ {"name":"whispers","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[306,2,"whisper","(whisper) psst","Bob"]],"expect":{"bob":[300,300],"died":0,"texts":[],"chat":["Bob: (whisper) psst"],"completed":0}},
+ {"name":"makes up a line of the server","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[],"expect":{"bob":[300,300],"died":0,"texts":[],"chat":[],"completed":0}},
+ {"name":"an achievement gets closer","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[302,2,4,0,0,0,5,1000]],"expect":{"bob":[300,300],"died":0,"texts":[],"chat":[],"completed":0}},
+ {"name":"an achievement is completed","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[302,2,4,0,0,0,1000,1000],[302,2,4,1,0,0,0,2500]],"expect":{"bob":[300,300],"died":0,"texts":[],"chat":[],"completed":1}}
 ]

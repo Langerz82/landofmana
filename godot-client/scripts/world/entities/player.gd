@@ -64,7 +64,8 @@ func _init() -> void:
 	attack_range = 1
 	sprites = [null, null]
 	old_sprites = [null, null]
-	stats = {"hp": 0, "hpMax": 0, "ep": 0, "epMax": 0, "exp": {}}
+	stats = empty_bars()
+	stats["exp"] = {}
 
 
 func set_pos(nx: int, ny: int) -> void:
@@ -151,8 +152,8 @@ func revive() -> void:
 	is_dead = false
 	is_dying = false
 	freeze = false
-	stats.hp = stats.hpMax
-	stats.ep = stats.epMax
+	for bar in Types.BARS:
+		stats[bar] = stats[bar + "Max"]
 	remove_target()
 
 

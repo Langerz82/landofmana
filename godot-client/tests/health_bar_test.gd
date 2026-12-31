@@ -31,7 +31,7 @@ func run() -> void:
 	var p: Player = world.player
 	Config.set_setting("ui", "healthbarms", 500)
 	await wait(1200)   # initial fill at login
-	var bar: SmoothBar = hud.status._hp_bar
+	var bar: SmoothBar = hud.status._bars.hp[0]
 	var hp_max: int = int(p.stats.hpMax)
 	check("player bar starts full", is_equal_approx(bar.value, hp_max), "%s / %d" % [bar.value, hp_max])
 	# --------------------------------------------------- player HP bar

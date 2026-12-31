@@ -69,7 +69,6 @@ const SkillEffects = {
     },
     EffectStat: {
         HP: 0,
-        EP: 1,
         ATTACK: 2,
         DEFENSE: 3,
         DAMAGE: 4,
@@ -477,9 +476,24 @@ Types.getSkillLevel = (exp, level = 1) => {
     return Types.skillMaxLevel;
 };
 
+// BARS
+// What a character has an amount and a maximum of: stats.hp and stats.hpMax for
+// 'hp'. The functions and messages for bars (getBarMax(), modBar(), resetBars(),
+// WC_CHANGEPOINTS, WC_STATINFO, WC_PLAYER...) go through this list, so another
+// one, say energy, takes:
+//   - its name here, 'ep', and in the Godot client's Types.BARS
+//   - its maximum: getBarMax() of SharedPlayer (entity/player/player.js) and
+//     of the gameserver's Mob
+//   - how it looks: BARS in the web client's app/hud/playerbars.js (and its
+//     elements in debug.html), BAR_STYLES in the Godot client's hud_status.gd
+// and then modBar('ep', -10) on the gameserver to use some. Items that fill it:
+// BAR_ITEMS in the gameserver's playeritems.js. A change here changes the
+// messages, so the servers and clients must all have the same list.
+Types.Bars = ['hp'];
+
 // STAT POINTS
-// Below STAT_POINTS_LEVEL every level-up adds 2 to each of the five stats
-// automatically (10 points). From STAT_POINTS_LEVEL on, every level-up gives
+// Below STAT_POINTS_LEVEL every level-up adds 2 to each of the four stats
+// automatically (8 points). From STAT_POINTS_LEVEL on, every level-up gives
 // STAT_FREE_POINTS_PER_LEVEL free points instead, which the player spends in
 // MENU >> PLAYER (CW_STATADD). Used by the gameserver (playerprogression.js levelUp(),
 // playerpersistence.js _loadPStats()) and the userserver xplevels migration.
@@ -488,25 +502,25 @@ Types.STAT_FREE_POINTS_PER_LEVEL = 5;
 
 // Stat points gained on reaching `newLevel`.
 Types.statPointsForLevelUp = (newLevel) =>
-    newLevel < Types.STAT_POINTS_LEVEL ? 10 : Types.STAT_FREE_POINTS_PER_LEVEL;
+    newLevel < Types.STAT_POINTS_LEVEL ? 8 : Types.STAT_FREE_POINTS_PER_LEVEL;
 
-// Total of all six stat fields (attack, defense, health, energy, luck, free)
+// Total of all five stat fields (attack, defense, health, luck, free)
 // a character of level `lvl` must have.
 Types.statTotalForLevel = (lvl) => {
     lvl = Math.max(1, parseInt(lvl, 10) || 1);
     const autoLevels = Types.STAT_POINTS_LEVEL - 1;
-    if (lvl <= autoLevels) return lvl * 10;
-    return autoLevels * 10 + Types.STAT_FREE_POINTS_PER_LEVEL * (lvl - autoLevels);
+    if (lvl <= autoLevels) return lvl * 8;
+    return autoLevels * 8 + Types.STAT_FREE_POINTS_PER_LEVEL * (lvl - autoLevels);
 };
 
-// Default stat layout for level `lvl`: [attack, defense, health, energy,
-// luck, free] -- the auto-assigned stats from the levels below
-// STAT_POINTS_LEVEL, with everything after that as free points.
+// Default stat layout for level `lvl`: [attack, defense, health, luck, free]
+// -- the auto-assigned stats from the levels below STAT_POINTS_LEVEL,
+// with everything after that as free points.
 Types.defaultStatsForLevel = (lvl) => {
     lvl = Math.max(1, parseInt(lvl, 10) || 1);
     const auto = 2 * Math.min(lvl, Types.STAT_POINTS_LEVEL - 1);
-    const free = Types.statTotalForLevel(lvl) - 5 * auto;
-    return [auto, auto, auto, auto, auto, free];
+    const free = Types.statTotalForLevel(lvl) - 4 * auto;
+    return [auto, auto, auto, auto, free];
 };
 
 Types.getOrientationAsString = (orientation) => {

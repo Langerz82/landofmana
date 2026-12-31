@@ -44,8 +44,7 @@ function header(p) {
         p.mapIndex,
         p.x,
         p.y,
-        p.stats.hp,
-        p.stats.ep,
+        ...Types.Bars.map((bar) => p.stats[bar]),
         p.stats.exp.base,
         p.stats.exp.attack,
         p.stats.exp.defense,
@@ -64,7 +63,6 @@ function header(p) {
         p.stats.attack,
         p.stats.defense,
         p.stats.health,
-        p.stats.energy,
         p.stats.luck,
         p.stats.free
     ];

@@ -13,9 +13,9 @@
 	},
 	{
 		"id":35,
-		"name": "Burger +500 Energy",
+		"name": "Burger +500 HP",
 		"type":"object",
-		"typemod":"energy",
+		"typemod":"health",
 		"modifier":500,
 		"sprite":"item/item-burger.png",
 		"spriteName":"item-burger",

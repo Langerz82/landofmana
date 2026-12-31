@@ -25,6 +25,7 @@ import { Types, ItemTypes } from '../../js/core/common.js';
 import NpcData from '../../js/data/npcdata.js';
 import Scheduler from '../../js/core/scheduler.js';
 import EntityArea from '../../js/area/entityarea.js';
+import Player from '../../js/entity/player/player.js';
 import MobCallback from '../../js/callbacks/mobcallback.js';
 import EntityQuests from '../../js/quests/entityquests.js';
 import QuestData from '../../js/data/questdata.js';
@@ -149,7 +150,7 @@ test('health comes back some time after a player hit, not while a monster attack
         return b.stats.hp > hp;
     };
     a.engage(b);
-    b.onDamage(a, b.stats.hpMax - 10, 0, 0, 0, true);
+    b.onDamage(a, b.stats.hpMax - 10, 0, 0, true);
     assert.equal(regained(), false);
     t.mock.timers.tick(10001);
     assert.equal(regained(), true);
@@ -165,7 +166,7 @@ test('a player sees the damage of an attacker who has gone elsewhere', (t) => {
     moveTo(a, world.maps[1]);
     a.x = a.y = 50000;
     const near = join('Cc');
-    b.onDamage(a, 5, 0, 0, 0, false);
+    b.onDamage(a, 5, 0, 0, false);
     assert.deepEqual([b, near].map((p) => queued(p, M.WC_DAMAGE).length), [1, 1]);
 });
 
@@ -388,12 +389,40 @@ test('the number healed is what was really gained', (t) => {
     const p = join('Hero');
     const packets = p.map.entities.broadcaster.packets.get(p.id);
     p.stats.hp = p.stats.hpMax - 5;
-    p.stats.ep = p.stats.epMax - 3;
     packets.length = 0;
     p.modHp(500);
-    p.modEp(500);
-    // [type, id, hp, hpMax, hpMod, ep, epMax, epMod]
-    assert.deepEqual(queued(p, M.WC_CHANGEPOINTS).map((m) => [m[4], m[7]]), [[5, 0], [0, 3]]);
+    // [type, id, hp, hpMax, hpMod]
+    assert.deepEqual(queued(p, M.WC_CHANGEPOINTS).map((m) => m[4]), [5]);
+});
+
+test('another bar can be added: it is filled, changed and sent like the health', (t) => {
+    Types.Bars.push('ep');
+    const { getBarMax } = Player.prototype;
+    Player.prototype.getBarMax = function (bar) {
+        return bar === 'ep' ? 50 + this.level * 10 : getBarMax.call(this, bar);
+    };
+    t.after(() => {
+        Types.Bars.pop();
+        Player.prototype.getBarMax = getBarMax;
+    });
+    const { join } = makeWorld(t);
+    const p = join('Hero');
+    const { hp, hpMax } = p.stats;
+    assert.deepEqual([p.stats.ep, p.stats.epMax], [60, 60]);
+    const packets = p.map.entities.broadcaster.packets.get(p.id);
+    packets.length = 0;
+    p.modBar('ep', -25);
+    p.modBar('ep', -100);
+    assert.equal(p.hasFullBar('ep'), false);
+    // [type, id, then each bar's amount, maximum and change]
+    assert.deepEqual(queued(p, M.WC_CHANGEPOINTS).map((m) => m.slice(2)), [
+        [hp, hpMax, 0, 35, 60, -25],
+        [hp, hpMax, 0, 0, 60, -35]
+    ]);
+    p.progression.incExp(Types.expForLevel[1] + 1);
+    assert.deepEqual([p.level, p.stats.ep, p.stats.epMax], [2, 70, 70]);
+    assert.deepEqual(queued(p, M.WC_STATINFO).at(-1).slice(-2), [70, 70]);
+    assert.deepEqual(queued(p, M.WC_CHANGEPOINTS).at(-1).slice(-3), [70, 70, 0]);
 });
 
 test('a quest is found by its id as a number or as text, just accepted or loaded', (t) => {

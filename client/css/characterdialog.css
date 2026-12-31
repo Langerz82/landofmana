@@ -17,7 +17,6 @@
 #characterAttack,
 #characterDefense,
 #characterHealth,
-#characterEnergy,
 #characterLuck,
 #characterPoints {
     display: inline-block;
@@ -38,7 +37,6 @@
 #charAddAttack,
 #charAddDefense,
 #charAddHealth,
-#charAddEnergy,
 #charAddLuck {
     display: none;
     color: black;
@@ -143,7 +141,6 @@
 #characterAttack,
 #characterDefense,
 #characterHealth,
-#characterEnergy,
 #characterLuck {
     margin-bottom: 6%;
     font-size: 16px;
@@ -153,7 +150,6 @@
 #charAddAttack,
 #charAddDefense,
 #charAddHealth,
-#charAddEnergy,
 #charAddLuck {
     width: 40px !important;
     height: 40px !important;

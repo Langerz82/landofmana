@@ -28,21 +28,18 @@ func on_damage(d: Array) -> void:
 		return
 	var o := Types.to_int(d[2])
 	var hp_mod := Types.to_int(d[3])
-	# d[10] = 1: a weapon attack (not a DoT tick / trap). Another player's
-	# bow attack: draw its arrow (ours was drawn when we attacked).
-	if s != player and s is Player and d.size() > 10 and Types.to_int(d[10]) == 1 \
+	var is_attack := Types.to_int(d[7]) == 1   # by weapon (not a DoT tick / trap)
+	# Another player's bow attack: draw its arrow (ours was drawn when we attacked).
+	if s != player and s is Player and is_attack \
 			and s.shoots_arrows() and (world.queries.is_visible_entity(s, 2) or world.queries.is_visible_entity(t, 2)):
 		SkillFx.shoot_arrow(world, s, t)
-	on_change_points([t.id, d[4], d[5], hp_mod, d[7], d[8], d[6], Types.to_int(d[9]) if d.size() > 9 else 0])
-	# An attack that took no health missed. (Older servers don't send d[10].)
-	if hp_mod == 0 and (d.size() <= 10 or Types.to_int(d[10]) == 1):
+	change_bar(t, "hp", Types.to_int(d[4]), Types.to_int(d[5]), hp_mod, Types.to_int(d[6]))
+	_show_bars(t)
+	# An attack that took no health missed.
+	if hp_mod == 0 and is_attack:
 		world.texts.add_info("miss", t.x, t.y - 15, "health")
-	# Another character attacked: it turns to its target and swings / draws.
-	# d[10] says whether this was an attack; it used to be guessed from
-	# hp_mod < 0, so misses showed no swing (a bow user stood still while its
-	# arrow flew) and DoT ticks made the caster swing every 2 seconds. Older
-	# servers don't send d[10]: keep the old guess for them.
-	var is_attack := Types.to_int(d[10]) == 1 if d.size() > 10 else hp_mod < 0
+	# Another character attacked: it turns to its target and swings / draws,
+	# also for a miss, but not for a DoT tick.
 	if is_attack and s != player and s is Character and is_instance_valid(s):
 		# The server's orientation is the attacker's own facing; if it doesn't
 		# face the target (stale, or an older client), turn it to.
@@ -52,36 +49,40 @@ func on_damage(d: Array) -> void:
 		s.hit(s.orientation)
 
 
+## [id, then of each of Types.BARS: the amount, the maximum, the change]
 func on_change_points(d: Array) -> void:
-	var id := Types.to_int(d[0])
-	var hp := Types.to_int(d[1])
-	var hp_max := Types.to_int(d[2])
-	var hp_mod := Types.to_int(d[3])
-	var ep := Types.to_int(d[4])
-	var ep_max := Types.to_int(d[5])
-	var crit := Types.to_int(d[7]) if d.size() > 7 else 0
-	if id <= 0:
-		return
-	var e = entities.get(id)
+	var e = entities.get(Types.to_int(d[0]))
 	if e == null or not (e is Character):
 		return
+	for i in range(Types.BARS.size()):
+		var at := 1 + i * 3
+		change_bar(e, Types.BARS[i], Types.to_int(d[at]), Types.to_int(d[at + 1]), Types.to_int(d[at + 2]))
+	_show_bars(e)
+
+
+func change_bar(e: Character, bar: String, value: int, bar_max: int, change: int, crit := 0) -> void:
+	e.stats[bar + "Max"] = bar_max
+	e.stats[bar] = clampi(value, 0, bar_max)
+	if bar != "hp":
+		return
 	# damage info (clientcallbackscombat.js showDamageInfo). Nothing for no change
-	# in health: only energy or the maximums changed (a level-up sends several).
+	# in health: only the maximum changed (a level-up sends several).
 	# A miss is on_damage()'s to show.
-	if hp_mod < 0:
-		world.texts.add_info(str(-hp_mod), e.x, e.y - 15, "crit" if crit > 0 else "inflicted", 1500 if crit > 0 else 1000)
+	if change < 0:
+		world.texts.add_info(str(-change), e.x, e.y - 15, "crit" if crit > 0 else "inflicted", 1500 if crit > 0 else 1000)
 		if world.queries.is_visible_entity(e) and audio:
 			audio.play_sound("hurt")
-	elif hp_mod > 0:
-		world.texts.add_info(str(hp_mod), e.x, e.y - 15, "healed")
-	e.stats.hpMax = hp_max
-	e.stats.epMax = ep_max
-	e.stats.ep = clampi(ep, 0, ep_max)
-	e.stats.hp = clampi(hp, 0, hp_max)
+	elif change > 0:
+		world.texts.add_info(str(change), e.x, e.y - 15, "healed")
 	if e.stats.hp == 0 and not e.is_dying and not e.is_dead:
 		e.die()
+
+
+## Draws the bars of a character that has them on the screen.
+func _show_bars(e: Character) -> void:
+	if hud == null:
+		return
 	if e == player:
-		if hud:
-			hud.update_bars(player)
-	elif hud and player.target == e:
+		hud.update_bars(player)
+	elif player.target == e:
 		hud.set_target(e)

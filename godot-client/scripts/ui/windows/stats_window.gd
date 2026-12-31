@@ -110,13 +110,13 @@ func _refresh_contents() -> void:
 		c.queue_free()
 	var free := int(p.stats.get("free", 0))
 	_stats_box.add_child(UiStyle.label("Free Points: %d" % free, 14, Color(0.6, 1, 0.6)))
-	var rows := [["Attack", "attack", 1], ["Defense", "defense", 2], ["Health", "health", 3], ["Energy", "energy", 0], ["Luck", "luck", 4]]
+	var rows := [["Attack", "attack", 1], ["Defense", "defense", 2], ["Health", "health", 3], ["Luck", "luck", 4]]
 	for r in rows:
 		var h := HBoxContainer.new()
 		var l := UiStyle.label("%s: %d" % [r[0], int(p.stats.get(r[1], 0))], 14)
 		l.custom_minimum_size = Vector2(110, 0)
 		h.add_child(l)
-		if free > 0 and int(r[2]) > 0:
+		if free > 0:
 			var stat_type: int = r[2]
 			h.add_child(UiStyle.button("+", func(): actions.client().send_add_stat(stat_type, 1)))
 		_stats_box.add_child(h)

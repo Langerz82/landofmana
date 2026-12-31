@@ -64,6 +64,7 @@ import {
     initFormatMigration,
     initAchievementTotalsMigration,
     initLegacyItemsMigration,
+    initEnergyStatMigration,
     migrationMethods,
     startMigrations,
     RENAME_EMAIL_QUEUE
@@ -308,6 +309,7 @@ class DatabaseHandler {
         initFormatMigration({ client });
         initAchievementTotalsMigration({ client });
         initLegacyItemsMigration({ client });
+        initEnergyStatMigration({ client });
 
         // Resolves once the startup data migrations have finished.
         this.migrationReady = startMigrations(this, config);

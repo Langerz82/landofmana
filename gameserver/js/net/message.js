@@ -119,28 +119,20 @@ Messages.MovePath = class extends Message {
     }
 };
 
+// Each bar (Types.Bars): its amount and maximum, and how much it changed.
+// changes: { hp: -5 }, none for just the amounts.
 Messages.ChangePoints = class extends Message {
-    constructor(entity, modhp, modep) {
+    constructor(entity, changes = {}) {
         super();
         this.id = entity.id;
-        this.hp = entity.stats.hp;
-        this.hpMax = entity.stats.hpMax;
-        this.ep = entity.stats.ep || 0;
-        this.epMax = entity.stats.epMax || 0;
-        this.modhp = modhp;
-        this.modep = modep;
+        this.bars = Types.Bars.flatMap((bar) => [
+            entity.stats[bar],
+            entity.stats[bar + 'Max'],
+            changes[bar] || 0
+        ]);
     }
     serialize() {
-        return [
-            Types.Messages.WC_CHANGEPOINTS,
-            this.id,
-            this.hp,
-            this.hpMax,
-            this.modhp,
-            this.ep,
-            this.epMax,
-            this.modep
-        ];
+        return [Types.Messages.WC_CHANGEPOINTS, this.id, ...this.bars];
     }
 };
 
@@ -366,12 +358,9 @@ Messages.Damage = class extends Message {
         this.hpMod = data[2];
         this.hp = target.stats.hp;
         this.hpMax = target.stats.hpMax;
-        this.epMod = data[3];
-        this.ep = target.stats.ep || 0;
-        this.epMax = target.stats.epMax || 0;
-        this.crit = data[4] ? 1 : 0;
-        this.effects = data[5];
-        this.isAttack = data[6] ? 1 : 0;
+        this.crit = data[3] ? 1 : 0;
+        this.effects = data[4];
+        this.isAttack = data[5] ? 1 : 0;
     }
     serialize() {
         const arr = [
@@ -382,13 +371,9 @@ Messages.Damage = class extends Message {
             this.hpMod,
             this.hp,
             this.hpMax,
-            this.epMod,
-            this.ep,
-            this.epMax,
             this.crit,
             // 1 = a weapon / mob attack, 0 = a DoT tick, trap, etc. Clients
-            // draw attacks (e.g. an arrow flying from a bow). Clients that
-            // don't know this field ignore it.
+            // draw attacks (e.g. an arrow flying from a bow).
             this.isAttack
         ];
         if (Array.isArray(this.effects) && this.effects.length > 0)
@@ -409,13 +394,9 @@ Messages.StatInfo = class extends Message {
             stats.attack,
             stats.defense,
             stats.health,
-            stats.energy,
             stats.luck,
             stats.free,
-            stats.hp,
-            stats.hpMax,
-            stats.ep,
-            stats.epMax
+            ...Types.Bars.flatMap((bar) => [stats[bar], stats[bar + 'Max']])
         ];
         return data;
     }

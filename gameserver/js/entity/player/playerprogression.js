@@ -168,17 +168,15 @@ class PlayerProgression {
                 entity.stats.attack += 2;
                 entity.stats.defense += 2;
                 entity.stats.health += 2;
-                entity.stats.energy += 2;
                 entity.stats.luck += 2;
             } else {
                 entity.stats.free += Types.statPointsForLevelUp(lvl);
             }
         }
-        entity.setHpMax();
-        entity.setEpMax();
+        entity.setBarsMax();
         entity.sendPlayer(new Messages.StatInfo(entity));
         entity.resetBars();
-        entity.sendPlayer(new Messages.ChangePoints(entity, 0, 0));
+        entity.sendPlayer(new Messages.ChangePoints(entity));
         entity.sendPlayer(
             new Messages.LevelUp('base', entity.level, entity.stats.exp.base)
         );

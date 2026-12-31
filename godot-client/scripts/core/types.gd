@@ -22,6 +22,10 @@ class_name Types
 ## DIALOGUE_DELAY_DEFAULT). The gameserver only sends a delay when it differs.
 const DIALOGUE_DELAY_DEFAULT := 5000
 
+## What a character has an amount and a maximum of: stats.hp and stats.hpMax. How
+## to add one: Types.Bars in shared/js/gametypes.js, which must be the same.
+const BARS := ["hp"]
+
 const UserMessages := {
 	CU_CONNECT_USER = 1,
 	CU_CREATE_USER = 2,

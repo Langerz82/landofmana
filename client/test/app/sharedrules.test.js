@@ -67,7 +67,7 @@ const ITEMS = [
     { id: 92, name: 'old sword', type: 'sword', modifier: 5, legacy: 1 },
     { id: 20, name: 'potion', type: 'object', typemod: 'health', modifier: 50, buy: 5, buyCount: 10 },
     { id: 21, name: 'big potion', type: 'object', typemod: 'healthpercent', modifier: 20, buy: 40, cooldown: 25 },
-    { id: 22, name: 'quick drink', type: 'object', typemod: 'energy', modifier: 5, buy: 3, cooldown: 0 },
+    { id: 22, name: 'quick drink', type: 'object', typemod: 'other', modifier: 5, buy: 3, cooldown: 0 },
     { id: 30, name: 'wood', type: 'craft' },
     { id: 31, name: 'untyped' }
 ];

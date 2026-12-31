@@ -36,11 +36,12 @@ import { toAchievementTotal, toAchievementRankCount } from '../../shared/js/achi
 //   toLegacy(obj)    -> object -> old-format text (rollback only)
 // Nothing is dropped converting old data: a value with more positions than
 // there are names keeps the rest in "extra", and a value that isn't a plain
-// number keeps its exact text, so toLegacy(fromLegacy(x)) === x.
+// number keeps its exact text, so toLegacy(fromLegacy(x)) === x. (The exception
+// is the energy stat there was once, see statsCodec.)
 //
 // Shapes (p:<playerName> fields, and the same objects on the wire):
 //   map          {"mapIndex":3,"x":120,"y":44,"orientation":2}
-//   stats        {"attack":18,"defense":18,"health":18,"energy":18,"luck":18,"free":5}
+//   stats        {"attack":18,"defense":18,"health":18,"luck":18,"free":5}
 //   exps         {"base":1200,"attack":40,...,"logging":0,"mining":0}
 //   skills       [0,0,0,0,0,0,0]                    (skill XP by skill index)
 //   pStats       {"pvpKills":3,"pvpDeaths":1}
@@ -193,7 +194,9 @@ function list(valueOf) {
 }
 
 export const MAP_FIELDS = ['mapIndex', 'x', 'y', 'orientation'];
-export const STAT_FIELDS = ['attack', 'defense', 'health', 'energy', 'luck', 'free'];
+export const STAT_FIELDS = ['attack', 'defense', 'health', 'luck', 'free'];
+// In format 1, when there was an energy stat too.
+const LEGACY_STAT_FIELDS = ['attack', 'defense', 'health', 'energy', 'luck', 'free'];
 export const EXP_FIELDS = [
     'base', 'attack', 'defense', 'move', 'sword',
     'bow', 'hammer', 'axe', 'logging', 'mining'
@@ -203,7 +206,25 @@ export const PSTAT_FIELDS = ['pvpKills', 'pvpDeaths'];
 export const SPRITE_FIELDS = ['armor', 'weapon', 'archerArmor', 'archerWeapon'];
 
 export const mapCodec = namedRecord(MAP_FIELDS);
-export const statsCodec = namedRecord(STAT_FIELDS);
+export const hasEnergy = (stats) => isPlainObject(stats) && has(stats, 'energy');
+export const statsCodec = Object.assign(namedRecord(STAT_FIELDS), {
+    fromLegacy: (csv) => toNamed(LEGACY_STAT_FIELDS, splitCsv(csv).map(toValue)),
+    // Never with energy: migrations/energystat.js took it out of every record, and
+    // an old failed save that is stored again mustn't bring it back.
+    write(obj) {
+        const stats = isPlainObject(obj) ? { ...obj } : obj;
+        if (hasEnergy(stats)) delete stats.energy;
+        return JSON.stringify(stats);
+    },
+    // For a gameserver that has energy, which resets a character without the
+    // right amount: as much as each other stat gets from the levels (2 a level,
+    // up to 8), worked out from the total.
+    toLegacy(obj) {
+        const total = fromNamed(STAT_FIELDS, obj).reduce((sum, v) => sum + Number(v), 0);
+        const energy = Math.min(8, Math.floor(total / 4));
+        return joinCsv(fromNamed(LEGACY_STAT_FIELDS, { energy, ...obj }));
+    }
+});
 export const expsCodec = namedRecord(EXP_FIELDS);
 export const pStatsCodec = namedRecord(PSTAT_FIELDS);
 export const spritesCodec = namedRecord(SPRITE_FIELDS);

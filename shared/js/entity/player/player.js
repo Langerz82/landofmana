@@ -30,7 +30,7 @@ export default class SharedPlayer {
         this.setAttackRange(this.isArcher() ? 10 : 1);
     }
 
-    // BALANCE: Health/Energy points are the main source, with level worth less
+    // BALANCE: Health points are the main source, with level worth less
     // per point (40 vs 20) so HP still keeps pace with mob damage
     // (MobCombat.baseDamage) for players who skip Health. Worth much more per
     // point, a health/defense build is near-unkillable. Even spread: ~300 HP at
@@ -38,15 +38,10 @@ export default class SharedPlayer {
     //
     // The server's value counts, and it sends it. The client has no `health`
     // until its stats arrive, and until then goes by the last value sent.
-    getHpMax() {
-        if (this.stats.health == null) return this.stats.hpMax;
-        return 200 + this.level * 20 + this.stats.health * 40;
-    }
-
-    // Same curve as HP so Energy and Health points are worth the same.
-    getEpMax() {
-        if (this.stats.energy == null) return this.stats.epMax;
-        return 200 + this.level * 20 + this.stats.energy * 40;
+    getBarMax(bar) {
+        if (bar === 'hp' && this.stats.health != null)
+            return 200 + this.level * 20 + this.stats.health * 40;
+        return this.stats[bar + 'Max'];
     }
 
     // A block being carried goes where the player does, in front of them.

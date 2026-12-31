@@ -157,7 +157,7 @@ test('a player who logs back in in time carries on where they were', (t) => {
     enter(conn, map);
     assert.deepEqual([p.x, p.y, p.stats.hp, p.items.gold[0]], [328, 344, 77, 1234]);
     const stats = map.entities.broadcaster.packets.get(p.id).find((m) => m[0] === M.WC_STATINFO);
-    assert.deepEqual([stats[7], stats[8]], [77, p.stats.hpMax]);
+    assert.deepEqual([stats[6], stats[7]], [77, p.stats.hpMax]);
     // for good: the old wait is over, and the next town warp is an ordinary one
     t.mock.timers.tick(10 * 60 * 1000);
     assert.deepEqual([inWorld(), saves(), logouts()], [true, 0, 0]);

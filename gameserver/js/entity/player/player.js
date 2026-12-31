@@ -87,15 +87,11 @@ class Player extends Character {
             attack: 0,
             defense: 0,
             health: 0,
-            energy: 0,
             luck: 0,
             free: 0,
-            hp: 0,
-            hpMax: 0,
-            ep: 0,
-            epMax: 0,
             exp: {}
         };
+        for (const bar of Types.Bars) this.stats[bar] = this.stats[bar + 'Max'] = 0;
 
         // stats.mod.attack / defense / damage: what active skill effects
         // add (entity/character/effectstats.js).
@@ -220,7 +216,7 @@ class Player extends Character {
     sendRejoinState() {
         this.rejoined = false;
         this.sendPlayer(new Messages.StatInfo(this));
-        this.sendPlayer(new Messages.ChangePoints(this, 0, 0));
+        this.sendPlayer(new Messages.ChangePoints(this));
         if (this.activeEffects.length > 0) this.sendPlayer(new Messages.SkillEffects(this));
         if (this.party) this.sendPlayer(new Messages.Party(this.party.players));
     }
@@ -252,7 +248,7 @@ class Player extends Character {
         return this.combat.onKillEntity(entity, damage, dealt);
     }
 
-    onDamage(attacker, hpMod, epMod, crit, effects, isAttack) {
+    onDamage(attacker, hpMod, crit, effects, isAttack) {
         // SECURITY: the dead can't die again (and drop gold and items again).
         // See combathandler.js canAttackTarget().
         if (this.isDead) return;
@@ -265,7 +261,7 @@ class Player extends Character {
         )
             return;
         let hpDiff = this.stats.hp;
-        super.onDamage(attacker, hpMod, epMod, crit, effects, isAttack);
+        super.onDamage(attacker, hpMod, crit, effects, isAttack);
         hpDiff = hpDiff - this.stats.hp;
 
         if (attacker instanceof Player && attacker !== this)
@@ -334,13 +330,6 @@ class Player extends Character {
                 new Messages.Notify('CHAT', 'STATS_RESET', [this.stats.free])
             );
         }, STATS_RESET_NOTICE_DELAY);
-    }
-
-    sendChangePoints(health, energy) {
-        this.map.entities.sendNeighbours(
-            this,
-            new Messages.ChangePoints(this, health, energy)
-        );
     }
 
     save(update) {
@@ -544,30 +533,16 @@ class Player extends Character {
         this.keyMove = false;
     }
 
-    // Both send what really changed, which a full (or empty) bar makes less
-    // than asked for: the clients show it as the number healed.
-    modHp(hp) {
+    // Sends what really changed, which a full (or empty) bar makes less than
+    // asked for: the clients show it as the number healed.
+    modBar(bar, val) {
         if (this.isDead) return;
-
-        const before = this.stats.hp;
-        this._modHp(hp);
-        this.sendChangePoints(this.stats.hp - before, 0);
-    }
-
-    modEp(ep) {
-        const before = this.stats.ep;
-        this._modEp(ep);
-        this.sendChangePoints(0, this.stats.ep - before);
+        this.sendChangePoints({ [bar]: -this._modBar(bar, val) });
     }
 
     // Refills the bars, on respawn, level-up and load. (Mob has its own.)
     resetBars() {
-        const hp = this.stats.hp;
-        const ep = this.stats.ep;
-        const hpDiff = this.stats.hpMax - hp;
-        const epDiff = this.stats.epMax - ep;
-        this.modHp(hpDiff);
-        this.modEp(epDiff);
+        for (const bar of Types.Bars) this.modBar(bar, this.stats[bar + 'Max'] - this.stats[bar]);
     }
 
     getSubPath(x, y) {

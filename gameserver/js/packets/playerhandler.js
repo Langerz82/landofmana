@@ -103,9 +103,9 @@ class PlayerHandler {
         p.stats.free -= points;
 
         if (alterBars) {
-            // SECURITY: setHpMax() / setEpMax() also refill the bars, and a
-            // Health point must not be an instant heal in a fight. Only a
-            // player already at full health stays full.
+            // SECURITY: setHpMax() also refills the bar, and a Health point must
+            // not be an instant heal in a fight. Only a player already at full
+            // health stays full.
             const { hp } = p.stats;
             const wasFull = p.hasFullHealth();
             p.setHpMax();

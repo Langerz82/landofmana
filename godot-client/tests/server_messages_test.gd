@@ -78,13 +78,13 @@ func _ready() -> void:
 			handlers[int(m[0])].call(m.slice(1))
 		var st := bob.stats
 		check("Bob " + s.name, {
-			"bob": [st.hp, st.hpMax, st.ep, st.epMax], "died": bob.deaths,
+			"bob": [st.hp, st.hpMax], "died": bob.deaths,
 			"texts": world.infos.map(func(i): return i.text), "chat": world.hud.lines, "completed": completed[0]
 		}, s.expect)
 		check("  its sounds", world.audio.played.filter(func(n): return n != "chat"), ["achievement"] if s.expect.completed > 0 else [])
 		free_world(world)
 
-	var world := make_world({"hp": 300, "hpMax": 300, "ep": 300, "epMax": 300, "dead": false})
+	var world := make_world({"hp": 300, "hpMax": 300, "dead": false})
 	for text in ["/invite", "/kick Bob", "// hello", "<>", "/typo"]:
 		world.commands.say(text)
 	check("chat is sent as typed, and a command not without a name", world.client.sent, [
@@ -108,7 +108,7 @@ func make_world(points: Dictionary) -> World:
 		var p := FakePlayer.new()
 		p.id = id
 		p.ename = "Viewer" if id == 1 else "Bob"
-		p.stats = {"hp": points.hp, "hpMax": points.hpMax, "ep": points.ep, "epMax": points.epMax, "exp": {}}
+		p.stats = {"hp": points.hp, "hpMax": points.hpMax, "exp": {}}
 		p.is_dead = points.dead
 		world.entities[id] = p
 	world.player = world.entities[1]

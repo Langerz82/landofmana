@@ -74,8 +74,7 @@ class Mob extends Character {
         // (stats.mod, what active skill effects add, is installed by
         // Character: entity/character/effectstats.js)
         this.setLevelStats(level);
-        this.stats.hpMax = this.getHpMax();
-        this.stats.epMax = this.getEpMax();
+        for (const bar of Types.Bars) this.stats[bar + 'Max'] = this.getBarMax(bar);
 
         this.initMob();
         this.aggro.setAggroRate(this.data.reactionDelay >> 2);
@@ -114,42 +113,33 @@ class Mob extends Character {
 
         this.creatureMulti = 1;
 
-        this.resetHp();
-        this.resetEp();
+        for (const bar of Types.Bars) this.resetBar(bar);
     }
 
     // ADMIN: lets an admin-placed mob (see map/mapentitystore.js) use a
     // fixed level instead of a random roll. Recomputes every level-scaled
     // stat and the drops exactly the way the constructor does, then refills
-    // HP/EP. Before MobRespawn.createBoss(), which multiplies the drops.
+    // its bars. Before MobRespawn.createBoss(), which multiplies the drops.
     setLevel(level) {
         level = parseInt(level, 10);
         if (!(level > 0)) return;
         this.setLevelStats(level);
-        // getHpMax() already applies creatureMulti (boss scaling).
-        this.stats.hpMax = this.getHpMax();
-        this.stats.epMax = this.getEpMax();
         this.drops = {};
         this.respawner.setDrops();
-        this.resetHp();
-        this.resetEp();
+        // getBarMax() already applies creatureMulti (boss scaling).
+        for (const bar of Types.Bars) this.resetBar(bar);
     }
 
     // BALANCE: overrides Character's
     // (shared/js/entity/character/charactercombat.js), which just returns
-    // stats.hpMax. Computed from data + level so resetHp() and setLevel()
+    // stats.hpMax. Computed from data + level so resetBar() and setLevel()
     // always agree. With MobCombat/PlayerCombat damage it takes ~4-8 hits to
     // kill a same-level mob. creatureMulti is the boss multiplier (createBoss).
-    getHpMax() {
+    getBarMax(bar) {
+        if (bar !== 'hp') return super.getBarMax(bar);
         const multi = this.creatureMulti || 1;
         const hp = this.data.hpMod * (40 + 65 * this.level) * multi;
         return Math.max(1, ~~hp);
-    }
-
-    // No mob in shared/data/mobs.json sets epMod (data.ep = 0), so this is
-    // 0 today; kept level-scaled for any mob that does.
-    getEpMax() {
-        return ~~(this.data.ep * this.level);
     }
 
     getXP() {
@@ -160,14 +150,14 @@ class Mob extends Character {
         this.on_killed_callback = callback;
     }
 
-    onDamage(attacker, hpMod, epMod, crit, effects, isAttack) {
+    onDamage(attacker, hpMod, crit, effects, isAttack) {
         // SECURITY: a dead mob waits for its respawn at full HP; damaging it
         // must not kill it again, with XP, gold and quest credit each time.
         if (this.isDead) return;
 
         let hpDiff = this.stats.hp;
 
-        super.onDamage(attacker, hpMod, epMod, crit, effects, isAttack);
+        super.onDamage(attacker, hpMod, crit, effects, isAttack);
 
         hpDiff -= this.stats.hp;
         if (hpDiff > 0) {
@@ -206,8 +196,7 @@ class Mob extends Character {
     }
 
     resetBars() {
-        this.stats.hp = this.stats.hpMax;
-        this.stats.ep = this.stats.epMax;
+        for (const bar of Types.Bars) this.stats[bar] = this.stats[bar + 'Max'];
     }
 
     move(x, y) {

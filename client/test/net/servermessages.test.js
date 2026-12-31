@@ -64,7 +64,7 @@ for (const { name, bob: before, messages, expect } of SITUATIONS) {
 
         const client = new GameClient();
         for (const [type, ...data] of messages) GAME_MESSAGES.get(type)(client, data);
-        const { hp, hpMax, ep, epMax } = bob.stats;
-        assert.deepEqual({ bob: [hp, hpMax, ep, epMax], died: bob.deaths, ...seen }, expect);
+        const { hp, hpMax } = bob.stats;
+        assert.deepEqual({ bob: [hp, hpMax], died: bob.deaths, ...seen }, expect);
     });
 }

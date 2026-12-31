@@ -162,7 +162,7 @@ test('nor for the one who attacked, though they still regain health', (t) => {
     const { join, p, go, here } = setup(t);
     const victim = join('Victim');
     victim.stats.hp = victim.stats.hpMax = 100;
-    victim.onDamage(p, 10, 0, 0, 0, true);
+    victim.onDamage(p, 10, 0, 0, true);
     assert.deepEqual(go(0), [here, 'TELEPORT_IN_COMBAT']);
     assert.deepEqual([p.isInCombat(), victim.isInCombat()], [false, true]);
     p.lastPvpAttack = Date.now() - 60 * 1000;

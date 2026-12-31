@@ -16,6 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
+import { Types } from '../core/common.js';
 import { effectTotal } from '../entity/character/effectstats.js';
 
 // EffectType: one effect of a skill, shared by every cast of it
@@ -54,15 +55,8 @@ export class EffectType {
             val2 = 0,
             statmax = 0;
         let runModDiff = true;
+        const isBar = Types.Bars.includes(this.stat);
         switch (this.stat) {
-            case 'hp':
-                val1 = target.stats.hp;
-                statmax = val2 = target.stats.hpMax;
-                break;
-            case 'ep':
-                val1 = target.stats.ep;
-                statmax = val2 = target.stats.epMax;
-                break;
             // Percentages are of the stat itself (stats.attack, without
             // stats.mod), so two % buffs don't compound off each other.
             case 'attack':
@@ -89,7 +83,10 @@ export class EffectType {
                 statmax = 0;
                 break;
             default:
-                runModDiff = false;
+                if (isBar) {
+                    val1 = target.stats[this.stat];
+                    statmax = val2 = target.stats[this.stat + 'Max'];
+                } else runModDiff = false;
                 break;
         }
 
@@ -102,14 +99,10 @@ export class EffectType {
                     target.onDamage(
                         skillEffect.source,
                         -this.diff,
-                        0,
                         false,
                         0
                     );
                 else target.modHp(this.diff);
-                break;
-            case 'ep':
-                target.modEp(this.diff);
                 break;
             case 'lifesteal':
                 if (phase !== 'end' && this.diff > 0) target.modHp(this.diff);
@@ -128,6 +121,9 @@ export class EffectType {
                 break;
             case 'slow':
                 this.applyMoveSpeedStacking(skillEffect, target);
+                break;
+            default:
+                if (isBar) target.modBar(this.stat, this.diff);
                 break;
         }
         return;

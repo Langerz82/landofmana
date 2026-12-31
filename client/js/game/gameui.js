@@ -81,8 +81,9 @@ export function installGameUI(proto) {
         this.playerexp_callback = callback;
     };
 
-    proto.onPlayerHealthChange = function (callback) {
-        this.playerhp_callback = callback;
+    // callback(bar, value, max), for each of Types.Bars
+    proto.onPlayerBarChange = function (callback) {
+        this.playerbar_callback = callback;
     };
 
     proto.onPlayerHurt = function (callback) {
@@ -102,9 +103,9 @@ export function installGameUI(proto) {
 
     proto.updateBars = function () {
         const p = this.player;
-        if (p && this.playerhp_callback) {
-            this.playerhp_callback(p.stats.hp, p.stats.hpMax);
-        }
+        if (!p || !this.playerbar_callback) return;
+        for (const bar of Types.Bars)
+            this.playerbar_callback(bar, p.stats[bar], p.stats[bar + 'Max']);
     };
 
     proto.updateExpBar = function () {

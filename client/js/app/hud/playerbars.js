@@ -22,11 +22,16 @@ import PlayerAnim from '../../sprite/playeranim.js';
 import Types from '../../../shared/js/gametypes.js';
 import Utils from '../../utils.js';
 
+// How Types.Bars are shown: the elements in debug.html of the coloured part and
+// of the text over it. A second bar goes under the health in #statbars, which has
+// to be made higher for it (css/gui.css).
+const BARS = {
+    hp: { fill: '#health', text: '#healthtext', label: 'HP' }
+};
+
 export default class PlayerBars {
     constructor() {
-        this.jqStatBars = $('#statbars'); // the health bar's full width
-        this.jqHealth = $('#health');
-        this.jqHealthText = $('#healthtext');
+        this.jqStatBars = $('#statbars'); // a bar's full width
         this.jqExp = $('#exp');
         this.jqExpBar = $('#expbar');
         this.jqExpLevel = $('#explevel');
@@ -34,20 +39,23 @@ export default class PlayerBars {
 
     // Follows the game from here on.
     listen(game) {
-        game.onPlayerHealthChange((hp, hpMax) => this.setHealth(hp, hpMax));
+        game.onPlayerBarChange((bar, value, max) => this.setBar(bar, value, max));
         game.onPlayerHurt(() => this.blinkHealth());
         game.onPlayerExpChange((level, exp) => this.setExp(level, exp));
     }
 
-    setHealth(hp, hpMax) {
-        const width = Math.round((this.jqStatBars.width() / hpMax) * (hp > 0 ? hp : 0));
-        this.jqHealth.css('width', width + 'px');
-        this.jqHealthText.html('HP: ' + hp + '/' + hpMax);
+    setBar(bar, value, max) {
+        const shown = BARS[bar];
+        if (!shown) return;
+        const width = Math.round((this.jqStatBars.width() / max) * (value > 0 ? value : 0));
+        $(shown.fill).css('width', width + 'px');
+        $(shown.text).html(shown.label + ': ' + value + '/' + max);
     }
 
     blinkHealth() {
-        this.jqHealth.addClass('white');
-        setTimeout(() => this.jqHealth.removeClass('white'), 500);
+        const jqHealth = $(BARS.hp.fill);
+        jqHealth.addClass('white');
+        setTimeout(() => jqHealth.removeClass('white'), 500);
     }
 
     setExp(level, exp) {

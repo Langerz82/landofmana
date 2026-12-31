@@ -33,8 +33,8 @@ func on_player(pkt: Array) -> void:
 	var px := Types.to_int(d.pop_front())
 	var py := Types.to_int(d.pop_front())
 	p.set_pos_spawn(px, py)
-	p.set_hp_max(Types.to_int(d.pop_front()))
-	p.set_ep_max(Types.to_int(d.pop_front()))
+	for bar in Types.BARS:
+		p.set_bar_max(bar, Types.to_int(d.pop_front()))
 	var xp := {}
 	for k in ["base", "attack", "defense", "move", "sword", "bow", "hammer", "axe", "logging", "mining"]:
 		xp[k] = Types.to_int(d.pop_front())
@@ -45,7 +45,7 @@ func on_player(pkt: Array) -> void:
 	p.gems = Types.to_int(d.pop_front())
 	data.set_gold(p.gold[0], p.gold[1], p.gems)
 	p.set_move_rate(500)
-	for k in ["attack", "defense", "health", "energy", "luck", "free"]:
+	for k in ["attack", "defense", "health", "luck", "free"]:
 		p.stats[k] = Types.to_int(d.pop_front())
 	# equipment
 	var count := Types.to_int(d.pop_front())
@@ -122,7 +122,9 @@ func on_stat(d: Array) -> void:
 
 
 func on_stat_info(d: Array) -> void:
-	var keys := ["attack", "defense", "health", "energy", "luck", "free", "hp", "hpMax", "ep", "epMax"]
+	var keys := ["attack", "defense", "health", "luck", "free"]
+	for bar in Types.BARS:
+		keys.append_array([bar, bar + "Max"])
 	for i in range(mini(keys.size(), d.size())):
 		player.stats[keys[i]] = Types.to_int(d[i])
 	data.stats_changed.emit()

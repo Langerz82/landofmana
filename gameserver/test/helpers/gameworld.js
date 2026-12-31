@@ -88,7 +88,7 @@ export function makeWorld(t, mapCount = 1) {
         const names = ['base', 'attack', 'defense', 'move', 'sword', 'bow', 'hammer', 'axe', 'logging', 'mining'];
         const info = {
             name, map: { mapIndex: 0, x: 168, y: 168, orientation: 2 },
-            stats: { attack: 2, defense: 2, health: 2, energy: 2, luck: 2, free: 0 },
+            stats: { attack: 2, defense: 2, health: 2, luck: 2, free: 0 },
             exps: Object.fromEntries(names.map((n) => [n, 0])), gold: 0, bankGold: 0, skills: [0],
             pStats: { pvpKills: 0, pvpDeaths: 0 },
             sprites: { armor: 77, weapon: 0, archerArmor: 151, archerWeapon: 50 },

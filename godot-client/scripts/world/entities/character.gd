@@ -17,7 +17,7 @@
 
 class_name Character
 extends EntityMoving
-## Port of shared/js/entity/character/*.js (hp/ep, combat, targeting) and
+## Port of shared/js/entity/character/*.js (hp, combat, targeting) and
 ## client/js/entity/character/character.js.
 
 var atk_speed := 64
@@ -42,7 +42,7 @@ func _init() -> void:
 	super._init()
 	orientation = Types.Orientation.DOWN
 	set_attack_rate(64)
-	stats = {"hp": 0, "hpMax": 0, "ep": 0, "epMax": 0}
+	stats = empty_bars()
 
 
 func is_character() -> bool:
@@ -59,14 +59,23 @@ func set_hp(v: int) -> void:
 	stats.hp = v
 
 
+## The stats of Types.BARS, at 0.
+static func empty_bars() -> Dictionary:
+	var out := {}
+	for bar in Types.BARS:
+		out[bar] = 0
+		out[bar + "Max"] = 0
+	return out
+
+
+## Also fills the bar.
+func set_bar_max(bar: String, v: int) -> void:
+	stats[bar + "Max"] = v
+	stats[bar] = v
+
+
 func set_hp_max(v: int) -> void:
-	stats.hpMax = v
-	stats.hp = v
-
-
-func set_ep_max(v: int) -> void:
-	stats.epMax = v
-	stats.ep = v
+	set_bar_max("hp", v)
 
 
 # ----------------------------------------------------------------- combat

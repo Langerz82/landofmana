@@ -54,7 +54,7 @@ func run() -> void:
 	var targets := {
 		"inventory window": inv, "settings window": sw, "shortcut bar": hud.shortcut_bar,
 		"menu bar": hud.menu.bar, "dialogue box": hud.dialogue.box,
-		"player panel": hud.status._hp_bar.get_parent().get_parent().get_parent(),
+		"player panel": hud.status._bars.hp[0].get_parent().get_parent().get_parent(),
 		"modal": hud.modals._panel,
 	}
 	for n in targets:

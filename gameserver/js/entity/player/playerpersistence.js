@@ -45,7 +45,7 @@ import {
 import { toAchievementTotal } from '../../../shared/js/achievementtotals.js';
 import Player from './player.js';
 
-const STAT_FIELDS = ['attack', 'defense', 'health', 'energy', 'luck', 'free'];
+const STAT_FIELDS = ['attack', 'defense', 'health', 'luck', 'free'];
 const EXP_FIELDS = ['base', 'attack', 'defense', 'move', 'sword', 'bow', 'hammer', 'axe', 'logging', 'mining'];
 // player.sprites, by position.
 const SPRITE_FIELDS = ['armor', 'weapon', 'archerArmor', 'archerWeapon'];
@@ -112,7 +112,7 @@ function loadPosition(player, map) {
         saved && saved.map.isReady && saved.x > 0 && saved.y > 0 &&
         !saved.map.isCollidingPoint(saved.x, saved.y);
     player.returnTo = usable ? saved : null;
-    // Loading the stats can already send HP/EP changes to the player's map
+    // Loading the stats can already send HP changes to the player's map
     // (sendChangePoints), so it must be a real one.
     player.map = usable ? saved.map : world.getStartMap();
     player.mapIndex = player.map.index;
@@ -141,22 +141,15 @@ function loadExp(player, exps) {
 // Stats that don't fit the level (stat point rules: Types.STAT_POINTS_LEVEL
 // etc. in shared/js/gametypes.js) are reset, giving the player all their points
 // back to assign. So are those saved under the old rules (levels 1-9
-// auto-assigned, free points only from level 10): most have the wrong total
-// anyway, and for the rest energy is the sure sign. Players can't assign it
-// (playerhandler.js handleStatAdd()), so it's always exactly the default for
-// the level under the current rules -- the old rules left it at 2 * level (up
-// to 18).
+// auto-assigned, free points only from level 10), which have the wrong total.
 function loadStats(player, saved) {
     let stats = valuesOf(saved || {}, STAT_FIELDS).map((v) => parseInt(v, 10));
     const defaults = Types.defaultStatsForLevel(player.level);
     const total = stats.reduce((a, b) => a + b, 0);
-    const energy = STAT_FIELDS.indexOf('energy');
     // Told in chat once they're in the world (player.js
     // sendStatsResetNotice()). Saved with the rest of the player, so it only
     // happens once.
-    player.statsResetNotice =
-        total !== Types.statTotalForLevel(player.level) ||
-        stats[energy] !== defaults[energy];
+    player.statsResetNotice = total !== Types.statTotalForLevel(player.level);
     if (player.statsResetNotice) stats = defaults;
     STAT_FIELDS.forEach((name, i) => (player.stats[name] = stats[i]));
 }
@@ -327,8 +320,7 @@ function loadInfo(player, info) {
     loadCompleteQuests(player, info.completeQuests);
     loadTutorialTips(player, info.tutorialTips);
 
-    player.setHpMax();
-    player.setEpMax();
+    player.setBarsMax();
     player.resetBars();
     player.setMoveRate(500);
 

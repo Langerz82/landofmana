@@ -16,32 +16,38 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// A character's health, energy and attacks. Mixed into Character on both sides.
+// A character's bars (health) and attacks. Mixed into Character on both sides.
 // The gameserver's own js/entity/character/charactercombat.js adds damage and the
 // list of attackers.
 import Timer from '../../timer.js';
 import { IS_SERVER } from '../../serverflag.js';
+import Types from '../../gametypes.js';
 
 export default class SharedCharacterCombat {
+    // The maximum of one of Types.Bars. Players and mobs work theirs out.
+    getBarMax(bar) {
+        return this.stats ? this.stats[bar + 'Max'] : 0;
+    }
+
+    // Also fills the bar. == null and not ||: an explicit 0 must not become the
+    // maximum.
+    setBarMax(bar, val) {
+        val = val == null ? this.getBarMax(bar) : val;
+        this.stats[bar + 'Max'] = val;
+        this.stats[bar] = val;
+    }
+
+    // Every bar to its maximum, worked out again (a level-up).
+    setBarsMax() {
+        for (const bar of Types.Bars) this.setBarMax(bar);
+    }
+
     getHpMax() {
-        return this.stats ? this.stats.hpMax : 0;
+        return this.getBarMax('hp');
     }
 
-    getEpMax() {
-        return this.stats ? this.stats.epMax : 0;
-    }
-
-    // == null and not ||: an explicit 0 must not become the maximum.
     setHpMax(val) {
-        val = val == null ? this.getHpMax() : val;
-        this.stats.hpMax = val;
-        this.stats.hp = val;
-    }
-
-    setEpMax(val) {
-        val = val == null ? this.getEpMax() : val;
-        this.stats.epMax = val;
-        this.stats.ep = val;
+        this.setBarMax('hp', val);
     }
 
     setAttackRange(range) {

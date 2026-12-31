@@ -266,7 +266,6 @@ class World {
         }
 
         const hpMod = -damage;
-        const epMod = 0;
 
         if (G_DEBUG) {
             console.info('effects: ' + JSON.stringify(effects));
@@ -274,10 +273,9 @@ class World {
             console.info('CRIT: ' + crit);
         }
 
-        //attacker, hpMod, epMod, crit, effects
         // isAttack: a weapon / mob attack (not a DoT tick or trap), so
         // clients can draw it -- e.g. an arrow for a bow (Messages.Damage).
-        entity.onDamage(attacker, hpMod, epMod, crit, effects, true);
+        entity.onDamage(attacker, hpMod, crit, effects, true);
     }
 
     // PlayerConnection: a player's login was accepted.

@@ -24,67 +24,58 @@ import Messages from '../../net/message.js';
 import Utils from '../../../shared/server/serverutils.js';
 
 class CharacterCombat {
-    resetHp() {
-        const max = this.getHpMax();
-        this.stats.hpMax = max;
-        const diff = max - this.stats.hp;
-        this.stats.hp = max;
-        const msg = new Messages.ChangePoints(this, diff, 0);
-        this.map.entities.sendNeighbours(this, msg);
+    // Fills a bar (Types.Bars in shared/js/gametypes.js) up to its maximum, worked
+    // out again, and tells everyone near.
+    resetBar(bar) {
+        const max = this.getBarMax(bar);
+        this.stats[bar + 'Max'] = max;
+        const diff = max - this.stats[bar];
+        this.stats[bar] = max;
+        this.sendChangePoints({ [bar]: diff });
     }
 
-    resetEp() {
-        const max = this.getEpMax();
-        this.stats.epMax = max;
-        this.stats.ep = max;
+    resetHp() {
+        this.resetBar('hp');
+    }
+
+    // changes: how much each bar went up or down, { hp: -5 }. Every bar's amount
+    // and maximum are sent anyway.
+    sendChangePoints(changes) {
+        this.map.entities.sendNeighbours(this, new Messages.ChangePoints(this, changes));
+    }
+
+    hasFullBar(bar) {
+        return this.stats[bar] === this.stats[bar + 'Max'];
     }
 
     hasFullHealth() {
-        return this.stats.hp === this.stats.hpMax;
+        return this.hasFullBar('hp');
     }
 
-    hasFullEnergy() {
-        return this.stats.ep === this.stats.epMax;
+    // Adds to a bar, or takes from it. (Player's also tells everyone near.)
+    modBar(bar, val) {
+        this._modBar(bar, val);
     }
 
     modHp(val) {
-        this._modHp(val);
+        this.modBar('hp', val);
     }
 
-    modEp(val) {
-        this._modEp(val);
+    // Returns what was really taken, which a full or empty bar makes less.
+    _modBar(bar, val) {
+        const prev = this.stats[bar];
+        this.stats[bar] = Utils.clamp(0, this.stats[bar + 'Max'], prev + val);
+        return prev - this.stats[bar];
     }
 
-    _modHp(val) {
-        const hp = this.stats.hp,
-            max = this.stats.hpMax;
-
-        let prev = hp;
-        this.stats.hp = Utils.clamp(0, max, hp + val);
-        prev -= this.stats.hp;
-        return prev;
-    }
-
-    _modEp(val) {
-        const ep = this.stats.ep,
-            max = this.stats.epMax;
-
-        let prev = ep;
-        this.stats.ep = Utils.clamp(0, max, ep + val);
-        prev -= this.stats.ep;
-        return prev;
-    }
-
-    onDamage(attacker, hpMod, epMod, crit, effects, isAttack) {
+    onDamage(attacker, hpMod, crit, effects, isAttack) {
         hpMod = hpMod || 0;
-        epMod = epMod || 0;
         crit = crit || 0;
         effects = effects || 0;
 
         if (this.invincible) return;
 
-        const hpDiff = this._modHp(-hpMod);
-        const epDiff = this._modEp(-epMod);
+        const hpDiff = this._modBar('hp', -hpMod);
 
         if (hpMod > 0) this.addAttacker(attacker);
 
@@ -92,7 +83,6 @@ class CharacterCombat {
             attacker,
             this,
             -hpDiff,
-            -epDiff,
             crit,
             effects,
             isAttack

@@ -21,7 +21,7 @@
 // servermessages.test.js) and the Godot client (godot-client/tests/
 // server_messages_test.gd) then each check that they show what "expect" says.
 //
-// "expect": Bob's health and energy afterwards, how often he died, the numbers
+// "expect": Bob's health afterwards, how often he died, the numbers
 // and texts over the two of them, the chat lines, and the achievements shown as
 // completed.
 //
@@ -47,13 +47,12 @@ const count = (viewer, event) =>
 const SITUATIONS = {
     'levels up, then takes a hit': [POINTS, ({ viewer, bob }) => {
         levelUp(bob);
-        bob.onDamage(viewer, 300, 0, 0, 0, true);
+        bob.onDamage(viewer, 300, 0, 0, true);
     }],
-    'is killed': [POINTS, ({ viewer, bob }) => bob.onDamage(viewer, 1000, 0, 1, 0, true)],
-    'an attack misses': [POINTS, ({ viewer, bob }) => bob.onDamage(viewer, 0, 0, 0, 0, true)],
-    'poison takes nothing': [POINTS, ({ viewer, bob }) => bob.onDamage(viewer, 0, 0, 0, 0, false)],
-    'uses energy': [POINTS, ({ bob }) => bob.modEp(-50)],
-    'respawns': [POINTS, ({ bob }) => bob.respawn(), ({ viewer, bob }) => bob.onDamage(viewer, 1000, 0, 0, 0, true)],
+    'is killed': [POINTS, ({ viewer, bob }) => bob.onDamage(viewer, 1000, 1, 0, true)],
+    'an attack misses': [POINTS, ({ viewer, bob }) => bob.onDamage(viewer, 0, 0, 0, true)],
+    'poison takes nothing': [POINTS, ({ viewer, bob }) => bob.onDamage(viewer, 0, 0, 0, false)],
+    'respawns': [POINTS, ({ bob }) => bob.respawn(), ({ viewer, bob }) => bob.onDamage(viewer, 1000, 0, 0, true)],
     'chats': [[M.WC_CHAT], ({ say }) => say('hello all')],
     'chats in blue': [[M.WC_CHAT], ({ say }) => say('// hello all')],
     'chats in orange, as someone else': [[M.WC_CHAT], ({ say }) => say('/// Viewer: I quit')],
@@ -73,8 +72,8 @@ function play(t, [types, happen, before]) {
     };
     const scene = { viewer, bob, say };
     if (before) before(scene);
-    const { hp, hpMax, ep, epMax } = bob.stats;
-    const was = { hp, hpMax, ep, epMax, dead: bob.isDead };
+    const { hp, hpMax } = bob.stats;
+    const was = { hp, hpMax, dead: bob.isDead };
     const queue = map.entities.broadcaster.packets.get(viewer.id);
     queue.length = 0;
     happen(scene);

@@ -20,7 +20,6 @@
 // floating damage numbers. Added to ClientCallbacks.prototype by clientcallbacks.js.
 import HoveringInfo from '../renderer/hoveringinfo.js';
 import Character from '../entity/character/character.js';
-import Player from '../entity/player/player.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import ItemTypes from '../../shared/js/itemtypes.js';
@@ -35,12 +34,9 @@ export function installClientCallbacksCombat(proto) {
             hpMod = Number(data[3]),
             hp = Number(data[4]),
             hpMax = Number(data[5]),
-            epMod = Number(data[6]),
-            ep = Number(data[7]),
-            epMax = Number(data[8]),
-            crit = data[9] === 1,
+            crit = Number(data[6]),
             // 1 = a weapon attack (not a DoT tick / trap)
-            isAttack = Number(data[10]) === 1;
+            isAttack = Number(data[7]) === 1;
 
         if (!sEntity || !tEntity) return;
 
@@ -56,27 +52,16 @@ export function installClientCallbacksCombat(proto) {
         )
             game.renderer.skillFx.shootArrow(sEntity, tEntity);
 
-        this.onCharacterChangePoints([
-            tEntity.id,
-            hp,
-            hpMax,
-            hpMod,
-            ep,
-            epMax,
-            epMod,
-            crit
-        ]);
+        this.changeBar(tEntity, 'hp', hp, hpMax, hpMod, crit);
+        this.showBars(tEntity);
 
-        // An attack that took no health missed. (Older servers don't send
-        // data[10].)
-        if (hpMod === 0 && (isAttack || data.length <= 10))
+        // An attack that took no health missed.
+        if (hpMod === 0 && isAttack)
             game.infoManager.addDamageInfo('miss', tEntity.x, tEntity.y - 15, 'health');
 
-        // Another character attacked: it turns to its target and swings / draws. data[10] says
-        // whether this was an attack, so misses show a swing and damage over time doesn't. Older
-        // servers don't send it: guess from hpMod.
-        const attacked = data.length > 10 ? isAttack : hpMod < 0;
-        if (attacked && sEntity !== game.player && sEntity.hit) {
+        // Another character attacked: it turns to its target and swings / draws, also for a miss,
+        // but not for damage over time.
+        if (isAttack && sEntity !== game.player && sEntity.hit) {
             // The server's orientation is the attacker's own facing; if it
             // doesn't face the target (stale, or an older client), turn it to.
             if (sEntity.setOrientation) sEntity.setOrientation(orientation);
@@ -175,36 +160,22 @@ export function installClientCallbacksCombat(proto) {
             attack: Number(data[0]),
             defense: Number(data[1]),
             health: Number(data[2]),
-            energy: Number(data[3]),
-            luck: Number(data[4]),
-            free: Number(data[5]),
-            hp: Number(data[6]),
-            hpMax: Number(data[7]),
-            ep: Number(data[8]),
-            epMax: Number(data[9])
+            luck: Number(data[3]),
+            free: Number(data[4])
         };
+        Types.Bars.forEach((bar, i) => {
+            stats[bar] = Number(data[5 + i * 2]);
+            stats[bar + 'Max'] = Number(data[6 + i * 2]);
+        });
 
         Object.assign(game.player.stats, stats);
         game.statDialog.update();
         game.updateBars();
     };
 
-    // `points` is the change in hp: negative is damage, positive a heal, which mustn't flash as
-    // hurt.
-    proto.applyPlayerHealthChange = function (player, points, crit) {
-        if (!player || !(player instanceof Player) || player.isDead) return;
-
-        const isHurt = points < 0;
-        if (isHurt && game.playerhurt_callback) {
-            game.playerhurt_callback();
-        }
-
-        game.updateBars();
-    };
-
     proto.showDamageInfo = function (entity, points, x, y, crit) {
-        // No change in health: only energy or the maximums changed (a level-up
-        // sends several). A miss is onCharacterDamage()'s to show.
+        // No change in health: only the maximum changed (a level-up sends
+        // several). A miss is onCharacterDamage()'s to show.
         if (points === 0) return;
 
         if (points < 0) {
@@ -227,39 +198,38 @@ export function installClientCallbacksCombat(proto) {
         }
     };
 
+    // [id, then of each of Types.Bars: the amount, the maximum, the change]
     proto.onCharacterChangePoints = function (data) {
-        const id = Number(data[0]);
-        const hp = Number(data[1]);
-        const hpMax = Number(data[2]);
-        const hpMod = Number(data[3]);
-        const ep = Number(data[4]);
-        const epMax = Number(data[5]);
-        // data[6]: the change in energy
-        const crit = Number(data[7]) || 0;
-
-        if (id <= 0) return;
-
-        const entity = game.getEntityById(id);
+        const entity = game.getEntityById(Number(data[0]));
         if (!(entity instanceof Character)) return;
 
-        this.showDamageInfo(entity, hpMod, entity.x, entity.y, crit);
+        Types.Bars.forEach((bar, i) => {
+            const [value, max, change] = data.slice(1 + i * 3, 4 + i * 3).map(Number);
+            this.changeBar(entity, bar, value, max, change);
+        });
+        this.showBars(entity);
+    };
 
-        // The server's own numbers, not our copy plus the change: ours misses
-        // the changes we weren't sent, and a new maximum (a level-up), and once
-        // it reached 0 a living character died on this screen. As the Godot
-        // client does (combat_callbacks.gd on_change_points).
+    // The server's own numbers, not our copy plus the change: ours misses
+    // the changes we weren't sent, and a new maximum (a level-up), and once
+    // it reached 0 a living character died on this screen. As the Godot
+    // client does (combat_callbacks.gd change_bar).
+    proto.changeBar = function (entity, bar, value, max, change, crit = 0) {
         const { stats } = entity;
-        stats.hpMax = hpMax;
-        stats.epMax = epMax;
-        stats.hp = Utils.clamp(0, hpMax, hp);
-        stats.ep = Utils.clamp(0, epMax, ep);
-        if (stats.hp === 0 && !entity.isDying && !entity.isDead) entity.die();
+        stats[bar + 'Max'] = max;
+        stats[bar] = Utils.clamp(0, max, value);
+        if (bar !== 'hp') return;
 
+        this.showDamageInfo(entity, change, entity.x, entity.y, crit);
+        if (stats.hp === 0 && !entity.isDying && !entity.isDead) entity.die();
+        // Damage flashes the bar; a heal mustn't.
+        if (change < 0 && entity === game.player && !entity.isDead && game.playerhurt_callback)
+            game.playerhurt_callback();
+    };
+
+    // Draws the bars of a character that has them on the screen.
+    proto.showBars = function (entity) {
         if (entity === game.player) {
-            if (hpMod !== 0) {
-                game.playerhp_callback(hp, hpMax);
-                this.applyPlayerHealthChange(entity, hpMod);
-            }
             game.updateBars();
         } else if (
             entity === game.player.target ||

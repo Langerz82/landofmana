@@ -82,10 +82,4 @@ Formulas.hp = function (entityLevel) {
     return 100 + entityLevel * 40;
 };
 
-Formulas.energy = function (entityLevel) {
-    //Do not check kind yet, will be implemented later on.
-    return 100 + entityLevel * 30;
-    //This requires more work, look around "kind".
-};
-
 export default Formulas;

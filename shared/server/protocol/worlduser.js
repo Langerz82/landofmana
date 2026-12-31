@@ -293,7 +293,7 @@ export function createWorldUserProtocol(z) {
             orientation: numberField(0, L.orientationsMax)
         }),
         stats: namedObject(
-            ['attack', 'defense', 'health', 'energy', 'luck', 'free'],
+            ['attack', 'defense', 'health', 'luck', 'free'],
             (name) =>
                 numberField(
                     0,

@@ -37,7 +37,7 @@ const save = (info = {}, quests = []) => [
         {
             name: 'Hero',
             map: { mapIndex: 0, x: 0, y: 0, orientation: 0 },
-            stats: { attack: 2, defense: 2, health: 2, energy: 2, luck: 2, free: 0 },
+            stats: { attack: 2, defense: 2, health: 2, luck: 2, free: 0 },
             exps: Object.fromEntries(names.map((n) => [n, 0])),
             gold: 5, skills: [0], pStats: { pvpKills: 0, pvpDeaths: 0 },
             sprites: { armor: 77, weapon: 0, archerArmor: 151, archerWeapon: 50 },

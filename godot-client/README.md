@@ -25,7 +25,7 @@ Open this folder in **Godot 4.7** (`project.godot`) and press **F5**.
 | Doors / teleports between maps | done | `gamecallbacks.js`, `clientcallbacksmap.js` |
 | Chat, speech bubbles, notifications, announcements | done | `chathandler`, `bubble.js` |
 | NPC dialogue & accepting quests | done | `gamedialogue.js`, `clientcallbacksquest.js` |
-| HUD: HP / EP / XP bars, gold, target frame, FPS/coords | done | `renderer/rendererdrawhud.js`, HTML HUD |
+| HUD: HP / XP bars, gold, target frame, FPS/coords | done | `renderer/rendererdrawhud.js`, HTML HUD |
 | Sound effects, per-map music (M toggles) | done | `audio.js` |
 | Inventory (30) + equipment (5): use, equip, drag & drop, split stacks, drop on the ground | done | `dialog/inventorydialog/*`, `inventoryhandler.js` |
 | Shortcut bar (6 + ATK): drag items/skills on, keys 1–6, cooldowns, 4 layouts | done | `shortcut/*` |

@@ -26,12 +26,14 @@ const PIXEL := preload("res://assets/fonts/graphicpixel-webfont.ttf")
 ## size and UI scale settings like all HUD text). Names above the entities in
 ## the world: overlay.gd NAME_SIZE.
 const HUD_NAME_SIZE := 12
+## How Types.BARS look in the player panel, one under the other. smooth: glides to
+## its new value.
+const BAR_STYLES := {
+	"hp": {"color": Color(0.8, 0.1, 0.1), "height": 16, "font": 11, "smooth": true},
+}
 var _name_label: Label
-var _hp_bar: SmoothBar
-var _ep_bar: ProgressBar
+var _bars := {}   # of Types.BARS -> [its ProgressBar, the text over it]
 var _xp_bar: ProgressBar
-var _hp_text: Label
-var _ep_text: Label
 var _gold_label: Label
 var _target_panel: PanelContainer
 var _player_panel: PanelContainer
@@ -71,6 +73,22 @@ func _bar(color: Color, height := 14, smooth := false) -> ProgressBar:
 	return b
 
 
+func _add_bar(parent: Control, bar: String) -> void:
+	var style: Dictionary = BAR_STYLES[bar]
+	var row := Control.new()
+	row.custom_minimum_size = Vector2(220, style.height)
+	var progress := _bar(style.color, style.height, style.smooth)
+	progress.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.add_child(progress)
+	var text: Label = hud.make_label("", style.font)
+	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(text)
+	parent.add_child(row)
+	_bars[bar] = [progress, text]
+
+
 func build_player_panel(root: Control) -> void:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Hud.panel_style())
@@ -84,28 +102,9 @@ func build_player_panel(root: Control) -> void:
 	p.add_child(v)
 	_name_label = hud.make_label("", HUD_NAME_SIZE, Hud.KOMIKA, Color(1, 1, 0))
 	v.add_child(_name_label)
-	var hp_row := Control.new()
-	hp_row.custom_minimum_size = Vector2(220, 16)
-	_hp_bar = _bar(Color(0.8, 0.1, 0.1), 16, true)
-	_hp_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hp_row.add_child(_hp_bar)
-	_hp_text = hud.make_label("", 11)
-	_hp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_hp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hp_row.add_child(_hp_text)
-	v.add_child(hp_row)
-	var ep_row := Control.new()
-	ep_row.custom_minimum_size = Vector2(220, 12)
-	_ep_bar = _bar(Color(0.15, 0.45, 0.95), 12)
-	_ep_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ep_row.add_child(_ep_bar)
-	_ep_text = hud.make_label("", 10)
-	_ep_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_ep_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_ep_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	ep_row.add_child(_ep_text)
-	v.add_child(ep_row)
+	for bar in Types.BARS:
+		if BAR_STYLES.has(bar):
+			_add_bar(v, bar)
 	_xp_bar = _bar(Color(0.2, 0.9, 0.9), 6)
 	_xp_bar.custom_minimum_size = Vector2(220, 6)
 	v.add_child(_xp_bar)
@@ -231,13 +230,16 @@ func update_bars(p) -> void:
 	if p == null:
 		return
 	_name_label.text = "%s  Lv %d" % [p.ename, p.level]
-	var hp_max: int = maxi(1, int(p.stats.get("hpMax", 1)))
-	var ep_max: int = maxi(1, int(p.stats.get("epMax", 1)))
-	_hp_bar.set_smooth(int(p.stats.get("hp", 0)), hp_max)
-	_hp_text.text = "%d / %d" % [int(p.stats.get("hp", 0)), hp_max]
-	_ep_bar.max_value = ep_max
-	_ep_bar.value = int(p.stats.get("ep", 0))
-	_ep_text.text = "%d / %d" % [int(p.stats.get("ep", 0)), ep_max]
+	for bar in _bars:
+		var value := int(p.stats.get(bar, 0))
+		var bar_max := maxi(1, int(p.stats.get(bar + "Max", 1)))
+		var progress: ProgressBar = _bars[bar][0]
+		if progress is SmoothBar:
+			progress.set_smooth(value, bar_max)
+		else:
+			progress.max_value = bar_max
+			progress.value = value
+		_bars[bar][1].text = "%d / %d" % [value, bar_max]
 	var xp := 0
 	if p.stats.get("exp") is Dictionary:
 		xp = int(p.stats.exp.get("base", 0))

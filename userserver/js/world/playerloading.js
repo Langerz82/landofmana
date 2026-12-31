@@ -48,7 +48,7 @@ function newPlayerInfo(playername, bankGold) {
     return {
         name: playername,
         map: { mapIndex: 0, x: 0, y: 0, orientation: 0 },
-        stats: { attack: 2, defense: 2, health: 2, energy: 2, luck: 2, free: 0 },
+        stats: { attack: 2, defense: 2, health: 2, luck: 2, free: 0 },
         exps: {
             base: 0, attack: 0, defense: 0, move: 0, sword: 0,
             bow: 0, hammer: 0, axe: 0, logging: 0, mining: 0

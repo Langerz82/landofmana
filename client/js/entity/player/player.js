@@ -153,8 +153,7 @@ export default class Player extends Character {
         this.isDead = false;
         this.isDying = false;
         this.freeze = false;
-        this.stats.hp = this.stats.hpMax;
-        this.stats.ep = this.stats.epMax;
+        for (const bar of Types.Bars) this.stats[bar] = this.stats[bar + 'Max'];
         this.disengage();
     }
 

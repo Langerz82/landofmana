@@ -210,13 +210,10 @@ export default class Renderer {
 
         this.colTotal = 0;
 
-        this.hitbarWidth = 0;
-
         this.pushAnnouncement('Welcome to Land Of Mana!', 5000);
         checkAnnouncement(this);
 
         this.gui = document.getElementById('gui');
-        this.hitbar = document.getElementById('energy');
 
         this.resizeCanvases(1);
 
