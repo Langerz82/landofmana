@@ -20,7 +20,7 @@ import Detect from '../detect.js';
 import InfoManager from '../renderer/infomanager.js';
 import BubbleManager from '../renderer/bubble.js';
 import Renderer from '../renderer/renderer.js';
-import fetchJson from '../lib/fetchjson.js';
+import fetchJson from '../net/fetchjson.js';
 import Animation from '../sprite/animation.js';
 import Sprite from '../sprite/sprite.js';
 import Sprites from '../sprite/sprites.js';

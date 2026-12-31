@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import '../serverflag.js';
-import fetchJson from '../lib/fetchjson.js';
+import fetchJson from '../net/fetchjson.js';
 import { buildSkills } from '../../shared/js/data/skilldata.js';
 
 class EffectType {

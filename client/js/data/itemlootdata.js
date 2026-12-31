@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import fetchJson from '../lib/fetchjson.js';
+import fetchJson from '../net/fetchjson.js';
 import { buildItemLoot } from '../../shared/js/data/itemlootdata.js';
 
 const ItemLoot = buildItemLoot(await fetchJson('shared/data/itemloot.json'));

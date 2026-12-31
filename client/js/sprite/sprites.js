@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 /* global JSZipUtils, JSZip */
-import fetchJson from '../lib/fetchjson.js';
+import fetchJson from '../net/fetchjson.js';
 import { game } from '../context.js';
 
 export default class Sprites {

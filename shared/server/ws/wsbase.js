@@ -173,7 +173,6 @@ export class Connection {
                 ? this._connection.conn.remoteAddress
                 : undefined;
         const addrSuffix = addr ? ' from ' + addr : '';
-        const bison = wsConfig.bison;
 
         // Contains whatever a listener throws. Every later message waits on
         // this one's promise, so an error that got out -- also from inside the
@@ -237,24 +236,20 @@ export class Connection {
                                     resolve();
                                     return;
                                 }
-                                if (!bison && wsConfig.isDebug())
+                                if (wsConfig.isDebug())
                                     console.info('m=' + String(decompressed));
                                 try {
                                     if (this.listenCallback) {
-                                        if (bison) {
-                                            deliver(bison.decode(decompressed));
-                                        } else {
-                                            const parsed = safeJsonParse(decompressed, (e) =>
-                                                malformed({
-                                                    compressed: true,
-                                                    addr,
-                                                    addrSuffix,
-                                                    error: e,
-                                                    raw: String(decompressed)
-                                                })
-                                            );
-                                            if (parsed !== undefined) deliver(parsed);
-                                        }
+                                        const parsed = safeJsonParse(decompressed, (e) =>
+                                            malformed({
+                                                compressed: true,
+                                                addr,
+                                                addrSuffix,
+                                                error: e,
+                                                raw: String(decompressed)
+                                            })
+                                        );
+                                        if (parsed !== undefined) deliver(parsed);
                                     }
                                 } finally {
                                     resolve();
@@ -265,20 +260,16 @@ export class Connection {
                         try {
                             if (this.listenCallback) {
                                 const payload = msg.substr(1);
-                                if (bison) {
-                                    deliver(bison.decode(payload));
-                                } else {
-                                    const parsed = safeJsonParse(payload, (e) =>
-                                        malformed({
-                                            compressed: false,
-                                            addr,
-                                            addrSuffix,
-                                            error: e,
-                                            raw: payload
-                                        })
-                                    );
-                                    if (parsed !== undefined) deliver(parsed);
-                                }
+                                const parsed = safeJsonParse(payload, (e) =>
+                                    malformed({
+                                        compressed: false,
+                                        addr,
+                                        addrSuffix,
+                                        error: e,
+                                        raw: payload
+                                    })
+                                );
+                                if (parsed !== undefined) deliver(parsed);
                             }
                         } finally {
                             resolve();
@@ -293,11 +284,10 @@ export class Connection {
     // the order send() was called.
     send(message) {
         if (wsConfig.isDebug()) console.info('send=' + message);
-        const bison = wsConfig.bison;
 
         let data;
         try {
-            data = bison ? bison.encode(message) : JSON.stringify(message);
+            data = JSON.stringify(message);
         } catch (err) {
             console.error(
                 this.constructor.name +

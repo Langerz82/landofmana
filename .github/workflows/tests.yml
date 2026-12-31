@@ -1,0 +1,42 @@
+# Runs every test suite, the linter and the client's build check on each push and pull
+# request. The same by hand: npm test and npm run lint in each folder.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # one failing folder doesn't hide the others
+      matrix:
+        folder: [gameserver, userserver, client]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.folder }}/package-lock.json
+      - name: Link the shared folder
+        run: bash link-shared-linux.sh
+      # --ignore-scripts: the client's "nw" would download a whole browser
+      - name: Install packages
+        run: npm ci --ignore-scripts
+        working-directory: ${{ matrix.folder }}
+      - name: Test
+        run: npm test
+        working-directory: ${{ matrix.folder }}
+      - name: Lint
+        run: npm run lint
+        working-directory: ${{ matrix.folder }}
+      - name: Check that index.html and its bundle are up to date
+        if: matrix.folder == 'client'
+        run: npm run build -- --check
+        working-directory: client

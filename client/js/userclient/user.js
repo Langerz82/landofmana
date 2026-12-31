@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // sha1.js is imported for its global, jsSHA. CryptoJS is a global from a classic <script>
-// (javascripts/crypto/crypto-js.min.js).
+// (lib/crypto-js.min.js).
 import '../lib/sha1.js';
 import Player from '../entity/player/player.js';
 import { installLocalPlayerOverrides } from '../entity/player/playerlocalmovement.js';

@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import '../serverflag.js';
-import fetchJson from '../lib/fetchjson.js';
+import fetchJson from '../net/fetchjson.js';
 import { buildMobData } from '../../shared/js/data/mobdata.js';
 
 const MobData = buildMobData(await fetchJson('shared/data/mobs.json'));

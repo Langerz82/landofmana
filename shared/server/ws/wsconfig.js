@@ -18,8 +18,8 @@
 
 // Per-process settings for the shared socket.io transport. Each server calls
 // configureWs() once, from its own js/ws/ws.js, before creating a server.
-// The npm pieces (socket.io's Server class, BISON) are passed in here
-// because shared/server can't import npm packages (see ../README.md).
+// socket.io's Server class is passed in here because shared/server can't import npm
+// packages (see ../README.md).
 
 export const wsConfig = {
     // socket.io's `Server` class. Required by WebsocketServer.
@@ -29,10 +29,7 @@ export const wsConfig = {
     // ({ compressed, addr, addrSuffix, error, raw }) => void. Called when an
     // incoming packet isn't valid JSON (the packet is then dropped). Default:
     // a console.warn line.
-    onMalformed: null,
-    // Optional BISON codec (the "bison" package). null = JSON, which is what
-    // both servers use.
-    bison: null
+    onMalformed: null
 };
 
 export function configureWs(options) {

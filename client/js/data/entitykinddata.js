@@ -22,7 +22,7 @@
 // instead of building their names from the kind. npcmoves/blocks/traps are
 // arrays indexed by kind (like shared/data/npcs.json); nodes.json lists its
 // kinds with a "kind" field (Coal, Campfire... chests are kind 99).
-import fetchJson from '../lib/fetchjson.js';
+import fetchJson from '../net/fetchjson.js';
 
 const [npcMoves, blocks, nodes, traps] = await Promise.all([
     fetchJson('shared/data/npcmoves.json'),

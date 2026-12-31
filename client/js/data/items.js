@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 // One class per item kind, made from the data.
-import fetchJson from '../lib/fetchjson.js';
+import fetchJson from '../net/fetchjson.js';
 import Item from '../entity/item.js';
 import ItemLoot from './itemlootdata.js';
 import { game } from '../context.js';

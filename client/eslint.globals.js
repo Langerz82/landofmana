@@ -27,11 +27,11 @@
 // Set by a <script> tag in debug.html (and so in index.html, made from it).
 export const pageGlobals = {
     $: 'js/lib/jquery.js',
-    JSZip: 'javascripts/jszip.min.js',
-    JSZipUtils: 'javascripts/jszip-utils.js',
-    PIXI: 'javascripts/pixi.min.js',
-    CryptoJS: 'javascripts/crypto/crypto-js.min.js',
-    WebFont: 'javascripts/webfontloader.js',
+    JSZip: 'js/lib/jszip.min.js',
+    JSZipUtils: 'js/lib/jszip-utils.js',
+    PIXI: 'js/lib/pixi.min.js',
+    CryptoJS: 'js/lib/crypto-js.min.js',
+    WebFont: 'js/lib/webfontloader.js',
     io: 'js/lib/socket.io.js',
     VirtualJoystick: 'js/lib/virtualjoystick.js',
     PxGamepad: 'js/lib/pxgamepad.js'

@@ -13,7 +13,6 @@ export default [
             // a link to the repo's shared folder, also used by the servers
             'shared/',
             // third-party and generated files
-            'javascripts/',
             'js/lib/',
             'js/compress.js'
         ]
