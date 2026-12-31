@@ -32,7 +32,7 @@ The userserver and gameserver run straight from their source code, so there's no
 ### Setup steps
 1. Clone this repository.
 2. Link the shared folder into the client and both servers (see [Shared Directory](#shared-directory)).
-3. Install and start Redis.
+3. Install and start Redis, and make it save right away (see [Make Redis save right away](#make-redis-save-right-away)).
 4. Edit the servers' settings (see [Server configuration](#server-configuration-configjson)). The defaults work for trying everything on one machine.
 5. Start the userserver, then the gameserver (see the Linux or Windows instructions below).
 6. Point the web client at your userserver, build it and copy it to your web server (see [For Web Client](#for-web-client)).
@@ -289,7 +289,35 @@ sudo apt-get install redis-server tmux
 sudo systemctl enable --now redis-server
 redis-cli ping
 ```
-`redis-cli ping` should answer `PONG`.
+`redis-cli ping` should answer `PONG`. Then follow the next section, so that a crash can't lose saved characters.
+
+### Make Redis save right away:
+Redis keeps everything in memory. As installed, it only writes to disk now and then: up to an hour apart when little changes. If the machine loses power or restarts before that, everything since is gone, even though the game had saved it. Run this once, while Redis is running (it's fine while people play):
+```
+redis-cli CONFIG SET appendonly yes
+redis-cli CONFIG SET appendfsync always
+redis-cli CONFIG REWRITE
+```
+Each should answer `OK`. From then on Redis writes every change to disk before it answers, and `CONFIG REWRITE` puts both settings in `redis.conf`, so they stay after a restart. If Redis has a password, add `-a yourpassword` after `redis-cli`.
+
+**Don't turn `appendonly` on by editing `redis.conf` and restarting** if Redis already holds data: it would start up empty. The commands above write what it holds to the new file first. Before you next restart Redis, check that this has finished: `redis-cli INFO persistence` should show `aof_enabled:1` and `aof_rewrite_in_progress:0`.
+
+Saving 100 characters at once this way took Redis about a tenth of a second in a test, and the game doesn't wait for it. If your disk is very slow, use `appendfsync everysec` instead of `always`: Redis then writes once a second, and a crash can lose about the last second.
+
+This is about what reaches the disk. Players still in the game are saved every 10 minutes, when they log out and when the servers are stopped, so a crash of the gameserver itself can lose up to 10 minutes for them.
+
+### Back up and restore Redis:
+Make a backup before every update of the servers, as an update can change the saved data. Stop the servers first, so that everyone is saved, then:
+```
+redis-cli SAVE
+sudo cp /var/lib/redis/dump.rdb ~/landofmana-backup.rdb
+```
+With `appendonly` on, Redis ignores `dump.rdb` when it starts, so putting the file back isn't enough. To restore a backup, with the game servers stopped:
+1. Stop Redis: `sudo systemctl stop redis-server`
+2. In `/etc/redis/redis.conf`, change `appendonly yes` to `appendonly no`.
+3. Put the backup back: `sudo cp ~/landofmana-backup.rdb /var/lib/redis/dump.rdb`, then `sudo chown redis:redis /var/lib/redis/dump.rdb`
+4. Start Redis: `sudo systemctl start redis-server`
+5. Run the three `redis-cli` commands of [Make Redis save right away](#make-redis-save-right-away) again.
 
 ### Run User Server:
 ```
@@ -340,6 +368,8 @@ Restarting or stopping the userserver always takes its gameservers down with it,
 
 ## Windows Instructions for Servers:
 Install Node.js 22.19 or newer from https://nodejs.org/. Redis doesn't run natively on Windows: use Memurai (a Redis-compatible server for Windows), or run Redis in WSL (`sudo apt-get install redis-server` inside Ubuntu on WSL) or Docker. See https://redis.io/tutorials/howtos/how-to-run-redis-on-windows-natively-with-memurai/ for a comparison.
+
+Then make Redis save right away, with the same three commands as on Linux (see [Make Redis save right away](#make-redis-save-right-away)). With Memurai, type `memurai-cli` instead of `redis-cli`. In Docker, `CONFIG REWRITE` only works if you gave Redis a `redis.conf`. Otherwise start a new container with the settings and a volume for the data: `docker run -d --name redis -p 127.0.0.1:6379:6379 -v redis-data:/data redis:7 redis-server --appendonly yes --appendfsync always`
 
 ### Run User Server:
 run userserver-win.bat
