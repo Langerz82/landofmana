@@ -20,7 +20,6 @@ import GameMap from './map.js';
 import MapEntities from './mapentities.js';
 import MapEntityStore from './mapentitystore.js';
 
-// Not used by any map: blocks that belong to a puzzle (area/blockarea.js).
 import fs from 'fs';
 
 // Map list: ./maps/maplist.json groups every map's files under the map's name, in sub-index order:

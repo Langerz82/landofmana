@@ -47,23 +47,6 @@ export default class BankDialog extends Dialog {
             game.bankHandler.askWithdraw();
         });
 
-        const jqBankDialog0Button = $('#bankDialog0Button');
-        jqBankDialog0Button.click(function (event) {
-            self.bankFrame.open(0);
-        });
-        const jqBankDialog1Button = $('#bankDialog1Button');
-        jqBankDialog1Button.click(function (event) {
-            self.bankFrame.open(1);
-        });
-        const jqBankDialog2Button = $('#bankDialog2Button');
-        jqBankDialog2Button.click(function (event) {
-            self.bankFrame.open(2);
-        });
-        const jqBankDialog3Button = $('#bankDialog3Button');
-        jqBankDialog3Button.click(function (event) {
-            self.bankFrame.open(3);
-        });
-
         this.jqCloseButton = $('#bankDialogCloseButton');
         this.jqCloseButton.click(function (event) {
             self.hide();
@@ -81,7 +64,7 @@ export default class BankDialog extends Dialog {
 
     show() {
         this.rescale();
-        this.bankFrame.open(this.bankFrame.page);
+        this.bankFrame.refresh();
         super.show();
     }
 

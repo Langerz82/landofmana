@@ -118,7 +118,7 @@ class Auction {
             console.warn('auction - save: listings not loaded yet, not saving.');
             return true;
         }
-        console.info('auction - save: ' + this.auctions.length + ' slot(s)');
+        console.debug('auction - save: ' + this.auctions.length + ' slot(s)');
 
         const data = [];
         for (const auction of this.auctions) {

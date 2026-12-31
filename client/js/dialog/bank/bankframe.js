@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// The bank's page of slots.
+// The bank's slots.
 import BankSlot from './bankslot.js';
 import { game } from '../../context.js';
 import log from '../../log.js';
@@ -25,9 +25,8 @@ export default class BankFrame {
     constructor(parent) {
         this.parent = parent;
         this.bankslots = [];
-        this.page = 0;
 
-        this.pageItems = 96;
+        this.maxNumber = 96;
         this.itemsPerRow = 6;
 
         const self = this;
@@ -52,13 +51,10 @@ export default class BankFrame {
             }
         };
 
-        for (let index = 0; index < this.pageItems; index++) {
+        for (let index = 0; index < this.maxNumber; index++) {
             this.bankslots.push(new BankSlot(this, index));
         }
 
-        this.jqGoldNumber = $('.bankGold');
-
-        this.selectedBank = null;
         this.selectedItem = null;
     }
 
@@ -68,30 +64,15 @@ export default class BankFrame {
         }
     }
 
-    getItem(slot) {
-        return game.bankHandler.banks[slot];
-    }
+    // Shows what is in the bank now.
+    refresh() {
+        for (const bankslot of this.bankslots) bankslot.clear();
+        if (!game.ready) return;
 
-    open(page) {
-        this.page = page;
-        game.bankHandler.pageIndex = page;
-
-        for (let index = 0; index < this.pageItems; index++) {
-            this.bankslots[index].release();
-        }
-
-        if (game && game.ready) {
-            for (
-                let bankNumber = 0;
-                bankNumber < this.pageItems;
-                bankNumber++
-            ) {
-                const item = game.bankHandler.banks[bankNumber];
-                if (item) {
-                    this.bankslots[bankNumber].assign(item);
-                }
-            }
-        }
+        this.bankslots.forEach((bankslot, slot) => {
+            const item = game.bankHandler.banks[slot];
+            if (item) bankslot.assign(item);
+        });
     }
 
     select(slot, itemCount = 1) {

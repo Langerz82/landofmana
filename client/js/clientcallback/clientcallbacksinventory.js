@@ -64,8 +64,7 @@ export function installClientCallbacksInventory(proto) {
             game.shortcuts.refresh();
         } else if (type === 1) {
             game.bankHandler.setBank(items);
-            if (game.bankDialog.visible)
-                game.bankDialog.bankFrame.open(game.bankDialog.bankFrame.page);
+            if (game.bankDialog.visible) game.bankDialog.bankFrame.refresh();
         }
         if (type === 2) {
             game.equipmentHandler.setEquipment(items);

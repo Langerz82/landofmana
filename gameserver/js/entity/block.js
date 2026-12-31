@@ -26,22 +26,11 @@ class Block extends EntityMoving {
         this.type = type;
         this.area = area;
         this.name = name;
-        this.playerName = null;
         this.holder = null; // the player carrying it
-    }
-
-    isCompleted(player) {
-        return !!(this.area && this.area.isCompleted && this.area.isCompleted());
     }
 
     getState() {
         return this._getBaseState();
-    }
-
-    update(player) {
-        this.playerName = player.name;
-        // Only a puzzle's blocks (area/blockarea.js) have something to update.
-        if (this.area && this.area.update) this.area.update();
     }
 }
 

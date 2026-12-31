@@ -259,7 +259,6 @@ class WorldActionHandler {
             if (p.map.isColliding(x, y)) return;
 
             block.setPosition(x, y);
-            block.update(this.player);
             p.holdingBlock = null;
             block.holder = null;
         } else {

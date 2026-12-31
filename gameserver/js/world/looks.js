@@ -50,7 +50,7 @@ class Looks {
     }
 
     save(world) {
-        console.info('LOOKS SAVED');
+        console.debug('looks - save');
 
         if (!this.prices) return true;
 

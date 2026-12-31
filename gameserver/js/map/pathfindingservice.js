@@ -208,8 +208,9 @@ class MapPathfindingService {
             }
 
             if (!path) {
-                console.error(
-                    'findPath - Error while finding the path to ' +
+                // Often there simply is none: the place can't be walked to.
+                console.debug(
+                    'findPath - no path to ' +
                         x +
                         ', ' +
                         y +

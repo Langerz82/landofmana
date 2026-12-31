@@ -59,9 +59,6 @@ export default class BankSlot {
         this.jqBody.attr('draggable', true);
         this.jqBody.draggable = true;
 
-        const getRealSlot = function (slot) {
-            return slot + self.parent.page * self.parent.pageItems;
-        };
         const moveItem = function (type, slot, start) {
             start = start || false;
             if (start && uiState.dragBank === null) {
@@ -72,15 +69,14 @@ export default class BankSlot {
                 return;
             }
             if (!start && uiState.dragBank !== null) {
-                const slot2 = slot >= 0 ? getRealSlot(slot) : slot;
                 const count = uiState.dragBank.item ? uiState.dragBank.item.itemNumber : 1;
                 game.client.sendItemSlot([
                     1,
                     uiState.dragBank.type,
-                    getRealSlot(uiState.dragBank.slot),
+                    uiState.dragBank.slot,
                     count,
                     type,
-                    slot2
+                    slot
                 ]);
                 uiState.dragBank = null;
                 self.parent.deselectItem();
@@ -155,9 +151,6 @@ export default class BankSlot {
         }
     }
 
-    getIndex() {
-        return this.index;
-    }
     setItemName() {
         const kind = this.item.itemKind;
         if (ItemTypes.isLootItem(kind))

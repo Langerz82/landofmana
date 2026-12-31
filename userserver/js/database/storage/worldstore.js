@@ -41,7 +41,7 @@ export default class WorldStore {
 
     // Replaces the world's auction list (and drops the old set).
     async saveAuctions(worldKey, data) {
-        console.info('saveAuctions: ' + data.length + ' listing(s)');
+        console.debug('saveAuctions: ' + data.length + ' listing(s)');
         await store(this.db, 'auctions of ' + worldKey, ['saveAuctions', worldKey, data], [
             ['setValue', 'worldAuctions', worldKey, auctionCodec.write(data)],
             ['remove', 'worldAuctionsLegacy', worldKey]

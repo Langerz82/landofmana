@@ -82,7 +82,7 @@ export default class WorldLogic {
     // that isn't lifts that user's ban (the gameserver's "unbanuser" sends
     // banTime = now). The number of new bans.
     async saveBans(data) {
-        console.info('saveBans');
+        console.debug('saveBans');
         const now = Date.now();
         const active = [];
         const lifted = [];
