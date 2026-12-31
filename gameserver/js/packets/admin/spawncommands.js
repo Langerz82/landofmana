@@ -18,7 +18,7 @@
 // Admin commands that place and remove entities: /spawn, /despawn and
 // /spawnlist. Mixed into AdminCommands (packets/admincommands.js).
 
-import MapEntityStore from '../../map/mapentitystore.js';
+import MapEntityStore, { NODE_WEAPON_TYPES } from '../../map/mapentitystore.js';
 import Utils from '../../../shared/server/serverutils.js';
 import { G_TILESIZE } from '../../core/constants.js';
 import { SPAWN_USAGE, parseArgs } from './adminutil.js';
@@ -36,7 +36,8 @@ const OPTION_ALIASES = {
     orientation: 'orientation',
     dir: 'orientation',
     boss: 'boss',
-    spawndelay: 'spawnDelay'
+    spawndelay: 'spawnDelay',
+    weapon: 'weaponType'
 };
 
 // Letters (any language), digits, spaces and a little punctuation.
@@ -95,7 +96,7 @@ export default class SpawnCommands {
                 this.reply(
                     'Unknown option "' +
                         rawKey +
-                        '". Options: name=, level=, o= (u/d/l/r), boss= (mob only), spawndelay= (seconds, mob and node)'
+                        '". Options: name=, level=, o= (u/d/l/r), boss= (mob only), spawndelay= (seconds, mob and node), weapon= (node only)'
                 );
                 return;
             }
@@ -153,6 +154,17 @@ export default class SpawnCommands {
                     return;
                 }
                 rec.spawnDelay = parseInt(value, 10);
+            } else if (key === 'weaponType') {
+                if (value === '') continue;
+                if (type !== 'node') {
+                    this.reply('weapon= only applies to node.');
+                    return;
+                }
+                if (!NODE_WEAPON_TYPES.includes(value.toLowerCase())) {
+                    this.reply('weapon must be one of ' + NODE_WEAPON_TYPES.join(', ') + ', got "' + value + '".');
+                    return;
+                }
+                rec.weaponType = value.toLowerCase();
             }
         }
 
@@ -186,6 +198,7 @@ export default class SpawnCommands {
                 (rec.orientation ? ' facing ' + rec.orientation : '') +
                 (rec.boss ? ' boss x' + rec.boss : '') +
                 (rec.spawnDelay ? ' respawn ' + rec.spawnDelay + 's' : '') +
+                (rec.weaponType ? ' weapon ' + rec.weaponType : '') +
                 ' (entity id ' +
                 e.id +
                 ') at ' +
@@ -284,6 +297,7 @@ export default class SpawnCommands {
                     (rec.level ? ' lv ' + rec.level : '') +
                     (rec.boss ? ' boss x' + rec.boss : '') +
                     (rec.spawnDelay ? ' respawn ' + rec.spawnDelay + 's' : '') +
+                    (rec.weaponType ? ' weapon ' + rec.weaponType : '') +
                     (rec.orientation ? ' ' + rec.orientation : '') +
                     ' @ ' +
                     rec.x +

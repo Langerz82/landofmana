@@ -99,3 +99,47 @@ test('the gameservers are told it is the last save only when shutting down', (t)
     lifecycle.closeServer();
     assert.deepEqual(closing, [false, true]);
 });
+
+// Each server is told by LOM_RESTART whether something starts it again.
+function restartable(t, value) {
+    const before = process.env.LOM_RESTART;
+    t.after(() => (before === undefined ? delete process.env.LOM_RESTART : (process.env.LOM_RESTART = before)));
+    if (value) process.env.LOM_RESTART = '1';
+    else delete process.env.LOM_RESTART;
+}
+
+test('after an uncaught error it stops to be started again, with the writes done and the gameservers left alone', (t) => {
+    const { lifecycle, wh, calls, exits } = setup(t);
+    restartable(t, true);
+    wh.pendingWrites = new Set(['character Bob']);
+    lifecycle.onShutdown(() => calls.push('hook'));
+    lifecycle.restart();
+    lifecycle.restart();
+    assert.equal(lifecycle.isRunning, false);
+    t.mock.timers.tick(5000);
+    assert.deepEqual(exits, []);
+    wh.pendingWrites.clear();
+    t.mock.timers.tick(250);
+    assert.equal(exits[0], 70);
+    assert.deepEqual(calls, ['hook']);
+});
+
+test('... and does not wait for a write forever', (t) => {
+    const { lifecycle, wh, exits } = setup(t);
+    restartable(t, true);
+    wh.pendingWrites = new Set(['stuck']);
+    lifecycle.restart();
+    t.mock.timers.tick(9500);
+    assert.deepEqual(exits, []);
+    t.mock.timers.tick(500);
+    assert.equal(exits[0], 70);
+});
+
+test('... but carries on when nothing would start it again', (t) => {
+    const { lifecycle, exits } = setup(t);
+    restartable(t, false);
+    lifecycle.restart();
+    t.mock.timers.tick(20000);
+    assert.equal(lifecycle.isRunning, true);
+    assert.deepEqual(exits, []);
+});

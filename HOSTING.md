@@ -138,7 +138,7 @@ userserver ──► Redis  redis_host:redis_port
 | `world_port` | Separate port that gameservers connect to. Players can't use it. | `1341` (default: `port` + 1). Must match `user_port` in each gameserver's config. In the firewall, allow it only from your gameservers' IPs. |
 | `world_protocol` | Protocol for `world_port`. | Same as `protocol` unless you have a reason not to (default: `protocol`). `"https"` reuses `https_cert`/`https_key`. |
 | `world_allowed_ips` | IP addresses allowed to connect on `world_port`. | The IPs of your gameservers, e.g. `["127.0.0.1"]` when they run on the same machine. An empty list allows any address and logs a warning. This adds to the firewall; it doesn't replace it. |
-| `user_password` | Shared secret each gameserver sends to prove it's yours. | A long random string, the **same** on the userserver and every gameserver. Never leave the public default `"thisisatest"`. You can set the `LOM_USER_PASSWORD` environment variable instead, which overrides this field on both servers. |
+| `user_password` | Shared secret each gameserver sends to prove it's yours. | A long random string, the **same** on the userserver and every gameserver. Never leave the public default `"thisisatest"`: with it, the userserver doesn't start if `world_allowed_ips` lets other machines connect. You can set the `LOM_USER_PASSWORD` environment variable instead, which overrides this field on both servers. |
 
 **Database**
 
@@ -345,6 +345,9 @@ tmux attach -t lom-game
 To leave it running and return to your shell, press Ctrl+B, then D.
 
 Running `./gameserver-linux.sh` while the gameserver is already running restarts it (it saves first).
+
+### After an unexpected error:
+Started with these scripts (or the `.bat` files on Windows), a server that runs into an unexpected error starts itself again, as it could otherwise carry on with something half done. The gameserver saves everyone first, and its players have to log in again. The userserver leaves its gameservers running: they reconnect by themselves, and their players stay in game. The error is at the end of `console.1.log`. Started any other way, a server writes the error to `console.log` and carries on; to have your own service manager restart it instead, set the environment variable `LOM_RESTART=1` and restart it on exit code 70.
 
 ### Debug mode:
 ```

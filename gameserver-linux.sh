@@ -34,4 +34,4 @@ NODE_DEBUG_SECTIONS=""
 #
 # NODE_DEBUG_SECTIONS is set explicitly rather than left to inherit from
 # tmux's cached environment -- see userserver-linux.sh's NOTE.
-tmux new -d -s lom-game "NODE_DEBUG=$NODE_DEBUG_SECTIONS node ./js/main"
+tmux new -d -s lom-game "NODE_DEBUG=$NODE_DEBUG_SECTIONS bash ../run-server-linux.sh"

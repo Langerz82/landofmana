@@ -162,3 +162,43 @@ test('a save made while the players stay is not their last one', (t) => {
     lifecycle.saveServer();
     assert.deepEqual(updates, [true, false]);
 });
+
+// Each server is told by LOM_RESTART whether something starts it again.
+function restartable(t, value) {
+    const before = process.env.LOM_RESTART;
+    t.after(() => (before === undefined ? delete process.env.LOM_RESTART : (process.env.LOM_RESTART = before)));
+    if (value) process.env.LOM_RESTART = '1';
+    else delete process.env.LOM_RESTART;
+}
+
+test('after an uncaught error it saves, then stops to be started again', (t) => {
+    const { lifecycle, calls, exits } = setup(t);
+    restartable(t, true);
+    lifecycle.restart();
+    lifecycle.restart();
+    assert.deepEqual([lifecycle.state, calls, exits], [State.SAVING, ['requestSave'], []]);
+    lifecycle.handleWorldSaved(true);
+    runTimers();
+    assert.deepEqual(exits, [70]);
+});
+
+test('... also when the save is never confirmed', (t) => {
+    const { lifecycle, exits } = setup(t);
+    restartable(t, true);
+    lifecycle.restart();
+    lifecycle.saveServer();
+    t.mock.timers.tick(60000);
+    assert.deepEqual(exits, [70]);
+});
+
+test('... but carries on when nothing would start it again, or nothing can be saved', (t) => {
+    for (const [restarts, connected] of [[false, true], [true, false]]) {
+        const { lifecycle, calls, exits } = setup(t, { connected });
+        restartable(t, restarts);
+        lifecycle.restart();
+        t.mock.timers.tick(60000);
+        assert.deepEqual([lifecycle.state, calls, exits], [State.RUNNING, [], []]);
+        t.mock.timers.reset();
+        t.mock.restoreAll();
+    }
+});

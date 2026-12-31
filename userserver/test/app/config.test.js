@@ -78,7 +78,7 @@ test('LOM_USER_PASSWORD replaces user_password', () => {
 });
 
 test('the public default password is warned about', () => {
-    write('config.json', { ...VALID, user_password: 'thisisatest' });
+    write('config.json', { ...VALID, user_password: 'thisisatest', world_allowed_ips: ['127.0.0.1'] });
     loadConfig();
     assert.ok(console.warn.mock.calls.some((c) => /public default/.test(c.arguments[0])));
 });
@@ -124,4 +124,29 @@ test('the PayPal secret can come from the environment, and the mode is one of tw
     assert.equal(config.paypal_client_secret, 'from-the-environment');
     assert.equal(config.paypal_mode, 'sandbox');
     assert.ok(console.warn.mock.calls.some((c) => /paypal_mode/.test(c.arguments[0])));
+});
+
+test('the public default password stops the server where other machines can connect', () => {
+    const LOCAL = ['127.0.0.1'];
+    for (const [settings, starts] of [
+        [{ world_allowed_ips: LOCAL }, true],
+        [{ ip: '127.0.0.1' }, true],
+        [{ ip: '0.0.0.0', world_allowed_ips: LOCAL }, true],
+        [{}, false],
+        [{ ip: '0.0.0.0' }, false],
+        [{ world_allowed_ips: [...LOCAL, '203.0.113.7'] }, false]
+    ]) {
+        for (const user_password of ['thisisatest', '', undefined]) {
+            write('config.json', { ...VALID, ...settings, user_password });
+            if (starts) assert.equal(loadConfig().port, 1340);
+            else assert.throws(() => loadConfig(), /exit 1/, JSON.stringify(settings));
+        }
+        write('config.json', { ...VALID, ...settings });
+        assert.equal(loadConfig().port, 1340);
+    }
+});
+
+test('the config.json in the repository starts as it is, for trying the game out', () => {
+    write('config.json', fs.readFileSync(new URL('../../config.json', import.meta.url), 'utf8'));
+    assert.equal(loadConfig().port, 1340);
 });

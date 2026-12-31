@@ -19,7 +19,7 @@
 // packets/admin/*.js).
 
 export const SPAWN_USAGE =
-    'Usage: /spawn <type> <kindId> [name="..."] [level=N] [o=u|d|l|r] [boss=N (mob only)] [spawndelay=N (seconds, mob and node)]';
+    'Usage: /spawn <type> <kindId> [name="..."] [level=N] [o=u|d|l|r] [boss=N (mob only)] [spawndelay=N (seconds, mob and node)] [weapon=any|axe|hammer (node only)]';
 
 export const ADDAREA_USAGE =
     'Usage: /addarea mob <w> <h> count=N include=1,5 [level=N or N-N kindweight= levelweight= bonus=N boss=N spawndelay=N] | ' +

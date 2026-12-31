@@ -22,7 +22,8 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { z } from 'zod';
-import { completeConfig, loadServerConfig, textToNumber } from '../../shared/server/config.js';
+import { completeConfig, isPublicPassword, loadServerConfig, textToNumber } from '../../shared/server/config.js';
+import { isLoopback } from '../../shared/server/tlswarning.js';
 
 const HOSTS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../production_hosts');
 
@@ -109,9 +110,28 @@ const finish = (config) => {
     return config;
 };
 
+// SECURITY: whoever knows "user_password" can connect to world_port as a gameserver,
+// and read and change every account. So not with the one from the repository, unless
+// only this machine can connect there.
+function checkPassword(config) {
+    const ips = config.world_allowed_ips;
+    const open = !isLoopback(config.ip) && (ips.length === 0 || ips.some((ip) => !isLoopback(ip)));
+    if (!open || !isPublicPassword(config.user_password)) return;
+    console.error(
+        '"user_password" is not a secret, and other machines can connect to world_port (' + config.world_port +
+            ') -- not starting. Set LOM_USER_PASSWORD (or user_password in config_local.json) to the same long ' +
+            'random value on the userserver and every gameserver. If they all run on this machine, set ' +
+            '"world_allowed_ips" to ["127.0.0.1"] instead.'
+    );
+    process.exit(1);
+}
+
 // `customPath` is the optional command-line argument (process.argv[2]).
-export const loadConfig = (customPath) =>
-    finish(loadServerConfig({ customPath, hostsDir: HOSTS_DIR, settings: SETTINGS, required: REQUIRED }));
+export function loadConfig(customPath) {
+    const config = finish(loadServerConfig({ customPath, hostsDir: HOSTS_DIR, settings: SETTINGS, required: REQUIRED }));
+    checkPassword(config);
+    return config;
+}
 
 // `config` with the defaults of what it leaves out (for tests).
 export function withDefaults(config) {

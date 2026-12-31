@@ -35,6 +35,8 @@ import { hideSecrets } from './redact.js';
 const DEFAULT_CONFIG_PATH = './config.json';
 const LOCAL_CONFIG_PATH = './config_local.json';
 const PUBLIC_DEFAULT_PASSWORD = 'thisisatest';
+// Whether anyone could know it: the value in the repository, or none at all.
+export const isPublicPassword = (password) => !password || password === PUBLIC_DEFAULT_PASSWORD;
 // Settings that must not show up in the logs.
 const SECRET_SETTINGS = ['user_password', 'redis_password', 'smtp_password', 'paypal_client_secret'];
 
@@ -86,12 +88,13 @@ function readConfigFile(file) {
 // itself to the userserver. The value in the repo's config.json is public,
 // so take the real one from the LOM_USER_PASSWORD environment variable
 // when set (or from a config_local.json), and warn loudly while the public
-// default is still in use. Both servers must use the same value.
+// default is still in use (the userserver doesn't start with it where other
+// machines can connect: its app/config.js). Both servers must use the same value.
 function applySecrets(config) {
     if (process.env.LOM_USER_PASSWORD) {
         config.user_password = process.env.LOM_USER_PASSWORD;
     }
-    if (!config.user_password || config.user_password === PUBLIC_DEFAULT_PASSWORD) {
+    if (isPublicPassword(config.user_password)) {
         console.warn(
             '*** WARNING: "user_password" is ' +
                 (config.user_password

@@ -48,6 +48,7 @@ import { CONNECTION_ID_MIN } from '../../shared/server/ids.js';
 //       "boss": 3, "aggro": 1, "name": "Ogre Chief" }
 //     { "type": "node", "kind": 99, "x": 96, "y": 848, "level": 8,
 //       "spawnDelay": 960 }
+//     { "type": "node", "kind": 10, "x": 96, "y": 864, "weaponType": "hammer" }
 //
 // x/y are the full-map (pixel) centre of the tile the admin stood on when
 // they ran /spawn; entities are always snapped to tile centres when spawned
@@ -62,6 +63,8 @@ import { CONNECTION_ID_MIN } from '../../shared/server/ids.js';
 //                spawnDelay still wins over the boosted respawn time
 //   aggro        mobs: 1 = attacks players on sight, whatever its kind's
 //                isAggressive in mobs.json says
+//   weaponType   nodes: the tool it takes to harvest it, axe or hammer; default
+//                any: none is needed
 //
 // An NPC's quests aren't listed here: they're the quests whose ids name its
 // map's base index and entity id (questid.js), added with the admin /addquest
@@ -106,6 +109,9 @@ const ORIENTATION_IDS = {
     left: Types.Orientations.LEFT,
     right: Types.Orientations.RIGHT
 };
+
+// What a node can ask for: the harvest tools (ItemTypes.isHarvestWeapon()), or none.
+export const NODE_WEAPON_TYPES = ['any', 'axe', 'hammer'];
 
 const MAX_NAME_LENGTH = 32;
 // Largest boss multiplier a record may give a mob.
@@ -176,6 +182,11 @@ class MapEntityStore {
         }
         if (rec.aggro !== undefined && rec.type !== 'mob')
             return 'aggro only applies to mobs';
+        if (rec.weaponType !== undefined) {
+            if (rec.type !== 'node') return 'weaponType only applies to nodes';
+            if (!NODE_WEAPON_TYPES.includes(rec.weaponType))
+                return 'weaponType must be one of ' + NODE_WEAPON_TYPES.join(', ');
+        }
         if (rec.name !== undefined) {
             if (typeof rec.name !== 'string' || !rec.name.length)
                 return 'bad name';
@@ -423,6 +434,7 @@ class MapEntityStore {
         if (item.boss !== undefined && item.boss !== null && item.boss !== '')
             rec.boss = Number(item.boss);
         if (item.aggro) rec.aggro = 1;
+        if (item.weaponType) rec.weaponType = String(item.weaponType).toLowerCase();
         // (an old "quests" list is dropped: an NPC's quests come from their
         // ids now -- questid.js)
         return rec;
@@ -457,6 +469,7 @@ class MapEntityStore {
                 case 'node':
                     entity = entities.addNode(rec.kind, rec.x, rec.y);
                     entity.level = rec.level || 1;
+                    if (rec.weaponType) entity.weaponType = rec.weaponType;
                     // setDrops() ran in the constructor before the level
                     // was known; redo it now the level is set.
                     entity.setDrops();

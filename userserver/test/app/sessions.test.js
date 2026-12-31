@@ -225,7 +225,14 @@ test('the console setpass command sets a password that works', async (t) => {
     const old = db.ops.getField('user', 'alice', 'hash');
     runCommand('setpass Alice newpass', {});
     await until('the new hash', () => db.ops.getField('user', 'alice', 'hash') !== old);
-    assert.ok((await login('alice', 'newpass')).loggedIn());
+    const c = await login('alice', 'newpass');
+    assert.ok(c.loggedIn());
+    c.hangUp();
+
+    const second = db.ops.getField('user', 'alice', 'hash');
+    runCommand('setpass alice two  words', {});
+    await until('the next hash', () => db.ops.getField('user', 'alice', 'hash') !== second);
+    assert.ok((await login('alice', 'two  words')).loggedIn());
 });
 
 test('an old account with no gems stored still gets a number', async (t) => {
@@ -728,4 +735,38 @@ test('a client that sends anything but hello is disconnected', (t) => {
     assert.ok(!c.closing);
     c.deliver([999]);
     assert.ok(c.closing);
+});
+
+test('no temporary password is e-mailed that was not stored, and one not sent is not kept', async (t) => {
+    const { db, addAccount, addWorld, connectClient } = setup(t);
+    addWorld('w1');
+    setMainConfig(withDefaults({ version: 1, user_password: PASSWORD, smtp_host: 'mail2', mail_from: 'a@b.c' }));
+    const steps = [];
+    const hash = (name) => db.ops.getField('user', name, 'resetHash');
+    let failMail = false;
+    t.mock.method(createRequire(import.meta.url)('nodemailer'), 'createTransport', () => ({
+        sendMail: (mail, done) => {
+            const name = /^Hello (\w+)/.exec(mail.text)[1];
+            steps.push([name, !!hash(name)]);
+            setImmediate(done, failMail ? new Error('no such mailbox') : null);
+        }
+    }));
+    const ask = async (name) => {
+        connectClient().deliver([UM.CU_FORGOT_PASSWORD, name, name + '@example.com']);
+        await settle(400);
+    };
+    for (const name of ['anna', 'bert', 'carl']) await addAccount(name, { email: name + '@example.com' });
+    await ask('anna');
+    assert.deepEqual(steps, [['anna', true]]); // stored by the time it goes out
+    assert.ok(hash('anna'));
+
+    db.fail = (name, args) => name === 'batch' && JSON.stringify(args).includes('resetHash');
+    await ask('bert');
+    assert.equal(steps.length, 1);
+
+    db.fail = () => false;
+    failMail = true;
+    await ask('carl');
+    assert.equal(steps.length, 2);
+    assert.equal(hash('carl'), null);
 });

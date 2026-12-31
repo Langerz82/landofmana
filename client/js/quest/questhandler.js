@@ -22,6 +22,7 @@ import { NodeData } from '../data/entitykinddata.js';
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 import lang from '../data/langdata.js';
+import Utils from '../utils.js';
 
 const QuestType = Types.QuestType;
 
@@ -290,7 +291,8 @@ export default class QuestHandler {
                     sprite_content +
                     '</td>' +
                     "<td class='frame-stroke1'>" +
-                    quest.summary +
+                    // (it can name an NPC, whose name an admin typed)
+                    Utils.escapeHtml(quest.summary) +
                     '</td>' +
                     "<td class='frame-stroke1'>" +
                     progress +

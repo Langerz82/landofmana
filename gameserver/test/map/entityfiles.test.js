@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeWorld } from '../helpers/gameworld.js';
 import MapEntityStore from '../../js/map/mapentitystore.js';
+import SpawnCommands from '../../js/packets/admin/spawncommands.js';
 import { mapDataFile } from '../../js/map/mapgroup.js';
 
 // A map whose data files are in a folder of its own, deleted afterwards.
@@ -72,4 +73,29 @@ test("/addarea leaves an entityarea.json that can't be read alone", (t) => {
     const { map, read } = mapWithFile(t, 'entityarea.json', text);
     assert.equal(map.addAdminArea('entity', AREA), null);
     assert.equal(read(), text);
+});
+
+test('/spawn node weapon= is kept, also after a restart', async (t) => {
+    const { map, read } = mapWithFile(t, 'entity.json', '[]');
+    const said = [];
+    const admin = Object.assign(Object.create(SpawnCommands.prototype), {
+        player: { x: 104, y: 104, map }, store: () => store, reply: (text) => said.push(text)
+    });
+    const store = new MapEntityStore(map);
+    store.load();
+    const weapons = () => [...map.entities.entities.values()].filter((e) => e.kind === 10).map((e) => e.weaponType);
+    admin.handleSpawn('node 10 weapon=Hammer');
+    admin.handleSpawn('node 10');
+    assert.match(said[0], /weapon hammer/);
+    assert.deepEqual(weapons(), ['hammer', 'any']);
+    said.length = 0;
+    admin.handleSpawn('node 10 weapon=spoon');
+    admin.handleSpawn('mob 1 weapon=axe');
+    assert.deepEqual(said, ['weapon must be one of any, axe, hammer, got "spoon".', 'weapon= only applies to node.']);
+    await store.save();
+    assert.deepEqual(JSON.parse(read()).map((r) => r.weaponType), ['hammer', undefined]);
+
+    map.entities.entities.clear();
+    new MapEntityStore(map).load();
+    assert.deepEqual(weapons(), ['hammer', 'any']);
 });

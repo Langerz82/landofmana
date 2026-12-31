@@ -31,10 +31,11 @@ import { failedSaves } from './failedsaves.js';
 import { gemOrders } from './gemorders.js';
 import { funnelReport } from '../services/funnel.js';
 
-// `setpass <username> <new password>`
+// `setpass <username> <new password>`: the password is the rest of the line, as it
+// may have spaces in it.
 async function changePassword(args) {
     const username = (args[0] || '').trim().toLowerCase();
-    const password = args[1];
+    const password = args.slice(1).join(' ').trim();
     if (!username || !password) {
         console.info('usage: setpass <username> <new password>');
         return;

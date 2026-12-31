@@ -65,7 +65,8 @@ class AccountHandler {
             this.sendError('servererror');
             return;
         }
-        if (!Utils.checkInputName(this.name)) {
+        // (a guest's name is made up for it: handleCreateGuest())
+        if (!Utils.checkInputName(this.name) || GUEST_NAME_RE.test(this.name)) {
             this.sendError('invalidusername');
             return;
         }
@@ -278,7 +279,11 @@ class AccountHandler {
         // each is a bcrypt hash on libuv's small thread pool (which zlib and
         // file I/O share) plus several Redis writes.
         const now = Date.now();
-        if (this.changingPassword || now - this.lastPasswordChange < PASSWORD_CHANGE_MS) return;
+        if (this.changingPassword || now - this.lastPasswordChange < PASSWORD_CHANGE_MS) {
+            // (answered: the client waits for it before it can save again)
+            this.sendError('passwordfail');
+            return;
+        }
         const password = decryptPassword(unwrapPassword(message[0]), this.hashChallenge);
         if (password === null) {
             this.sendError('passwordfail');
@@ -378,14 +383,18 @@ class AccountHandler {
             'until you do.\n\n' +
             'If you did not ask for this, you can ignore this e-mail: nothing ' +
             'changes, and logging in with your current password cancels it.\n';
-        // (not sent: nothing stored, nothing changes)
-        if (!(await sendMail(stored, serverName + ' - your temporary password', text))) return;
-        resetByName.set(name, Date.now());
-        clearLoginFailures(this.remoteIp(), name);
+        // Stored first: if that fails, no e-mail goes out with a password that
+        // doesn't work.
         await DBLogic.setUserFields(name, {
             resetHash,
             resetExpires: String(Date.now() + resetHours * 3600 * 1000)
         });
+        if (!(await sendMail(stored, serverName + ' - your temporary password', text))) {
+            await DBLogic.clearUserFields(name, ['resetHash', 'resetExpires']);
+            return;
+        }
+        resetByName.set(name, Date.now());
+        clearLoginFailures(this.remoteIp(), name);
         console.info('Forgot password: temporary password sent for ' + name);
     }
 

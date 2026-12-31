@@ -42,4 +42,4 @@ NODE_DEBUG_SECTIONS=""
 # leak into every session tmux creates from then on -- setting it explicitly
 # right here makes this launch immune to that regardless of what the
 # surrounding shell/tmux server happens to have.
-tmux new -d -s lom-user "NODE_DEBUG=$NODE_DEBUG_SECTIONS node ./js/main"
+tmux new -d -s lom-user "NODE_DEBUG=$NODE_DEBUG_SECTIONS bash ../run-server-linux.sh"

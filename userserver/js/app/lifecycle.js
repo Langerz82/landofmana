@@ -24,6 +24,7 @@
 // save or gameserver can't keep the process alive.
 
 import { worldHandlers } from '../core/context.js';
+import { RESTART_EXIT_CODE, canRestart } from '../../shared/server/restart.js';
 
 // Give up waiting for the gameservers' saves after this long.
 const SAVE_TIMEOUT_MS = 60 * 1000;
@@ -36,6 +37,9 @@ const SAVE_POLL_MS = 500;
 const CLOSE_POLL_MS = 250;
 // A moment for the last log lines to reach console.log.
 const EXIT_FLUSH_MS = 500;
+// restart(): the writes under way get at least this long, and at most.
+const RESTART_MIN_MS = 1000;
+const RESTART_MAX_MS = 10 * 1000;
 
 // SIGHUP: the terminal closed (tmux kill-session, the Windows console window).
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGQUIT', 'SIGHUP'];
@@ -62,7 +66,8 @@ export default class Lifecycle {
             process.on(signal, () => this.closeServer());
         }
         process.on('uncaughtException', (e) => {
-            console.error('uncaughtException: ' + e.stack);
+            console.error('uncaughtException: ' + ((e && e.stack) || e));
+            this.restart();
         });
         // The database code (database/redis/) is async: an error thrown inside
         // it rejects a promise nobody waits on. Log it like an uncaught
@@ -70,6 +75,27 @@ export default class Lifecycle {
         process.on('unhandledRejection', (e) => {
             console.error('unhandledRejection: ' + ((e && e.stack) || e));
         });
+    }
+
+    // After an error nobody caught, whatever it interrupted may be half done: stop, to be
+    // started afresh. Not when nothing would start the server again: carrying on is
+    // better than that.
+    //
+    // The gameservers aren't told to close: they keep their players in game, and what
+    // they send meanwhile, until this server is back (gameserver app/bootstrap.js
+    // connectToUserServer()).
+    restart() {
+        if (!this.isRunning || !canRestart()) return;
+        console.error('Restarting after the error above.');
+        this.isRunning = false;
+        for (const hook of this._shutdownHooks) hook();
+        const startedAt = Date.now();
+        setInterval(() => {
+            const waited = Date.now() - startedAt;
+            const written = worldHandlers.every((wh) => !wh.pendingWrites || wh.pendingWrites.size === 0);
+            if (waited < RESTART_MIN_MS || (!written && waited < RESTART_MAX_MS)) return;
+            process.exit(RESTART_EXIT_CODE);
+        }, CLOSE_POLL_MS);
     }
 
     // Asks every gameserver to save (console "save", and shutdown -- closing:

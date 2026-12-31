@@ -30,6 +30,7 @@
 // (handleWorldSaved()).
 
 import Scheduler from '../core/scheduler.js';
+import { RESTART_EXIT_CODE, canRestart } from '../../shared/server/restart.js';
 
 export const State = Object.freeze({
     RUNNING: 'running',
@@ -61,6 +62,7 @@ export default class Lifecycle {
         this.userServer = null;
         this._shutdownHooks = [];
         this._saveStarted = false;
+        this.restarting = false; // stopping to be started again: see restart()
     }
 
     get isRunning() {
@@ -87,8 +89,27 @@ export default class Lifecycle {
             process.on(signal, () => this.closeServer());
         }
         process.on('uncaughtException', (e) => {
-            console.error('uncaughtException: ' + e.stack);
+            console.error('uncaughtException: ' + ((e && e.stack) || e));
+            this.restart();
         });
+    }
+
+    // After an error nobody caught, whatever it interrupted may be half done: save
+    // and stop, to be started afresh. Not when nothing would start the server again,
+    // or while nothing can be saved: carrying on is better than that.
+    restart() {
+        if (!this.isRunning || !canRestart()) return;
+        if (!this._userServerUp()) {
+            console.error('Lifecycle - not restarting: the userserver is not connected, so nothing could be saved.');
+            return;
+        }
+        console.error('Lifecycle - restarting after the error above.');
+        this.restarting = true;
+        this.closeServer();
+    }
+
+    _exit(code) {
+        process.exit(this.restarting ? RESTART_EXIT_CODE : code);
     }
 
     // Sends everything to the userserver (console "save", UW_WORLD_SAVE).
@@ -143,7 +164,7 @@ export default class Lifecycle {
         this._stopPlay();
         setTimeout(() => {
             console.error('Lifecycle - closeServer: the save was not confirmed in 60s -- forcing exit.');
-            process.exit(1);
+            this._exit(1);
         }, SAVE_TIMEOUT_MS).unref();
         for (const hook of this._shutdownHooks) hook();
 
@@ -161,7 +182,7 @@ export default class Lifecycle {
                 'Lifecycle - closeServer: the userserver did not start the save (older ' +
                     'userserver?) -- saving without confirmation.'
             );
-            if (!this.saveServer()) process.exit(1);
+            if (!this.saveServer()) this._exit(1);
             Scheduler.schedule(() => this.safeExit(), UNCONFIRMED_SAVE_WAIT_MS);
         }, SAVE_REQUEST_FALLBACK_MS);
     }
@@ -190,8 +211,6 @@ export default class Lifecycle {
             this.server.userConn.disconnect();
         }
         this.server.close();
-        Scheduler.schedule(function () {
-            process.exit(code || 0);
-        }, EXIT_FLUSH_MS);
+        Scheduler.schedule(() => this._exit(code || 0), EXIT_FLUSH_MS);
     }
 }

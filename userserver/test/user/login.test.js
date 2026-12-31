@@ -398,9 +398,9 @@ test('a changed password works, and logs remembered devices out', async (t) => {
     const token = await tokenFor(c);
     c.deliver([UM.CU_CHANGE_PASSWORD, c.password('alice', 'new')]);
     c.deliver([UM.CU_CHANGE_PASSWORD, c.password('alice', 'newer')]); // too soon
-    await answered(c, 2);
+    await answered(c, 3);
     await settle();
-    assert.deepEqual(c.answers().slice(1), [['passwordChanged']]);
+    assert.deepEqual(c.answers().slice(1), [['passwordfail'], ['passwordChanged']]);
     assert.notEqual(await tokenFor(c), undefined); // this device may be remembered again
     c.hangUp();
     c = connectClient();
@@ -718,4 +718,31 @@ test('an invite pays nothing for an account made on the inviter\'s own network',
         assert.equal(db.ops.getField('user', name, 'invitedBy'), pays ? 'friend' : null, ip);
         c.hangUp();
     }
+});
+
+test('a second password change right after the first is answered too', async (t) => {
+    const { addAccount, addWorld, login } = setup(t);
+    addWorld('w1');
+    await addAccount('alice');
+    const c = await login('alice');
+    c.deliver([UM.CU_CHANGE_PASSWORD, c.password('alice', 'first1')]);
+    c.deliver([UM.CU_CHANGE_PASSWORD, c.password('alice', 'second')]); // the first is still being saved
+    await answered(c, 2);
+    c.deliver([UM.CU_CHANGE_PASSWORD, c.password('alice', 'third1')]);
+    await answered(c, 3);
+    assert.deepEqual(c.answers(), [['passwordfail'], ['passwordChanged'], ['passwordfail']]);
+    c.hangUp();
+    assert.ok((await login('alice', 'first1')).loggedIn());
+});
+
+test('a name made for guests can not be registered', async (t) => {
+    const { db, addWorld, connectClient } = setup(t);
+    addWorld('w1');
+    const c = connectClient();
+    c.deliver([UM.CU_CREATE_USER, 'Guestabcd1234', c.password('guestabcd1234')]);
+    await answered(c);
+    assert.deepEqual(c.answers(), [['invalidusername']]);
+    assert.equal(db.ops.exists('user', 'guestabcd1234'), false);
+    c.deliver([UM.CU_CREATE_USER, 'guestbook', c.password('guestbook')]); // (this one is fine)
+    await until('the account', () => c.loggedIn());
 });
