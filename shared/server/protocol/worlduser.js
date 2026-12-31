@@ -44,6 +44,7 @@
 // parses its JSON).
 
 import Types from '../../js/gametypes.js';
+import Appearances from '../../data/appearance.json' with { type: 'json' };
 
 const UM = Types.UserMessages;
 
@@ -138,7 +139,7 @@ export const LIMITS = {
     // Appearance items (shared/data/appearance.json; the gameserver's test
     // suite checks it stays within this). Bounds the price list and the looks
     // bit string below.
-    playerLooksTotal: 177,
+    playerLooksTotal: Appearances.length,
     // Highest price of one look (each sale raises it; gameserver
     // itemactionhandler.js stops there).
     playerLooksTotalCost: 99999,

@@ -22,7 +22,7 @@
 // Optional config fields: https_cert/https_key (file paths), allowed_ips
 // (array), max_http_buffer_size (bytes), pingInterval / pingTimeout (ms,
 // socket.io's: how soon a silent connection is given up), max_connections_per_ip
-// (0 or left out: no limit), trusted_proxies (array: connectionlimit.js clientAddress()).
+// (0 or left out: no limit), confirm_messages (confirm()), trusted_proxies (array: connectionlimit.js clientAddress()).
 
 import fs from 'fs';
 import http from 'http';
@@ -33,6 +33,11 @@ import { CONNECTION_ID_MIN, ENTITY_ID_MAX } from '../ids.js';
 import SocketioConnection from './socketioconnection.js';
 import ConnectionLimit, { clientAddress, normalizeIp } from './connectionlimit.js';
 
+// confirm(): of how many senders, and how many messages of each, it is remembered
+// that they have arrived.
+const SENDERS_MAX = 50;
+const RECEIVED_MAX = 20000;
+
 export default class WebsocketServer extends sServer {
     // Per-instance connection table and id counter.
     _connections = {};
@@ -41,6 +46,8 @@ export default class WebsocketServer extends sServer {
     constructor(config) {
         super();
         const self = this;
+        // sender -> the ids of its messages that have arrived; null: not kept
+        this._received = config.confirm_messages ? new Map() : null;
 
         // A configured but unreadable cert/key stops startup with a clear
         // message naming the config field.
@@ -176,6 +183,26 @@ export default class WebsocketServer extends sServer {
         this.onClose(() => {
             this._protoServer.close();
         });
+    }
+
+    // Whether a message is to be handled: not if it has arrived before. A sender that
+    // sends messages again when its connection drops
+    // (gameserver/js/ws/userconnection.js) gives each an id, "<sender>:<number>", and
+    // waits for ack(). Only on a listener with "confirm_messages": the players' keeps
+    // nothing for anyone.
+    confirm(id, ack) {
+        if (!this._received || typeof id !== 'string' || typeof ack !== 'function') return true;
+        ack();
+        const sender = id.slice(0, id.lastIndexOf(':'));
+        let ids = this._received.get(sender);
+        if (!ids) {
+            if (this._received.size >= SENDERS_MAX) this._received.delete(this._received.keys().next().value);
+            this._received.set(sender, (ids = new Set()));
+        }
+        if (ids.has(id)) return false;
+        ids.add(id);
+        if (ids.size > RECEIVED_MAX) ids.delete(ids.values().next().value);
+        return true;
     }
 
     _createId() {

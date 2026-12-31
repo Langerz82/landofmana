@@ -65,7 +65,8 @@ function createWorldListener(config) {
         max_http_buffer_size: 16 * 1024 * 1024,
         allowed_ips: config.world_allowed_ips,
         max_connections_per_ip: 0, // (one machine may run many worlds)
-        trusted_proxies: [] // (gameservers connect directly)
+        trusted_proxies: [], // (gameservers connect directly)
+        confirm_messages: true // (a save or a sale's gold must not get lost)
     });
     const worldServer = new ws.WebsocketServer(listenConfig);
     const ips = config.world_allowed_ips;

@@ -25,8 +25,9 @@ export default class SocketioConnection extends Connection {
     constructor(id, connection, server) {
         super(id, connection, server);
 
-        this._connection.on('message', (msg) => {
-            this._decodeAndDispatch(msg);
+        // (id and ack: from a gameserver, see WebsocketServer.confirm())
+        this._connection.on('message', (msg, id, ack) => {
+            if (this._server.confirm(id, ack)) this._decodeAndDispatch(msg);
         });
 
         this._connection.on('disconnect', (reason) => {

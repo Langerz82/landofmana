@@ -80,7 +80,12 @@ class Area {
                 const t = Math.sqrt(Math.random());
                 pos.x = Math.round(xandy.x + (dw / 2) * t * Math.cos(a));
                 pos.y = Math.round(xandy.y + (dh / 2) * t * Math.sin(a));
+            } else if (xandy === this) {
+                // anywhere in the rectangle: x, y is its corner
+                pos.x = this.x + Utils.randomInt(Math.max(0, dw - 1));
+                pos.y = this.y + Utils.randomInt(Math.max(0, dh - 1));
             } else {
+                // as far as that around someone in it
                 pos.x = xandy.x + Utils.randomInt(dw << 1) - dw;
                 pos.y = xandy.y + Utils.randomInt(dh << 1) - dh;
             }

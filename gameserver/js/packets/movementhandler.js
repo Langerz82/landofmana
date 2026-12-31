@@ -399,10 +399,13 @@ class MovementHandler {
         p.clearTarget();
         p.handleTeleport();
 
+        // (what the last map hasn't sent yet: the client isn't told again)
+        const waiting = p.map.entities.broadcaster.packetsToKeep(p.id);
         p.map.entities.removePlayer(p, false);
         p.setMap(map);
         const { x, y } = at;
         map.entities.addPlayer(p);
+        map.entities.broadcaster.addPackets(p.id, waiting);
         p.setPosition(x, y);
         p.forceStop();
     }

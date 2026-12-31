@@ -43,11 +43,14 @@ class EntityArea extends Area {
             }
             if (!pos) continue;
 
-            data.x = pos.x;
-            data.y = pos.y;
-            if (G_DEBUG) console.info("addEntities data:"+JSON.stringify(data));
-            const entity = this.map.entities.createEntity(data);
-            entity.area = this;
+            // (count is how many entities the area has: each is one item, not that many)
+            const one = { ...data, x: pos.x, y: pos.y, count: 1 };
+            if (G_DEBUG) console.info("addEntities data:"+JSON.stringify(one));
+            const entity = this.map.entities.createEntity(one);
+            if (!entity) {
+                console.warn('entity area ' + this.id + ': cannot make a type ' + data.type + ', left empty.');
+                return;
+            }
             this.addToArea(entity);
         }
     }

@@ -540,6 +540,12 @@ class Player extends Character {
         this.sendChangePoints({ [bar]: -this._modBar(bar, val) });
     }
 
+    // Not while they are being loaded: nobody around knows them yet, nor is the id
+    // they have then their own.
+    sendChangePoints(changes) {
+        if (this.map.entities.getEntityById(this.id) === this) super.sendChangePoints(changes);
+    }
+
     // Refills the bars, on respawn, level-up and load. (Mob has its own.)
     resetBars() {
         for (const bar of Types.Bars) this.modBar(bar, this.stats[bar + 'Max'] - this.stats[bar]);

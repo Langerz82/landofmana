@@ -206,6 +206,31 @@ test('a refused request does not lose them their place in the fight', (t) => {
     assert.equal(p.map, world.maps[0]);
 });
 
+test('what was still to be sent about the player goes with them to the next map', (t) => {
+    const { world, map, p, join, door, arrive } = setup(t);
+    const other = join('Other');
+    map.doors = [door()];
+    const deliver = (on) => {
+        p.connection.got.length = 0;
+        on.entities.processPackets();
+        return p.connection.got.flat();
+    };
+    while (deliver(map).length > 0);
+    p.items.receiveGold(70);
+    p.modHp(-5);
+    other.modHp(-3);
+    map.entities.sendNeighbours(other, other.despawn());
+    p.connection.receive([M.CW_TELEPORT_MAP, 1, 0, -1, -1, 0]);
+    assert.equal(p.map, world.maps[1]);
+    arrive();
+    const got = deliver(world.maps[1]);
+    const gold = got.filter((m) => m[0] === M.WC_GOLD);
+    assert.equal(gold.length, 1);
+    assert.equal(gold[0][1], p.items.gold[0]);
+    assert.deepEqual(got.filter((m) => m[0] === M.WC_CHANGEPOINTS).map((m) => m[1]), [p.id]);
+    assert.equal(got.filter((m) => m[0] === M.WC_DESPAWN).length, 0);
+});
+
 test('a new player gets in with monsters already after them', (t) => {
     const { p, go, arrive } = setup(t);
     p.mapStatus = 0;

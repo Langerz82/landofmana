@@ -32,6 +32,7 @@ const forEachMobKind = function (callback) {
     }
 };
 
+// The kinds that have a level between min and max.
 const getByLevelRange = function (min, max) {
     let levelRange = [];
     for (const k in Kinds) {
@@ -41,8 +42,8 @@ const getByLevelRange = function (min, max) {
         else if (
             mobKind.minLevel > 0 &&
             mobKind.maxLevel > 0 &&
-            ((min >= mobKind.minLevel && min <= mobKind.maxLevel) || //&&
-                (max >= mobKind.minLevel && max <= mobKind.maxLevel))
+            mobKind.minLevel <= max &&
+            mobKind.maxLevel >= min
         )
             levelRange.push(mobKind);
     }

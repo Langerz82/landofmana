@@ -20,9 +20,21 @@
 // (sendToPlayer/sendBroadcast/sendNeighbours), and the flush that sends it
 // (processPackets). Used through map.entities, which has the same methods.
 
+import { Types } from '../core/common.js';
+
 // A queue only empties while its player is in the map (mapStatus 2). A client
 // that never confirms a map change is disconnected at this many.
 const MAX_QUEUED_PACKETS = 10000;
+
+// Packets about someone or something on one map: worth nothing on another.
+const MAP_PACKETS = new Set(
+    [
+        'WC_SPAWN', 'WC_DESPAWN', 'WC_MOVE', 'WC_MOVEPATH', 'WC_SET_SPRITE', 'WC_SET_ANIMATION', 'WC_BLOCK_MODIFY',
+        'WC_DAMAGE', 'WC_CHANGEPOINTS', 'WC_SKILL_CAST', 'WC_SKILLEFFECTS', 'WC_HARVEST', 'WC_SPEECH'
+    ].map((name) => Types.Messages[name])
+);
+// Those of them that still say something about the player themself: [type, id, ...].
+const OWN_PACKETS = new Set([Types.Messages.WC_CHANGEPOINTS, Types.Messages.WC_SET_SPRITE]);
 
 class MapBroadcaster {
     constructor(mapEntities) {
@@ -51,6 +63,20 @@ class MapBroadcaster {
 
     unregisterPlayer(id) {
         this.packets.delete(id);
+    }
+
+    // What waits for a player who is leaving for another map and still counts
+    // there: their gold, items, quests, chat...
+    packetsToKeep(id) {
+        return (this.packets.get(id) || []).filter(
+            (packet) =>
+                packet && (!MAP_PACKETS.has(packet[0]) || (OWN_PACKETS.has(packet[0]) && packet[1] === id))
+        );
+    }
+
+    addPackets(id, packets) {
+        const queue = this.packets.get(id);
+        for (const packet of packets) this._push(id, queue, packet);
     }
 
     processPackets() {

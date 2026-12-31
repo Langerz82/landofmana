@@ -35,6 +35,7 @@ import { initClientData } from '../net/clientdata.js';
 import { pingTimes } from '../net/linger.js';
 import { State } from './lifecycle.js';
 import protocol from '../net/protocol.js';
+import { ENTITY_ID_MAX } from '../../shared/server/ids.js';
 
 function applyRuntimeSettings(config) {
     // `"debug": 1` turns on the verbose per-packet/per-tick logging this
@@ -65,7 +66,8 @@ function warnAboutTls(config) {
 
 function connectToUserServer(server, world, config, lifecycle) {
     if (!server.userConn) {
-        server.userConn = new WS.userConnection(99999, server.userConn, server);
+        // (an id no player can have)
+        server.userConn = new WS.userConnection(ENTITY_ID_MAX + 1, server.userConn, server);
         // "user_protocol" lets the internal link use a different protocol
         // from the one offered to players.
         const url =

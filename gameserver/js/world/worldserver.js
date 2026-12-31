@@ -300,7 +300,7 @@ class World {
         console.info('Player: ' + player.name + ' has entered the ' + player.map.name + ' map.');
         player.map.entities.sendBroadcast(
             new Messages.Notify('MAP', 'MAP_ENTERED', [player.name, player.map.name]),
-            true
+            player.id
         );
         player.packetHandler.inWorld = true;
     }

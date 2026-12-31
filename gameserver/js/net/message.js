@@ -80,8 +80,9 @@ Messages.Move = class extends Message {
             (this.entity = entity),
             (this.orientation = orientation));
         this.state = state;
-        this.x = x || this.entity.x;
-        this.y = y || this.entity.y;
+        // ?? and not ||: 0 is a valid position.
+        this.x = x ?? this.entity.x;
+        this.y = y ?? this.entity.y;
     }
     serialize() {
         return [

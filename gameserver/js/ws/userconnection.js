@@ -18,11 +18,26 @@
 
 // WS.userConnection: the gameserver side of the gameserver<->userserver
 // link, built on socket.io-client and the shared Connection base class.
+import { randomUUID } from 'node:crypto';
 import io_client from 'socket.io-client';
+import { Types } from '../core/common.js';
 import { Connection } from '../../shared/server/ws/index.js';
 import Utils from '../../shared/server/serverutils.js';
 import protocol from '../net/protocol.js';
 
+// The messages that open a link are for that one only. (As send() encodes them: they
+// are too short to be compressed.)
+const { WU_CONNECT_WORLD, WU_GAMESERVER_INFO } = Types.UserMessages;
+const OPENING_RE = new RegExp('^1\\[(' + WU_CONNECT_WORLD + '|' + WU_GAMESERVER_INFO + ')[,\\]]');
+
+// How many messages are kept for a userserver that has confirmed none so far.
+const UNCONFIRMED_MAX = 1000;
+
+// Every other message is confirmed by the userserver
+// (shared/server/ws/websocketserver.js confirm()). When the link drops, those that
+// weren't are sent again on the next one: a sale's gold or a player's last save may
+// have been lost with it. Each keeps its id, so the userserver ignores one that did
+// arrive.
 export default class UserConnection extends Connection {
     constructor(id, connection, server) {
         super(id, connection, server);
@@ -35,8 +50,14 @@ export default class UserConnection extends Connection {
         // Listeners for onConnectUser() / onClose().
         this._connectListeners = [];
         this._closeListeners = [];
-        // Encoded messages that were on their way out when the link dropped.
+        // Encoded messages waiting for the next link, in order: { id, data }.
         this._unsent = [];
+        // Those sent on this one, until they are confirmed: id -> data.
+        this._unconfirmed = new Map();
+        this._confirms = false; // the userserver has confirmed one, so it does
+        this._idPrefix = randomUUID() + ':';
+        this._idCount = 0;
+        this._open = false; // logged in on this link: sendUnsent()
 
         this.fnOnMessage = function (msg) {
             self._decodeAndDispatch(msg);
@@ -90,12 +111,19 @@ export default class UserConnection extends Connection {
 
         const fnDisconnect = function (reason) {
             console.info('USER CONNECTION CLOSED. reason=' + reason);
+            self._open = false;
             // socket.io sends what it still holds before it reports the new
             // connection, so ahead of WU_CONNECT_WORLD, and the userserver
             // would drop those messages (a player's last save, say) and close
-            // the link again. Keep them for sendUnsent().
-            for (const packet of self._connection.sendBuffer) self._unsent.push(packet.data[1]);
+            // the link again. They are among the unconfirmed ones, for sendUnsent().
+            const held = new Set(self._connection.sendBuffer.map((packet) => packet.data[2]));
             self._connection.sendBuffer = [];
+            // (an older userserver never confirms: only what surely wasn't sent)
+            const lost = [...self._unconfirmed]
+                .filter(([id]) => self._confirms || held.has(id))
+                .map(([id, data]) => ({ id, data }));
+            self._unconfirmed.clear();
+            self._unsent = lost.concat(self._unsent);
             // The reason tells app/bootstrap.js whether this was our own disconnect()
             // ("io client disconnect") or the userserver going away.
             for (const fn of self._closeListeners) fn.call(self, reason);
@@ -133,9 +161,21 @@ export default class UserConnection extends Connection {
     // After the login on a new link: what the last one didn't get to send.
     sendUnsent() {
         this._afterSends(() => {
+            if (!this._connection.connected) return; // (dropped again: the next one)
+            this._open = true;
             const unsent = this._unsent;
             this._unsent = [];
-            for (const data of unsent) this.sendUTF8(data);
+            for (const packet of unsent) this._emit(packet);
+        });
+    }
+
+    _emit({ id, data }) {
+        this._unconfirmed.set(id, data);
+        if (!this._confirms && this._unconfirmed.size > UNCONFIRMED_MAX)
+            this._unconfirmed.delete(this._unconfirmed.keys().next().value);
+        this._connection.emit('message', data, id, () => {
+            this._confirms = true;
+            this._unconfirmed.delete(id);
         });
     }
 
@@ -146,8 +186,13 @@ export default class UserConnection extends Connection {
 
     sendUTF8(data) {
         if (this._connection) {
-            if (this._connection.connected) this._connection.emit('message', data);
-            else this._unsent.push(data);
+            if (OPENING_RE.test(data)) {
+                if (this._connection.connected) this._connection.emit('message', data);
+                return;
+            }
+            const packet = { id: this._idPrefix + ++this._idCount, data };
+            if (this._open) this._emit(packet);
+            else this._unsent.push(packet);
         } else {
             console.error('this connection not set.');
             console.warn(Utils.captureStack());

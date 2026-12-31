@@ -196,6 +196,7 @@ class EntityQuests {
             const gold = QuestData.rewardGold(quest, player);
             if (!(gold > 0) && rewards.length === 0) {
                 pquest.reward = 1;
+                if (quest.repeatable) delete player.quests.completeQuests[quest.id];
                 player.quests.claimChapters();
                 player.quests.sendNpcQuestState();
                 Tutorial.questStep(player, quest, 'reward');
