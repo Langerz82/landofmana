@@ -21,7 +21,8 @@
 //
 // Optional config fields: https_cert/https_key (file paths), allowed_ips
 // (array), max_http_buffer_size (bytes), pingInterval / pingTimeout (ms,
-// socket.io's: how soon a silent connection is given up).
+// socket.io's: how soon a silent connection is given up), max_connections_per_ip
+// (0 or left out: no limit).
 
 import fs from 'fs';
 import http from 'http';
@@ -30,6 +31,7 @@ import { sServer } from './wsbase.js';
 import { wsConfig } from './wsconfig.js';
 import { CONNECTION_ID_MIN, ENTITY_ID_MAX } from '../ids.js';
 import SocketioConnection from './socketioconnection.js';
+import ConnectionLimit, { normalizeIp } from './connectionlimit.js';
 
 export default class WebsocketServer extends sServer {
     // Per-instance connection table and id counter.
@@ -117,12 +119,6 @@ export default class WebsocketServer extends sServer {
         // Missing/empty = allow every address. Only the socket's own remote
         // address is trusted -- never X-Forwarded-For, which a client can set
         // to anything (so don't use this behind a reverse proxy as-is).
-        const normalizeIp = (addr) => {
-            let ip = String(addr || '').trim();
-            if (ip.startsWith('::ffff:')) ip = ip.slice(7); // IPv4-mapped IPv6
-            if (ip === '::1') ip = '127.0.0.1'; // IPv6 loopback = localhost
-            return ip;
-        };
         const allowedIps = Array.isArray(config.allowed_ips)
             ? new Set(config.allowed_ips.map(normalizeIp).filter(Boolean))
             : null;
@@ -155,6 +151,22 @@ export default class WebsocketServer extends sServer {
         });
 
         this._ioServer.on('connection', client_connect);
+        // SECURITY: there are only so many connection ids, and every open connection
+        // costs memory. Counted on the connection below socket.io's, which a client
+        // can open without ever going further.
+        const limit = new ConnectionLimit(config.max_connections_per_ip);
+        this._ioServer.engine.on('connection', (raw) => {
+            const leave = limit.enter(raw.remoteAddress);
+            if (leave) {
+                raw.on('close', leave);
+                return;
+            }
+            console.warn(
+                'WebsocketServer :' + config.port + ' refused connection from ' +
+                    raw.remoteAddress + ' (it has ' + limit.max + ' open already)'
+            );
+            raw.close(true);
+        });
         this._ioServer.on('connect_error', (err) => {
             console.error(err);
         });

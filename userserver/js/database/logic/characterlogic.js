@@ -25,7 +25,7 @@ import { SPRITE_FIELDS } from '../storageformat.js';
 import { lockUser, lockPlayer } from './locks.js';
 import { keepIfLost, listingOf } from '../failedsaves.js';
 import protocol from '../../net/protocol.js';
-import { storedInt, clamp, nameTaken } from './values.js';
+import { storedInt, clamp } from './values.js';
 
 // How long a new character's name is held until its first save claims it for
 // good: that save comes when the client enters the world, which it can do for
@@ -95,11 +95,13 @@ export default class CharacterLogic {
     // held under a lock that expires by itself if the save never comes.
     async createPlayer(playerName) {
         if (await this.ExistsPlayerName(playerName)) return false;
-        return this.reservePlayerNameLock(playerName, PLAYER_NAME_LOCK_SECONDS);
+        if (!(await this.reservePlayerNameLock(playerName, PLAYER_NAME_LOCK_SECONDS))) return false;
+        this.playerNames.add(playerName);
+        return true;
     }
 
     ExistsPlayerName(name) {
-        return nameTaken((n) => this.hasPlayerName(n), () => this.listPlayerNames(), name);
+        return this.playerNames.isTaken(name);
     }
 
     // The character's record for the gameserver, with its gold as numbers and any

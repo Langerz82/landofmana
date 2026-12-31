@@ -224,6 +224,27 @@ function isDeadBlocked(action, message) {
     );
 }
 
+// SECURITY: packet types ignored until the player's client says it has loaded
+// the map (mapStatus 2, movementhandler.js _arriveOnMap()), after logging in as
+// well as after a teleport. Until then nobody around has been told they are
+// there, so a client that never says so could fight and loot unseen. (Walking is
+// refused by movevalidator.js.)
+const ARRIVAL_BLOCKED = new Set([
+    Types.Messages.CW_ATTACK,
+    Types.Messages.CW_SKILL,
+    Types.Messages.CW_LOOT,
+    Types.Messages.CW_HARVEST,
+    Types.Messages.CW_USE_NODE,
+    Types.Messages.CW_BLOCK_MODIFY,
+    Types.Messages.CW_TALKTONPC
+]);
+
+// Whether the player can't do this now: dead, or not on the map yet.
+function isBlocked(player, action, message) {
+    if (player.isDead && isDeadBlocked(action, message)) return true;
+    return player.mapStatus < 2 && ARRIVAL_BLOCKED.has(action);
+}
+
 function isPassivePacket(action, message) {
     switch (action) {
         case Types.Messages.BI_SYNCTIME:
@@ -295,7 +316,7 @@ class PacketHandler {
             }
             message.shift();
 
-            if (self.player.isDead && isDeadBlocked(action, message)) return;
+            if (isBlocked(self.player, action, message)) return;
 
             if (!isPassivePacket(action, message)) {
                 self.player.lastActivityTime = Date.now();
@@ -304,7 +325,7 @@ class PacketHandler {
             const run = function () {
                 // Again: either may have happened while this was held (below).
                 if (self.world.closing) return;
-                if (self.player.isDead && isDeadBlocked(action, message)) return;
+                if (isBlocked(self.player, action, message)) return;
                 try {
                     const handler = PACKET_HANDLERS.get(action);
                     if (handler) handler(self, message);

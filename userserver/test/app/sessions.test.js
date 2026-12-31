@@ -721,3 +721,11 @@ test('gems given while away are kept for next time when they cannot be added', a
     assert.equal((await DBLogic.loadPlayerUserInfo('alice', { gems: 5 }))[0], 5);
     assert.equal(db.ops.getField('user', 'alice', 'gemsoffline'), '1000');
 });
+
+test('a client that sends anything but hello is disconnected', (t) => {
+    const c = setup(t).connectClient(undefined, false);
+    for (let i = 0; i < 5; i++) c.deliver([999]);
+    assert.ok(!c.closing);
+    c.deliver([999]);
+    assert.ok(c.closing);
+});

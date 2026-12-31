@@ -143,3 +143,58 @@ test('the first step into the world is to where they left it, once', (t) => {
     arrive();
     assert.deepEqual(go(0), [[0, 1, 40, 40]]);
 });
+
+test('the town warp is no way out of a fight, but a door is', (t) => {
+    const { world, map, p, door, go, arrive, here } = setup(t);
+    map.doors = [door()];
+    p.lastPvpHit = Date.now();
+    assert.deepEqual(go(0), [here, 'TELEPORT_IN_COMBAT']);
+    assert.deepEqual([p.x, p.y, p.teleportPending], [168, 168, false]);
+    assert.deepEqual(go(1, 0), [[1, 1, 328, 328]]);
+    arrive();
+    assert.deepEqual(go(0), [[1, -1, 328, 328], 'TELEPORT_IN_COMBAT']);
+    assert.equal(p.map, world.maps[1]);
+    p.lastPvpHit = Date.now() - 60 * 1000;
+    assert.deepEqual(go(0), [[0, 1, 40, 40]]);
+});
+
+test('nor is it while a monster is after the player', (t) => {
+    const { p, go, here } = setup(t);
+    p.attackers.set(7, { id: 7, type: Types.EntityTypes.MOB, removeAttacker() {} });
+    assert.deepEqual(go(0), [here, 'TELEPORT_IN_COMBAT']);
+    p.isAdmin = true;
+    assert.deepEqual(go(0), [[0, 1, 40, 40]]);
+});
+
+test('a player back in the middle of a fight goes to where they were, not to town', (t) => {
+    const { world, map, p, door, go, arrive } = setup(t);
+    map.doors = [door()];
+    go(1, 0);
+    arrive();
+    // as Player.rejoin() leaves them
+    p.mapStatus = 0;
+    p.returnTo = { map: world.maps[1], x: 200, y: 216 };
+    p.lastPvpHit = Date.now();
+    assert.deepEqual(go(0), [[1, -1, 328, 328], 'TELEPORT_IN_COMBAT']);
+    assert.deepEqual(go(1), [[1, 1, 200, 216]]);
+    assert.deepEqual(arrive(), [1, 2, 200, 216]);
+});
+
+test('a new player gets in with monsters already after them', (t) => {
+    const { p, go, arrive } = setup(t);
+    p.mapStatus = 0;
+    p.attackers.set(7, { id: 7, type: Types.EntityTypes.MOB, removeAttacker() {} });
+    assert.deepEqual(go(0), [[0, 1, 40, 40]]);
+    assert.deepEqual(arrive(), [0, 2, 40, 40]);
+});
+
+test('an attack held for the last map does not land on the next one', (t) => {
+    const { map, p, door, go } = setup(t);
+    map.doors = [door()];
+    p.nextAttackTime = Date.now() + 60 * 1000;
+    t.after(() => clearTimeout(p.pendingAttack));
+    p.connection.receive([M.CW_ATTACK, Date.now(), 1, 2, -1]);
+    assert.ok(p.pendingAttack);
+    go(1, 0);
+    assert.equal(p.pendingAttack, null);
+});

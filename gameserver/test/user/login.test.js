@@ -167,3 +167,18 @@ test('the daily tasks are sent at login, not queued on the map the player is abo
     assert.equal(daily().length, 1);
     assert.equal(daily()[0][2].length, p.daily.tasks.length);
 });
+
+test('a client that sends packets without logging in is disconnected', (t) => {
+    const { world } = makeWorld(t);
+    let closed = 0;
+    const conn = {
+        id: 7, isClosed: false, send() {}, close() {},
+        listen(f) { this.receive = f; },
+        disconnect() { closed++; }
+    };
+    new PlayerConnection(world.userServer, conn);
+    for (let i = 0; i < 250; i++) conn.receive([Types.Messages.BI_SYNCTIME, 1]);
+    assert.equal(closed, 0);
+    for (let i = 0; i < 50; i++) conn.receive([Types.Messages.BI_SYNCTIME, 1]);
+    assert.equal(closed, 1);
+});

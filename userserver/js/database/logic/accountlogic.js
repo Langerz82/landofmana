@@ -27,7 +27,7 @@ import { ACCOUNT_IPS_MAX, GEMS_MAX, NEW_ACCOUNT_GEMS } from '../limits.js';
 import { inBackground } from '../../core/background.js';
 import { lockUser, lockTokens } from './locks.js';
 import { dropFailedSaves, listingOf } from '../failedsaves.js';
-import { storedInt, clamp, nameTaken } from './values.js';
+import { storedInt, clamp } from './values.js';
 
 // An account's stored notices text -> the list (anything unreadable counts
 // as no notices).
@@ -52,7 +52,7 @@ const failedSavesOf = (username, playerNames = []) => [
 export default class AccountLogic {
     // Whether an account name is taken, whatever its case.
     ExistsUsername(name) {
-        return nameTaken((n) => this.hasUsername(n), () => this.listUsernames(), name);
+        return this.usernames.isTaken(name);
     }
 
     // Registers { name, hash (bcrypt), email, isGuest, ip }: false if the name
@@ -64,6 +64,7 @@ export default class AccountLogic {
     async createAccount({ name, hash, email, isGuest, ip }) {
         if (await this.ExistsUsername(name)) return false;
         if (!(await this.reserveUsername(name))) return false;
+        this.usernames.add(name);
         const account = {
             hash,
             email: email || '',
@@ -93,6 +94,7 @@ export default class AccountLogic {
     async upgradeGuest(oldName, newName, hash, email) {
         if (await this.ExistsUsername(newName)) return false;
         if (!(await this.reserveUsername(newName))) return false;
+        this.usernames.add(newName);
         // All at once: renamed without the rest, the account would be under a name
         // its player was told they didn't get, with the guest's password.
         const fields = { username: newName, hash, salt: '', email: email || '', guest: 0 };

@@ -260,7 +260,21 @@ class MovementHandler {
         }
         if (portalId === -1 && map !== p.map && mapId !== 0)
             return 'Teleport without a door to map ' + mapId + ' rejected.';
+        if (portalId === -1 && this._isLeavingFight(map)) {
+            this.ph.send(new Messages.Notify('CHAT', 'TELEPORT_IN_COMBAT').serialize());
+            return 'Teleport without a door while in combat rejected.';
+        }
         return null;
+    }
+
+    // SECURITY: the town warp is no way out of a fight, as losing the connection
+    // isn't (net/linger.js). Entering the map they are already on is no warp: the
+    // client does it after logging in, also when it comes back in the middle of a
+    // fight.
+    _isLeavingFight(map) {
+        const p = this.player;
+        const isEntering = p.mapStatus < 2 && map === p.map;
+        return !isEntering && p.isInCombat();
     }
 
     _checkDoor(door, { mapId, portalId }) {
@@ -374,6 +388,9 @@ class MovementHandler {
         const p = this.player;
         p.teleportPending = true;
         p.harvest.cancel(); // also one queued for when they stop
+        // nor does an attack held for the last map land on this one
+        clearTimeout(p.pendingAttack);
+        p.pendingAttack = null;
         p.forceStop();
         p.mapStatus = 0;
         p.clearTarget();

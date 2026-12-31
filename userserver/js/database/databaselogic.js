@@ -53,6 +53,7 @@
 // Instantiated once, in app/bootstrap.js, with the database handler.
 
 import { mixin } from '../../shared/js/mixin.js';
+import NameIndex from './logic/nameindex.js';
 import AccountLogic from './logic/accountlogic.js';
 import CharacterLogic from './logic/characterlogic.js';
 import WorldLogic from './logic/worldlogic.js';
@@ -68,6 +69,8 @@ import ShopStore from './storage/shopstore.js';
 class DatabaseLogic {
     constructor(db) {
         this.db = db;
+        this.usernames = new NameIndex((n) => this.hasUsername(n), () => this.listUsernames());
+        this.playerNames = new NameIndex((n) => this.hasPlayerName(n), () => this.listPlayerNames());
     }
 
     // Resolves once the startup data migrations have finished (rejects if

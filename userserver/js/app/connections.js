@@ -35,6 +35,10 @@ const WORLD_AUTH_TIMEOUT_MS = 10 * 1000;
 const HELLO_TIMEOUT_MS = 30 * 1000;
 const LOGIN_TIMEOUT_MS = 30 * 60 * 1000;
 
+// SECURITY: hello is the first thing a client sends; one that sends this many other
+// packets instead isn't one. (After it, user/user.js limits them.)
+const MAX_PACKETS_BEFORE_HELLO = 5;
+
 // SECURITY: closes conn after ms unless done() by then. There are only so many
 // connection ids, so one that never logs in can't be kept.
 function closeUnless(conn, ms, done, why) {
@@ -146,8 +150,13 @@ function handleDisconnect(conn) {
 export function attachPlayerListener(server, config, lifecycle) {
     server.onConnect((conn) => {
         let greeted = false;
+        let packets = 0;
         closeUnless(conn, HELLO_TIMEOUT_MS, () => greeted, 'No CU_CONNECT_USER.');
         conn.listen((message) => {
+            if (++packets > MAX_PACKETS_BEFORE_HELLO) {
+                conn.close('Too many packets before CU_CONNECT_USER.');
+                return;
+            }
             if (config.debug) console.info(`recv[0]=${message}`);
             if (!Array.isArray(message)) return;
             switch (parseInt(message[0], 10)) {

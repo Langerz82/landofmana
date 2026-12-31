@@ -25,13 +25,3 @@ export const storedInt = (v) => {
     return /^-?\d+$/.test(String(v)) ? parseInt(v, 10) : null;
 };
 export const clamp = (v, max) => Math.max(0, Math.min(v, max));
-
-// "Is this name taken": an exact match first (one cheap set lookup -- the
-// usual case), then, only if that misses, every name compared
-// case-insensitively, so "Bob" can't be registered next to "bob" (or a
-// differently-cased old record). has(name) and list() are the storage reads.
-export async function nameTaken(has, list, name) {
-    if (await has(name)) return true;
-    const nameLower = name.toLowerCase();
-    return (await list()).some((n) => n.toLowerCase() === nameLower);
-}

@@ -48,6 +48,8 @@ const SETTINGS = {
     user_password: text,
     user_tls_ca: text,
     user_tls_insecure: z.boolean().default(false),
+    // open at once from one address; 0: no limit (ws/connectionlimit.js)
+    max_connections_per_ip: number(z.number().min(0)).default(50),
     // this world
     world_id: number(z.number().int()),
     world_name: text,

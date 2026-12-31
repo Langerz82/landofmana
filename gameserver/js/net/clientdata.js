@@ -82,8 +82,28 @@ function allowFullPush(ip) {
     return true;
 }
 
+// SECURITY: single files are counted per address too, or a client could have them
+// all again on every new connection: in FULL_PUSH_WINDOW_MS, as much as
+// FULL_PUSHES_PER_IP times the whole set.
+const fileBytesByIp = new Map(); // ip -> { since, bytes }
+
+function allowFileBytes(ip, bytes, setBytes) {
+    const now = Date.now();
+    let sent = fileBytesByIp.get(ip);
+    if (!sent || now - sent.since >= FULL_PUSH_WINDOW_MS) {
+        sent = { since: now, bytes: 0 };
+        fileBytesByIp.set(ip, sent);
+    }
+    if (sent.bytes + bytes > setBytes * FULL_PUSHES_PER_IP) return false;
+    sent.bytes += bytes;
+    return true;
+}
+
 setInterval(() => {
     const now = Date.now();
+    for (const [ip, sent] of fileBytesByIp) {
+        if (now - sent.since >= FULL_PUSH_WINDOW_MS) fileBytesByIp.delete(ip);
+    }
     for (const [ip, times] of fullPushesByIp) {
         if (!times.some((t) => now - t < FULL_PUSH_WINDOW_MS)) fullPushesByIp.delete(ip);
     }
@@ -176,7 +196,11 @@ class ClientData {
         const f = this._servableFile(rel);
         // Single files: at most the whole set's size per connection, which
         // is everything a client could legitimately need this way.
-        if (f && (conn.clientDataBytes || 0) + f.data.length <= this.totalBytes) {
+        if (
+            f &&
+            (conn.clientDataBytes || 0) + f.data.length <= this.totalBytes &&
+            allowFileBytes(connIp(conn), f.data.length, this.totalBytes)
+        ) {
             conn.clientDataBytes = (conn.clientDataBytes || 0) + f.data.length;
             conn.send([Types.Messages.WC_CLIENTDATA, 1, this.hash, rel, f.data.toString('utf8')]);
         } else conn.send([Types.Messages.WC_CLIENTDATA, 2, this.hash, rel]);

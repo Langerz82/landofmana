@@ -25,9 +25,10 @@
 //                            the name, e.g. "xXfuckerXx"
 //
 // Matching is case-insensitive, sees through common letter swaps (0->o, 1->i,
-// 3->e, 4->a, 5->s, 7->t, @, $, !), stretched letters ("fuuuuck") and dots /
-// dashes / underscores / asterisks between letters ("f.u.c.k"). Spaces between
-// letters are NOT bridged, so "this hit" never reads as a bad word.
+// 3->e, 4->a, 5->s, 7->t, @, $, !), look-alike letters of other alphabets,
+// characters that don't show, stretched letters ("fuuuuck") and dots / dashes /
+// underscores / asterisks between letters ("f.u.c.k"). Spaces between letters are
+// NOT bridged, so "this hit" never reads as a bad word.
 //
 // Three kinds of entry, to avoid the "Scunthorpe problem":
 //   ANYWHERE -- never part of an innocent word: matched inside other words.
@@ -58,15 +59,47 @@ const WHOLE = [
 
 const PHRASES = ['kill yourself', 'kill urself', 'kill your self', 'go die'];
 
-// Letter swaps, one character for one (so positions in the text still line up).
+// Letter swaps.
 const LEET = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's', '!': 'i', '|': 'i' };
 
+// Cyrillic and Greek letters that look like Latin ones. Only read as those in a word
+// that has Latin letters too, so ordinary Russian or Greek is left alone.
+const LOOKALIKES = {
+    '\u0430': 'a', '\u0432': 'b', '\u0435': 'e', '\u0456': 'i', '\u0458': 'j', '\u043a': 'k', '\u043c': 'm',
+    '\u043d': 'h', '\u043e': 'o', '\u0440': 'p', '\u0441': 'c', '\u0442': 't', '\u0443': 'u', '\u0445': 'x',
+    '\u0455': 's', '\u03b1': 'a', '\u03b5': 'e', '\u03b9': 'i', '\u03ba': 'k', '\u03bd': 'v', '\u03bf': 'o',
+    '\u03c1': 'p', '\u03c4': 't', '\u03c5': 'u', '\u03c7': 'x'
+};
+
+// Accents typed as characters of their own, and characters that don't show at all
+// (zero-width spaces, soft hyphens...).
+const UNSEEN = /[\p{M}\p{Cf}]/u;
+
+// The text as it is matched: { norm, from, to }. Character i of norm is what
+// text.slice(from[i], to[i]) reads as. They needn't be as long as each other: some
+// characters are left out, and some turn into several.
 function normalise(text) {
-    let out = '';
-    for (const ch of String(text).toLowerCase()) {
-        out += LEET[ch] || ch;
+    let norm = '';
+    const from = [];
+    const to = [];
+    let pos = 0;
+    for (const word of text.split(/(\s+)/)) {
+        const isLatin = /[a-z]/i.test(word);
+        for (const ch of word) {
+            // NFKC: full-width and other fancy letters as plain ones
+            for (const c of ch.normalize('NFKC').toLowerCase()) {
+                if (UNSEEN.test(c)) continue;
+                const out = LEET[c] || (isLatin && LOOKALIKES[c]) || c;
+                norm += out;
+                for (let i = 0; i < out.length; i++) {
+                    from.push(pos);
+                    to.push(pos + ch.length);
+                }
+            }
+            pos += ch.length;
+        }
     }
-    return out;
+    return { norm, from, to };
 }
 
 // "fuck" -> f+[._*-]*u+[._*-]*c+[._*-]*k+  ("fuuuck", "f.u.c.k", "f_u_c_k")
@@ -100,10 +133,9 @@ const NAME_PATTERN = new RegExp(
 
 export function censor(text) {
     if (typeof text !== 'string' || text === '') return text;
-    const norm = normalise(text);
-    if (norm.length !== text.length) return text; // (case mapping changed lengths: leave it)
+    const { norm, from, to } = normalise(text);
     let out = '';
-    let last = 0;
+    let last = 0; // how much of text is in out
     PATTERN.lastIndex = 0;
     let m;
     while ((m = PATTERN.exec(norm)) !== null) {
@@ -115,10 +147,10 @@ export function censor(text) {
         // the start of it ("motherfucker"): mask the whole word.
         let s = m.index;
         while (s > 0 && /[a-z0-9]/.test(norm[s - 1])) s--;
-        const e = m.index + m[0].length;
-        if (s < last) s = last;
-        out += text.slice(last, s) + '*'.repeat(e - s);
-        last = e;
+        const start = Math.max(last, from[s]);
+        const end = to[m.index + m[0].length - 1];
+        out += text.slice(last, start) + '*'.repeat(Math.max(0, end - start));
+        last = Math.max(last, end);
     }
     return last === 0 ? text : out + text.slice(last);
 }
@@ -129,7 +161,7 @@ export function containsProfanity(text) {
 
 export function isProfaneName(name) {
     if (typeof name !== 'string' || name === '') return false;
-    const norm = normalise(name).replace(/[^a-z]/g, '');
+    const norm = normalise(name).norm.replace(/[^a-z]/g, '');
     return NAME_PATTERN.test(norm) || containsProfanity(name);
 }
 

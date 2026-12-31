@@ -159,6 +159,7 @@ userserver ──► Redis  redis_host:redis_port
 | `max_password_attempts` | Wrong passwords allowed before the connection is closed. | `3`. |
 | `max_accounts_per_ip_per_hour` | Accounts one IP address can create per hour. | `5`. Raise it if many players share one IP (a school, a café). |
 | `max_guests_per_ip_per_hour` | Not in the file by default. Guest accounts one IP address can create per hour. | `5` (default). |
+| `max_connections_per_ip` | Not in the file by default. Connections one IP address can have open at once. Addresses of your own network (`127.*`, `10.*`, `192.168.*`...) aren't limited. | `50` (the default). Raise it if many players share one IP (a school, a café). `0` turns it off: do that behind a proxy with a public address, or all your players count as one. |
 | `debug` | When set to `1`, logs every incoming message. Not in the file by default. | Leave it out, or `0`. Very noisy. |
 
 **E-mail** (password resets, invites, rename notices). Leave `smtp_host` empty to turn e-mail off.
@@ -248,6 +249,7 @@ Run one gameserver per world. Each world needs its own `port`, `world_name` and 
 | `start_map` | Map new players start on (others come back where they left): a map index, a name from `maps/maplist.json`, or a split map like `"map1"` for its start town. | `"map1"`. Falls back to map 0 if the name doesn't exist. |
 | `idle_timeout_minutes` | Disconnects players who do nothing for this long. | `30`. `0` turns it off. |
 | `disconnect_linger_seconds` | How long a player who loses connection stays in the world, where they can still be attacked, before being saved and removed. If they log back in before that, they carry on right where they were. | `10` (the default). `0` removes them straight away. |
+| `max_connections_per_ip` | Not in the file by default. Connections one IP address can have open at once. Addresses of your own network (`127.*`, `10.*`, `192.168.*`...) aren't limited. | `50` (the default). Raise it if many players share one IP (a school, a café). `0` turns it off: do that behind a proxy with a public address, or all your players count as one. |
 | `auction_max_listings_per_player` | Not in the file by default. Most auction listings one character can have at once. | `20` (the default). |
 | `max_latency` | Movement lag allowance in milliseconds for the anti-cheat movement check. | `100`. Raise it (e.g. `200`) if players far from the server get pulled back while walking. |
 | `version` | Must match the userserver's `version` and the client's. | Same number in all three. |

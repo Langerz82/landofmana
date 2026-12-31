@@ -30,6 +30,11 @@ import { handleClientDataPacket } from '../net/clientdata.js';
 // See userserverlink.js handleLoadPlayerData.
 const RECENT_ENTRY_MS = 1000;
 
+// SECURITY: a client's packets are limited once it is logged in (packethandler.js).
+// Before that it has a hello, a login and the time to send, and at most the
+// shared files one by one (MAX_REQUESTS in net/clientdata.js).
+const MAX_PACKETS_BEFORE_LOGIN = 250;
+
 class PlayerConnection {
     // userServer: the link to the userserver (user/userserverlink.js).
     constructor(userServer, connection) {
@@ -48,7 +53,16 @@ class PlayerConnection {
         }, protocol.LIMITS.loginKeyTtlMs);
         this.loginTimer.unref();
 
+        let packets = 0;
         this.connection.listen(function (message) {
+            // (more may still come in before it has closed)
+            if (++packets > MAX_PACKETS_BEFORE_LOGIN) {
+                if (packets === MAX_PACKETS_BEFORE_LOGIN + 1) {
+                    console.warn('playerConnection: too many packets before a login on connection ' + self.connection.id + ', closing it.');
+                    self.connection.disconnect();
+                }
+                return;
+            }
             if (G_DEBUG) console.info('recv=' + JSON.stringify(message));
             const action = parseInt(message[0]);
 
