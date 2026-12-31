@@ -18,20 +18,33 @@
 
 // Per-address and per-account limits for logins, account/guest creation and
 // password resets. In memory only -- a restart clears them, which is fine
-// for cooldowns.
+// for cooldowns. "Per address" is per addressGroup(): one IPv6 network counts as
+// one address, or anyone at home would have as many as they like.
 
 import { MainConfig } from '../core/context.js';
+import { addressGroup } from '../../shared/server/ws/connectionlimit.js';
 
 // Forgot-password window: last request time per username and recent request
 // times per IP address, so one account can't be reset over and over and one
 // address can't reset many accounts (handleForgotPassword). In memory only --
 // a restart clears it, which is fine for a cooldown.
 export const resetByName = new Map();
-export const resetByIp = new Map();
+const resetByIp = new Map();
 // Usernames whose reset e-mail is being sent right now.
 export const resetInProgress = new Set();
-export const RESET_IP_LIMIT = 5;
-export const RESET_IP_WINDOW_MS = 60 * 60 * 1000;
+const RESET_IP_LIMIT = 5;
+const RESET_IP_WINDOW_MS = 60 * 60 * 1000;
+
+// True (and the request counted) if this address may ask for another reset now.
+export function allowResetFrom(address) {
+    const ip = addressGroup(address);
+    const now = Date.now();
+    const times = (resetByIp.get(ip) || []).filter((t) => now - t < RESET_IP_WINDOW_MS);
+    resetByIp.set(ip, times);
+    if (times.length >= RESET_IP_LIMIT) return false;
+    times.push(now);
+    return true;
+}
 
 // PLAY AS GUEST: guest usernames are "guest" + 8 lowercase letters/digits,
 // made up by the client (handleCreateGuest). New guest accounts are limited
@@ -43,7 +56,8 @@ const GUEST_WINDOW_MS = 60 * 60 * 1000;
 const guestsByIp = new Map(); // ip -> [creation times]
 
 // True (and the creation counted) if this IP may make another guest account now.
-export function allowGuestFrom(ip) {
+export function allowGuestFrom(address) {
+    const ip = addressGroup(address);
     const now = Date.now();
     const times = (guestsByIp.get(ip) || []).filter(
         (t) => now - t < GUEST_WINDOW_MS
@@ -68,7 +82,7 @@ export const loginFailures = new Map(); // "ip|username" -> { count, first }
 
 export function loginKey(user) {
     const sock = user.connection && user.connection._connection;
-    return (sock && sock.remoteAddress ? sock.remoteAddress : '') + '|' + user.name;
+    return addressGroup(sock && sock.remoteAddress) + '|' + user.name;
 }
 
 export function isLoginBlocked(key) {
@@ -97,11 +111,22 @@ export function isAccountUnderAttack(name) {
     return rec.count >= ACCOUNT_FAIL_LIMIT;
 }
 
-function recordAccountFailure(name, now) {
-    if (!name) return;
-    const rec = accountFailures.get(name);
+// Failures per address, to ANY account (see isAddressGuessing): or one address could
+// try a common password on every name it can think of, each try a slow bcrypt check.
+// Well above what people sharing an address mistype between them.
+const ADDRESS_FAIL_LIMIT = 50;
+const addressFailures = new Map(); // address group -> { count, first }
+
+export function isAddressGuessing(address) {
+    const rec = addressFailures.get(addressGroup(address));
+    return !!rec && Date.now() - rec.first <= LOGIN_FAIL_WINDOW_MS && rec.count >= ADDRESS_FAIL_LIMIT;
+}
+
+function countFailure(failures, key, now) {
+    if (!key) return;
+    const rec = failures.get(key);
     if (!rec || now - rec.first > LOGIN_FAIL_WINDOW_MS) {
-        accountFailures.set(name, { count: 1, first: now });
+        failures.set(key, { count: 1, first: now });
     } else {
         rec.count++;
     }
@@ -110,13 +135,10 @@ function recordAccountFailure(name, now) {
 export function recordLoginFailure(key) {
     const now = Date.now();
     // key is loginKey(): "<ip>|<username>" (usernames can't contain '|').
-    recordAccountFailure(key.slice(key.lastIndexOf('|') + 1), now);
-    const rec = loginFailures.get(key);
-    if (!rec || now - rec.first > LOGIN_FAIL_WINDOW_MS) {
-        loginFailures.set(key, { count: 1, first: now });
-    } else {
-        rec.count++;
-    }
+    const bar = key.lastIndexOf('|');
+    countFailure(accountFailures, key.slice(bar + 1), now);
+    countFailure(addressFailures, key.slice(0, bar), now);
+    countFailure(loginFailures, key, now);
 }
 
 // Gem shop requests (app/shoproutes.js): each one is a call to PayPal, and says
@@ -126,7 +148,8 @@ const SHOP_WINDOW_MS = 10 * 60 * 1000;
 const shopByIp = new Map(); // ip -> [request times]
 
 // True (and the request counted) if this IP may make another one now.
-export function allowShopRequestFrom(ip) {
+export function allowShopRequestFrom(address) {
+    const ip = addressGroup(address);
     const now = Date.now();
     const times = (shopByIp.get(ip) || []).filter((t) => now - t < SHOP_WINDOW_MS);
     shopByIp.set(ip, times);
@@ -143,6 +166,9 @@ setInterval(() => {
     }
     for (const [name, rec] of accountFailures) {
         if (now - rec.first > LOGIN_FAIL_WINDOW_MS) accountFailures.delete(name);
+    }
+    for (const [ip, rec] of addressFailures) {
+        if (now - rec.first > LOGIN_FAIL_WINDOW_MS) addressFailures.delete(ip);
     }
     for (const [ip, times] of guestsByIp) {
         if (!times.some((t) => now - t < GUEST_WINDOW_MS)) guestsByIp.delete(ip);
@@ -171,7 +197,8 @@ const accountsByIp = new Map(); // ip -> [creation times]
 // sign-ups sent together would all pass. A sign-up that fails gives its place
 // back (releaseAccountPlace), so retrying taken names does not use up the
 // allowance.
-export function takeAccountPlace(ip) {
+export function takeAccountPlace(address) {
+    const ip = addressGroup(address);
     const now = Date.now();
     const times = (accountsByIp.get(ip) || []).filter(
         (t) => now - t < GUEST_WINDOW_MS

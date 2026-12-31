@@ -354,6 +354,38 @@ test('an auction sale moves the item to the buyer and the gold to the seller', (
     assert.deepEqual(sent.filter((m) => m[0] === Types.UserMessages.WU_ADD_PLAYER_GOLD), [[Types.UserMessages.WU_ADD_PLAYER_GOLD, 'Seller', 300]]);
 });
 
+test('asking for the auction list over and over gets it only so often', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1760000000000 });
+    const { world, join } = setup(t);
+    const p = join('Hero');
+    const sent = [];
+    const list = world.auction.list;
+    t.mock.method(world.auction, 'list', function (player, type) {
+        sent.push(type);
+        return list.call(this, player, type);
+    });
+    for (let i = 0; i < 50; i++) p.does(M.CW_AUCTIONOPEN, 2);
+    p.does(M.CW_AUCTIONOPEN, 1);
+    const atOnce = sent.length;
+    assert.ok(atOnce >= 3 && atOnce <= 6, atOnce + ' at once');
+    // then the tab asked for last, once
+    t.mock.timers.tick(3000);
+    assert.deepEqual(sent.slice(atOnce), [1]);
+    // a player who waits is answered right away
+    t.mock.timers.tick(5000);
+    p.does(M.CW_AUCTIONOPEN, 0);
+    assert.equal(sent.at(-1), 0);
+    // a long list takes longer
+    world.auction.list.mock.mockImplementation((player, type) => sent.push(type) && 9999);
+    t.mock.timers.tick(10000);
+    sent.length = 0;
+    for (let ms = 0; ms < 60000; ms += 100) {
+        p.does(M.CW_AUCTIONOPEN, 2);
+        t.mock.timers.tick(100);
+    }
+    assert.ok(sent.length >= 15 && sent.length <= 25, sent.length + ' in a minute');
+});
+
 test('an auction buyer without room pays nothing', (t) => {
     const { world, join } = setup(t);
     const [seller, buyer] = [join('Seller', 0, [item(0, SWORD)]), join('Buyer', 1000, full(SWORD))];

@@ -21,7 +21,6 @@
 import ANSWERS from '../app/answers.js';
 import checkVersion from '../net/version.js';
 import { app, game } from '../context.js';
-import log from '../log.js';
 
 export function installUserClientCallbacks(proto) {
     proto.onPlayerSummary = function (data) {
@@ -36,7 +35,6 @@ export function installUserClientCallbacks(proto) {
 
     proto.onVersion = function (data) {
         app.hashChallenge = data[1];
-        log.info('onVersion: hash=' + data[1]);
         if (checkVersion(data[0])) app.onUserReady();
     };
 

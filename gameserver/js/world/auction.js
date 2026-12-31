@@ -195,8 +195,9 @@ class Auction {
         return player.items.inventory.putItem(item) >= 0;
     }
 
+    // Sends the player the listings of a tab. Returns how many there are.
     list(player, type) {
-        let msg = [GameTypes.Messages.WC_AUCTIONOPEN, type, 0];
+        const msg = [GameTypes.Messages.WC_AUCTIONOPEN, type, 0];
         let recCount = 0;
         // Remember exactly which listing each index pointed at when this
         // player was shown the list -- see ShopHandler._shownListing().
@@ -213,8 +214,7 @@ class Auction {
                 (type === 2 && !pc && ItemTypes.isWeapon(kind)) ||
                 (type === 0 && pc)
             ) {
-                msg.push(index);
-                msg = msg.concat(auction.toArray());
+                msg.push(index, ...auction.toArray());
                 view.set(index, auction);
                 ++recCount;
             }
@@ -222,6 +222,7 @@ class Auction {
         msg[2] = recCount;
         player.auctionView = view;
         player.sendPlayer(new Messages.AuctionOpen(msg));
+        return recCount;
     }
 }
 

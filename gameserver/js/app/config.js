@@ -50,6 +50,8 @@ const SETTINGS = {
     user_tls_insecure: z.boolean().default(false),
     // open at once from one address; 0: no limit (ws/connectionlimit.js)
     max_connections_per_ip: number(z.number().min(0)).default(50),
+    // reverse proxies whose X-Forwarded-For says who a player is (the same file)
+    trusted_proxies: z.array(z.string()).default([]),
     // this world
     world_id: number(z.number().int()),
     world_name: text,

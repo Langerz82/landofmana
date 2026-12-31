@@ -127,7 +127,6 @@ function handlePlayerConnect(userServer, config, conn) {
         .update(Date.now().toString() + Math.random().toString())
         .digest('hex');
     console.debug('main - onConnect: hash=' + conn.hash);
-    if (G_DEBUG) console.info(JSON.stringify(config));
 
     conn.sendUTF8(
         '1[' + Types.Messages.WC_VERSION + ',' + config.version + ',"' + conn.hash + '"]'

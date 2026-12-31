@@ -48,6 +48,8 @@ const SETTINGS = {
     server_name: z.string().default('Land of Mana'),
     // open at once from one address; 0: no limit (ws/connectionlimit.js)
     max_connections_per_ip: number(z.number().min(0)).default(50),
+    // reverse proxies whose X-Forwarded-For says who a player is (the same file)
+    trusted_proxies: z.array(z.string()).default([]),
     // where gameservers connect (app/bootstrap.js createWorldListener())
     world_port: port.optional(), // the port after "port" if not set
     world_protocol: text, // as "protocol" if not set

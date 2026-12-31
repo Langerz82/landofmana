@@ -28,6 +28,12 @@ import { trade } from './trade.js';
 const ARRIVAL_RETRIES = 10;
 const ARRIVAL_RETRY_MS = 50;
 
+// Being sent the auction listings uses up a player's time: this much each time, and
+// for each entry. They can be so far ahead before they have to wait (_sendListings()).
+const LISTINGS_MS = 500;
+const LISTING_MS = 0.25;
+const LISTINGS_AHEAD_MS = 2000;
+
 // Shops, crafting, repairs, enchanting and the auction house. Each handler checks
 // the request and leaves the paying and giving to trade() (trade.js).
 class ShopHandler {
@@ -37,6 +43,8 @@ class ShopHandler {
         this.auction = this.world.auction;
         this.userServer = this.world.userServer;
         this.player = this.ph.player;
+        this.listingsUntil = 0;
+        this.listingsTimer = null;
     }
 
     // Tells the player about a trade: SHOP_BUY, SHOP_SOLD, ... and the item's name.
@@ -63,7 +71,26 @@ class ShopHandler {
         p.sendPlayer(
             new Messages.Notify('SHOP', 'SHOP_MISMATCH', [data ? data.name : ''])
         );
-        this.auction.list(p, type);
+        this._sendListings(type);
+    }
+
+    // SECURITY: the list can be thousands of entries, and a few bytes ask for it.
+    // Asked for too often, it comes a little later: once, for the tab asked for last
+    // (the clients show no other).
+    _sendListings(type) {
+        this.listingsType = type;
+        if (this.listingsTimer) return;
+        const now = Date.now();
+        const wait = this.listingsUntil - now - LISTINGS_AHEAD_MS;
+        if (wait > 0) {
+            this.listingsTimer = setTimeout(() => {
+                this.listingsTimer = null;
+                if (!this.ph.connection.isClosed) this._sendListings(this.listingsType);
+            }, wait);
+            return;
+        }
+        const count = this.auction.list(this.player, type);
+        this.listingsUntil = Math.max(now, this.listingsUntil) + LISTINGS_MS + count * LISTING_MS;
     }
 
     // The item in a slot of the bag (type 0) or the equipment (2), or null.
@@ -165,7 +192,7 @@ class ShopHandler {
         }
 
         const type = parseInt(message[0]);
-        if (type >= 0 && type <= 3) this.auction.list(this.player, type);
+        if (type >= 0 && type <= 3) this._sendListings(type);
     }
 
     handleAuctionBuy(message) {
@@ -205,7 +232,7 @@ class ShopHandler {
 
         auctions.remove(auctionIndex);
         auctions.persist(p, seller);
-        auctions.list(p, type);
+        this._sendListings(type);
     }
 
     handleAuctionDelete(message) {
@@ -240,7 +267,7 @@ class ShopHandler {
         this._notify('SHOP_REMOVED', itemKind);
         auctions.remove(auctionIndex);
         auctions.persist(p);
-        auctions.list(p, type);
+        this._sendListings(type);
     }
 
     handleStoreModItem(msg) {

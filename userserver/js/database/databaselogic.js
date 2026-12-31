@@ -48,7 +48,7 @@
 // funnelAccount, gemOrder (records); worldAuctions, worldGuilds, loginToken,
 // playerNameLock, crazyGamesUser (values); usernames, playerNames,
 // userLoginTokens, renameEmailQueue, worldAuctionsLegacy, funnelVisitors,
-// openGemOrders (sets); inviteLog (sorted set).
+// openGemOrders, paidGemOrders (sets); inviteLog (sorted set).
 //
 // Instantiated once, in app/bootstrap.js, with the database handler.
 

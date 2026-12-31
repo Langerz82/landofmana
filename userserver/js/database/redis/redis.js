@@ -35,7 +35,7 @@
 //   sorted sets   members with a numeric score        inviteLog
 //   (drop-off counters, ../../services/funnel.js: records funnelDay, funnelAccount;
 //   set funnelVisitors. Gem shop, ../../services/gemshop.js: records gemOrder, set
-//   openGemOrders)
+//   openGemOrders and paidGemOrders)
 // Collections with a single entry (usernames, bans...) ignore the id.
 //
 // Every call returns a promise of its result, rejected on a database error.
@@ -130,7 +130,8 @@ const KEYS = {
     funnelAccount: (id) => 'fun:a:' + id,
     funnelVisitors: (id) => 'fun:v:' + id,
     gemOrder: (id) => 'gemorder:' + id,
-    openGemOrders: () => 'gemorders:open'
+    openGemOrders: () => 'gemorders:open',
+    paidGemOrders: () => 'gemorders:paid'
 };
 
 const keyOf = (collection, id) => {

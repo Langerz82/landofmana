@@ -35,10 +35,12 @@ import { SessionState } from './sessionstate.js';
 import {
     loginFailures,
     loginKey,
+    isAddressGuessing,
     isLoginBlocked,
     recordLoginFailure,
     isAccountUnderAttack
 } from './limits.js';
+import { addressGroup } from '../../shared/server/ws/connectionlimit.js';
 
 
 class PlayerSummary {
@@ -163,13 +165,22 @@ class LoginHandler {
     // logged in from are paused -- refused before the password is even checked,
     // so they reveal nothing. Addresses the owner has used keep working, so an
     // attacker can't lock the owner out this way.
+    // The same for an address with many failures to any accounts: it can still log
+    // in to those that have been used from there.
     refuseUnderAttack(account, credential) {
-        if (credential.method !== 'password' || !isAccountUnderAttack(this.name)) return false;
-        if ((account.ipAddresses || []).includes(this.remoteIp())) return false;
-        console.warn('Login paused (account under attack, new address): ' + this.name);
+        if (credential.method !== 'password') return false;
+        const hunted = isAccountUnderAttack(this.name);
+        if (!hunted && !isAddressGuessing(this.remoteIp())) return false;
+        const from = addressGroup(this.remoteIp());
+        if ((account.ipAddresses || []).some((known) => addressGroup(known) === from)) return false;
+        console.warn('Login paused (' + (hunted ? 'account under attack, new address' :
+            'many failed logins from ' + from) + '): ' + this.name);
         this.sendNotice(
-            'There have been many failed logins to this account, so logins from ' +
-                'new places are paused for a few minutes.',
+            hunted
+                ? 'There have been many failed logins to this account, so logins from ' +
+                    'new places are paused for a few minutes.'
+                : 'There have been many failed logins from your network, so logins to accounts ' +
+                    'not used from there before are paused for a few minutes.',
             'Please try again later, or use Forgot password on the login screen.'
         );
         this.sendError('invalidlogin');

@@ -17,8 +17,9 @@
 
 
 // Gem shop storage for DatabaseLogic (services/gemshop.js): "gemOrder" records, by
-// PayPal's order id, and "openGemOrders", the ids of those not settled yet. Mixed
-// into DatabaseLogic.prototype by ../databaselogic.js.
+// PayPal's order id, "openGemOrders", the ids of those not settled yet, and
+// "paidGemOrders", of those that may still be refunded. Mixed into
+// DatabaseLogic.prototype by ../databaselogic.js.
 
 // An order nobody pays is deleted after this long. PayPal has dropped it by then.
 const UNPAID_ORDER_MS = 7 * 24 * 60 * 60 * 1000;
@@ -71,7 +72,8 @@ export default class ShopStore {
         await this.db.batch([
             ['incrementField', 'user', username, 'gemsoffline', gems],
             ['setFields', 'gemOrder', id, { status: 'credited', transaction, credited: Date.now() }],
-            ['setRemove', 'openGemOrders', null, id]
+            ['setRemove', 'openGemOrders', null, id],
+            ['setAdd', 'paidGemOrders', null, id]
         ]);
     }
 
@@ -81,8 +83,18 @@ export default class ShopStore {
         if (!Number.isSafeInteger(gems) || gems <= 0) throw new Error('gem order ' + id + ': bad number of gems');
         await this.db.batch([
             ['incrementField', 'user', username, 'gemsoffline', -gems],
-            ['setFields', 'gemOrder', id, { status: 'refunded', refunded: Date.now() }]
+            ['setFields', 'gemOrder', id, { status: 'refunded', refunded: Date.now() }],
+            ['setRemove', 'paidGemOrders', null, id]
         ]);
+    }
+
+    listPaidGemOrders() {
+        return this.db.setMembers('paidGemOrders', null);
+    }
+
+    // It is no longer looked at for a refund.
+    forgetPaidGemOrder(id) {
+        return this.db.setRemove('paidGemOrders', null, id);
     }
 
     listOpenGemOrders() {

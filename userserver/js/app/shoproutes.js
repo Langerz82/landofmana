@@ -66,7 +66,7 @@ async function readBody(req) {
     }
 }
 
-async function handle(req, res, path, lifecycle) {
+async function handle(req, res, path, lifecycle, address) {
     if (req.method === 'OPTIONS') {
         res.writeHead(204, HEADERS);
         res.end();
@@ -80,7 +80,7 @@ async function handle(req, res, path, lifecycle) {
     if (!shopIsOpen() || (!lifecycle.isRunning && !orderId)) return answer(res, 503, { error: 'closed' });
     if (path === '/shop') return answer(res, 200, shopInfo());
 
-    if (!allowShopRequestFrom(req.socket.remoteAddress)) return answer(res, 429, { error: 'toomany' });
+    if (!allowShopRequestFrom(address)) return answer(res, 429, { error: 'toomany' });
     if (orderId) {
         const result = PAYPAL_ORDER_ID_RE.test(orderId) ? await completeGemOrder(orderId) : null;
         return result ? answer(res, 200, result) : answer(res, 404, { error: 'unknownorder' });
@@ -93,10 +93,10 @@ async function handle(req, res, path, lifecycle) {
 
 // For WebsocketServer.onHttpRequest(): whether the request was for the shop.
 export function shopRoutes(lifecycle) {
-    return (req, res) => {
+    return (req, res, address = req.socket.remoteAddress) => {
         const path = req.url.split('?', 1)[0];
         if (path !== '/shop' && !path.startsWith('/shop/')) return false;
-        handle(req, res, path, lifecycle).catch((err) => {
+        handle(req, res, path, lifecycle, address).catch((err) => {
             console.error('Gem shop: ' + req.method + ' ' + path + ': ' +
                 (err instanceof PayPalError ? err.message : (err && err.stack) || err));
             if (!res.headersSent) answer(res, 502, { error: 'failed' });

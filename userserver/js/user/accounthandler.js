@@ -36,12 +36,10 @@ import { SessionState } from './sessionstate.js';
 import {
     loginFailures,
     resetByName,
-    resetByIp,
     resetInProgress,
-    RESET_IP_LIMIT,
-    RESET_IP_WINDOW_MS,
     GUEST_NAME_RE,
     allowGuestFrom,
+    allowResetFrom,
     loginKey,
     takeAccountPlace,
     releaseAccountPlace
@@ -332,13 +330,10 @@ class AccountHandler {
             return;
         }
         const now = Date.now();
-        const ip = this.remoteIp();
-        const ipTimes = (resetByIp.get(ip) || []).filter((t) => now - t < RESET_IP_WINDOW_MS);
-        if (ipTimes.length >= RESET_IP_LIMIT) {
+        if (!allowResetFrom(this.remoteIp())) {
             this.sendError('resetwait');
             return;
         }
-        resetByIp.set(ip, [...ipTimes, now]);
 
         // Same answer whatever happens next (see above).
         this.sendError('passwordreset');

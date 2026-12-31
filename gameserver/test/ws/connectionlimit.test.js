@@ -22,7 +22,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { io } from 'socket.io-client';
-import ConnectionLimit from '../../shared/server/ws/connectionlimit.js';
+import ConnectionLimit, { clientAddress } from '../../shared/server/ws/connectionlimit.js';
 import WS from '../../js/ws/ws.js';
 
 test('an address gets max connections, and room again as they close', () => {
@@ -58,6 +58,49 @@ test('the own network, and a limit of 0, are not limited', () => {
     assert.equal(limit.enter('172.32.0.1'), null);
     for (const none of [new ConnectionLimit(0), new ConnectionLimit(undefined)])
         assert.ok(none.enter('8.8.8.8') && none.enter('8.8.8.8'));
+});
+
+test('only our own proxies are believed about where a request came from', () => {
+    const from = (remoteAddress, forwarded, proxies) =>
+        clientAddress({ socket: { remoteAddress }, headers: forwarded ? { 'x-forwarded-for': forwarded } : {} }, proxies);
+    const proxy = ['127.0.0.1'];
+    // without the setting the header counts for nothing
+    for (const none of [undefined, []]) assert.equal(from('127.0.0.1', '8.8.8.8', none), '127.0.0.1');
+    assert.equal(from('127.0.0.1', '8.8.8.8', proxy), '8.8.8.8');
+    assert.equal(from('::ffff:127.0.0.1', '2001:db8::1', proxy), '2001:db8::1');
+    // a player who isn't behind the proxy, or who sent a header of their own
+    assert.equal(from('9.9.9.9', '8.8.8.8', proxy), '9.9.9.9');
+    assert.equal(from('127.0.0.1', '1.1.1.1, 8.8.8.8', proxy), '8.8.8.8');
+    // two proxies, one behind the other
+    assert.equal(from('127.0.0.1', '1.1.1.1, 8.8.8.8, 10.0.0.2', ['127.0.0.1', '10.0.0.2']), '8.8.8.8');
+    for (const junk of ['', 'unknown', '8.8.8.8, x']) assert.equal(from('127.0.0.1', junk, proxy), '127.0.0.1');
+});
+
+test('behind a proxy the server knows each player by their own address', async (t) => {
+    for (const method of ['info', 'log', 'warn']) t.mock.method(console, method, () => {});
+    const open = async (trusted_proxies) => {
+        const server = new WS.WebsocketServer({ port: 0, ip: '127.0.0.1', max_connections_per_ip: 1, trusted_proxies });
+        const http = server._protoServer;
+        if (!http.listening) await once(http, 'listening');
+        const seen = [];
+        server.onConnect((conn) => seen.push([conn._connection.remoteAddress, conn._connection.conn.remoteAddress]));
+        server.onHttpRequest((req, res, address) => {
+            res.end(address);
+            return true;
+        });
+        const url = 'http://127.0.0.1:' + http.address().port;
+        const headers = { 'x-forwarded-for': '8.8.8.8' };
+        const socket = io(url, { transports: ['websocket'], reconnection: false, forceNew: true, extraHeaders: headers });
+        t.after(() => {
+            socket.disconnect();
+            server._ioServer.close();
+        });
+        await once(socket, 'connect');
+        const page = await (await fetch(url + '/shop', { headers })).text();
+        return [...seen.flat(), page];
+    };
+    assert.deepEqual(await open(['127.0.0.1']), ['8.8.8.8', '8.8.8.8', '8.8.8.8']);
+    assert.deepEqual(await open([]), ['127.0.0.1', '127.0.0.1', '127.0.0.1']);
 });
 
 test('a server closes the connection of an address with too many', async (t) => {

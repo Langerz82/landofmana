@@ -27,7 +27,7 @@ import { withDefaults } from '../../js/app/config.js';
 import { shopRoutes } from '../../js/app/shoproutes.js';
 import DatabaseLogic from '../../js/database/databaselogic.js';
 import { gemOrders } from '../../js/console/gemorders.js';
-import { checkOpenOrders, packOf, startGemShop } from '../../js/services/gemshop.js';
+import { checkOpenOrders, checkPaidOrders, packOf, startGemShop } from '../../js/services/gemshop.js';
 import { memoryDb } from '../helpers/memorydb.js';
 
 let lastOrder = 0;
@@ -330,6 +330,63 @@ test('a refunded payment takes its gems back, once', async (t) => {
     assert.match(JSON.stringify(await DBLogic.loadUserEmailAndNotices('bob')), /taken off your account/);
     await gemOrders(['refund', 'NOSUCHORDER']);
     assert.match(said(), /no order or transaction/);
+});
+
+test('a refund made in PayPal is found by itself, within a day', async (t) => {
+    const shop = await setup(t);
+    const DAY = 24 * 60 * 60 * 1000;
+    const [id, other] = [await shop.buy('GEMS10'), await shop.buy('GEMS30')];
+    await shop.complete(id);
+    await shop.complete(other);
+    const capture = (order) => shop.paypal.orders.get(order).purchase_units[0].payments.captures[0];
+    const nextDay = async () => {
+        t.mock.timers.setTime(Date.now() + DAY);
+        await checkPaidOrders();
+    };
+    await nextDay();
+    assert.equal(shop.gems(), 8500, 'nothing was refunded');
+    // asked once a day, not at every check
+    const asked = shop.paypal.calls.length;
+    await checkPaidOrders();
+    assert.equal(shop.paypal.calls.length, asked);
+
+    capture(id).status = 'REFUNDED';
+    capture(other).status = 'PARTIALLY_REFUNDED';
+    await nextDay();
+    assert.deepEqual([shop.gems(), shop.record(id).status, shop.record(other).status], [6500, 'refunded', 'credited']);
+    // a partial one is left to an admin, who is told once
+    await nextDay();
+    const told = console.error.mock.calls.filter((c) => /NEEDS ATTENTION/.test(c.arguments[0]));
+    assert.equal(told.length, 1);
+    assert.match(told[0].arguments[0], new RegExp('PARTIALLY_REFUNDED.*gemorders refund ' + other + ' force'));
+    assert.equal(shop.gems(), 6500);
+
+    // PayPal takes no refunds after 180 days: it is no longer asked
+    capture(other).status = 'COMPLETED';
+    t.mock.timers.setTime(Date.now() + 200 * DAY);
+    const before = shop.paypal.calls.length;
+    await checkPaidOrders();
+    assert.equal(shop.paypal.calls.length, before);
+    assert.deepEqual(shop.db.ops.setMembers('paidGemOrders', null), []);
+});
+
+test('PayPal down while looking for refunds: tried again the next day, and the others still are', async (t) => {
+    const shop = await setup(t);
+    const DAY = 24 * 60 * 60 * 1000;
+    const [id, other] = [await shop.buy('GEMS10'), await shop.buy('GEMS30')];
+    for (const order of [id, other]) {
+        await shop.complete(order);
+        shop.paypal.orders.get(order).purchase_units[0].payments.captures[0].status = 'REFUNDED';
+    }
+    shop.paypal.fail = (method, path) => path.endsWith('PAY' + id) && { status: 503 };
+    t.mock.timers.setTime(Date.now() + DAY);
+    await checkPaidOrders();
+    assert.deepEqual([shop.record(id).status, shop.record(other).status], ['credited', 'refunded']);
+    shop.paypal.fail = () => null;
+    t.mock.timers.setTime(Date.now() + DAY);
+    await checkPaidOrders();
+    assert.equal(shop.record(id).status, 'refunded');
+    assert.equal(shop.gems(), 0);
 });
 
 test('gems of a chargeback are taken back on request, but not below 0', async (t) => {

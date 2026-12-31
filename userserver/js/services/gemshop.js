@@ -30,7 +30,8 @@
 //   paying    PayPal has been asked to take the payment
 //   pending   PayPal has it, but hasn't cleared it yet (e.g. a bank transfer)
 //   credited  the gems have been given
-//   refunded  ... and taken back, as the payment was (console: gemorders refund)
+//   refunded  ... and taken back, as the payment was (checkPaidOrders(), or the
+//             console: gemorders refund)
 //   closed    not paid; nothing was given
 //   review    paid, but the gems can't be given: for an admin (console: gemorders)
 //
@@ -65,9 +66,15 @@ const RETRY_MAX_MS = 60 * 60 * 1000;
 const RECAPTURE_MS = 60 * 60 * 1000;
 // An order PayPal still hasn't settled by then is left to an admin.
 const GIVE_UP_MS = 30 * 24 * 60 * 60 * 1000;
+// A paid order is looked at once a day for a refund, for as long as PayPal takes them
+// (180 days) and a while longer; and only so many at a time.
+const REFUND_CHECK_MS = 24 * 60 * 60 * 1000;
+const REFUND_UNTIL_MS = 190 * REFUND_CHECK_MS;
+const REFUND_CHECKS_AT_ONCE = 10;
 
 let ready = false;
 const nextCheck = new Map(); // order id -> { at, wait }
+const paidChecks = new Map(); // paid order id -> { at, status }: when it was looked at, and what PayPal said
 
 const lockOrder = (id, fn) => withLock('gemorder:' + id, fn);
 const gemsText = (gems) => Number(gems).toLocaleString('en-US') + ' gems';
@@ -302,8 +309,8 @@ export function finishReviewedOrder(id) {
 // --- refunds
 
 // Takes back the gems of an order whose payment went back to the buyer: a refund,
-// or a chargeback. We don't hear of either from PayPal, so an admin tells us
-// (console: gemorders refund). ref: the order's id, or the payment's (the "transaction ID"
+// or a chargeback. A full refund is found by checkPaidOrders(); of anything else an
+// admin tells us (console: gemorders refund). ref: the order's id, or the payment's (the "transaction ID"
 // PayPal shows). force: also if PayPal doesn't say that it was refunded -- it
 // may show a chargeback only as a dispute.
 // { result, id, order, status }, where result is
@@ -336,6 +343,7 @@ export async function refundGemOrder(ref, { force = false } = {}) {
                 'notice for gem order ' + id
             );
         } else await DBLogic.closeGemOrder(id, { status: 'refunded', refunded: Date.now() });
+        paidChecks.delete(id);
         console.info(about(id, order) + ' refunded: ' + gemsText(gems) + ' taken back');
         return { result: 'refunded', id, order };
     });
@@ -352,6 +360,50 @@ async function orderIdOf(ref) {
     }
 }
 
+// Looks for paid orders that were refunded since, and takes their gems back. PayPal
+// may not show a chargeback as a refund, and a partial one is for an admin to judge.
+let checkingPaid = false;
+export async function checkPaidOrders() {
+    if (checkingPaid || !shopIsOpen()) return;
+    checkingPaid = true;
+    try {
+        const now = Date.now();
+        const ids = await DBLogic.listPaidGemOrders();
+        const due = ids.filter((id) => now - (paidChecks.get(id)?.at ?? -Infinity) >= REFUND_CHECK_MS);
+        for (const id of due.slice(0, REFUND_CHECKS_AT_ONCE)) {
+            const before = paidChecks.get(id)?.status;
+            paidChecks.set(id, { at: now, status: before });
+            // One that fails must not hold up the others: it is tried again tomorrow.
+            await checkPaidOrder(id, before).catch((err) =>
+                console.error('Gem order ' + id + ' could not be checked for a refund: ' +
+                    (err instanceof PayPalError ? err.message : (err && err.stack) || err)));
+        }
+    } finally {
+        checkingPaid = false;
+    }
+}
+
+async function checkPaidOrder(id, before) {
+    const order = await DBLogic.loadGemOrder(id);
+    if (order?.status !== 'credited' || Date.now() - Number(order.credited) > REFUND_UNTIL_MS) {
+        await DBLogic.forgetPaidGemOrder(id);
+        paidChecks.delete(id);
+        return;
+    }
+    if (order.mode !== MainConfig.paypal_mode) return;
+    const { status } = await getPayPalPayment(order.transaction);
+    if (status === 'REFUNDED') {
+        await refundGemOrder(id);
+        paidChecks.delete(id);
+        return;
+    }
+    paidChecks.set(id, { at: Date.now(), status });
+    if (status !== 'COMPLETED' && status !== before) {
+        console.error(about(id, order) + ' NEEDS ATTENTION: the payment is now ' + status + ', and its gems were given. ' +
+            'To take them back: gemorders refund ' + id + ' force');
+    }
+}
+
 // Once the database is ready (app/bootstrap.js).
 export async function startGemShop() {
     ready = true;
@@ -365,7 +417,10 @@ export async function startGemShop() {
                 'Never leave it like this on a public server. ***'
         );
     }
-    setInterval(() => inBackground(checkOpenOrders(), 'checking gem orders'), CHECK_EVERY_MS).unref();
+    setInterval(() => {
+        inBackground(checkOpenOrders(), 'checking gem orders');
+        inBackground(checkPaidOrders(), 'checking gem orders for refunds');
+    }, CHECK_EVERY_MS).unref();
     const review = (await listGemOrders()).filter((order) => order.status === 'review');
     if (review.length > 0) console.warn(review.length + ' gem order(s) need attention -- see the console command: gemorders');
     await checkOpenOrders();

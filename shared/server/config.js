@@ -30,10 +30,13 @@
 
 import fs from 'fs';
 import { loadProductionSettings } from './productionconfig.js';
+import { hideSecrets } from './redact.js';
 
 const DEFAULT_CONFIG_PATH = './config.json';
 const LOCAL_CONFIG_PATH = './config_local.json';
 const PUBLIC_DEFAULT_PASSWORD = 'thisisatest';
+// Settings that must not show up in the logs.
+const SECRET_SETTINGS = ['user_password', 'redis_password', 'smtp_password', 'paypal_client_secret'];
 
 // For z.preprocess(): a number written as text ("30") counts as one.
 export const textToNumber = (v) =>
@@ -121,6 +124,7 @@ export function loadServerConfig({ customPath, hostsDir, settings, required }) {
         process.exit(1);
     }
     applySecrets(config);
+    hideSecrets(SECRET_SETTINGS.map((name) => config[name]).concat(process.env.LOM_PAYPAL_CLIENT_SECRET));
 
     let fatal = false;
     for (const { name, message } of completeConfig(config, settings)) {

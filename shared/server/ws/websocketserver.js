@@ -22,7 +22,7 @@
 // Optional config fields: https_cert/https_key (file paths), allowed_ips
 // (array), max_http_buffer_size (bytes), pingInterval / pingTimeout (ms,
 // socket.io's: how soon a silent connection is given up), max_connections_per_ip
-// (0 or left out: no limit).
+// (0 or left out: no limit), trusted_proxies (array: connectionlimit.js clientAddress()).
 
 import fs from 'fs';
 import http from 'http';
@@ -31,7 +31,7 @@ import { sServer } from './wsbase.js';
 import { wsConfig } from './wsconfig.js';
 import { CONNECTION_ID_MIN, ENTITY_ID_MAX } from '../ids.js';
 import SocketioConnection from './socketioconnection.js';
-import ConnectionLimit, { normalizeIp } from './connectionlimit.js';
+import ConnectionLimit, { clientAddress, normalizeIp } from './connectionlimit.js';
 
 export default class WebsocketServer extends sServer {
     // Per-instance connection table and id counter.
@@ -90,7 +90,7 @@ export default class WebsocketServer extends sServer {
         // Plain web requests: socket.io answers its own and passes on the rest.
         this._protoServer = protocol.createServer(app, (req, res) => {
             if (this._answerStatus(req, res)) return;
-            if (this.httpCallback && this.httpCallback(req, res)) return;
+            if (this.httpCallback && this.httpCallback(req, res, clientAddress(req, config.trusted_proxies))) return;
             res.writeHead(404);
             res.end();
         });
@@ -156,6 +156,8 @@ export default class WebsocketServer extends sServer {
         // can open without ever going further.
         const limit = new ConnectionLimit(config.max_connections_per_ip);
         this._ioServer.engine.on('connection', (raw) => {
+            // (this is socket.conn: where the rest of the server looks it up)
+            if (raw.request) raw.remoteAddress = clientAddress(raw.request, config.trusted_proxies);
             const leave = limit.enter(raw.remoteAddress);
             if (leave) {
                 raw.on('close', leave);
@@ -195,8 +197,8 @@ export default class WebsocketServer extends sServer {
         });
     }
 
-    // callback(req, res): answers a web request that isn't socket.io's, or returns
-    // false (it is then a 404).
+    // callback(req, res, address): answers a web request that isn't socket.io's, sent
+    // from `address`, or returns false (it is then a 404).
     onHttpRequest(callback) {
         this.httpCallback = callback;
     }

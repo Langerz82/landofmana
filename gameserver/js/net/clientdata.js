@@ -48,6 +48,7 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { Types } from '../core/common.js';
+import { addressGroup } from '../../shared/server/ws/connectionlimit.js';
 import {
     FOLDERS,
     ZIP_FILE,
@@ -109,9 +110,10 @@ setInterval(() => {
     }
 }, FULL_PUSH_WINDOW_MS).unref();
 
+// (one IPv6 network counts as one address)
 function connIp(conn) {
     const sock = conn && conn._connection;
-    return String((sock && (sock.remoteAddress || (sock.conn && sock.conn.remoteAddress))) || '');
+    return addressGroup((sock && (sock.remoteAddress || (sock.conn && sock.conn.remoteAddress))) || '');
 }
 
 class ClientData {

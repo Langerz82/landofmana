@@ -62,7 +62,6 @@ class WorldActionHandler {
 
         if (msg) {
             msg = msg.substr(0, 256); //Will have to change the max length
-            console.info('Chat: ' + this.player.name + ': ' + msg);
 
             const spaceIdx = msg.indexOf(' ');
             const cmdName = spaceIdx === -1 ? msg : msg.substring(0, spaceIdx);
@@ -95,6 +94,8 @@ class WorldActionHandler {
                         if (!line.text) break; // nothing said
                         shown = line.slashes + ' ' + this.player.name + ': ' + censor(line.text);
                     }
+                    // (only world chat: whispers are in chat.log alone)
+                    console.info('Chat: ' + this.player.name + ': ' + msg);
                     this.world.sendWorld(
                         new Messages.Chat(this.player, 'world', shown)
                     );

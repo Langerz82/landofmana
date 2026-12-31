@@ -19,9 +19,8 @@
 // Log redaction: strips player password material out of any text before it
 // is written to console.log / reject.log / the terminal.
 //
-// Only PLAYER passwords are redacted -- server passwords (config
-// user_password / redis_password, WU_GAMESERVER_INFO's password field) are
-// deliberately left visible in the logs.
+// The server's own secrets are stripped too, wherever they turn up: config.js names
+// them with hideSecrets().
 //
 // What counts as player password material here:
 //   - The client's AES-encrypted password ("hash" in CU_LOGIN_USER /
@@ -54,9 +53,23 @@ const VALUE_PATTERNS = [
 // util.inspect (hash: 'x') styles.
 const KEYED_QUOTED = /(["']?\b(?:hash|salt)\b["']?\s*:\s*)(["'])((?:\\.|(?!\2)[^\\])*)\2/g;
 
+// Shorter values are left alone: they could be part of any line.
+const SECRET_LENGTH_MIN = 8;
+const secrets = new Set();
+
+// Strips these values from now on.
+export function hideSecrets(values) {
+    for (const value of values) {
+        if (typeof value !== 'string' || value.length < SECRET_LENGTH_MIN) continue;
+        secrets.add(value);
+        secrets.add(JSON.stringify(value).slice(1, -1)); // (as it is written in JSON)
+    }
+}
+
 export function redact(text) {
     if (typeof text !== 'string' || text.length === 0) return text;
     let out = text;
+    for (const secret of secrets) out = out.replaceAll(secret, REDACTED);
     for (const re of VALUE_PATTERNS) out = out.replace(re, REDACTED);
     out = out.replace(KEYED_QUOTED, (match, prefix, quote, value) =>
         value === '' ? match : prefix + quote + REDACTED + quote

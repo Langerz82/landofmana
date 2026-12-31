@@ -16,7 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// How many connections one address may have open at a time.
+// How many connections one address may have open at a time, and what counts as one
+// address: also for the servers' other limits per address.
+
+import net from 'net';
 
 // An address as it is compared: IPv4 written as IPv6 is plain IPv4 again, and
 // this machine is always 127.0.0.1.
@@ -25,6 +28,25 @@ export function normalizeIp(addr) {
     if (ip.startsWith('::ffff:')) ip = ip.slice(7); // IPv4-mapped IPv6
     if (ip === '::1') ip = '127.0.0.1'; // IPv6 loopback = localhost
     return ip;
+}
+
+// Who sent a web request: the address of the connection it came on or, where that
+// is one of `trustedProxies` (a list; the "trusted_proxies" setting), the one that
+// proxy says it came from.
+// SECURITY: X-Forwarded-For is believed only as far as our own proxies wrote it. Each
+// adds the address it was asked by at the end; what is before that, a client can
+// have made up.
+export function clientAddress(req, trustedProxies) {
+    let addr = String((req.socket && req.socket.remoteAddress) || '');
+    if (!trustedProxies || trustedProxies.length === 0) return addr;
+    const trusted = new Set(trustedProxies.map(normalizeIp));
+    const hops = String(req.headers['x-forwarded-for'] || '').split(',');
+    while (trusted.has(normalizeIp(addr)) && hops.length > 0) {
+        const hop = hops.pop().trim();
+        if (!net.isIP(hop)) break;
+        addr = hop;
+    }
+    return addr;
 }
 
 // This machine or its own network. Behind a reverse proxy that is where every
@@ -40,6 +62,9 @@ function groupOf(ip) {
     return [...head, ...zeros, ...(tail || [])].slice(0, 4).join(':');
 }
 
+// The key under which a limit counts an address.
+export const addressGroup = (addr) => groupOf(normalizeIp(addr));
+
 export default class ConnectionLimit {
     // max: 0 for no limit.
     constructor(max) {
@@ -52,7 +77,7 @@ export default class ConnectionLimit {
     enter(addr) {
         const ip = normalizeIp(addr);
         if (!(this.max > 0) || ip === '' || LOCAL_IP.test(ip)) return () => {};
-        const group = groupOf(ip);
+        const group = addressGroup(ip);
         const count = this.open.get(group) || 0;
         if (count >= this.max) return null;
         this.open.set(group, count + 1);

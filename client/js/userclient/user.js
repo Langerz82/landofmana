@@ -22,7 +22,6 @@ import '../lib/sha1.js';
 import Player from '../entity/player/player.js';
 import { installLocalPlayerOverrides } from '../entity/player/playerlocalmovement.js';
 import { app, game } from '../context.js';
-import log from '../log.js';
 
 /* global CryptoJS */
 
@@ -68,8 +67,6 @@ export default class User {
             JSON.stringify(hashObj),
             app.hashChallenge
         ).toString();
-        log.info('User init: hash=' + hash);
-        log.info('User init: hashChallenge=' + app.hashChallenge);
         this.hash = this.hash || btoa(hash);
     }
 

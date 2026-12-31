@@ -98,6 +98,30 @@ test('an account guessed at from many addresses lets in only the ones it knows',
     await until('the login', () => owner.loggedIn());
 });
 
+test('an address that guesses at many accounts lets in only those that know it', async (t) => {
+    const { addAccount, addWorld, connectClient } = setup(t);
+    addWorld('w1');
+    await addAccount('regular', { ipAddresses: '["2001:db8:5:5::1"]' });
+    await addAccount('other');
+    // (one IPv6 network counts as one address)
+    for (let i = 0; i < 50; i++) {
+        const c = connectClient('2001:db8:5:5::' + (i + 10).toString(16));
+        c.deliver([UM.CU_LOGIN_USER, 'name' + i, c.password('name' + i, 'password1')]);
+        await answered(c);
+        assert.deepEqual(c.answers(), [['invalidlogin', 2]], 'try ' + i);
+    }
+    const guess = connectClient('2001:db8:5:5::99');
+    guess.deliver([UM.CU_LOGIN_USER, 'other', guess.password('other')]);
+    await answered(guess);
+    assert.deepEqual([guess.answers(), guess.closing], [[['invalidlogin']], true]);
+    const regular = connectClient('2001:db8:5:5::7');
+    regular.deliver([UM.CU_LOGIN_USER, 'regular', regular.password('regular')]);
+    await until('the login of who plays there', () => regular.loggedIn());
+    const elsewhere = connectClient('2001:db8:5:6::1');
+    elsewhere.deliver([UM.CU_LOGIN_USER, 'other', elsewhere.password('other')]);
+    await until('the login from elsewhere', () => elsewhere.loggedIn());
+});
+
 test('a banned account hears of it only with the right password', async (t) => {
     const { db, addAccount, addWorld, login } = setup(t);
     addWorld('w1');
