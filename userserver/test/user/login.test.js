@@ -699,3 +699,23 @@ test('a password that could not be stored is not reported as changed', async (t)
     await answered(c);
     assert.deepEqual(c.answers(), [['passwordfail']]);
 });
+
+test('an invite pays nothing for an account made on the inviter\'s own network', async (t) => {
+    const { db, addAccount, addWorld, connectClient, login } = setup(t);
+    addWorld('w1');
+    await addAccount('friend', { ipAddresses: '["10.3.3.3","2001:db8:5:5::1"]' });
+    const host = await login('friend');
+    // [address, whether the inviter is to be paid]
+    const from = [['10.3.3.3', false], ['2001:db8:5:5::7', false], ['2001:db8:5:6::1', true], ['10.3.3.4', true]];
+    for (const [i, [ip, pays]] of from.entries()) {
+        host.deliver([UM.CU_SEND_INVITE, '']);
+        await answered(host, i + 1);
+        const c = connectClient(ip);
+        const name = 'newbie' + i;
+        c.deliver([UM.CU_CREATE_USER, name, c.password(name), '', host.answers()[i][1]]);
+        await until('the account', () => c.loggedIn());
+        await settle();
+        assert.equal(db.ops.getField('user', name, 'invitedBy'), pays ? 'friend' : null, ip);
+        c.hangUp();
+    }
+});

@@ -78,6 +78,7 @@ export function makeWorld(t, mapCount = 1) {
     const sent = [];
     userServer.connection = { id: 99999, send: (m) => sent.push(JSON.parse(JSON.stringify(m))) };
     world.guilds.load('');
+    world.looks.load([]);
 
     let nextId = 50000;
     const key = () => String(nextId).repeat(13);

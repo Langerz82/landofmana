@@ -58,6 +58,7 @@ class Auction {
         // never names a listing that came later.
         this.auctions = [];
         this.nextIndex = 0;
+        this.loaded = false; // the saved listings have arrived (load())
         this.world = world;
     }
 
@@ -113,7 +114,8 @@ class Auction {
     save(world) {
         // SAFETY: until the userserver has sent the saved listings this list
         // is just the empty starting one, and saving it would erase them.
-        // Nothing can have changed yet, so there is nothing to save.
+        // Nothing can have changed yet (add() refuses), so there is nothing to
+        // save.
         if (!this.loaded) {
             console.warn('auction - save: listings not loaded yet, not saving.');
             return true;
@@ -137,6 +139,14 @@ class Auction {
     // The item is taken from slot `index` of the player's store `type` (0 bag, 2
     // equipment).
     add(player, item, price, index, type = 0) {
+        // SAFETY: load() replaces the whole list, so an item listed before it
+        // would be gone.
+        if (!this.loaded) {
+            player.sendPlayer(
+                new Messages.Notify('CHAT', 'ADMIN_MESSAGE', ['The auction is still loading, try again in a moment.'])
+            );
+            return false;
+        }
         let activeCount = 0;
         let ownCount = 0;
         for (const a of this.auctions) {

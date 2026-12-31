@@ -23,14 +23,17 @@ import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
 import { Types, ItemTypes } from '../../js/core/common.js';
 import ItemData from '../../js/data/itemdata.js';
+import AppearanceData from '../../js/data/appearancedata.js';
 import ItemRoom from '../../js/items/itemroom.js';
 import { trade } from '../../js/packets/trade.js';
+import Auction from '../../js/world/auction.js';
+import Looks from '../../js/world/looks.js';
 
 const M = Types.Messages;
 const FLASK = 34; // 10 for 100 gold
 const SWORD = 201; // 2000 gold
 const BEGINNER_SWORD = 242;
-const BANK = 6, REPAIR = 9, CRAFT = 31, SHOP = 36, ENCHANT = 42, AUCTION = 1;
+const BANK = 6, REPAIR = 9, CRAFT = 31, SHOP = 36, ENCHANT = 42, AUCTION = 1, LOOKS = 8;
 
 const item = (slot, kind, count = 1, durability = 900, experience = 0) => ({
     slot, kind, count,
@@ -41,7 +44,7 @@ const full = (kind) => Array.from({ length: 30 }, (_, i) => item(i, kind, kind =
 function setup(t) {
     const w = makeWorld(t);
     w.world.auction.load([]);
-    [BANK, REPAIR, CRAFT, SHOP, ENCHANT, AUCTION].forEach((kind, i) =>
+    [BANK, REPAIR, CRAFT, SHOP, ENCHANT, AUCTION, LOOKS].forEach((kind, i) =>
         w.map.entities.npcs.set(i + 1, { id: i + 1, kind, x: 168, y: 168 }));
     const join = (name, gold, inventory = []) => {
         const p = w.join(name, { info: { gold }, inventory });
@@ -466,4 +469,32 @@ test('burgers are no longer sold, and those in the bag stay and heal', (t) => {
     p.stats.hp = 1;
     eat();
     assert.deepEqual([p.stats.hp, p.has(BURGER)], [Math.min(501, p.stats.hpMax), 2]);
+});
+
+test('nothing can be auctioned before the saved listings have arrived', (t) => {
+    const { world, join } = setup(t);
+    world.auction = new Auction(world);
+    const p = join('Hero', 0, [item(0, SWORD)]);
+    assert.deepEqual(p.does(M.CW_AUCTIONSELL, 0, 50, 0),
+        ['ADMIN_MESSAGE The auction is still loading, try again in a moment.']);
+    assert.equal(p.has(SWORD), 1);
+    const saved = { kind: SWORD, count: 1, durability: 900, durabilityMax: 900, experience: 0 };
+    world.auction.load([{ seller: 'Other', price: 5, item: saved }]);
+    p.does(M.CW_AUCTIONSELL, 0, 50, 0);
+    assert.deepEqual(world.auction.auctions.map((a) => a.playerName), ['Other', 'Hero']);
+    assert.equal(p.has(SWORD), 0);
+});
+
+test('no look can be bought before the saved prices have arrived', (t) => {
+    const { world, join } = setup(t);
+    world.looks = new Looks();
+    const p = join('Hero', 0);
+    p.user.gems = 1000;
+    const look = AppearanceData.Data.findIndex((d, i) => d && d.type === 'armor' && p.user.looks[i] !== 1);
+    assert.deepEqual(p.does(M.CW_APPEARANCEUNLOCK, look, 500),
+        ['ADMIN_MESSAGE The prices are still loading, try again in a moment.']);
+    assert.deepEqual([p.user.gems, p.user.looks[look] === 1], [1000, false]);
+    world.looks.load([]);
+    p.does(M.CW_APPEARANCEUNLOCK, look, 500);
+    assert.deepEqual([p.user.gems, p.user.looks[look] === 1], [500, true]);
 });

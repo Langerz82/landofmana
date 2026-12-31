@@ -20,8 +20,11 @@
 // transport (WebsocketServer/SocketioConnection here, and the gameserver's
 // outbound UserConnection to the userserver).
 
+import { promisify } from 'util';
 import zlib from 'zlib';
 import { wsConfig } from './wsconfig.js';
+
+const gzip = promisify(zlib.gzip);
 
 // JSON.parse on incoming data, without letting one malformed payload throw
 // inside the socket 'message' event.
@@ -281,7 +284,9 @@ export class Connection {
 
     // Encodes and sends one message. Messages of 2048+ characters are
     // gzipped (asynchronously); _sendQueue keeps every message going out in
-    // the order send() was called.
+    // the order send() was called. One that can't be sent is logged and left
+    // out: the queue must never be rejected, or nothing after it would go out
+    // and disconnect() / close() would never close.
     send(message) {
         if (wsConfig.isDebug()) console.info('send=' + message);
 
@@ -299,29 +304,20 @@ export class Connection {
             return;
         }
 
-        this._sendQueue = (this._sendQueue || Promise.resolve()).then(
-            () =>
-                new Promise((resolve) => {
-                    if (data.length >= 2048) {
-                        zlib.gzip(data, { level: 1 }, (err, buffer) => {
-                            if (err) {
-                                console.error(
-                                    this.constructor.name +
-                                        '.send - gzip failed: ' +
-                                        err
-                                );
-                                resolve();
-                                return;
-                            }
-                            this.sendUTF8('2' + buffer.toString('base64'));
-                            resolve();
-                        });
-                    } else {
-                        this.sendUTF8('1' + data);
-                        resolve();
-                    }
-                })
-        );
+        this._sendQueue = (this._sendQueue || Promise.resolve())
+            .then(async () => {
+                if (data.length >= 2048) {
+                    const buffer = await gzip(data, { level: 1 });
+                    this.sendUTF8('2' + buffer.toString('base64'));
+                } else {
+                    this.sendUTF8('1' + data);
+                }
+            })
+            .catch((err) => {
+                console.error(
+                    this.constructor.name + '.send - not sent: ' + ((err && err.stack) || err)
+                );
+            });
     }
 
     sendUTF8(data) {

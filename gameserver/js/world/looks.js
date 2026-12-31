@@ -23,6 +23,7 @@ import Utils from '../../shared/server/serverutils.js';
 class Looks {
     constructor() {
         this.prices = [];
+        this.loaded = false; // the saved prices have arrived (load())
         this.reset();
     }
 
@@ -36,12 +37,13 @@ class Looks {
         this.prices[151] = 0; // Cloth armor
     }
 
+    // data: the saved prices, [] when there are none yet.
     load(data) {
         // The link to the userserver came back: the prices here are newer.
-        if (this.inUse) return;
+        if (this.loaded) return;
 
-        if (!data) {
-            this.reset();
+        if (!Array.isArray(data)) {
+            console.warn('looks - load: no data supplied, skipping.');
             return;
         }
 
@@ -51,18 +53,21 @@ class Looks {
         Utils.ArrayParseInt(data).forEach((price, i) => {
             if (i < this.prices.length && Number.isFinite(price)) this.prices[i] = price;
         });
-        this.inUse = true;
+        this.loaded = true;
     }
 
     save(world) {
+        // SAFETY: until the userserver has sent the saved prices these are just
+        // the starting ones, and saving them would overwrite the real ones.
+        if (!this.loaded) {
+            console.warn('looks - save: prices not loaded yet, not saving.');
+            return true;
+        }
         console.debug('looks - save');
-
-        if (!this.prices) return true;
 
         // The prices as a JSON array of numbers.
         const data = this.prices.slice();
         if (world.userServer.isConnected()) {
-            this.inUse = true;
             world.userServer.sendLooksData(data);
             return true;
         }

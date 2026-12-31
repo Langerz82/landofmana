@@ -33,8 +33,9 @@
 //     used to farm them.
 //   - No reward when the new account signs up from an IP address the
 //     inviter's own account has logged in from (u:<inviter> "ipAddresses"),
-//     so one person can't invite themselves. The code is still used up and
-//     the inviter gets a notice saying why.
+//     so one person can't invite themselves. One IPv6 network counts as one
+//     address, as in user/limits.js: a home has endless addresses in it. The
+//     code is still used up and the inviter gets a notice saying why.
 //
 // The gems are staged in the inviter's "gemsoffline" field (redis.js
 // addUserGemsOffline), the same way admin gem credits work, and land in the
@@ -50,6 +51,7 @@ import crypto from 'crypto';
 import { mailConfigured, sendMail } from './mailer.js';
 import { DBLogic, MainConfig } from '../core/context.js';
 import { inBackground } from '../core/background.js';
+import { addressGroup } from '../../shared/server/ws/connectionlimit.js';
 
 const INVITE_WINDOW_MS = 60 * 60 * 1000;
 
@@ -143,7 +145,7 @@ async function redeem(newName, code, ip) {
         return;
     }
     const knownIps = info.ipAddresses.map((s) => s.trim()).filter(Boolean);
-    if (ip && knownIps.includes(ip)) {
+    if (ip && knownIps.some((known) => addressGroup(known) === addressGroup(ip))) {
         console.info('Invite ' + code + ': ' + newName + ' joined from inviter ' + inviter + "'s own IP - no reward");
         await DBLogic.addUserNotice(
             inviter,

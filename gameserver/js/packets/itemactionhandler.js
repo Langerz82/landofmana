@@ -155,6 +155,13 @@ class ItemActionHandler {
             this.looks.sendLooks(this.player);
             return;
         }
+        // Until the saved prices have arrived these are only the starting ones.
+        if (!this.looks.loaded) {
+            this.ph.sendPlayer(
+                new Messages.Notify('CHAT', 'ADMIN_MESSAGE', ['The prices are still loading, try again in a moment.'])
+            );
+            return;
+        }
         const price = this.looks.prices[appearanceIndex];
         if (price !== priceClient) {
             this.ph.sendPlayer(

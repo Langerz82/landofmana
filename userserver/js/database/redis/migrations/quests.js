@@ -16,100 +16,32 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Quest data resets: purgeStaleNewQuests and wipeQuestsOnce (run-once, flag
-// gated, at startup), wipeAllNewQuests and wipeAllQuests (console commands,
-// and the startup wipe armed by migrations:wipe_quests_entityids).
+// Quest data resets: wipeAllNewQuests and wipeAllQuests (console commands), and
+// those of the startup, purgeStaleNewQuests, wipeQuestsOnce and
+// wipeQuestsOnStartup (startupresets.js says when these run). They run before any
+// gameserver can connect, so no one is online to save old quests back.
 
 import { client } from './deps.js';
+import { onceAtStartup } from './startupresets.js';
 
-// Clears every player's in-progress quests ('newquests'/'newquests2') once
-// ever: those saved when an npcQuestId meant a kind of NPC, not one NPC, can
-// never match any NPC now.
-//
-// Saved quests don't show which kind they are, so the
-// 'migrations:newquests_purged' key records that it ran. It is only set once
-// every player has been cleared.
-//
-// `callback(err)` fires once every player has been checked (or immediately, if
-// the key shows this already ran).
+// Every player's in-progress quests: those saved when an npcQuestId meant a kind
+// of NPC, not one NPC, can never match any NPC now.
 export function purgeStaleNewQuests(callback) {
-    const flagKey = 'migrations:newquests_purged';
+    onceAtStartup('migrations:newquests_purged', '1', wipeAllNewQuests, callback);
+}
 
-    client.get(flagKey, (err, already) => {
-        if (err) {
-            console.error(
-                'purgeStaleNewQuests: flag read failed: ' +
-                    JSON.stringify(err)
-            );
-            if (callback) callback(err);
-            return;
-        }
+// Every player's in-progress and completed quests, for the change to 13-digit
+// quest ids (gameserver questid.js): quests saved under other ids match nothing.
+export function wipeQuestsOnce(callback) {
+    onceAtStartup('migrations:quests_wiped_questid', '1', wipeAllQuests, callback);
+}
 
-        if (already) {
-            console.info('purgeStaleNewQuests: already run, skipping.');
-            if (callback) callback(null);
-            return;
-        }
-
-        client.scanKeys('p:*', (err2, keys) => {
-            if (err2) {
-                if (callback) callback(err2);
-                return;
-            }
-
-            if (keys.length === 0) {
-                console.info(
-                    'purgeStaleNewQuests: no players found, nothing to purge.'
-                );
-                client.set(flagKey, '1', (err3) => {
-                    if (callback) callback(err3 || null);
-                });
-                return;
-            }
-
-            let remaining = keys.length;
-            let firstError = null;
-
-            const checkDone = () => {
-                remaining--;
-                if (remaining === 0) {
-                    console.info(
-                        'purgeStaleNewQuests: complete -- cleared stale newquests for ' +
-                            keys.length +
-                            ' player(s).'
-                    );
-                    // Only marked done when every player was cleared, so that a
-                    // failure is retried.
-                    if (firstError) {
-                        if (callback) callback(firstError);
-                        return;
-                    }
-                    client.set(flagKey, '1', (err4) => {
-                        if (callback) callback(err4 || null);
-                    });
-                }
-            };
-
-            for (const pKey of keys) {
-                client
-                    .multi()
-                    .hdel(pKey, 'newquests')
-                    .hdel(pKey, 'newquests2')
-                    .exec((err5) => {
-                        if (err5) {
-                            console.error(
-                                'purgeStaleNewQuests: hdel failed for ' +
-                                    pKey +
-                                    ': ' +
-                                    JSON.stringify(err5)
-                            );
-                            firstError = firstError || err5;
-                        }
-                        checkDone();
-                    });
-            }
-        });
-    });
+// The same, for when quest ids change again (they hold the map's base index and the
+// NPC's entity id). To have it done at the next start:
+//     redis-cli SET migrations:wipe_quests_entityids true
+// (The "wipequests" console command does it at once.)
+export function wipeQuestsOnStartup(callback) {
+    onceAtStartup('migrations:wipe_quests_entityids', 'false', wipeAllQuests, callback);
 }
 
 // Run by hand, with the "wipenewquests" console command (console/commands.js),
@@ -228,45 +160,5 @@ export function wipeAllQuests(callback) {
                     checkDone();
                 });
         }
-    });
-}
-
-// Wipes every player's in-progress and completed quests once ever, for the
-// change to 13-digit quest ids (gameserver questid.js): quests saved under
-// other ids match nothing. The 'migrations:quests_wiped_questid' key records
-// that it ran. It runs before any gameserver can connect, so no one is online
-// to save old quests back. After that a wipe only happens when an operator
-// types "wipequests" (console/commands.js).
-export function wipeQuestsOnce(callback) {
-    const flagKey = 'migrations:quests_wiped_questid';
-
-    client.get(flagKey, (err, already) => {
-        if (err) {
-            console.error(
-                'wipeQuestsOnce: flag read failed: ' + JSON.stringify(err)
-            );
-            if (callback) callback(err);
-            return;
-        }
-        if (already) {
-            console.info('wipeQuestsOnce: already run, skipping.');
-            if (callback) callback(null);
-            return;
-        }
-        console.info(
-            'wipeQuestsOnce: quest ids changed -- wiping every player\'s quests (once).'
-        );
-        wipeAllQuests((err2) => {
-            // Only mark it done if every player was wiped, so a failure is
-            // retried at the next start.
-            if (err2) {
-                if (callback) callback(err2);
-                return;
-            }
-
-            client.set(flagKey, '1', (err3) => {
-                if (callback) callback(err3 || null);
-            });
-        });
     });
 }

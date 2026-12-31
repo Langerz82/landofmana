@@ -274,7 +274,7 @@ async function xpLevels(args) {
                 console.info('xplevels: ' + key + ' = ' + (opt === 'on' ? 'true -- runs once at the next start.' : 'false -- will not run at startup.'));
             } else {
                 const v = await DBLogic.getXpLevelsStartup();
-                console.info('xplevels: ' + key + ' = ' + (v === null ? 'not set (runs at the next start)' : v === 'false' ? 'false (will not run at startup)' : v + ' (runs at the next start)'));
+                console.info('xplevels: ' + key + ' = ' + (v === 'true' ? 'true (runs at the next start)' : v === null ? 'not set (runs at the next start if the data is from an old server)' : v + ' (will not run at startup)'));
             }
             break;
         }

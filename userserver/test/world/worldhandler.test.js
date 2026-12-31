@@ -176,3 +176,22 @@ test('a save still being written when the next one starts is waited for', async 
     await settle();
     assert.equal(wh.isWorldSaved(), true);
 });
+
+test('a new gameserver hears of the look prices also when none are saved', async (t) => {
+    const { wh, sent } = setup(t);
+    let prices = null;
+    setDatabase({
+        loadAuctions: async () => [], loadBans: async () => [], loadGuilds: async () => '',
+        loadLooks: async () => prices
+    });
+    wh.world = { key: 'k' };
+    const looks = async () => {
+        sent.length = 0;
+        wh.sendWorldData();
+        await settle();
+        return sent.filter((m) => m[0] === UM.UW_LOAD_PLAYER_LOOKS);
+    };
+    assert.deepEqual(await looks(), [[UM.UW_LOAD_PLAYER_LOOKS]]);
+    prices = [0, 500];
+    assert.deepEqual(await looks(), [[UM.UW_LOAD_PLAYER_LOOKS, 0, 500]]);
+});

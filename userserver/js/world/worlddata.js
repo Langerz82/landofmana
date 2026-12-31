@@ -79,13 +79,9 @@ export default class WorldData {
             inBackground(loading.then((data) => this.sendMessage(message(data))), 'sending ' + what);
 
         sendLoaded('auctions', DBLogic.loadAuctions(key), (data) => new UserMessages.LoadPlayerAuctions(data));
-        // (none saved yet: the gameserver keeps its default prices)
-        inBackground(
-            DBLogic.loadLooks(key).then((prices) => {
-                if (prices) this.sendMessage(new UserMessages.LoadPlayerLooks(prices));
-            }),
-            'sending appearance prices'
-        );
+        // (none saved yet: [], and the gameserver keeps its default prices. Sent
+        // all the same: it saves none before it has heard)
+        sendLoaded('appearance prices', DBLogic.loadLooks(key), (prices) => new UserMessages.LoadPlayerLooks(prices || []));
         sendLoaded('bans', DBLogic.loadBans(), (data) => new UserMessages.LoadUserBans(data));
         sendLoaded('guilds', DBLogic.loadGuilds(key), (json) => new UserMessages.LoadGuilds(json));
     }

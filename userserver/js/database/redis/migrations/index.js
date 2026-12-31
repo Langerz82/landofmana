@@ -33,6 +33,7 @@
 //   energystat.js      removes the energy stat
 //   bans.js            legacy ban records (on first ban load)
 //   cleanup.js         opt-in key housekeeping (remove_old_values)
+//   startupresets.js   when the run-once resets of quests and stats run
 //   deps.js            the shared client/gold cap/ban helpers
 //
 // How they run: every startup, startMigrations() (below, called from the
@@ -41,7 +42,9 @@
 // Each one either checks its own records and only changes what's still in
 // the old shape (so re-running is harmless and an interrupted run carries
 // on next time), or is a run-once step guarded by its own Redis key under
-// migrations:* (re-armable on purpose -- see quests.js, xplevels.js). A
+// migrations:* (re-armable on purpose -- see quests.js, xplevels.js). Those
+// that take something from players don't trust a missing key alone: a database
+// restored without its migrations:* keys has none (startupresets.js). A
 // couple are also reversible from the console (storageformat down,
 // xplevels undo), which is why there's no single "last applied" version
 // number. To add one: put it in its own file here, export it, add it to
@@ -50,7 +53,6 @@
 // migrationMethods is mixed onto DatabaseHandler.prototype (redis.js), so
 // the console commands call them as DBH.wipeAllQuests(...) etc.
 
-import { client } from './deps.js';
 import { catchCallbackErrors } from '../redisclient.js';
 import {
     replaceSkills,
@@ -62,7 +64,8 @@ import {
     purgeStaleNewQuests,
     wipeAllNewQuests,
     wipeAllQuests,
-    wipeQuestsOnce
+    wipeQuestsOnce,
+    wipeQuestsOnStartup
 } from './quests.js';
 import { moveAllToStart } from './positions.js';
 import {
@@ -113,6 +116,7 @@ export const migrationMethods = {
     wipeAllQuests,
     moveAllToStart,
     wipeQuestsOnce,
+    wipeQuestsOnStartup,
     migrateLegacyBans,
     migrateKeyPrefixes,
     xpLevelsOnStartup,
@@ -206,7 +210,9 @@ export function startMigrations(dbh, config) {
     const inventoryMigration = bankMigration.then(() =>
         step('migrateInventorySize')
     );
-    // Run-once purge of the pre-npcQuestId 'newquests' data.
+    // Run-once purge of the pre-npcQuestId 'newquests' data. This and the other
+    // resets (startupresets.js) look at the format the data is in, so they must
+    // run before migrateToReadableFormat.
     const newQuestsPurge = step('purgeStaleNewQuests');
     // Independent of the others (different fields entirely).
     const looksMigration = step('migrateLooksToBase64');
@@ -214,34 +220,8 @@ export function startMigrations(dbh, config) {
     // newquests purge, since both clear quest fields.
     const questIdWipe = newQuestsPurge.then(() => step('wipeQuestsOnce'));
 
-    // Wipe of every player's quests -- in progress and completed -- for
-    // when quest ids change (they hold the map's base index and the NPC's
-    // entity id, gameserver questid.js). Armed by the Redis key below:
-    // missing or "true" -> wipe, then set it to "false" so it runs only
-    // once. Give the key a new name whenever quest ids change again, so
-    // every server wipes once more on its next start (the current name is
-    // for the map-group change). To wipe again at the next start:
-    //     redis-cli SET migrations:wipe_quests_entityids true
-    // Runs before any gameserver can connect, so no one is online to save
-    // old quests back. A failed wipe leaves the key as it was, so it is
-    // retried at the next start.
-    const WIPE_QUESTS_KEY = 'migrations:wipe_quests_entityids';
-    const startupQuestWipe = questIdWipe.then(
-        () =>
-            new Promise((resolve, reject) => {
-                client.get(WIPE_QUESTS_KEY, (err, value) => {
-                    if (err) return reject(err);
-                    if (value === 'false') {
-                        console.info(WIPE_QUESTS_KEY + ' is false: quests kept.');
-                        return resolve();
-                    }
-                    console.info(WIPE_QUESTS_KEY + ' is ' + (value === null ? 'not set' : value) + ': wiping every player\'s quests (once).');
-                    step('wipeAllQuests').then(() => {
-                        client.set(WIPE_QUESTS_KEY, 'false', (err3) => (err3 ? reject(err3) : resolve()));
-                    }, reject);
-                });
-            })
-    );
+    // The wipe for when quest ids change.
+    const startupQuestWipe = questIdWipe.then(() => step('wipeQuestsOnStartup'));
 
     // Run-once "xplevels run" -- after the inventory migration since both
     // write inventory/bank.

@@ -43,3 +43,25 @@ test('the last message goes out well before the socket closes, and nothing more 
     assert.ok(events[1][1] - events[0][1] >= 200);
     assert.deepEqual(received, [[1]]);
 });
+
+test('a message that cannot be sent holds up neither the next ones nor the close', async (t) => {
+    const errors = t.mock.method(console, 'error', () => {});
+    let closed = false;
+    const c = new Connection(1, { conn: { close: () => (closed = true) }, remoteAddress: 'test' }, null);
+    const sent = [];
+    const long = 'x'.repeat(5000); // gzipped
+    c.sendUTF8 = (data) => {
+        sent.push(data[0]);
+        if (sent.length === 2 || sent.length === 3) throw new Error('broken pipe');
+    };
+    c.send([1]);
+    c.send([2]);
+    c.send([3, long]);
+    c.send([4, long]);
+    c.send([5]);
+    c.close('test');
+    await wait(400);
+    assert.deepEqual(sent, ['1', '1', '2', '2', '1']);
+    assert.equal(errors.mock.callCount(), 2);
+    assert.equal(closed, true);
+});

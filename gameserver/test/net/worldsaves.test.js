@@ -40,7 +40,7 @@ function setup(t) {
         assert.equal(protocol.check(sent[0]).reason, '');
         return sent[0].slice(1);
     };
-    return { world, saved, errors, link: world.userServer };
+    return { world, sent, saved, errors, link: world.userServer };
 }
 
 test('a list with nothing wrong goes out as it is', (t) => {
@@ -94,4 +94,24 @@ test('a look added since the last save has its starting price', (t) => {
     assert.deepEqual(looks.prices, [7, starting[1], 9, ...starting.slice(3)]);
     looks.save(world);
     assert.deepEqual(saved(), [looks.prices]);
+});
+
+test('look prices are not saved before the saved ones have arrived, and those then count', (t) => {
+    const { world, sent } = setup(t);
+    const looks = new Looks();
+    assert.equal(looks.save(world), true);
+    assert.deepEqual(sent, []);
+    looks.load([7, 8]);
+    assert.deepEqual(looks.prices.slice(0, 2), [7, 8]);
+    // the link came back: the ones here are newer
+    looks.load([1, 2]);
+    assert.deepEqual(looks.prices.slice(0, 2), [7, 8]);
+});
+
+test('a world with no saved look prices yet saves its starting ones', (t) => {
+    const { world, saved } = setup(t);
+    const looks = new Looks();
+    looks.load([]);
+    looks.save(world);
+    assert.deepEqual(saved(), [new Looks().prices]);
 });
