@@ -21,7 +21,8 @@
 		"spriteName":"item-burger",
 		"offset":[0,0],
 		"buy": 30,
-		"buyCount":10
+		"buyCount":10,
+		"legacy": 1
 	},
 	{
 		"id":36,

@@ -270,16 +270,16 @@ test('a placed mob drops the gear of the level it was given', (t) => {
 test('others see a weapon that breaks go', (t) => {
     const { join } = makeWorld(t);
     const [a, b] = [join('Aa'), join('Bb')];
-    const kill = (durability) => {
-        a.items.equipment.rooms[4] = durability ? new ItemRoom([SWORD, 1, durability, 30, 0]) : null;
+    const kill = (max) => {
+        a.items.equipment.rooms[4] = max === null ? null : new ItemRoom([SWORD, 1, Math.min(1, max), max, 0]);
         b.map.entities.broadcaster.packets.get(b.id).length = 0;
         a.onKillEntity({ stats: { hpMax: 5000 }, level: 1, getXP: () => 0 }, 5000, 0);
         return [!!a.items.getWeapon(), queued(b, M.WC_SET_SPRITE).length];
     };
-    assert.deepEqual(kill(2), [true, 0]);
-    assert.deepEqual(kill(1), [false, 1]);
+    assert.deepEqual(kill(50), [true, 0]);
+    assert.deepEqual(kill(0), [false, 1]);
     assert.equal(a.sprites[1], 0);
-    assert.deepEqual(kill(0), [false, 0]); // bare hands
+    assert.deepEqual(kill(null), [false, 0]); // bare hands
 });
 
 test('an old auction list never leads to a listing that came later', (t) => {
@@ -454,4 +454,61 @@ test('items moved between slots: part of a stack, onto a stack, swapped, equippe
     assert.deepEqual([bag(5), equipment.getWeapon().itemKind, shown], [[null], SWORD, 1]);
     p.items.swapItem([0, 2, 4], [2, 4]);
     assert.deepEqual([bag(2), equipment.getWeapon().itemKind], [[[FLASK, 4]], SWORD], 'a potion is not equipment');
+});
+
+test('gear only breaks once its maximum durability is 0', (t) => {
+    const { join } = makeWorld(t);
+    const p = join('Hero');
+    const gear = p.items.equipment;
+    const wear = (max) => {
+        gear.rooms[4] = new ItemRoom([SWORD, 1, Math.min(1, max), max, 0]);
+        p.map.entities.broadcaster.packets.get(p.id).length = 0;
+        const kept = gear.degradeItem(4, 1);
+        const told = queued(p, M.WC_NOTIFY).map((m) => m.slice(2));
+        return [kept, !!p.items.getWeapon(), told];
+    };
+    // Too worn out to repair, or never repaired: it stays, with nothing left.
+    for (const max of [1, 30, 50, 900]) {
+        assert.deepEqual(wear(max), [true, true, []]);
+        assert.equal(gear.degradeItem(4, 100), true);
+        assert.equal(gear.rooms[4].itemDurability, 0);
+    }
+    assert.deepEqual(wear(0), [false, false, [['ITEM_BROKE', ItemTypes.getName(SWORD)]]]);
+});
+
+test('dying wears gear, and breaks only what has no maximum left', (t) => {
+    const { join } = makeWorld(t);
+    const [a, b] = [join('Aa'), join('Bb')];
+    a.items.equipment.rooms[4] = new ItemRoom([SWORD, 1, 0, 0, 0]);
+    a.items.equipment.rooms[1] = new ItemRoom([124, 1, 50, 50, 0]);
+    b.map.entities.broadcaster.packets.get(b.id).length = 0;
+    a.isDead = true;
+    a.respawn();
+    assert.equal(a.items.getWeapon(), null);
+    assert.equal(a.items.equipment.rooms[1].itemDurability, 0);
+    assert.equal(queued(b, M.WC_SET_SPRITE).length, 1);
+});
+
+test('talking to something that is not an NPC does nothing', (t) => {
+    const { map, join } = makeWorld(t);
+    const [p, other] = [join('Hero'), join('Other')];
+    const errors = [];
+    t.mock.method(console, 'error', (e) => errors.push(e));
+    const thing = map.entities.createItem(new ItemRoom([34, 1, 0, 0]), 168, 168);
+    for (const it of [thing, other]) send(p, M.CW_TALKTONPC, Types.EntityTypes.NPCSTATIC, it.id);
+    assert.deepEqual(errors, []);
+});
+
+test('gear that is legacy now still counts in a fight', (t) => {
+    const { join } = makeWorld(t);
+    const p = join('Hero');
+    p.items.equipment.rooms[4] = new ItemRoom([SWORD, 1, 900, 900, 0]);
+    p.items.equipment.rooms[1] = new ItemRoom([124, 1, 900, 900, 0]);
+    t.mock.method(Math, 'random', () => 0.5);
+    const values = () => ['baseDamage', 'baseDamageDef', 'baseCrit', 'baseCritDef'].map((f) => p.combat[f](null));
+    const before = values();
+    const kinds = [SWORD, 124].map((k) => ItemTypes.KindData[k]);
+    t.after(() => kinds.forEach((k) => (k.legacy = 0)));
+    for (const k of kinds) k.legacy = 1;
+    assert.deepEqual(values(), before);
 });

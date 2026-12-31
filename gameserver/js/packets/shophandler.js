@@ -331,6 +331,8 @@ class ShopHandler {
         if (!itemKind || parseInt(message[2]) <= 0) return;
         if (itemKind < 0 || !Object.hasOwn(ItemTypes.KindData, itemKind))
             return;
+        // Not sold any more: the shop doesn't list it.
+        if (ItemTypes.KindData[itemKind].legacy) return;
 
         const price = ItemTypes.getBuyPrice(itemKind);
         if (!(price > 0)) return;

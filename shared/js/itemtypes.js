@@ -33,6 +33,13 @@ ItemTypes.getData = (k) => {
     return data;
 };
 
+// What a weapon or armor is worth in a fight. Unlike getData() also for a legacy
+// one, which players may still wear; 0 for a kind that no longer exists.
+ItemTypes.getModifier = (kind) => {
+    const item = KindData[kind];
+    return (item && item.modifier) || 0;
+};
+
 ItemTypes.getName = (kind) => {
     try {
         const item = KindData[kind];

@@ -219,6 +219,8 @@ class WorldActionHandler {
             return;
         }
 
+        if (typeof npc.talk !== 'function') return; // a monster, an item...
+
         Tutorial.talkedTo(p, npc);
         npc.talk(p);
     }

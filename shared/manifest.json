@@ -1,5 +1,5 @@
 {
- "hash": "a1dcca602fc5f4f427f037d675c9e7f3c86a6f55",
+ "hash": "3a0ba0b05aaa210ec4d3cdea41c648844aee6821",
  "files": {
   "data/achievements.json": "d6876f8850ec759ab637f4bd728a75b05be16ad5",
   "data/appearance.json": "0887f84060cdea54d3e2bf41d2a5a10dbdc27d60",
@@ -7,8 +7,8 @@
   "data/craft.json": "c1df72a26479d3b37541492286d240659b60dd4e",
   "data/dailytasks.json": "6ef9ba1c074e3bd0130223dc720e48b8aedb821e",
   "data/itemloot.json": "1ff917907240af7a1b4b55543f6c81880942c3ee",
-  "data/items2.json": "8c580b73efbdca0fc1991e39ee774753e62e33f2",
-  "data/lang.json": "9ec20082c0c0adac99ba3fd6c0aa2ff9759fef2b",
+  "data/items2.json": "3af76a8ca694dcaba9b24fcc517e8f9c51721f24",
+  "data/lang.json": "4c71f460ff05506ba788c504020a61a501084eed",
   "data/missing_sprites.json": "77153b4a6fcb9059c4963ead17b41324c9a323c1",
   "data/mobs.json": "7482bc7649aa0efb7b9778fdad5cef1d8485260d",
   "data/mobs_speech.json": "70a945b365c11fc44be24717ab891cd6cecc4b2f",

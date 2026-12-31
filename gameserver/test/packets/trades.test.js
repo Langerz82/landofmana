@@ -348,3 +348,14 @@ test('an auction price has a limit', (t) => {
     seller.does(M.CW_AUCTIONSELL, 0, 99999999);
     assert.equal(listed(), 1);
 });
+
+test('burgers are not sold while energy has no use, and those in the bag stay', (t) => {
+    const { join } = setup(t);
+    const BURGER = 35;
+    const p = join('Hero', 5000, [item(0, BURGER, 3)]);
+    assert.ok(!ItemTypes.Store.getItems(1, 1, 100).some((it) => Number(it.kind) === BURGER));
+    assert.ok(ItemTypes.Store.getItems(1, 1, 100).some((it) => Number(it.kind) === FLASK));
+    // bought anyway
+    assert.deepEqual(p.does(M.CW_STOREBUY, 1, BURGER, 10), []);
+    assert.deepEqual([p.items.gold[0], p.has(BURGER)], [5000, 3]);
+});

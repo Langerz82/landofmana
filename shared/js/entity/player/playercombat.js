@@ -60,7 +60,7 @@ export default class PlayerCombat {
         const item = entity.items.getWeapon();
         if (item) {
             chance +=
-                ItemTypes.getData(item.itemKind).modifier / 10 +
+                ItemTypes.getModifier(item.itemKind) / 10 +
                 item.itemNumber / 2;
         }
         return ~~Utils.clamp(0, 500, chance);
@@ -73,7 +73,7 @@ export default class PlayerCombat {
         // forEachArmor() skips the weapon slot (items/equipmentslots.js).
         entity.items.equipment.forEachArmor((id, item) => {
             gear +=
-                ItemTypes.getData(item.itemKind).modifier / 10 +
+                ItemTypes.getModifier(item.itemKind) / 10 +
                 item.itemNumber / 2;
         });
         const chance =
@@ -93,7 +93,7 @@ export default class PlayerCombat {
         const weapon = entity.items.getWeapon();
         if (weapon) {
             weaponDmg =
-                ItemTypes.getData(weapon.itemKind).modifier * 2 +
+                ItemTypes.getModifier(weapon.itemKind) * 2 +
                 weapon.itemNumber * 3;
             weaponDmg *=
                 (weapon.itemDurability / weapon.itemDurabilityMax) * 0.5 + 0.5;
@@ -133,7 +133,7 @@ export default class PlayerCombat {
         entity.items.equipment.forEachArmor((id, item) => {
             const multi = id === 1 ? 2 : 1;
             const def =
-                (ItemTypes.getData(item.itemKind).modifier + item.itemNumber) *
+                (ItemTypes.getModifier(item.itemKind) + item.itemNumber) *
                 multi;
             armorDef +=
                 def *

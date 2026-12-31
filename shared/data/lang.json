@@ -8,6 +8,7 @@
 		"WHISPER_SELF": "You can't whisper to yourself.",
 		"EQUIPMENT_FULL": "Equipment is full.",
 		"INVENTORY_FULL": "Inventory is full.",
+		"ITEM_BROKE": "Your {0} was too worn out and has broken.",
 		"ITEM_DROP_WORN": "Drop the {0} you are wearing? Anyone can pick it up.",
 		"ITEM_ADDED": "{0} added",
 		"GOLD_ADDED": "{0} gold added",

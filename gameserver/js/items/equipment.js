@@ -124,13 +124,21 @@ class Equipment extends BaseItemRoomStore {
         return true;
     }
 
+    // Wears an item. With no durability left it is only weak
+    // (shared/js/entity/player/playercombat.js). It breaks once its maximum, which
+    // each repair lowers, is down to 0: it is gone, and false is returned.
     degradeItem(slot, adjustment) {
         const item = this.rooms[slot];
         if (!item) return;
         item.itemDurability -= adjustment;
         item.itemDurability = Math.max(0, item.itemDurability);
-        if (item.itemDurability === 0 && item.itemDurabilityMax <= 30) {
+        if (item.itemDurabilityMax <= 0) {
             this.makeEmptyItem(slot);
+            this.owner.sendPlayer(
+                new Messages.Notify('CHAT', 'ITEM_BROKE', [ItemTypes.getName(item.itemKind)])
+            );
+            // Everyone near sees them without it.
+            if (slot === this.weaponSlot) this.owner.broadcastSprites();
             return false;
         }
         this.owner.sendPlayer(new Messages.ItemSlot(2, [item]));

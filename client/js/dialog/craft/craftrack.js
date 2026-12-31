@@ -44,7 +44,7 @@ export default class CraftRack extends ShopRack {
     press(item) {
         const missing = item.craft.i.filter(([kind, count]) => !game.inventory.hasItems(kind, count));
         for (const [kind, count] of missing) {
-            game.showNotification(['CHAT', 'SHOP_MISSINGITEMS', count, ItemTypes.getData(kind).name]);
+            game.showNotification(['CHAT', 'SHOP_MISSINGITEMS', count, ItemTypes.getName(kind)]);
         }
         if (missing.length > 0) {
             game.showNotification(['SHOP', 'SHOP_NOCRAFTITEMS']);

@@ -60,10 +60,8 @@ class PlayerCombat extends SharedPlayerCombat {
         // Degrade weapon if over threshold.
         const weaponDamage = Math.min(5, Math.ceil(damage / 2000));
         if (weaponDamage > 0) {
-            const kept = entity.items.equipment.degradeItem(weaponSlot, 1);
-            if (kept) entity.items.equipment.addExperience(weaponSlot, weaponDamage);
-            // It broke: everyone near sees them without it.
-            else if (kept === false) entity.broadcastSprites();
+            if (entity.items.equipment.degradeItem(weaponSlot, 1))
+                entity.items.equipment.addExperience(weaponSlot, weaponDamage);
         }
         entity.weaponDamage = 0;
     }
