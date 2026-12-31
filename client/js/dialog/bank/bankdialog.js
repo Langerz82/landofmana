@@ -19,6 +19,7 @@
 import Dialog from '../dialog.js';
 import BankFrame from './bankframe.js';
 import { game } from '../../context.js';
+import uiState from '../../uistate.js';
 import Types from '../../../shared/js/gametypes.js';
 
 const InventoryMode = Types.InventoryMode;
@@ -84,7 +85,10 @@ export default class BankDialog extends Dialog {
         super.show();
     }
 
+    // What was picked is let go: it would be moved by the first click the next time.
     hide() {
+        uiState.dragBank = null;
+        this.bankFrame.deselectItem();
         super.hide();
     }
 }

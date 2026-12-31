@@ -20,6 +20,7 @@ import ShopRack from '../shop/shoprack.js';
 import Items from '../../data/items.js';
 import Item from '../../entity/item.js';
 import { game } from '../../context.js';
+import ItemTypes from '../../../shared/js/itemtypes.js';
 
 export default class AuctionRack extends ShopRack {
     buttonText() {
@@ -33,7 +34,15 @@ export default class AuctionRack extends ShopRack {
     }
 
     press(item) {
-        if (this.page.isOwn) game.client.sendAuctionDelete(item.index, this.page.type);
-        else if (this.hasGold(item.buyPrice)) game.client.sendAuctionBuy(item.index, this.page.type);
+        const { type, isOwn } = this.page;
+        if (isOwn) {
+            game.client.sendAuctionDelete(item.index, type);
+            return;
+        }
+        const { itemKind, itemNumber } = item.item;
+        const name = ItemTypes.getName(itemKind) + (itemNumber > 0 ? ' +' + itemNumber : '');
+        this.askBuy(name + ' from ' + item.player, item.buyPrice, () =>
+            game.client.sendAuctionBuy(item.index, type)
+        );
     }
 }

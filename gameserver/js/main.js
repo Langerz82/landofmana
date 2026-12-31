@@ -29,11 +29,15 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { setLogLevel, teeConsoleToFile } from '../shared/server/logging.js';
 import { loadConfig } from './app/config.js';
+import { installSteadyClock } from './core/steadyclock.js';
 import { startGameServer } from './app/bootstrap.js';
 import Lifecycle from './app/lifecycle.js';
 import { startConsole } from './console/prompt.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Before anything looks at the time.
+installSteadyClock();
 
 // Every console line is redacted and copied to console.log (see
 // shared/server/logging.js).

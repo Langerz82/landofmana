@@ -37,6 +37,8 @@ export default class StoreRack extends ShopRack {
     }
 
     press(item) {
-        if (this.hasGold(item.buyPrice)) game.client.sendStoreBuy(this.page.itemType, Number(item.kind), 1);
+        const { itemType } = this.page;
+        const name = (item.buyCount > 1 ? item.buyCount + ' x ' : '') + ItemTypes.getName(item.kind);
+        this.askBuy(name, item.buyPrice, () => game.client.sendStoreBuy(itemType, Number(item.kind), 1));
     }
 }

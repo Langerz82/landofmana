@@ -274,7 +274,7 @@ class MovementHandler {
     _isLeavingFight(map) {
         const p = this.player;
         const isEntering = p.mapStatus < 2 && map === p.map;
-        return !isEntering && p.isInCombat();
+        return !isEntering && p.isInFight();
     }
 
     _checkDoor(door, { mapId, portalId }) {

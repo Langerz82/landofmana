@@ -123,6 +123,15 @@ export function installInventoryDialogSelection(proto) {
         });
     };
 
+    // Asks before an item in the bag is sold.
+    proto.askSell = function (type, slot, item) {
+        const name = ItemTypes.KindData[item.itemKind].name;
+        const price = ItemTypes.getEnchantSellPrice(item);
+        game.confirmDialog.confirm('Sell ' + name + ' for ' + price + ' gold?', (yes) => {
+            if (yes && this.isStillThere(type, slot, item)) game.client.sendStoreSell(type, slot);
+        });
+    };
+
     proto.activateItem = function (type, slot, item, btnPressed) {
         if (item) {
             const kind = item.itemKind;
@@ -142,13 +151,14 @@ export function installInventoryDialogSelection(proto) {
                     { count: value, max: AUCTION_PRICE_MAX }
                 );
             } else if (game.inventoryMode === InventoryMode.MODE_SELL) {
-                if (ItemTypes.isLootItem(kind)) return;
+                // (the shop takes neither)
+                if (ItemTypes.isLootItem(kind) || ItemTypes.isConsumableItem(kind)) return;
 
                 if (type === 2)
                     this.askWorn(slot, item, 'SHOP_SELL_WORN', [ItemTypes.getEnchantSellPrice(item)], () =>
                         game.client.sendStoreSell(2, slot)
                     );
-                else game.client.sendStoreSell(type, slot);
+                else this.askSell(type, slot, item);
             } else if (game.inventoryMode === InventoryMode.MODE_REPAIR) {
                 if (!ItemTypes.isEquipment(kind)) return;
 

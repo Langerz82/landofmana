@@ -46,6 +46,8 @@ import {
 const STATS_RESET_NOTICE_DELAY = 3000;
 // ms after another player's hit before health comes back.
 const PVP_REGEN_DELAY_MS = 10000;
+// ms after hitting another player before they can warp to town.
+const PVP_FIGHT_MS = 10000;
 
 // A player's character. What it does is in its components, each with its own
 // file:
@@ -266,7 +268,8 @@ class Player extends Character {
         super.onDamage(attacker, hpMod, epMod, crit, effects, isAttack);
         hpDiff = hpDiff - this.stats.hp;
 
-        if (attacker instanceof Player && attacker !== this) this.lastPvpHit = Date.now();
+        if (attacker instanceof Player && attacker !== this)
+            this.lastPvpHit = attacker.lastPvpAttack = Date.now();
 
         // Only mobs keep count of the damage they deal: players don't have
         // onHitEntity.
@@ -432,6 +435,15 @@ class Player extends Character {
         for (const attacker of this.attackers.values())
             if (attacker.type === Types.EntityTypes.MOB) return true;
         return false;
+    }
+
+    // In combat, or attacked a player a moment ago: too soon to warp to town
+    // (packets/movementhandler.js). An attacker still regains health.
+    isInFight() {
+        return (
+            this.isInCombat() ||
+            Date.now() - (this.lastPvpAttack || 0) < PVP_FIGHT_MS
+        );
     }
 
     setPosition(x, y) {

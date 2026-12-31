@@ -8,7 +8,7 @@ process never talks to the database.
 |---|---|
 | `main.js` | Entry point: `node ./js/main [config file]`. |
 | `app/` | `config.js` lists the settings and their defaults, `bootstrap.js` starts the server, `lifecycle.js` saves and shuts down. |
-| `core/` | Used everywhere: `context.js` (config, login keys), `gameloop.js`, `scheduler.js`, `serverflag.js`, constants. |
+| `core/` | Used everywhere: `context.js` (config, login keys), `gameloop.js`, `scheduler.js`, `steadyclock.js`, `serverflag.js`, constants. |
 | `net/`, `ws/` | Messages, their checks, and the connections. |
 | `user/` | The link to the userserver (`userserverlink.js`, `world.userServer`) and one client's connection, its login and saves (`playerconnection.js`). |
 | `packets/` | What a client can ask for, one handler per subject. |

@@ -27,6 +27,8 @@ import { installMapCamera } from './mapcamera.js';
 import { game } from '../context.js';
 import log from '../log.js';
 
+// How long to wait before each new try at a map that didn't download.
+const RETRY_WAITS_MS = [1000, 3000, 6000];
 
 // Map's methods are spread over several files, all added to Map.prototype below:
 // - mapobjects.js: doors, checkpoints, camera areas, high and animated tiles.
@@ -125,11 +127,7 @@ export default class GameMap {
                     self._loadMapJsonLocal();
                     return;
                 }
-                try {
-                    self.loadMapData(data);
-                } catch (err) {
-                    console.error('Failed to set up map ' + self.mapName + ': ' + err);
-                }
+                self._useMapData(data);
             });
     }
 
@@ -137,22 +135,51 @@ export default class GameMap {
     // via the shared fetchJson helper, which adds the cache-busting params. A sectional map's part
     // is listed with its folder ("map2/map2_0_0" -> maps/map2/map2_0_0.json); any other map lives in its
     // own folder (maps/map2/map2.json).
-    _loadMapJsonLocal() {
+    // tries: how many times it has failed before.
+    _loadMapJsonLocal(tries = 0) {
         const self = this;
         const name =
             this.mapName.indexOf('/') >= 0
                 ? this.mapName + '.json'
                 : this.mapName + '/' + this.mapName + '.json';
-        fetchJson('./shared/maps/' + name)
-            .then(function (data) {
-                self.loadMapData(data);
-            })
-            .catch(function (err) {
-                // Without loadMapData() nothing waiting on this map's data ever
-                // fires (mapcamera.js's allReady()), leaving the player stuck
-                // mid-transition -- so at least make it visible.
-                console.error('Failed to load map data for ' + self.mapName + ': ' + err);
-            });
+        fetchJson('./shared/maps/' + name).then(
+            (data) => self._useMapData(data),
+            function (err) {
+                if (tries >= RETRY_WAITS_MS.length) {
+                    self._loadFailed(err);
+                    return;
+                }
+                console.warn('Map ' + name + ' did not load (' + err + '): trying again.');
+                setTimeout(function () {
+                    if (self._isWanted()) self._loadMapJsonLocal(tries + 1);
+                }, RETRY_WAITS_MS[tries]);
+            }
+        );
+    }
+
+    _useMapData(data) {
+        try {
+            this.loadMapData(data);
+        } catch (err) {
+            // (an error in what comes after the map has been read isn't the map's)
+            if (this.mapLoaded) console.error('After map ' + this.mapName + ' was loaded: ' + err);
+            else this._loadFailed(err);
+        }
+    }
+
+    // Whether the player is still going to this map: the server may have refused.
+    _isWanted() {
+        return this.game.currentMap === this;
+    }
+
+    // The player stays frozen until their map is there, so without it there is nothing
+    // to do but start again.
+    _loadFailed(err) {
+        console.error('Failed to load map ' + this.mapName + ': ' + err);
+        if (!this._isWanted()) return;
+        this.game.clienterror_callback(
+            'The map could not be loaded. Check your internet connection, then press REFRESH.'
+        );
     }
 
     // Fires once this map's own tile/collision + doors/checkpoints/camera-area/

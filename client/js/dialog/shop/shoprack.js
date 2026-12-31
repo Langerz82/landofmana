@@ -83,4 +83,12 @@ export default class ShopRack {
         game.showNotification(['SHOP', 'SHOP_NOGOLD']);
         return false;
     }
+
+    // Asks before gold is spent. name: what is bought.
+    askBuy(name, price, onYes) {
+        if (!this.hasGold(price)) return;
+        game.confirmDialog.confirm('Buy ' + name + ' for ' + price + ' gold?', (yes) => {
+            if (yes) onYes();
+        });
+    }
 }

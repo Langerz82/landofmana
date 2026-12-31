@@ -28,8 +28,9 @@ const { default: StoreDialog } = await import('../../js/dialog/store/storedialog
 const { default: CraftDialog } = await import('../../js/dialog/craft/craftdialog.js');
 const { default: AuctionDialog } = await import('../../js/dialog/auction/auctiondialog.js');
 
-// The parts of the game the shop windows use. Returns what they send.
-function fakeGame({ gold = 1000000, items = {} } = {}) {
+// The parts of the game the shop windows use. Returns what they send, and the
+// questions they ask, answered with `yes`.
+function fakeGame({ gold = 1000000, items = {}, yes = true } = {}) {
     const sent = [];
     const client = new Proxy({}, { get: (_, name) => (...args) => sent.push([name, ...args]) });
     setGame({
@@ -37,7 +38,13 @@ function fakeGame({ gold = 1000000, items = {} } = {}) {
         client,
         player: { gold: [gold, 0] },
         inventory: { hasItems: (kind, count) => (items[kind] || 0) >= count },
-        showNotification: (text) => sent.push(['told', ...text])
+        showNotification: (text) => sent.push(['told', ...text]),
+        confirmDialog: {
+            confirm(question, answer) {
+                sent.push(['asked', question]);
+                answer(yes);
+            }
+        }
     });
     return sent;
 }
@@ -76,8 +83,17 @@ test('buying sends the item on the row, if there is gold for it', () => {
     press(store, 0);
     assert.deepEqual(sent, [
         ['told', 'SHOP', 'SHOP_NOGOLD'],
+        ['asked', 'Buy ' + ItemTypes.getName(page.items[0].kind) + ' for ' + page.items[0].buyPrice + ' gold?'],
         ['sendStoreBuy', 2, Number(page.items[0].kind), 1]
     ]);
+});
+
+test('nothing is bought when the answer is no', () => {
+    const sent = fakeGame({ yes: false });
+    const store = new StoreDialog();
+    store.show();
+    press(store, 0);
+    assert.deepEqual(sent.map((m) => m[0]), ['asked']);
 });
 
 test('crafting needs everything in the recipe', () => {
@@ -115,5 +131,10 @@ test('auction listings: only for the open tab, the cheapest of the same item', (
     auction.setListings(1, [lot(3, 90, 100), lot(4, 80, 100), lot(5, 70, 100, 2)]);
     assert.deepEqual(shown(), [4, 5]);
     press(auction, 0);
-    assert.deepEqual(sent, [['sendAuctionOpen', 0], ['sendAuctionOpen', 1], ['sendAuctionBuy', 4, 1]]);
+    assert.deepEqual(sent, [
+        ['sendAuctionOpen', 0],
+        ['sendAuctionOpen', 1],
+        ['asked', 'Buy ' + ItemTypes.getName(100) + ' +1 from Ann for 80 gold?'],
+        ['sendAuctionBuy', 4, 1]
+    ]);
 });
