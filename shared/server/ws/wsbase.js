@@ -44,6 +44,10 @@ const MAX_MALFORMED_PER_CONNECTION = 5;
 // it in the same frame, so the player never saw why they were disconnected.
 const CLOSE_DELAY_MS = 250;
 
+// Why a connection is closed may quote the packet that was refused, and that can be
+// 1 MB.
+const MAX_LOGGED_REASON_CHARS = 1000;
+
 function reportMalformed(info) {
     if (wsConfig.onMalformed) {
         wsConfig.onMalformed(info);
@@ -354,7 +358,7 @@ export class Connection {
             'Closing connection to ' +
                 this._connection.remoteAddress +
                 '. ' +
-                logError
+                String(logError).slice(0, MAX_LOGGED_REASON_CHARS)
         );
         this._afterSends(() => setTimeout(() => this._connection.conn.close(), CLOSE_DELAY_MS));
     }

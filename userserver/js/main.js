@@ -22,7 +22,7 @@
 
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { teeConsoleToFile } from '../shared/server/logging.js';
+import { setLogLevel, teeConsoleToFile } from '../shared/server/logging.js';
 import { loadConfig } from './app/config.js';
 import { startUserServer } from './app/bootstrap.js';
 import Lifecycle from './app/lifecycle.js';
@@ -35,6 +35,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 teeConsoleToFile(path.join(__dirname, '../console.log'));
 
 const config = loadConfig(process.argv[2]);
+setLogLevel(config.log_level);
 const lifecycle = new Lifecycle();
 await startUserServer(config, lifecycle);
 lifecycle.installProcessHandlers();

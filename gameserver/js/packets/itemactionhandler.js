@@ -113,7 +113,7 @@ class ItemActionHandler {
         }
 
         if (!p.isNextTooEntity(item)) {
-            console.info('Player is not close enough to item.');
+            console.debug('Player is not close enough to item.');
             return;
         }
 

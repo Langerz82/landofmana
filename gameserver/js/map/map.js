@@ -47,7 +47,7 @@ class GameMap {
     constructor(world, id, name, filepath, filenameCollision) {
         this.id = this.index = id;
         this.world = world;
-        console.info(
+        console.debug(
             'filepath: ' + filepath + ',filenameCollision: ' + filenameCollision
         );
         const self = this;
@@ -244,7 +244,7 @@ class GameMap {
             );
         }
         collisions = null;
-        console.info('Collision grid generated.');
+        console.debug('Collision grid generated.');
     }
 
     //Waiting Areas
@@ -485,7 +485,7 @@ class GameMap {
         if (tries >= 20) {
             pos.x = -1;
             pos.y = -1;
-            console.log('getRandomPosition()-tries=' + tries);
+            console.debug('getRandomPosition()-tries=' + tries);
         }
         return pos;
     }

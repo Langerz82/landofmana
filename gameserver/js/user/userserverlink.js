@@ -281,7 +281,7 @@ class UserServerLink {
     }
 
     handleLoadPlayerData(msg) {
-        console.info('userServerLink, handleLoadPlayerData.');
+        console.debug('userServerLink, handleLoadPlayerData.');
 
         const playerName = msg[0];
         const data = msg[1];

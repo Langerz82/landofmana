@@ -69,7 +69,7 @@ class Auction {
     }
 
     load(data) {
-        console.info('auction - load: ' + JSON.stringify(data));
+        console.info('auction - load: ' + (Array.isArray(data) ? data.length + ' listing(s)' : 'nothing'));
 
         if (!Array.isArray(data)) {
             console.warn('auction - load: no data supplied, skipping.');

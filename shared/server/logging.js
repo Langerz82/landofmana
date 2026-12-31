@@ -26,9 +26,14 @@
 //
 // Only this process writes the file: the launch scripts must not also redirect
 // stdout into it (two writers on one file garble it).
+//
+// Levels: console.debug() is for the routine steps -- a map change, a save, a player
+// put on a map -- and is only shown with "log_level": "debug" (setLogLevel()). All
+// the others always are. Every packet and what is in it is something else again:
+// "debug": 1 in config.json.
 
-import fs from 'fs';
 import util from 'util';
+import LogFile from './logfile.js';
 import { redact } from './redact.js';
 
 // Terminal-gone errors. The tty this process writes to can disappear while it
@@ -38,8 +43,21 @@ import { redact } from './redact.js';
 // file copy and the inspector still get every line.
 const TTY_GONE_CODES = new Set(['EIO', 'EPIPE', 'ENOTCONN', 'EBADF']);
 
+let showDebug = false;
+
+// level: 'info' or 'debug'.
+export function setLogLevel(level) {
+    showDebug = level === 'debug';
+}
+
+// The file starts anew each time; that of the last run is in console.1.log.
 export function teeConsoleToFile(filePath) {
-    const logFile = fs.createWriteStream(filePath, { flags: 'w' });
+    const terminalError = console.error.bind(console);
+    const logFile = new LogFile(filePath, {
+        fresh: true,
+        // (not through console.error: that writes to the file)
+        onError: (err) => terminalError('cannot write ' + filePath + ': ' + err.message)
+    });
 
     const tee = (originalFn) => (...args) => {
         const line = util.format(...args);
@@ -53,6 +71,10 @@ export function teeConsoleToFile(filePath) {
     console.info = tee(console.info.bind(console));
     console.warn = tee(console.warn.bind(console));
     console.error = tee(console.error.bind(console));
+    const debug = tee(console.debug.bind(console));
+    console.debug = (...args) => {
+        if (showDebug) debug(...args);
+    };
 
     for (const stream of [process.stdout, process.stderr, process.stdin]) {
         stream.on('error', (err) => {
@@ -71,6 +93,7 @@ export function createLog() {
     const line = (prefix, d) => prefix + ': ' + util.format(d) + '\n';
     return {
         log: (d) => console.info(line('LOG', d)),
+        debug: (d) => console.debug(line('DEBUG', d)),
         info: (d) => console.info(line('INFO', d)),
         warn: (d) => console.warn(line('WARN', d)),
         error: (d) => console.error(line('ERROR', d))

@@ -37,7 +37,7 @@ class MapPathfindingService {
 
     initPathingGrid() {
         const map = this.me.map;
-        console.info(
+        console.debug(
             'pathinggrid height:' + map.height + ', width:' + map.width
         );
 
@@ -51,7 +51,7 @@ class MapPathfindingService {
         }
         this.me.entitygrid = grid.slice(0);
 
-        console.info(
+        console.debug(
             'Initialized the pathing grid with static colliding cells.'
         );
     }
@@ -165,7 +165,7 @@ class MapPathfindingService {
             }
 
             if (!path) {
-                console.warn('findPath - DANGER - findPath LONGGG');
+                console.debug('findPath - no short path, looking further');
                 const longGrid = pathfinder.getShortGrid(grid, fgpS, fgpE, 16);
                 const lpS = [gpS[0] - longGrid.minX, gpS[1] - longGrid.minY];
                 const lpE = [gpE[0] - longGrid.minX, gpE[1] - longGrid.minY];

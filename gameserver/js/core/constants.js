@@ -34,7 +34,9 @@ export const G_UPDATE_INTERVAL = ~~(G_FRAME_INTERVAL * G_FRAME_INTERVALS);
 // frequent: on essentially every move/attack/chat/spawn/despawn/harvest/block
 // broadcast), MobAI.Roaming() (r=32, once/sec/player), MobAI.checkAggro() (r=4,
 // once/sec/mob, and a populated map can have hundreds), and checkChase()'s
-// overlap check (r=1).
+// overlap check (r=1). (Since then the queries for players only, so also
+// sendNeighbours() and checkAggro(), go through the map's list of players
+// instead: map/mapentityqueries.js getPlayerAround().)
 //
 // Benchmarked with the real mob layout of map1 (~875 mobs) and the query mix
 // above, for cell sizes 8-48, maps of 1024/2048/4096 tiles and 20/60/120

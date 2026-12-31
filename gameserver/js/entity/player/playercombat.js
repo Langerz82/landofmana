@@ -47,7 +47,7 @@ class PlayerCombat extends SharedPlayerCombat {
 
         const weaponSlot = entity.items.equipment.weaponSlot;
         const armorDamage = Math.min(5, Math.ceil(dealt / 300));
-        log.info('player - armorDamage:' + armorDamage);
+        log.debug('player - armorDamage:' + armorDamage);
         entity.items.equipment.forEachArmor((it, equippedItem) => {
             if (!equippedItem) return;
             if (armorDamage > 0) {

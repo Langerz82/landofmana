@@ -30,19 +30,20 @@
 // user/user.js/worldhandler.js/ws/wsbase.js), not the full packet, so the
 // day-to-day log doesn't get cluttered with large packet dumps, while
 // every reject is still fully captured here for later triage.
-import fs from 'fs';
 import util from 'util';
 import { dirname } from 'path';
 import { fileURLToPath } from 'url';
 import formatChecker from './format.js';
 import { redact } from '../../shared/server/redact.js';
+import LogFile from '../../shared/server/logfile.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// 'a' (append), not 'w' -- unlike console.log (shared/server/logging.js), rejects are worth
-// keeping across restarts rather than starting fresh every run.
-const rejectLogFile = fs.createWriteStream(__dirname + '/../../reject.log', {
-    flags: 'a'
+// Added to, not started anew like console.log (shared/server/logging.js), when the
+// server restarts. When it gets big it goes on in a new file; the last five are kept
+// (reject.1.log to reject.5.log).
+const rejectLogFile = new LogFile(__dirname + '/../../reject.log', {
+    onError: (err) => console.error('rejectlog - write failed: ' + err.message)
 });
 
 // Runs formatChecker.check(message), and collects what format.js logs

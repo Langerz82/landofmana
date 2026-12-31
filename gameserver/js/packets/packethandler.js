@@ -456,7 +456,7 @@ class PacketHandler {
             );
         }
 
-        console.info('REMOVING PLAYER FROM WORLD.');
+        console.debug('REMOVING PLAYER FROM WORLD.');
 
         // Only a player who got as far as entering the world is in it. One
         // who didn't must still be logged out.
@@ -531,7 +531,7 @@ class PacketHandler {
     }
 
     handleSyncTime(message) {
-        console.info('handleSyncTime');
+        console.debug('handleSyncTime');
         const clientTime = parseInt(message[0]);
         this.send([Types.Messages.BI_SYNCTIME, clientTime, Date.now()]);
     }
@@ -603,7 +603,7 @@ class PacketHandler {
             if (p.reviveTimer.unref) p.reviveTimer.unref();
             return;
         }
-        console.info('handled Revive!!');
+        console.debug('handled Revive!!');
         p.respawn();
         p.map.entities.sendNeighbours(p, new Messages.Spawn(p), p);
         const sendMsg = new Messages.Move(p, p.orientation, 2, p.x, p.y);

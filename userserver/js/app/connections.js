@@ -88,8 +88,8 @@ function handlePlayerConnect(conn, config, lifecycle) {
     conn.hash = hash;
     // SECURITY: neither the key nor `config` (it holds passwords) may be
     // logged.
-    console.info('version sent');
-    console.info(`UC_VERSION: ${GameTypes.UserMessages.UC_VERSION}`);
+    console.debug('version sent');
+    console.debug(`UC_VERSION: ${GameTypes.UserMessages.UC_VERSION}`);
 
     conn.sendUTF8(
         `1[${GameTypes.UserMessages.UC_VERSION},${config.version},"${conn.hash}"]`
@@ -139,7 +139,7 @@ function handleWorldConnect(conn) {
 }
 
 function handleDisconnect(conn) {
-    console.log('disconnected - client');
+    console.debug('disconnected - client');
     const wh = conn._connection?.worldHandler;
     if (wh) {
         wh.release(conn.closeReason);

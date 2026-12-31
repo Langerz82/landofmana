@@ -43,7 +43,7 @@ class Entity extends SharedEntity {
     }
 
     setPositionSpawn(x, y) {
-        log.info('setPositionSpawn - x:' + x + 'y:' + y);
+        log.debug('setPositionSpawn - x:' + x + 'y:' + y);
 
         super.setPositionSpawn(x, y);
     }

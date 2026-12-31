@@ -25,6 +25,9 @@ import { ENTITY_ID_MAX } from '../../shared/server/ids.js';
 
 // Limits shared with the userserver (shared/server/protocol/worlduser.js).
 const { LIMITS } = protocol;
+
+// Of a refused packet, which can be up to 1 MB.
+const MAX_LOGGED_CHARS = 1000;
 const {
     itemKindMax,
     itemNumberMax,
@@ -377,7 +380,7 @@ class FormatChecker {
                 console.error(
                     `CW_ITEMSLOT format failed (${describeZodError(res.error)}${branchErrors ? `; branches: ${branchErrors}` : ''})`
                 );
-                console.warn('message=' + JSON.stringify(message));
+                console.warn('message=' + JSON.stringify(message).slice(0, MAX_LOGGED_CHARS));
             }
             return res.success;
         }
@@ -389,14 +392,14 @@ class FormatChecker {
                 console.error(
                     `Message type ${type} format failed: ${describeZodError(res.error)}`
                 );
-                console.warn('message=' + JSON.stringify(message));
+                console.warn('message=' + JSON.stringify(message).slice(0, MAX_LOGGED_CHARS));
             }
             return res.success;
         }
 
         console.info(Utils.captureStack());
         console.error('Unknown message type: ' + type);
-        console.warn('msg=' + JSON.stringify(msg));
+        console.warn('msg=' + JSON.stringify(msg).slice(0, MAX_LOGGED_CHARS));
         return false;
     }
 }

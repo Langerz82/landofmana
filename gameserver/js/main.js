@@ -27,7 +27,7 @@ import './data/data.js';
 
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { teeConsoleToFile } from '../shared/server/logging.js';
+import { setLogLevel, teeConsoleToFile } from '../shared/server/logging.js';
 import { loadConfig } from './app/config.js';
 import { startGameServer } from './app/bootstrap.js';
 import Lifecycle from './app/lifecycle.js';
@@ -40,6 +40,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 teeConsoleToFile(path.join(__dirname, '../console.log'));
 
 const config = loadConfig(process.argv[2]);
+setLogLevel(config.log_level);
 const lifecycle = new Lifecycle();
 const { world } = startGameServer(config, lifecycle);
 lifecycle.installProcessHandlers();

@@ -95,7 +95,7 @@ export default class PlayerLoading {
 
     // An existing character: everything comes from the database.
     sendPlayerToWorld(user, username, playername) {
-        console.info('sendPlayerToWorld');
+        console.debug('sendPlayerToWorld');
         inBackground(
             this.loadIntoWorld(user, username, playername, (credits) =>
                 Promise.all([
@@ -118,7 +118,7 @@ export default class PlayerLoading {
     // A brand-new character: starting data, except the bank and its gold -- those
     // belong to the account, so its other characters may have filled them.
     createPlayerToWorld(user, username, playername) {
-        console.info('createPlayerToWorld');
+        console.debug('createPlayerToWorld');
         inBackground(
             this.loadIntoWorld(user, username, playername, async () => {
                 const [bankGold, bank] = await Promise.all([
@@ -204,7 +204,7 @@ export default class PlayerLoading {
     }
 
     handlePlayerLoaded(msg) {
-        console.info('handlePlayerLoaded');
+        console.debug('handlePlayerLoaded');
         const playerName = msg[0],
             protocol = msg[1],
             address = msg[2],

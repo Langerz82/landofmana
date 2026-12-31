@@ -309,7 +309,7 @@ class World {
 
     // PacketHandler: an entered player's connection closed (after saving).
     handlePlayerExit(player) {
-        console.info('worldServer - handlePlayerExit.');
+        console.debug('worldServer - handlePlayerExit.');
         this.party.removePlayer(player);
         this.guilds.onPlayerLogout(player);
         this.handlePlayerRemoved(player);
@@ -317,7 +317,7 @@ class World {
     }
 
     handlePlayerRemoved(player) {
-        console.info('worldServer - handlePlayerRemoved.');
+        console.debug('worldServer - handlePlayerRemoved.');
         this.players.remove(player);
         this.userServer.sendPlayerLogout(player);
         this.sendPlayerCount();

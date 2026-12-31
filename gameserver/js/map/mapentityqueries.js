@@ -23,7 +23,6 @@
 import Utils from '../../shared/server/serverutils.js';
 import Character from '../entity/character/character.js';
 import Mob from '../entity/mob/mob.js';
-import Player from '../entity/player/player.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
 
 export default class MapEntityQueries {
@@ -129,10 +128,10 @@ export default class MapEntityQueries {
             (e) => e instanceof Mob
         );
     }
+    // From the list of players: there are far fewer of them than of everything
+    // else around, and this runs for every move and hit (sendNeighbours()).
     getPlayerAround(entity, range) {
-        return this.getEntitiesAround(entity, range).filter(
-            (e) => e instanceof Player
-        );
+        return this.getEntityAround(this.players, entity, range);
     }
     getAroundCount(entities, entity, range) {
         return this.countEntityAround(entities, entity, range);

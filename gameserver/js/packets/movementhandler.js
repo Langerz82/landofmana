@@ -185,7 +185,7 @@ class MovementHandler {
         const mapId = parseInt(msg[0]),
             status = parseInt(msg[1]),
             portalId = parseInt(msg[4]);
-        console.info('handleTeleportMap, status=' + status);
+        console.debug('handleTeleportMap, status=' + status);
 
         const map = this.world.maps[mapId];
         const refused = this._checkTeleportMap(mapId, map, portalId);

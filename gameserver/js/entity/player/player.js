@@ -341,7 +341,7 @@ class Player extends Character {
     }
 
     save(update) {
-        console.info('Player - save, name:' + this.name);
+        console.debug('Player - save, name:' + this.name);
 
         if (this.connection.playerConnection)
             this.connection.playerConnection.savePlayer(this, update);

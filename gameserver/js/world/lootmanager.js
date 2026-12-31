@@ -34,7 +34,7 @@ class LootManager {
     handleDropItem(entity, attacker) {
         const itemLoot = this.getLootItem(attacker, entity, 0);
         if (itemLoot && itemLoot instanceof Item) {
-            console.info('LOOT ITEM SENT!');
+            console.debug('LOOT ITEM SENT!');
             // (as well as the quest item)
             this.getGoldDrop(attacker, entity, 0);
             const pos = Utils.fixGridPosition(G_TILESIZE, entity.x, entity.y);

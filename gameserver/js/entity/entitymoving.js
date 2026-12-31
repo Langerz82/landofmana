@@ -43,9 +43,9 @@ class EntityMoving extends SharedMoving {
     }
 
     onNoPathfinder(x, y) {
-        log.info(this.id + " couldn't request pathfinding to " + x + ', ' + y);
-        log.info('char x:' + this.x + ',y: ' + this.y);
-        log.info(Utils.captureStack());
+        log.debug(this.id + " couldn't request pathfinding to " + x + ', ' + y);
+        log.debug('char x:' + this.x + ',y: ' + this.y);
+        log.debug(Utils.captureStack());
     }
 
     isHeldInPlace() {

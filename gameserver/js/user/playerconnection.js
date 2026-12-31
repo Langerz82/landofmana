@@ -216,7 +216,7 @@ class PlayerConnection {
     // An error here must not stop what the save is part of: the other players'
     // saves, or this one leaving the world.
     savePlayer(player, update) {
-        console.info('playerConnection - savePlayer, name:' + player.name);
+        console.debug('playerConnection - savePlayer, name:' + player.name);
         try {
             this.sendToUserServer(this._checkedSave(player, update));
         } catch (err) {

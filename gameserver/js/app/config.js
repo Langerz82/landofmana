@@ -64,6 +64,9 @@ const SETTINGS = {
     disconnect_linger_seconds: number(z.number().min(0)).default(10),
     auction_max_listings_per_player: number(z.number().positive()).default(20),
     client_data: z.looseObject({ shared_dir: z.string().default('shared') }).default({ shared_dir: 'shared' }),
+    // 'debug' shows the routine steps too (shared/server/logging.js)
+    log_level: z.enum(['info', 'debug']).default('info'),
+    // logs every packet
     debug: z.preprocess(textToNumber, z.union([z.number(), z.boolean()])).default(0),
     production: text
 };

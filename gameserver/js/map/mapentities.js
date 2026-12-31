@@ -171,7 +171,7 @@ class MapEntities {
     }
 
     addPlayer(player) {
-        console.info('addPlayer - player id: ' + player.id);
+        console.debug('addPlayer - player id: ' + player.id);
         this.addEntity(player);
         this.players.set(player.id, player);
         this.broadcaster.registerPlayer(player.id);
@@ -220,12 +220,12 @@ class MapEntities {
     }
 
     removePlayer(player, destroy = true) {
-        console.info('removePlayer-called');
+        console.debug('removePlayer-called');
         const self = this;
 
         if (player instanceof Player) this.sendBroadcast(player.despawn());
 
-        console.info('deleting player traces..');
+        console.debug('deleting player traces..');
 
         self.removeEntity(player, destroy);
 

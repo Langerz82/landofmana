@@ -91,6 +91,9 @@ const SETTINGS = {
     paypal_client_id: z.string().default(''),
     paypal_client_secret: z.string().default(''),
     crazygames_game_id: z.union([z.string(), z.number()]).default(''),
+    // 'debug' shows the routine steps too (shared/server/logging.js)
+    log_level: z.enum(['info', 'debug']).default('info'),
+    // logs every packet
     debug: flag,
     production: text
 };

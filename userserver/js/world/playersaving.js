@@ -38,7 +38,7 @@ const latestSaves = new Map();
 
 export default class PlayerSaving {
     handleSavePlayersList(msg) {
-        console.info('handleSavePlayersList: ' + JSON.stringify(msg));
+        console.debug('handleSavePlayersList: ' + JSON.stringify(msg));
     }
 
     // [playerName, data, update]: update 0 is the save made at logout. The front
@@ -125,7 +125,7 @@ export default class PlayerSaving {
     }
 
     handlePlayerLoggedIn(msg) {
-        console.info('handlePlayerLoggedIn: ' + JSON.stringify(msg));
+        console.debug('handlePlayerLoggedIn: ' + JSON.stringify(msg));
         const status = Number(msg[0]);
         const username = msg[1];
         const playerName = msg[2];

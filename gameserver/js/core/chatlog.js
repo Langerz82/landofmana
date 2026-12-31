@@ -22,24 +22,23 @@
 //
 // Kept separate from console.log on purpose so chat history is easy to
 // review (moderation, abuse reports) without wading through server
-// diagnostics. Opened in append mode, unlike console.log, so history
-// survives server restarts.
+// diagnostics. Added to, not started anew like console.log, when the server
+// restarts; when it gets big it goes on in a new file, and the last ten are kept
+// (chat.1.log to chat.10.log, shared/server/logfile.js).
 //
 // Line format (tab separated, so messages containing " | " etc. can't be
 // confused with field boundaries):
 //   2026-10-14 11:41:05 +11:00<TAB>user=bob<TAB>player=Bobby<TAB>ip=1.2.3.4<TAB>channel=world<TAB>hello all
 //   ...<TAB>channel=whisper to=Alice<TAB>hi
-import fs from 'fs';
 import { dirname } from 'path';
 import { fileURLToPath } from 'url';
+import LogFile from '../../shared/server/logfile.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const chatLogFile = fs.createWriteStream(__dirname + '/../../chat.log', {
-    flags: 'a'
-});
-chatLogFile.on('error', (err) => {
-    console.error('chatlog - write failed: ' + err.message);
+const chatLogFile = new LogFile(__dirname + '/../../chat.log', {
+    keep: 10,
+    onError: (err) => console.error('chatlog - write failed: ' + err.message)
 });
 
 const pad = (n) => String(n).padStart(2, '0');

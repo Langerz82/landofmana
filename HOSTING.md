@@ -160,6 +160,7 @@ userserver ──► Redis  redis_host:redis_port
 | `max_accounts_per_ip_per_hour` | Accounts one IP address can create per hour. | `5`. Raise it if many players share one IP (a school, a café). |
 | `max_guests_per_ip_per_hour` | Not in the file by default. Guest accounts one IP address can create per hour. | `5` (default). |
 | `max_connections_per_ip` | Not in the file by default. Connections one IP address can have open at once. Addresses of your own network (`127.*`, `10.*`, `192.168.*`...) aren't limited. | `50` (the default). Raise it if many players share one IP (a school, a café). `0` turns it off: do that behind a proxy with a public address, or all your players count as one. |
+| `log_level` | Not in the file by default. `"debug"` also logs routine steps: map changes, saves, players being loaded. | `"info"` (the default). |
 | `debug` | When set to `1`, logs every incoming message. Not in the file by default. | Leave it out, or `0`. Very noisy. |
 
 **E-mail** (password resets, invites, rename notices). Leave `smtp_host` empty to turn e-mail off.
@@ -254,9 +255,14 @@ Run one gameserver per world. Each world needs its own `port`, `world_name` and 
 | `max_latency` | Movement lag allowance in milliseconds for the anti-cheat movement check. | `100`. Raise it (e.g. `200`) if players far from the server get pulled back while walking. |
 | `version` | Must match the userserver's `version` and the client's. | Same number in all three. |
 | `client_data.shared_dir` | Folder of shared data sent to clients. | `"shared"`. |
+| `log_level` | Not in the file by default. `"debug"` also logs routine steps: map changes, saves, players being loaded. | `"info"` (the default). |
 | `debug` | `1` turns on detailed logging. | `0`. |
 | `production` | Same as the userserver's: an optional `gameserver/production_hosts/<name>.js` override. | Leave as is (does nothing without that folder). |
 | `nb_worlds`, `server_name`, `use_one_port`, `debug_level` | Not used by the gameserver. | Leave as is. |
+
+### Log files
+
+Each server writes `console.log` in its own folder. The gameserver also writes `chat.log` (every chat message), and the userserver `reject.log` (packets it refused). At 10 MB a file is renamed, e.g. to `chat.1.log`, and a new one started. The last 5 old files are kept, or 10 for `chat.log`: copy them somewhere else if you need to keep chat for longer. `console.log` also starts anew when the server starts, so after a crash look in `console.1.log`.
 
 ### Client settings to match
 
