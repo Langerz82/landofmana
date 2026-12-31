@@ -130,6 +130,12 @@ test('a repair costs gold and 50 of the maximum durability', (t) => {
     p.items.gold[0] = 1;
     assert.deepEqual(p.does(M.CW_STORE_MODITEM, 0, 0, 0), ['SHOP_NOGOLD']);
     assert.deepEqual([p.items.gold[0], it.itemDurability, it.itemDurabilityMax], [1, 1, 850]);
+    // the last one it can take: they are told
+    it.itemDurabilityMax = 100;
+    p.items.gold[0] = 5000;
+    assert.deepEqual(p.does(M.CW_STORE_MODITEM, 0, 0, 0).slice(-2), ['SHOP_REPAIRED ' + sword, 'SHOP_TOO_WORN ' + sword]);
+    assert.deepEqual([it.itemDurability, it.itemDurabilityMax], [50, 50]);
+    it.itemDurability = 1;
     // worn out: refused, and nothing is taken
     it.itemDurabilityMax = 50;
     p.items.gold[0] = 5000;

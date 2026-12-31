@@ -109,7 +109,7 @@
 		"TUTORIAL_STATS": "You reached level 5! From now on every level-up gives you free Stat Points. Open MENU >> PLAYER and press + next to Attack, Defense, Health or Luck to spend them. Unspent points are kept until you use them.",
 
 		"SHOP_REPAIRED": "{0} item repaired.",
-		"SHOP_TOO_WORN": "{0} is too worn out to be repaired again.",
+		"SHOP_TOO_WORN": "{0} is too worn out to be repaired again. It will break when its durability runs out.",
 		"SHOP_REMOVED": "{0} item removed.",
 		"SHOP_SOLD": "{0} has been sold.",
 		"SHOP_SELL_WORN": "Sell the {0} you are wearing for {1} gold?",

@@ -297,6 +297,8 @@ class ShopHandler {
         if (!repaired) return;
         this._sendSlot(type, item, index);
         this._notify('SHOP_REPAIRED', item.itemKind);
+        // That was the last time: it breaks once this is used up (items/equipment.js).
+        if (!ItemTypes.canRepair(item)) this._notify('SHOP_TOO_WORN', item.itemKind);
     }
 
     _enchantItem(type, item, index) {

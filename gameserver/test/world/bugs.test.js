@@ -270,14 +270,15 @@ test('a placed mob drops the gear of the level it was given', (t) => {
 test('others see a weapon that breaks go', (t) => {
     const { join } = makeWorld(t);
     const [a, b] = [join('Aa'), join('Bb')];
+    // killing with a sword that is used up, and can or can't be repaired
     const kill = (max) => {
-        a.items.equipment.rooms[4] = max === null ? null : new ItemRoom([SWORD, 1, Math.min(1, max), max, 0]);
+        a.items.equipment.rooms[4] = max === null ? null : new ItemRoom([SWORD, 1, 1, max, 0]);
         b.map.entities.broadcaster.packets.get(b.id).length = 0;
         a.onKillEntity({ stats: { hpMax: 5000 }, level: 1, getXP: () => 0 }, 5000, 0);
         return [!!a.items.getWeapon(), queued(b, M.WC_SET_SPRITE).length];
     };
-    assert.deepEqual(kill(50), [true, 0]);
-    assert.deepEqual(kill(0), [false, 1]);
+    assert.deepEqual(kill(100), [true, 0]);
+    assert.deepEqual(kill(50), [false, 1]);
     assert.equal(a.sprites[1], 0);
     assert.deepEqual(kill(null), [false, 0]); // bare hands
 });
@@ -456,31 +457,40 @@ test('items moved between slots: part of a stack, onto a stack, swapped, equippe
     assert.deepEqual([bag(2), equipment.getWeapon().itemKind], [[[FLASK, 4]], SWORD], 'a potion is not equipment');
 });
 
-test('gear only breaks once its maximum durability is 0', (t) => {
+test('gear breaks when it is used up and can not be repaired again', (t) => {
     const { join } = makeWorld(t);
     const p = join('Hero');
     const gear = p.items.equipment;
-    const wear = (max) => {
-        gear.rooms[4] = new ItemRoom([SWORD, 1, Math.min(1, max), max, 0]);
+    // Wears a sword with `left` of `max` durability by 1.
+    const wear = (left, max) => {
+        gear.rooms[4] = new ItemRoom([SWORD, 1, left, max, 0]);
         p.map.entities.broadcaster.packets.get(p.id).length = 0;
         const kept = gear.degradeItem(4, 1);
         const told = queued(p, M.WC_NOTIFY).map((m) => m.slice(2));
         return [kept, !!p.items.getWeapon(), told];
     };
-    // Too worn out to repair, or never repaired: it stays, with nothing left.
-    for (const max of [1, 30, 50, 900]) {
-        assert.deepEqual(wear(max), [true, true, []]);
+    const kept = [true, true, []];
+    const broken = [false, false, [['ITEM_BROKE', ItemTypes.getName(SWORD)]]];
+    // It can be repaired: it stays, with nothing left.
+    for (const max of [51, 100, 900]) {
+        assert.deepEqual(wear(1, max), kept);
         assert.equal(gear.degradeItem(4, 100), true);
         assert.equal(gear.rooms[4].itemDurability, 0);
     }
-    assert.deepEqual(wear(0), [false, false, [['ITEM_BROKE', ItemTypes.getName(SWORD)]]]);
+    // It can't: it stays until nothing is left.
+    for (const max of [1, 30, 50]) {
+        if (max > 1) assert.deepEqual(wear(2, max), kept);
+        assert.deepEqual(wear(1, max), broken);
+        assert.deepEqual(wear(0, max), broken);
+    }
+    assert.deepEqual(wear(0, 0), broken);
 });
 
-test('dying wears gear, and breaks only what has no maximum left', (t) => {
+test('dying wears gear, and breaks only what can not be repaired', (t) => {
     const { join } = makeWorld(t);
     const [a, b] = [join('Aa'), join('Bb')];
-    a.items.equipment.rooms[4] = new ItemRoom([SWORD, 1, 0, 0, 0]);
-    a.items.equipment.rooms[1] = new ItemRoom([124, 1, 50, 50, 0]);
+    a.items.equipment.rooms[4] = new ItemRoom([SWORD, 1, 50, 50, 0]);
+    a.items.equipment.rooms[1] = new ItemRoom([124, 1, 50, 100, 0]);
     b.map.entities.broadcaster.packets.get(b.id).length = 0;
     a.isDead = true;
     a.respawn();
