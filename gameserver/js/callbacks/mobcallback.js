@@ -43,7 +43,7 @@ class MobCallback {
                 x,
                 y,
                 ignored,
-                roaming ? 1 : 3
+                roaming ? 1 : 2
             );
 
             if (path && roaming && !this.roamArea.containsPath(path))

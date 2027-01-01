@@ -113,7 +113,7 @@ test('a roam only looks for a short path, anything else looks further', (t) => {
     assert.ok(mob.isMovingPath());
 });
 
-test('findPath looks in as many grids as it is told to, all 3 by default', (t) => {
+test('findPath looks in as many grids as it is told to, both by default', (t) => {
     const mob = setup(t);
     const { entities, grid, height } = mob.map;
     for (let y = 0; y < height; y++) grid[y][11] = 1; // no way through at all
@@ -125,6 +125,5 @@ test('findPath looks in as many grids as it is told to, all 3 by default', (t) =
     };
     assert.deepEqual(margins(1), [3]);
     assert.deepEqual(margins(2), [3, 16]);
-    assert.deepEqual(margins(3), [3, 16, 32]);
-    assert.deepEqual(margins(), [3, 16, 32]);
+    assert.deepEqual(margins(), [3, 16]);
 });

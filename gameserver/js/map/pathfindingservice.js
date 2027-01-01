@@ -76,8 +76,8 @@ class MapPathfindingService {
     }
 
     // maxGrids: how many grids to look in before giving up, each reaching further
-    // around the two ends: 1 = 3 tiles, 2 = also 16 tiles, 3 = also 32 tiles.
-    findPath(character, x, y, ignoreList, maxGrids = 3) {
+    // around the two ends: 1 = 3 tiles, 2 = also 16 tiles.
+    findPath(character, x, y, ignoreList, maxGrids = 2) {
         const pathfinder = this.me.pathfinder;
         const map = this.me.map;
 
@@ -188,25 +188,6 @@ class MapPathfindingService {
                 }
                 if (G_DEBUG)
                     console.info('findPath - longPath:' + JSON.stringify(path));
-            }
-
-            if (!path && maxGrids >= 3) {
-                const wideGrid = pathfinder.getShortGrid(grid, fgpS, fgpE, 32);
-                path = pathfinder.findShortPath(
-                    wideGrid.crop,
-                    wideGrid.minX,
-                    wideGrid.minY,
-                    [gpS[0] - wideGrid.minX, gpS[1] - wideGrid.minY],
-                    [gpE[0] - wideGrid.minX, gpE[1] - wideGrid.minY]
-                );
-                if (path) {
-                    path = pathfinder.dropUneededNodes(path);
-                    path = pathfinder.getFullFromShortPath(
-                        path,
-                        wideGrid.minX,
-                        wideGrid.minY
-                    );
-                }
             }
 
             if (!path) {
