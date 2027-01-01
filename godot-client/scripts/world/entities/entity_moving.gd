@@ -207,12 +207,14 @@ func get_spots_around(dest_x: int, dest_y: int, adj_dist: int = 1, start_blocks:
 	return coords
 
 
-func get_closest_spot(dest, adj_start: int = 1, adj_end: int = 1) -> Variant:
+## to_shoot: only spots with nothing solid between them and dest.
+func get_closest_spot(dest, adj_start: int = 1, adj_end: int = 1, to_shoot := false) -> Variant:
 	var poss: Array = []
 	for i in range(mini(adj_start, adj_end), maxi(adj_start, adj_end) + 1):
 		poss.append_array(get_spots_around(dest.x, dest.y, i))
 	var m = world.current_map
-	poss = poss.filter(func(p): return not m.is_colliding(p.x, p.y))
+	poss = poss.filter(func(p): return not m.is_colliding(p.x, p.y) \
+		and (not to_shoot or m.has_clear_shot(p.x, p.y, dest.x, dest.y)))
 	var tsh := TS >> 1
 	# (around `dest`, where the spots are: we may still be far away from it)
 	var others: Array = world.queries.get_entities_near(dest.x, dest.y, adj_end * TS + TS * 2)

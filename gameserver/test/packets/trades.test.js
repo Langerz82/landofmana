@@ -498,3 +498,18 @@ test('no look can be bought before the saved prices have arrived', (t) => {
     p.does(M.CW_APPEARANCEUNLOCK, look, 500);
     assert.deepEqual([p.user.gems, p.user.looks[look] === 1], [500, true]);
 });
+
+test('the shop has no gear that nobody can wear', (t) => {
+    const { join } = setup(t);
+    const DREAM_SWORD = 205, LAST_SWORD = 204; // levels 60 and 50
+    assert.deepEqual([DREAM_SWORD, LAST_SWORD].map((k) => ItemTypes.KindData[k].level), [60, 50]);
+    const p = join('Hero', 100000);
+    assert.deepEqual(p.does(M.CW_STOREBUY, 3, DREAM_SWORD, 1), []);
+    assert.deepEqual([p.items.gold[0], p.has(DREAM_SWORD)], [100000, 0]);
+    p.does(M.CW_STOREBUY, 3, LAST_SWORD, 1);
+    assert.equal(p.has(LAST_SWORD), 1);
+    for (const type of [2, 3]) {
+        const levels = ItemTypes.Store.getItems(type, 1, 100).map((i) => i.rank);
+        assert.ok(levels.length > 0 && Math.max(...levels) <= Types.MAX_LEVEL);
+    }
+});

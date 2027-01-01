@@ -254,6 +254,9 @@ class MovementHandler {
 
     _checkMayTeleport({ mapId, map, portalId }) {
         const p = this.player;
+        // SECURITY: or the dead could leave through a door, or for town, before they
+        // revive.
+        if (p.isDead) return 'Player is dead.';
         // (a player just entering the world may)
         if (p.freeze && !p.returnTo) return 'Player is stunned.';
         if (p.isAdmin) return null;

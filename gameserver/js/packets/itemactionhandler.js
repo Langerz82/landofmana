@@ -92,6 +92,11 @@ class ItemActionHandler {
         if (action === 0) {
             if (slot[0] !== 0) return;
             if (!item || !ItemTypes.isConsumableItem(item.itemKind)) return;
+            // No healing while loading the map (Player.isLoadingMap()).
+            if (this.player.isLoadingMap()) {
+                this.player.items.resendSlot(0, slot[1]);
+                return;
+            }
             this.player.items.handleInventoryEat(item, slot[1]);
         } else if (action === 1) {
             if (!slot2) return;
@@ -130,6 +135,7 @@ class ItemActionHandler {
                 );
                 this.ph.broadcast(item.despawn(), false);
                 p.map.entities.removeEntity(item);
+                if (item.droppedBy && item.droppedBy !== p) this.world.saveTogether(p, item.droppedBy);
             }
         }
     }

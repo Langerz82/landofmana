@@ -211,18 +211,9 @@ const DEAD_BLOCKED = new Set([
     // server sends on revive.
     Types.Messages.CW_MOVE,
     Types.Messages.CW_MOVEPATH
+    // (CW_TELEPORT_MAP isn't ignored: the client waits for an answer. See
+    // movementhandler.js _checkMayTeleport().)
 ]);
-
-// Starting a map change (status 0) is refused while dead too -- otherwise a
-// dead player could go through a door before reviving. The arrival
-// confirmation (status 1) is still let through so a transition already in
-// progress can't get stuck.
-function isDeadBlocked(action, message) {
-    if (DEAD_BLOCKED.has(action)) return true;
-    return (
-        action === Types.Messages.CW_TELEPORT_MAP && parseInt(message[1]) === 0
-    );
-}
 
 // SECURITY: packet types ignored until the player's client says it has loaded
 // the map (mapStatus 2, movementhandler.js _arriveOnMap()), after logging in as
@@ -240,8 +231,8 @@ const ARRIVAL_BLOCKED = new Set([
 ]);
 
 // Whether the player can't do this now: dead, or not on the map yet.
-function isBlocked(player, action, message) {
-    if (player.isDead && isDeadBlocked(action, message)) return true;
+function isBlocked(player, action) {
+    if (player.isDead && DEAD_BLOCKED.has(action)) return true;
     return player.mapStatus < 2 && ARRIVAL_BLOCKED.has(action);
 }
 
@@ -308,7 +299,7 @@ class PacketHandler {
             if (!checkOrClose(self.connection, message)) return;
             message.shift();
 
-            if (isBlocked(self.player, action, message)) return;
+            if (isBlocked(self.player, action)) return;
 
             if (!isPassivePacket(action, message)) {
                 self.player.lastActivityTime = Date.now();
@@ -317,7 +308,7 @@ class PacketHandler {
             const run = function () {
                 // Again: either may have happened while this was held (below).
                 if (self.world.closing) return;
-                if (isBlocked(self.player, action, message)) return;
+                if (isBlocked(self.player, action)) return;
                 try {
                     const handler = PACKET_HANDLERS.get(action);
                     if (handler) handler(self, message);
@@ -437,6 +428,7 @@ class PacketHandler {
         try {
             if (!this.world.closingSaved) {
                 this.player.applyDeathWear();
+                this.world.saveExchanges();
                 this.player.save();
             }
             // (before they are removed, which counts as dying)

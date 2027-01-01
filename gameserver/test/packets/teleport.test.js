@@ -249,3 +249,114 @@ test('an attack held for the last map does not land on the next one', (t) => {
     go(1, 0);
     assert.equal(p.pendingAttack, null);
 });
+
+// Logged in, and nothing sent yet, with a monster beside them.
+function loggingIn(t, parts) {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1760000000000 });
+    const s = setup(t, parts);
+    const { world, map, p } = s;
+    p.stats.hpMax = 100000;
+    p.stats.hp = 50000;
+    p.mapStatus = 0;
+    p.returnTo = { map, x: p.x, y: p.y };
+    const mob = map.entities.addMob(1, p.x + 16, p.y, null);
+    mob.isAggressive = true;
+    const pass = (ms) => {
+        for (let i = 0; i < ms; i += 300) {
+            t.mock.timers.tick(300);
+            map.entities.mobAI.update();
+        }
+        world.regenTick();
+    };
+    return { ...s, mob, pass };
+}
+
+test('monsters leave a player alone who is still loading the map', (t) => {
+    const { p, mob, pass, go, arrive } = loggingIn(t);
+    pass(20000);
+    mob.aggro.aggroPlayer(p); // however it comes about
+    go(0);
+    pass(600000);
+    assert.deepEqual([mob.hasTarget(), p.stats.hp], [false, 50000]);
+    arrive();
+    pass(3000);
+    assert.ok(mob.target === p && p.stats.hp < 50000);
+});
+
+test('one that was already fighting them waits until they are back', (t) => {
+    const { p, mob, pass } = loggingIn(t);
+    p.mapStatus = 2;
+    pass(3000);
+    p.mapStatus = 0; // (as Player.rejoin() leaves them)
+    const { hp } = p.stats;
+    assert.ok(mob.target === p && hp < 50000);
+    pass(30000);
+    assert.ok(mob.target === p);
+    assert.equal(p.stats.hp, hp);
+    p.mapStatus = 2;
+    pass(3000);
+    assert.ok(p.stats.hp < hp);
+});
+
+test('but turns to someone else who hits it meanwhile', (t) => {
+    const { world, p, mob, join } = loggingIn(t);
+    const other = join('Other');
+    mob.stats.hp = mob.stats.hpMax = 100000;
+    p.mapStatus = 2;
+    mob.aggro.aggroPlayer(p);
+    world.handleDamage(mob, p, -500, 0);
+    assert.ok(mob.target === p);
+    p.mapStatus = 0;
+    mob.aggro.aggroPlayer(other);
+    world.handleDamage(mob, other, -5, 0);
+    assert.ok(mob.target === other);
+});
+
+test('another player can neither hit one who is loading, nor cast on them', (t) => {
+    const { map, p, join } = loggingIn(t);
+    const enemy = join('Enemy');
+    map.groupName = 'map3'; // where players can fight
+    p.level = enemy.level = 30;
+    enemy.setPosition(p.x - 16, p.y);
+    const attack = (from, to) => {
+        t.mock.timers.tick(1100);
+        from.connection.receive([M.CW_ATTACK, Date.now(), to.id, from === enemy ? 4 : 3, -1]);
+        return to.isAttackedBy(from);
+    };
+    const { combatHandler } = enemy.packetHandler;
+    assert.deepEqual([attack(enemy, p), attack(p, enemy), combatHandler.canAttackTarget(enemy, p)], [false, false, false]);
+    p.onDamage(enemy, 100, 0, 0, false); // poison
+    assert.equal(p.stats.hp, 50000);
+    p.mapStatus = 2;
+    assert.deepEqual([attack(enemy, p), attack(p, enemy), combatHandler.canAttackTarget(enemy, p)], [true, true, true]);
+    p.onDamage(enemy, 100, 0, 0, false);
+    assert.ok(p.stats.hp < 50000);
+});
+
+test('nor do they heal while loading', (t) => {
+    const FLASK = 34;
+    const flask = { slot: 0, kind: FLASK, count: 5, durability: 0, durabilityMax: 0, experience: 0 };
+    const { p, pass, mob } = loggingIn(t, { inventory: [flask] });
+    mob.isAggressive = false;
+    const drink = () => {
+        p.connection.receive([M.CW_ITEMSLOT, 0, 0, 0, 1]);
+        return p.items.inventory.hasItemCount(FLASK);
+    };
+    pass(3000);
+    assert.deepEqual([p.stats.hp, drink()], [50000, 5]);
+    p.mapStatus = 2;
+    assert.equal(drink(), 4);
+    const { hp } = p.stats;
+    assert.ok(hp > 50000);
+    pass(3000);
+    assert.ok(p.stats.hp > hp);
+});
+
+test('the dead cannot leave, but are told so', (t) => {
+    const { map, p, door, go, here } = setup(t);
+    map.doors = [door()];
+    p.isDead = true;
+    assert.deepEqual(go(1, 0), [here]);
+    assert.deepEqual(go(0), [here]);
+    assert.equal(p.map === map, true);
+});

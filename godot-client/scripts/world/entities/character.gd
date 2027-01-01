@@ -117,7 +117,7 @@ func force_stop() -> void:
 
 
 func follow_attack(e) -> bool:
-	var spot = get_closest_spot(e, 1, attack_range)
+	var spot = get_closest_spot(e, 1, attack_range, true)
 	if spot != null:
 		move_to(spot.x, spot.y)
 		return true
@@ -169,7 +169,7 @@ func can_reach(e) -> bool:
 	if attack_range == 1:
 		return is_next_too_entity(e) and is_facing_entity(e)
 	if attack_range > 1:
-		return is_within_dist_entity(e, attack_range * TS)
+		return is_within_dist_entity(e, attack_range * TS) and world.current_map.has_clear_shot(x, y, e.x, e.y)
 	return false
 
 

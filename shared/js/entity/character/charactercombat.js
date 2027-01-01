@@ -86,10 +86,12 @@ export default class SharedCharacterCombat {
         this.attackCooldown = new Timer(rate);
     }
 
-    // Goes to the nearest spot to attack `entity` from. Returns that spot, or
-    // null if there is none.
+    // Goes to the nearest spot to attack `entity` from: one with nothing solid in
+    // between. Returns that spot, or null if there is none.
     followAttack(entity) {
-        const spot = this.getClosestSpot(entity, 1, this.attackRange);
+        const spot = this.getClosestSpot(entity, 1, this.attackRange, (x, y) =>
+            this.hasClearShot(x, y, entity.x, entity.y)
+        );
 
         // 0 is a valid coordinate, so test for presence.
         if (spot && spot.x != null && spot.y != null) {

@@ -16,7 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-/* global bootKind, _, exports, module, Types */
+/* global bootKind, _, exports, module */
+
+import Types from './gametypes.js';
 
 const ItemTypes = {};
 let ItemData = {};
@@ -339,6 +341,10 @@ ItemTypes.isStackedItem = (kind) => {
     );
 };
 
+// Armor and weapons that take a higher level than there is: not for sale.
+ItemTypes.isBeyondMaxLevel = (kind) =>
+    ItemTypes.isEquipment(kind) && KindData[kind].level > Types.MAX_LEVEL;
+
 // What the shops and the craft window list. itemType: 1 what can be bought and
 // used, 2 armor, 3 weapons, 4 anything but armor and weapons. The levels are for
 // armor and weapons.
@@ -354,7 +360,7 @@ ItemTypes.getItemListBy = (itemType, minLevel, maxLevel) => {
     const items = [];
     for (const k in KindData) {
         const item = KindData[k];
-        if (!item || item.legacy == 1 || !isListed(k, item)) continue;
+        if (!item || item.legacy == 1 || !isListed(k, item) || ItemTypes.isBeyondMaxLevel(k)) continue;
         items.push({
             name: item.name,
             kind: k,

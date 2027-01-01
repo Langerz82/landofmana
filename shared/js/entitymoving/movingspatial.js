@@ -18,8 +18,9 @@
 
 // A moving entity's surroundings: free spots around a destination, the next tile.
 // Mixed into EntityMoving, as movingpath.js is. EntityMoving itself has
-// isColliding(x, y) and getEntitiesAroundPos(x, y, dist), the characters within
-// `dist` tiles of a point: the server and the client each look those up their way.
+// isColliding(x, y), hasClearShot(x1, y1, x2, y2) and getEntitiesAroundPos(x, y, dist),
+// the characters within `dist` tiles of a point: the server and the client each look
+// those up their way.
 
 import Utils from '../utils.js';
 import { G_TILESIZE } from '../constants.js';
@@ -88,11 +89,12 @@ export default class MovingSpatial {
         return coords;
     }
 
-    getClosestSpot(dest, adjStart, adjEnd) {
+    // isGood(x, y), if given: whether a spot will do.
+    getClosestSpot(dest, adjStart, adjEnd, isGood) {
         adjStart = adjStart || 1;
         adjEnd = adjEnd || 1;
         let poss = this.getSpotsAroundFrom(dest, adjStart, adjEnd);
-        poss = poss.filter((p) => !this.isColliding(p.x, p.y));
+        poss = poss.filter((p) => !this.isColliding(p.x, p.y) && (!isGood || isGood(p.x, p.y)));
 
         // Look around `dest`, where the spots are, not around this entity: it may still be a few
         // tiles away.

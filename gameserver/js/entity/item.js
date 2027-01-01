@@ -30,6 +30,8 @@ class Item extends Entity {
         this.experience = 0;
         this.data = ItemData.Kinds[kind];
         this.room = itemRoom;
+        // The player who had it before, or null (a monster's drop, ...).
+        this.droppedBy = null;
     }
 
     handleDespawn(params) {

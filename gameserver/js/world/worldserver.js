@@ -84,6 +84,9 @@ class World {
 
         self.itemCount = 0;
 
+        // Players to save: see saveTogether().
+        self.exchanged = new Set();
+
         self.mapManager.onMapsReady(function () {
             console.info('ALL MAPS LOADED BITCHES!');
             self.maps = self.mapManager.maps;
@@ -145,6 +148,23 @@ class World {
 
         for (const p of this.players) p.save(update);
         return true;
+    }
+
+    // SECURITY: for players an item has just passed between. If only one of them were
+    // saved and the server then crashed, both would have it, or neither. They are saved
+    // within a second, rather than each time, which dropping and picking up the same item
+    // over and over would make a lot of work.
+    saveTogether(...players) {
+        for (const p of players) this.exchanged.add(p);
+    }
+
+    saveExchanges() {
+        const players = [...this.exchanged];
+        this.exchanged.clear();
+        for (const p of players) {
+            // One who has left was saved then, and may be back as someone newer.
+            if (this.getPlayerByName(p.name) === p) p.save(true);
+        }
     }
 
     // Sends everything to the userserver. This only starts the save: whether
@@ -241,6 +261,10 @@ class World {
             self.sendNotifications();
         });
 
+        loop.every(1000, 'saving exchanges', function () {
+            if (!self.closing) self.saveExchanges();
+        });
+
         loop.every(600000, 'autosave', function () {
             if (!self.closing) self.save(true);
         });
@@ -335,6 +359,7 @@ class World {
                 if (
                     player instanceof Player &&
                     !player.isDead &&
+                    !player.isLoadingMap() &&
                     !player.hasFullHealth() &&
                     !player.isInCombat()
                 ) {

@@ -136,6 +136,9 @@ enum EntityType {
 
 const NODE_CHEST_KIND := 99
 
+## The highest level a player can reach.
+const MAX_LEVEL := 50
+
 static var exp_for_level: Array = []
 static var attack_exp: Array = []
 static var defense_exp: Array = []

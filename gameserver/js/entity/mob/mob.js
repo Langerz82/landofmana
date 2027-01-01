@@ -98,6 +98,11 @@ class Mob extends Character {
         this.target = null;
         this.droppedItem = false;
 
+        // For mobai.js checkChase(): where its target was when it last went after them, and
+        // since when it has had no way to reach them (0: it has one).
+        this.ptx = this.pty = null;
+        this.stuckSince = 0;
+
         this.isBlocking = false;
 
         this.freeze = false;

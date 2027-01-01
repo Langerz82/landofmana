@@ -56,6 +56,10 @@ class EntityMoving extends SharedMoving {
         return this.map.isColliding(x, y);
     }
 
+    hasClearShot(x1, y1, x2, y2) {
+        return this.map.hasClearShot(x1, y1, x2, y2);
+    }
+
     getEntitiesAroundPos(x, y, dist) {
         return this.map.entities.getCharactersAround({ x: x, y: y }, dist);
     }

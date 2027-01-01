@@ -18,7 +18,11 @@
 
 import Utils from '../../../shared/server/serverutils.js';
 import Formulas from '../../combat/formulas.js';
+import { Types } from '../../core/common.js';
 import { mobState, G_TILESIZE, G_DEBUG } from '../../core/constants.js';
+
+// A mob that has no way to reach its target for this long goes home.
+const GIVE_UP_MS = 3000;
 
 class MobAI {
     constructor(world, map) {
@@ -65,6 +69,8 @@ class MobAI {
                 continue;
             }
 
+            if (player.isLoadingMap()) continue;
+
             // ADMIN: admins never draw aggro.
             if (player.isAdmin) continue;
 
@@ -78,6 +84,10 @@ class MobAI {
         if (mob.aiState !== mobState.ATTACKING) return;
 
         if (!mob.target || mob.freeze) return;
+
+        // Back in the middle of the fight after losing their connection: it waits for
+        // them, or reconnecting would be a way out.
+        if (mob.target.isLoadingMap()) return;
 
         if (!mob.canReach(mob.target)) {
             mob.aiHandler.setAiState(mobState.CHASING);
@@ -175,6 +185,7 @@ class MobAI {
 
         if (!mob.canReach(target)) {
             if (mob.isMovingPath()) {
+                mob.stuckSince = 0;
                 return;
             }
 
@@ -195,6 +206,7 @@ class MobAI {
                     mob.ptx === dest.x &&
                     mob.pty === dest.y
                 ) {
+                    if (this.checkGiveUp(mob)) return;
                     mob.aiHandler.setMoveAI(Utils.randomRangeInt(25, 50));
                     return;
                 }
@@ -205,10 +217,13 @@ class MobAI {
 
                 const spot = mob.followAttack(dest);
                 if (mob.path) {
+                    mob.stuckSince = 0;
                     mob.aiHandler.setAiState(mobState.CHASING);
                     return;
                 }
                 if (!spot || (spot.x === mob.x && spot.y === mob.y)) {
+                    if (this.isWaitingItsTurn(mob)) mob.stuckSince = 0;
+                    else if (this.checkGiveUp(mob)) return;
                     mob.ptx = mob.pty = null;   // retry even if the target doesn't move
                     mob.aiHandler.setAiState(mobState.CHASING);
                     return;
@@ -217,6 +232,7 @@ class MobAI {
                 return;
             }
         } else {
+            mob.stuckSince = 0;
             if (!mob.isMovingPath()) {
                 const entities = mob.map.entities.getCharactersAround(mob, 1);
                 if (mob.isOverlapping(entities)) {
@@ -230,6 +246,23 @@ class MobAI {
                 mob.aiHandler.setAiState(mobState.ATTACKING);
             }
         }
+    }
+
+    // Called while a mob has no way to reach its target. Standing there for good, it
+    // could be shot without ever fighting back. Returns whether it has gone home.
+    checkGiveUp(mob) {
+        const now = Date.now();
+        if (!mob.stuckSince) mob.stuckSince = now;
+        if (now - mob.stuckSince < GIVE_UP_MS) return false;
+        mob.respawner.returnToSpawn();
+        return true;
+    }
+
+    // No room next to its target because other mobs are there, fighting it.
+    isWaitingItsTurn(mob) {
+        for (const other of mob.target.attackers.values())
+            if (other !== mob && other.type === Types.EntityTypes.MOB && other.canReach(mob.target)) return true;
+        return false;
     }
 
     // Where to aim for the target: while it is moving, its predicted tile as {x, y}

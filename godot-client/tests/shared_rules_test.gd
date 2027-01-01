@@ -32,6 +32,9 @@ class FakeMap extends MapData:
 	func is_colliding(_px: int, _py: int) -> bool:
 		return blocked
 
+	func has_clear_shot(_x1: int, _y1: int, _x2: int, _y2: int) -> bool:
+		return true
+
 
 class FakeQueries extends EntityQueries:
 	var others: Array = []
@@ -81,6 +84,7 @@ func _ready() -> void:
 	compare("spots", rules.spots, _spot)
 	compare("doors", rules.doors, func(id): return _door(map.doors[int(id)]))
 	compare("map", rules.map, func(at): return _tile(map, int(at[0]), int(at[1])))
+	compare("shots", rules.shots, func(s): return map.has_clear_shot(int(s[0][0]), int(s[0][1]), int(s[1][0]), int(s[1][1])))
 	compare("paths", rules.paths, func(way): return _path(map, way[0], way[1]))
 	var shown := [null]
 	compare("camera", rules.camera, func(at):

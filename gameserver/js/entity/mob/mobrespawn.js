@@ -121,6 +121,9 @@ class MobRespawn {
         entity.aggro.forgetEveryone();
         entity.aiHandler.setAiState(mobState.IDLE);
         entity.freeze = false;
+        // The next one it goes after may be where the last one was (mobai.js checkChase()).
+        entity.ptx = entity.pty = null;
+        entity.stuckSince = 0;
     }
 
     resetPosition() {

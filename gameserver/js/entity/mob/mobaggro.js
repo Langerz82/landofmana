@@ -51,11 +51,12 @@ class MobAggro {
     }
 
     // The damage a player has done it, plus a little for coming near or hitting at
-    // all. 0 for one it can't go after: dead, an admin, or not on its map any more.
+    // all. 0 for one it can't go after: dead, an admin, still loading the map, or not on
+    // it any more.
     hateOf(player) {
         const entity = this.entity;
         const obj = entity.hatelist.find((o) => o.entity === player);
-        if (!obj || player.isDead || player.isAdmin) return 0;
+        if (!obj || player.isDead || player.isAdmin || player.isLoadingMap()) return 0;
         if (entity.map.entities.getEntityById(player.id) !== player) return 0;
         return obj.hate + (entity.damageCount[player.id] || 0);
     }
@@ -117,8 +118,8 @@ class MobAggro {
 
     aggroPlayer(player) {
         const entity = this.entity;
-        // ADMIN: admins can't be aggroed.
-        if (!player || player.isAdmin) return;
+        // ADMIN: admins can't be aggroed. Nor can a player who is still loading the map.
+        if (!player || player.isAdmin || player.isLoadingMap()) return;
 
         this.resetAggro(0);
         entity.attackingMode = true;

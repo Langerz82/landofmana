@@ -288,6 +288,7 @@ test('a mob lets go of a player who leaves, whatever a mob of its id does on ano
     assert.equal(there.id, here.id);
     const go = (m) => alice.packetHandler.movementHandler._moveToMap(world.maps[m], { x: 168, y: 168 });
     go(1);
+    alice.mapStatus = 2; // has loaded it
     there.addAttacker(alice); // her poison is still on it
     here.aggro.aggroPlayer(alice);
     there.respawner.returnToSpawn();

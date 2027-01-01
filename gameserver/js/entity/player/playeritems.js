@@ -78,6 +78,7 @@ class PlayerItems extends SharedPlayerItems {
         const itemRoom = store.rooms[slot[1]];
         const newItemRoom = Object.assign(new ItemRoom(), itemRoom);
         item = entity.map.entities.createItem(newItemRoom, entity.x, entity.y);
+        item.droppedBy = entity;
         if (!Number.isFinite(count)) count = 1;
         count = Utils.clamp(1, itemRoom.itemNumber, count);
 

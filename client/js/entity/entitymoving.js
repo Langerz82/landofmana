@@ -73,6 +73,10 @@ export default class EntityMoving extends SharedMoving {
         return game.currentMap.isColliding(x, y);
     }
 
+    hasClearShot(x1, y1, x2, y2) {
+        return game.currentMap.hasClearShot(x1, y1, x2, y2);
+    }
+
     getEntitiesAroundPos(x, y, dist) {
         return game.getEntitiesAround(x, y, dist * G_TILESIZE);
     }

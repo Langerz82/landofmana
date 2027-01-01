@@ -79,9 +79,9 @@ export default class CharacterTargeting {
             return this.isNextTooEntity(entity) && this.isFacingEntity(entity);
 
         if (this.attackRange > 1) {
-            return this.isWithinDistEntity(
-                entity,
-                this.attackRange * G_TILESIZE
+            return (
+                this.isWithinDistEntity(entity, this.attackRange * G_TILESIZE) &&
+                this.hasClearShot(this.x, this.y, entity.x, entity.y)
             );
         }
         return false;

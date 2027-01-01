@@ -335,6 +335,9 @@ const Types = {
     }
 };
 
+// The highest level a player can reach.
+Types.MAX_LEVEL = 50;
+
 Types.expForLevel = [];
 Types.defenseExp = [];
 Types.attackExp = [];
@@ -364,7 +367,7 @@ Types.getLevel = (exp) => {
             return i;
         }
     }
-    return 50;
+    return Types.MAX_LEVEL;
 };
 
 Types.getAttackLevel = (exp) => {

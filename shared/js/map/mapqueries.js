@@ -74,6 +74,44 @@ export default class MapQueries {
         return !row || row[gx] === 1;
     }
 
+    // Whether an arrow can fly from one place to another: no tile on the straight line
+    // between theirs is solid, nor are both of those beside it where it passes between
+    // two corners. The same in both directions, or only one of two archers could hit the
+    // other.
+    hasClearShot(x1, y1, x2, y2) {
+        let gx = Math.floor(x1 / G_TILESIZE),
+            gy = Math.floor(y1 / G_TILESIZE),
+            endX = Math.floor(x2 / G_TILESIZE),
+            endY = Math.floor(y2 / G_TILESIZE);
+        if (gx > endX || (gx === endX && gy > endY)) [gx, gy, endX, endY] = [endX, endY, gx, gy];
+
+        const dx = endX - gx,
+            dy = Math.abs(endY - gy),
+            stepY = gy < endY ? 1 : -1;
+        let error = dx - dy;
+        while (gx !== endX || gy !== endY) {
+            const across = 2 * error > -dy,
+                along = 2 * error < dx;
+            if (
+                across &&
+                along &&
+                this.isCollidingGrid(gx + 1, gy) &&
+                this.isCollidingGrid(gx, gy + stepY)
+            )
+                return false;
+            if (across) {
+                error -= dy;
+                gx++;
+            }
+            if (along) {
+                error += dx;
+                gy += stepY;
+            }
+            if ((gx !== endX || gy !== endY) && this.isCollidingGrid(gx, gy)) return false;
+        }
+        return true;
+    }
+
     /**
      * Returns true if the given position is located within the dimensions of the map.
      *

@@ -163,6 +163,15 @@ class Player extends Character {
         this.id = connection.id;
     }
 
+    // On a map that their client hasn't loaded yet, until it says it has
+    // (movementhandler.js _arriveOnMap()). Until then they can't attack
+    // (packethandler.js ARRIVAL_BLOCKED), and nothing can attack or hurt them.
+    // SECURITY: nor do they regain health by themselves or use potions, or it would be a
+    // safe place to heal in the middle of a fight.
+    isLoadingMap() {
+        return this.mapStatus < 2;
+    }
+
     // Called once the connection and packetHandler are set.
     start() {
         this.sendPlayerToClient();
@@ -249,6 +258,8 @@ class Player extends Character {
         // SECURITY: the dead can't die again (and drop gold and items again).
         // See combathandler.js canAttackTarget().
         if (this.isDead) return;
+        // (the poison they came with, say)
+        if (this.isLoadingMap()) return;
         // ADMIN: mobs can't hurt an admin (this also covers mob skills and
         // AoE, which don't go through MobAI.handleHurt()).
         if (

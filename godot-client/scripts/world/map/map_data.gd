@@ -153,6 +153,41 @@ func is_colliding(px: int, py: int) -> bool:
 		or is_colliding_cell(x1, y2) or is_colliding_cell(x2, y2)
 
 
+## hasClearShot(): whether an arrow can fly from one place to another: no tile on the
+## straight line between theirs is solid, nor are both of those beside it where it passes
+## between two corners.
+func has_clear_shot(x1: int, y1: int, x2: int, y2: int) -> bool:
+	var at := Vector2i(floori(x1 / float(TS)), floori(y1 / float(TS)))
+	var end := Vector2i(floori(x2 / float(TS)), floori(y2 / float(TS)))
+	# (from the same side both ways: the same answer for both)
+	if at.x > end.x or (at.x == end.x and at.y > end.y):
+		var from := at
+		at = end
+		end = from
+	var dx := end.x - at.x
+	var dy := absi(end.y - at.y)
+	var step_y := 1 if at.y < end.y else -1
+	var error := dx - dy
+	while at != end:
+		var across := 2 * error > -dy
+		var along := 2 * error < dx
+		if across and along and _is_solid(at.x + 1, at.y) and _is_solid(at.x, at.y + step_y):
+			return false
+		if across:
+			error -= dy
+			at.x += 1
+		if along:
+			error += dx
+			at.y += step_y
+		if at != end and _is_solid(at.x, at.y):
+			return false
+	return true
+
+
+func _is_solid(gx: int, gy: int) -> bool:
+	return is_out_of_bounds(gx, gy) or is_colliding_cell(gx, gy)
+
+
 func get_door(px: int, py: int) -> Variant:
 	for door in doors:
 		var r: Rect2i = door.rect

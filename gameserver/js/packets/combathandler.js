@@ -237,6 +237,7 @@ class CombatHandler {
         // SECURITY: only mobs and players can be fought. Moving NPCs are
         // Characters too but have no `combat`.
         if (!(tEntity instanceof Mob || tEntity instanceof Player)) return false;
+        if (tEntity instanceof Player && tEntity.isLoadingMap()) return false;
         // PvP is only allowed on map3 (any split part of it -- groupName
         // strips the "/part" suffix). Everywhere else players can't
         // attack each other.

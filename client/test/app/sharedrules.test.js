@@ -68,6 +68,8 @@ const ITEMS = [
     { id: 90, name: 'practice sword', type: 'sword', modifier: 2, level: 0 }, // 0 is a level
     { id: 91, name: 'no level', type: 'sword', modifier: 4 },
     { id: 92, name: 'old sword', type: 'sword', modifier: 5, legacy: 1 },
+    { id: 93, name: 'last sword', type: 'sword', modifier: 50, level: 50 },
+    { id: 94, name: 'dream sword', type: 'sword', modifier: 51, level: 51 }, // nobody gets there
     { id: 20, name: 'potion', type: 'object', typemod: 'health', modifier: 50, buy: 5, buyCount: 10 },
     { id: 21, name: 'big potion', type: 'object', typemod: 'healthpercent', modifier: 20, buy: 40, cooldown: 25 },
     { id: 22, name: 'quick drink', type: 'object', typemod: 'other', modifier: 5, buy: 3, cooldown: 0 },
@@ -115,7 +117,7 @@ function loadMap(data) {
     return map;
 }
 
-const player = (fields) => Object.assign(Object.create(Player.prototype), { isColliding: () => false }, fields);
+const player = (fields) => Object.assign(Object.create(Player.prototype), { isColliding: () => false, hasClearShot: () => true }, fields);
 
 const slotKinds = (kinds) => times(5, (slot) => kinds.filter((k) => ItemTypes.getEquipmentSlot(k) === slot));
 const itemRoom = (itemKind) => {
@@ -234,6 +236,12 @@ function buildRules() {
         return [[x, y], { box: map.isColliding(x, y), point: map.isCollidingPoint(x, y), door: map.getDoor({ x, y })?.id ?? -1,
             harvest: map.getHarvestTileType({ gx: Math.floor(x / 16), gy: Math.floor(y / 16) }) ?? '' }];
     });
+    // Across a few tiles, as with a bow.
+    rules.shots = times(300, () => {
+        const from = [int(0, 639), int(0, 479)];
+        const to = [Utils.clamp(0, 639, from[0] + int(-10, 10) * 16), Utils.clamp(0, 479, from[1] + int(-10, 10) * 16)];
+        return [[from, to], map.hasClearShot(...from, ...to)];
+    });
     // Only whether there is a way: the Godot client finds its own, usually with fewer turns.
     const game = Object.assign(Object.create(Game.prototype), { currentMap: map, mapStatus: 2, pathfinder: new Pathfinder(map.width, map.height) });
     rules.paths = times(80, (i) => {
@@ -312,6 +320,7 @@ test('the cases cover both answers', () => {
     const rules = buildRules();
     for (const key of ['facing', 'canReach', 'nextTo', 'adjacent', 'nextToTile', 'inReach'])
         assert.equal(new Set(rules.reach.map(([, want]) => want[key])).size, 2, key);
+    assert.equal(new Set(rules.shots.map(([, clear]) => clear)).size, 2, 'shots');
     assert.equal(new Set(rules.paths.map(([, found]) => found)).size, 2, 'paths');
     assert.equal(new Set(rules.camera.map(([, area]) => area)).size, 4, 'camera areas');
     assert.ok(rules.map.some(([, want]) => want.harvest) && rules.map.some(([, want]) => want.door >= 0), 'trees and doors');

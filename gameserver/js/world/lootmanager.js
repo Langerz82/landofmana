@@ -147,6 +147,7 @@ class LootManager {
                 target.x,
                 target.y
             );
+            item2.droppedBy = target;
             target.map.entities.sendNeighbours(target, item2.spawn());
         }
         target.items.inventory.takeOutItems(itemIndex, count);

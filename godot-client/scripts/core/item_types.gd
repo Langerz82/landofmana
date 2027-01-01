@@ -260,6 +260,11 @@ static func get_repair_price(room: Dictionary) -> int:
 
 # ------------------------------------------------------------- store lists
 
+## Armor and weapons that take a higher level than there is: not for sale.
+static func is_beyond_max_level(kind: int) -> bool:
+	return get_level_by_kind(kind) > Types.MAX_LEVEL
+
+
 ## ItemTypes.getItemListBy(itemType, min, max): 1 consumables, 2 armor,
 ## 3 weapons, 4 everything that is not armor/weapon (craft lists).
 static func get_item_list(item_type: int, min_level: int, max_level: int) -> Array:
@@ -268,7 +273,7 @@ static func get_item_list(item_type: int, min_level: int, max_level: int) -> Arr
 	kinds.sort()
 	for k in kinds:
 		var d: Dictionary = GameData.item_kinds[k]
-		if d.is_empty() or int(d.legacy) == 1:
+		if d.is_empty() or int(d.legacy) == 1 or is_beyond_max_level(int(k)):
 			continue
 		var entry := {
 			"name": d.name, "kind": int(k), "type": d.type,
