@@ -20,6 +20,10 @@ import Pathfinder from './pathfinder.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
 import Utils from '../../shared/server/serverutils.js';
 
+// How many extra tiles around the two ends A* looks in: the first grid, and the
+// next one only if there is no path in that.
+const GRID_MARGINS = [3, 12];
+
 // Finding paths on a map. The pathfinder and its grids are fields of the
 // MapEntities (`this.me`), as callbacks and entities use them directly
 // (map.entities.pathfinder, map.entities.entitygrid).
@@ -75,9 +79,8 @@ class MapPathfindingService {
         return this.me.pathfinder.dropUneededNodes(out);
     }
 
-    // maxGrids: how many grids to look in before giving up, each reaching further
-    // around the two ends: 1 = 3 tiles, 2 = also 16 tiles.
-    findPath(character, x, y, ignoreList, maxGrids = 2) {
+    // maxGrids: how many of the GRID_MARGINS to look in before giving up.
+    findPath(character, x, y, ignoreList, maxGrids = GRID_MARGINS.length) {
         const pathfinder = this.me.pathfinder;
         const map = this.me.map;
 
@@ -103,22 +106,19 @@ class MapPathfindingService {
 
             const fgpS = [~~(pS[0] / ts), ~~(pS[1] / ts)];
             const fgpE = [~~(pE[0] / ts), ~~(pE[1] / ts)];
-            const shortGrid = pathfinder.getShortGrid(grid, fgpS, fgpE, 3);
-            const sgrid = shortGrid.crop;
-            const spS = shortGrid.substart;
-            const spE = shortGrid.subend;
             // Exact (decimal) grid positions for A*, which handles sub-tile
-            // start/end points itself. findDirectPath() below works on
-            // the tile-snapped spS/spE.
+            // start/end points itself. findDirectPath() below works on the
+            // tiles they are in, fgpS/fgpE.
             const gpS = [pS[0] / ts, pS[1] / ts];
             const gpE = [pE[0] / ts, pE[1] / ts];
-            let subpath = null;
 
+            // Most paths are a straight line or a single turn. That is checked on
+            // the map's own grid, so nothing is copied unless A* is needed.
             if (G_DEBUG) {
-                console.info('findDirectPath - spS:' + JSON.stringify(spS));
-                console.info('findDirectPath - spE:' + JSON.stringify(spE));
+                console.info('findDirectPath - fgpS:' + JSON.stringify(fgpS));
+                console.info('findDirectPath - fgpE:' + JSON.stringify(fgpE));
             }
-            subpath = pathfinder.findDirectPath(sgrid, spS, spE);
+            let subpath = pathfinder.findDirectPath(grid, fgpS, fgpE);
 
             if (subpath) {
                 subpath = pathfinder.makeNodesMidPoints(subpath);
@@ -127,67 +127,43 @@ class MapPathfindingService {
                     console.info(
                         'findDirectPath - subpath:' + JSON.stringify(subpath)
                     );
-                if (!pathfinder.isValidGridPath(sgrid, subpath)) {
-                    console.error(Utils.captureStack());
-                    return null;
-                }
-                let res = pathfinder.getFullFromShortPath(
-                    subpath,
-                    shortGrid.minX,
-                    shortGrid.minY
-                );
+                let res = pathfinder.getFullFromShortPath(subpath, 0, 0);
                 res = this.startAtPosition(res, character.x, character.y);
                 if (G_DEBUG)
                     console.info('findDirectPath - res:' + JSON.stringify(res));
-                if (!pathfinder.isValidGridPath(map.grid, res, true)) {
+                if (!pathfinder.isValidGridPath(grid, res, true)) {
                     console.error(Utils.captureStack());
                     return null;
                 }
                 return res;
             }
 
-            if (!path) {
-                subpath = pathfinder.findShortPath(
-                    sgrid,
-                    shortGrid.minX,
-                    shortGrid.minY,
-                    [gpS[0] - shortGrid.minX, gpS[1] - shortGrid.minY],
-                    [gpE[0] - shortGrid.minX, gpE[1] - shortGrid.minY]
+            for (const margin of GRID_MARGINS.slice(0, maxGrids)) {
+                const { crop, minX, minY } = pathfinder.getShortGrid(
+                    grid,
+                    fgpS,
+                    fgpE,
+                    margin
                 );
-                if (subpath)
-                    path = pathfinder.getFullFromShortPath(
-                        subpath,
-                        shortGrid.minX,
-                        shortGrid.minY
-                    );
-                if (G_DEBUG)
-                    console.info(
-                        'findPath - shortPath:' + JSON.stringify(path)
-                    );
-            }
-
-            if (!path && maxGrids >= 2) {
-                console.debug('findPath - no short path, looking further');
-                const longGrid = pathfinder.getShortGrid(grid, fgpS, fgpE, 16);
-                const lpS = [gpS[0] - longGrid.minX, gpS[1] - longGrid.minY];
-                const lpE = [gpE[0] - longGrid.minX, gpE[1] - longGrid.minY];
                 path = pathfinder.findShortPath(
-                    longGrid.crop,
-                    longGrid.minX,
-                    longGrid.minY,
-                    lpS,
-                    lpE
+                    crop,
+                    minX,
+                    minY,
+                    [gpS[0] - minX, gpS[1] - minY],
+                    [gpE[0] - minX, gpE[1] - minY]
                 );
                 if (path) {
                     path = pathfinder.dropUneededNodes(path);
-                    path = pathfinder.getFullFromShortPath(
-                        path,
-                        longGrid.minX,
-                        longGrid.minY
-                    );
+                    path = pathfinder.getFullFromShortPath(path, minX, minY);
                 }
                 if (G_DEBUG)
-                    console.info('findPath - longPath:' + JSON.stringify(path));
+                    console.info(
+                        'findPath - within ' +
+                            margin +
+                            ' tiles:' +
+                            JSON.stringify(path)
+                    );
+                if (path) break;
             }
 
             if (!path) {

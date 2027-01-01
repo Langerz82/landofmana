@@ -109,7 +109,7 @@ test('a roam only looks for a short path, anything else looks further', (t) => {
 
     grids.mock.resetCalls();
     mob.go(at(12), at(10));
-    assert.deepEqual(margins(), [3, 16]);
+    assert.deepEqual(margins(), [3, 12]);
     assert.ok(mob.isMovingPath());
 });
 
@@ -124,6 +124,15 @@ test('findPath looks in as many grids as it is told to, both by default', (t) =>
         return grids.mock.calls.map((c) => c.arguments[3]);
     };
     assert.deepEqual(margins(1), [3]);
-    assert.deepEqual(margins(2), [3, 16]);
-    assert.deepEqual(margins(), [3, 16]);
+    assert.deepEqual(margins(2), [3, 12]);
+    assert.deepEqual(margins(), [3, 12]);
+});
+
+test('a straight line or a single turn is found without copying a grid', (t) => {
+    const mob = setup(t, 9);
+    const { entities } = mob.map;
+    const grids = t.mock.method(entities.pathfinder, 'getShortGrid');
+    assert.deepEqual(entities.findPath(mob, at(5), at(10)), [[at(10), at(10)], [at(5), at(10)]]);
+    assert.deepEqual(entities.findPath(mob, at(5), at(14)), [[at(10), at(10)], [at(10), at(14)], [at(5), at(14)]]);
+    assert.equal(grids.mock.callCount(), 0);
 });
