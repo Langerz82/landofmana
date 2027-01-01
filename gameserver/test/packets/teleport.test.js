@@ -318,6 +318,7 @@ test('another player can neither hit one who is loading, nor cast on them', (t) 
     map.pvp = true;
     p.level = enemy.level = 30;
     enemy.setPosition(p.x - 16, p.y);
+    enemy.stats.hp = enemy.stats.hpMax = 100000; // (a critical hit could kill them, and the dead have no attackers)
     const attack = (from, to) => {
         t.mock.timers.tick(1100);
         from.connection.receive([M.CW_ATTACK, Date.now(), to.id, from === enemy ? 4 : 3, -1]);
