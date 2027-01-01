@@ -327,3 +327,56 @@ div.frame-new-button-ok {
 div.frame-border {
     border: medium solid black;
 }
+
+/* The dark outline round the interface's text: shadows in a ring, 2px or 3px out.
+   Text inside these gets it too, unless it has an outline of its own. "!important"
+   as some of them, like #healthtext, also have a thinner or blacker one by id. */
+:root {
+    --text-outline-2:
+        2px 0 0 #333,
+        1.77px 0.93px 0 #333,
+        1.14px 1.65px 0 #333,
+        0.24px 1.99px 0 #333,
+        -0.71px 1.87px 0 #333,
+        -1.5px 1.33px 0 #333,
+        -1.94px 0.48px 0 #333,
+        -1.94px -0.48px 0 #333,
+        -1.5px -1.33px 0 #333,
+        -0.71px -1.87px 0 #333,
+        0.24px -1.99px 0 #333,
+        1.14px -1.65px 0 #333,
+        1.77px -0.93px 0 #333;
+    --text-outline-3:
+        3px 0 0 #333,
+        2.84px 0.97px 0 #333,
+        2.37px 1.84px 0 #333,
+        1.64px 2.51px 0 #333,
+        0.74px 2.91px 0 #333,
+        -0.25px 2.99px 0 #333,
+        -1.21px 2.75px 0 #333,
+        -2.03px 2.21px 0 #333,
+        -2.64px 1.43px 0 #333,
+        -2.96px 0.49px 0 #333,
+        -2.96px -0.49px 0 #333,
+        -2.64px -1.43px 0 #333,
+        -2.03px -2.21px 0 #333,
+        -1.21px -2.75px 0 #333,
+        -0.25px -2.99px 0 #333,
+        0.74px -2.91px 0 #333,
+        1.64px -2.51px 0 #333,
+        2.37px -1.84px 0 #333,
+        2.84px -0.97px 0 #333;
+}
+
+.frame-stroke,
+.frame-new-button,
+.frame-heading {
+    text-shadow: var(--text-outline-3) !important;
+}
+
+.frame-stroke1,
+.newFieldName,
+.frame-content,
+.frame-panel {
+    text-shadow: var(--text-outline-2) !important;
+}
