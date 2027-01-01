@@ -148,7 +148,6 @@ test('a shutdown waits for every save being written, and only for those', async 
     sent.length = 0;
     wh.sendWorldSave(true);
     assert.deepEqual(sent, [[UM.UW_WORLD_SAVE, 1]]);
-    wh.handleSavePlayersList([['Bob', 'Carol']]);
     save('Bob');
     writing.shift()(); // written before the next one arrives
     await settle();

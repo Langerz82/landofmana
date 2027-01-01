@@ -37,7 +37,7 @@ const RIGHT = 4;
 // Alice and Bob, both level 25, next to each other on the PvP map.
 function setup(t) {
     const { world, map, sent, join } = makeWorld(t);
-    map.groupName = 'map3';
+    map.pvp = true;
     let base = 0;
     while (Types.getLevel(base) < 25) base += 500;
     const info = { exps: Object.fromEntries(EXPS.map((n) => [n, n === 'base' ? base : 0])) };
@@ -86,7 +86,7 @@ test('a death to a monster is not a PvP death', (t) => {
 
 test('no player can be hurt outside the PvP map', (t) => {
     const { map, bob, hit } = setup(t);
-    map.groupName = 'map1';
+    map.pvp = false;
     const hp = bob.stats.hp;
     for (let i = 0; i < 20; i++) hit();
     assert.equal(bob.stats.hp, hp);
@@ -314,7 +314,7 @@ test('a cast tells the player how far the skill is', (t) => {
 
 test('killing the same player again counts only after a while', (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: 1760000000000 });
-    const { world, map, alice, bob, hit, killMessages } = setup(t);
+    const { world, alice, bob, hit, killMessages } = setup(t);
     const kill = () => {
         bob.respawn();
         for (let i = 0; i < 500 && !bob.isDead; i++) hit();
@@ -331,7 +331,6 @@ test('killing the same player again counts only after a while', (t) => {
     // someone else, and the other way round
     assert.equal(world.killCount.counts(alice, { name: 'Cat' }), true);
     assert.equal(world.killCount.counts(bob, alice), true);
-    assert.equal(map.groupName, 'map3');
 });
 
 test('a player is stunned for 3 seconds at most, a monster for as long as the skill says', (t) => {

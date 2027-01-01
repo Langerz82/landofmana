@@ -447,15 +447,6 @@ export function createWorldUserProtocol(z) {
             stringField(L.playerNameLenMin, L.playerNameLenMax)
         ]),
 
-        // [[playerName, ...]]
-        [UM.WU_SAVE_PLAYERS_LIST]: tupleField([
-            arrayField(
-                stringField(L.playerNameLenMin, L.playerNameLenMax),
-                0,
-                L.worldUsersCountMax
-            )
-        ]),
-
         // [playerName, protocol, address, port] -- playerName lets the
         // userserver match this to the right pending login.
         [UM.WU_PLAYER_LOADED]: tupleField([

@@ -44,7 +44,7 @@ test('equipment dropped in PvP keeps its enchant level', () => {
         getRandomItemNumber: () => 0,
         takeOutItems() {}
     };
-    new LootManager({}).getPlayerDrop({}, { level: 50, x: 0, y: 0, map, items: { inventory } }, 0);
+    new LootManager({}).getPlayerDrop({ level: 50, x: 0, y: 0, map, items: { inventory } });
     assert.equal(dropped.itemNumber, 20);
 });
 

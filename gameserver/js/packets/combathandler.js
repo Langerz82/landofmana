@@ -22,9 +22,6 @@ import Messages from '../net/message.js';
 import Formulas from '../combat/formulas.js';
 import { ATTACK_INTERVAL, mobState, G_DEBUG, G_TILESIZE } from '../core/constants.js';
 
-// The only map where players can attack each other.
-const PVP_MAP = 'map3';
-
 // Fighting: CW_ATTACK, attacks held or queued until they can run, who may
 // attack whom, and damage.
 class CombatHandler {
@@ -238,13 +235,12 @@ class CombatHandler {
         // Characters too but have no `combat`.
         if (!(tEntity instanceof Mob || tEntity instanceof Player)) return false;
         if (tEntity instanceof Player && tEntity.isLoadingMap()) return false;
-        // PvP is only allowed on map3 (any split part of it -- groupName
-        // strips the "/part" suffix). Everywhere else players can't
-        // attack each other.
+        // PvP is only allowed on maps with the "pvp" setting
+        // (map/mapgroup.js readGroupSettings()).
         if (
             tEntity instanceof Player &&
             sEntity instanceof Player &&
-            (!sEntity.map || sEntity.map.groupName !== PVP_MAP)
+            !(sEntity.map && sEntity.map.pvp)
         ) {
             if (G_DEBUG) console.warn('pvp disabled on this map');
             return false;

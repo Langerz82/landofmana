@@ -37,10 +37,6 @@ const SAVE_RETRIES = 4;
 const latestSaves = new Map();
 
 export default class PlayerSaving {
-    handleSavePlayersList(msg) {
-        console.debug('handleSavePlayersList: ' + JSON.stringify(msg));
-    }
-
     // [playerName, data, update]: update 0 is the save made at logout. The front
     // of data's first part is the username and session hash.
     handleSavePlayerData(msg) {

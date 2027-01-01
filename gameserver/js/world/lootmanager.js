@@ -16,13 +16,10 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Item from '../entity/item.js';
 import Mob from '../entity/mob/mob.js';
 import Player from '../entity/player/player.js';
 import Utils from '../../shared/server/serverutils.js';
 import ItemRoom from '../items/itemroom.js';
-import Messages from '../net/message.js';
-import ItemData from '../data/itemdata.js';
 import { ItemTypes } from '../core/common.js';
 import { G_TILESIZE } from '../core/constants.js';
 
@@ -32,11 +29,11 @@ class LootManager {
     }
 
     handleDropItem(entity, attacker) {
-        const itemLoot = this.getLootItem(attacker, entity, 0);
-        if (itemLoot && itemLoot instanceof Item) {
+        const itemLoot = this.getLootItem(entity);
+        if (itemLoot) {
             console.debug('LOOT ITEM SENT!');
             // (as well as the quest item)
-            this.getGoldDrop(attacker, entity, 0);
+            this.getGoldDrop(attacker, entity);
             const pos = Utils.fixGridPosition(G_TILESIZE, entity.x, entity.y);
             itemLoot.x = pos.x;
             itemLoot.y = pos.y;
@@ -44,8 +41,8 @@ class LootManager {
             return;
         }
 
-        const item = this.getDroppedOrStolenItem(attacker, entity, 0);
-        if (item && item instanceof Item) {
+        const item = this.getDroppedItem(attacker, entity);
+        if (item) {
             const pos = Utils.fixGridPosition(G_TILESIZE, entity.x, entity.y);
             item.x = pos.x;
             item.y = pos.y;
@@ -89,9 +86,8 @@ class LootManager {
         return null;
     }
 
-    getLootItem(source, target, stolen) {
-
-        if (!(target instanceof Mob)) return;
+    getLootItem(target) {
+        if (!(target instanceof Mob)) return null;
 
         const drops = target.questDrops;
         const itemId2 = this._pickWeighted(drops);
@@ -107,10 +103,8 @@ class LootManager {
             const lootItem = target.map.entities.createItem(
                 itemRoom,
                 target.x,
-                target.y,
-                1
+                target.y
             );
-                lootItem.experience = 0;
 
             target.map.entities.sendNeighbours(target, lootItem.spawn());
             return target.map.entities.addItem(lootItem);
@@ -118,9 +112,9 @@ class LootManager {
         return null;
     }
 
-    getPlayerDrop(source, target, stolen) {
+    getPlayerDrop(target) {
         const itemIndex = target.items.inventory.getRandomItemNumber();
-        if (itemIndex === -1) return;
+        if (itemIndex === -1) return null;
         const item = target.items.inventory.rooms[itemIndex];
         let count = 1;
         if (ItemTypes.isConsumableItem(item.itemKind)) {
@@ -130,32 +124,21 @@ class LootManager {
             // On equipment itemNumber is the enchant level, not a count.
             count = item.itemNumber;
         }
-        let item2;
-        if (stolen) {
-            item2 = Object.assign(new ItemRoom(), item);
-            item2.itemNumber = count;
-            source.sendPlayer(
-                new Messages.Notify('CHAT', 'ITEM_ADDED', [
-                    ItemData.Kinds[item.itemKind].name
-                ])
-            );
-        } else {
-            const droppedRoom = Object.assign(new ItemRoom(), item);
-            droppedRoom.itemNumber = count;
-            item2 = target.map.entities.createItem(
-                droppedRoom,
-                target.x,
-                target.y
-            );
-            item2.droppedBy = target;
-            target.map.entities.sendNeighbours(target, item2.spawn());
-        }
+        const droppedRoom = Object.assign(new ItemRoom(), item);
+        droppedRoom.itemNumber = count;
+        const dropped = target.map.entities.createItem(
+            droppedRoom,
+            target.x,
+            target.y
+        );
+        dropped.droppedBy = target;
+        target.map.entities.sendNeighbours(target, dropped.spawn());
         target.items.inventory.takeOutItems(itemIndex, count);
-        return item2;
+        return dropped;
     }
 
-    getDrop(source, target, stolen) {
-        if (target.droppedItem === true) return;
+    getDrop(target) {
+        if (target.droppedItem === true) return null;
 
         target.droppedItem = true;
 
@@ -176,40 +159,26 @@ class LootManager {
         const item = target.map.entities.createItem(
             itemRoom,
             target.x,
-            target.y,
-            1
+            target.y
         );
 
-        if (stolen) {
-            if (source instanceof Player)
-                source.sendPlayer(
-                    new Messages.Notify('CHAT', 'ITEM_ADDED', [
-                        ItemData.Kinds[item.itemKind].name
-                    ])
-                );
-            return itemRoom;
-        } else {
-            // On equipment itemNumber is the enchant level, not a count.
-            if (target.data && target.data.dropBonus && !ItemTypes.isEquippable(itemId2))
-                itemRoom.itemNumber += target.data.dropBonus;
+        // On equipment itemNumber is the enchant level, not a count.
+        if (target.data && target.data.dropBonus && !ItemTypes.isEquippable(itemId2))
+            itemRoom.itemNumber += target.data.dropBonus;
 
-            target.map.entities.sendNeighbours(target, item.spawn());
-            item.enemyDrop = true;
-            return target.map.entities.addItem(item);
-        }
+        target.map.entities.sendNeighbours(target, item.spawn());
+        item.enemyDrop = true;
+        return target.map.entities.addItem(item);
     }
 
-    getGoldDrop(source, target, stolen) {
-        // No item drop gold.
+    getGoldDrop(source, target) {
         let count = target.dropGold();
         // SECURITY: the level-difference bonus (up to x1.9) is for mob kills
         // only. A player's dropGold() takes the gold out of the victim: PvP
         // moves exactly what the victim lost, or killing an alt over and over
         // would mint gold from nothing.
         if (source instanceof Player && !(target instanceof Player)) {
-            let targetLevel = 0;
-            targetLevel = target.level;
-            const diff = targetLevel - source.level;
+            const diff = target.level - source.level;
             const bonusLevel = Utils.clamp(0.1, 1.9, 1 + diff * 0.05);
             count *= bonusLevel;
             count = ~~count;
@@ -221,13 +190,13 @@ class LootManager {
         }
     }
 
-    getDroppedOrStolenItem(source, target, stolen) {
+    getDroppedItem(source, target) {
         if (source instanceof Player && target instanceof Player) {
-            this.getGoldDrop(source, target, stolen);
-            return this.getPlayerDrop(source, target, stolen);
+            this.getGoldDrop(source, target);
+            return this.getPlayerDrop(target);
         } else if (target instanceof Mob) {
-            this.getGoldDrop(source, target, stolen);
-            return this.getDrop(source, target, stolen);
+            this.getGoldDrop(source, target);
+            return this.getDrop(target);
         }
         return null;
     }

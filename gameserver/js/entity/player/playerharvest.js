@@ -153,7 +153,7 @@ class PlayerHarvest {
                 // most for chests, whose setDrops() is randomized by level.
                 entity.setDrops(p);
                 entity.die();
-                const item = p.world.loot.getDrop(p, entity, false);
+                const item = p.world.loot.getDrop(entity);
                 if (item && item instanceof Item) {
                     item.x = x;
                     item.y = y;

@@ -20,6 +20,7 @@
 //
 //     gameserver/data/maps/<map>/entity.json       (map/mapentitystore.js)
 //     gameserver/data/maps/<map>/entityarea.json   (map/map.js)
+//     gameserver/data/maps/<map>/map.json          (readGroupSettings())
 //
 // e.g. data/maps/map1/entity.json for every part of map1 (map1/map1_0_0, ..., map1/map1_int).
 // Each part takes the records that lie inside its own area of the full map -- its file's worldX/
@@ -327,7 +328,20 @@ export function readGroupAreas(mapName) {
     }
 }
 
-// The same, for adding an area: empty lists if there is no file yet, null if there is one that
+// map.json of a map group: settings for the whole map, all optional. {} if there is none (or it
+// can't be read).
+//   "pvp": true -- players can attack each other there (packets/combathandler.js).
+export function readGroupSettings(mapName) {
+    const file = mapDataFile(mapName, 'map.json');
+    try {
+        return JSON.parse(fs.readFileSync(file, 'utf8')) || {};
+    } catch (err) {
+        if (err.code !== 'ENOENT') console.error('Map: failed to read ' + file + ': ' + err.message);
+        return {};
+    }
+}
+
+// The same as readGroupAreas(), for adding an area: empty lists if there is no file yet, null if there is one that
 // can't be read (writing it again would lose all that's in it).
 export function readGroupAreasToEdit(mapName) {
     const data = readGroupAreas(mapName);

@@ -391,14 +391,6 @@ class UserServerLink {
             new UserMessages.playerLoggedIn(0, player.user.name, player.name)
         );
     }
-
-    sendPlayersList(data) {
-        if (G_DEBUG)
-            console.info(
-                'userServerLink - sendPlayersList: ' + JSON.stringify(data)
-            );
-        this.sendToUserServer(new UserMessages.SavePlayersList(data));
-    }
 }
 
 export default UserServerLink;

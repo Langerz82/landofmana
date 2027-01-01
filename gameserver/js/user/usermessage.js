@@ -126,16 +126,6 @@ UserMessages.WorldSaveRequest = class WorldSaveRequest extends Message {
     }
 };
 
-UserMessages.SavePlayersList = class SavePlayersList extends Message {
-    constructor(data) {
-        super();
-        this.data = data;
-    }
-    serialize() {
-        return [Types.UserMessages.WU_SAVE_PLAYERS_LIST, this.data];
-    }
-};
-
 UserMessages.playerLoggedIn = class playerLoggedIn extends Message {
     constructor(status, username, playerName) {
         super();

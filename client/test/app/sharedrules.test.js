@@ -278,6 +278,16 @@ function buildRules() {
         return [whole, least, empty, []].map((data) => [[message, data], unpack(Types.Messages[message], data)]);
     });
     rules.names = ['Bob', 'B ob<b>', 'Zo\u00eb_9', ''].map((name) => [name, Utils.stripNameChars(name)]);
+    // The slot in the bag of the weapon a player of this level harvests with, or -1.
+    rules.harvestWeapon = times(100, () => {
+        const tools = gear.filter((k) => ['hammer', 'axe', 'sword'].includes(kinds[k].type));
+        const bag = times(6, () => (random() < 0.2 ? null : itemRoom(pick(tools))));
+        const [level, type] = [int(1, 40), pick(['hammer', 'axe'])];
+        const found = Object.assign(Object.create(Game.prototype), {
+            player: { level }, inventory: { maxNumber: bag.length, rooms: structuredClone(bag) }
+        }).findHarvestWeapon(type);
+        return [{ level, type, bag: bag.map(plainRoom) }, found ? found.slot : -1];
+    });
     return JSON.parse(JSON.stringify(rules));
 }
 

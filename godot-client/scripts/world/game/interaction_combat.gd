@@ -146,7 +146,7 @@ func make_player_harvest(px: int, py: int) -> void:
 ## Inventory slot of the best weapon of type `t` ("axe", "hammer") the
 ## player can equip, -1 if none. Weapons above the player's level are skipped
 ## (the server refuses to equip them); then unbroken beats broken (durability
-## 0), then highest weapon level (modifier), enchant, durability.
+## 0), then highest weapon level, enchant, durability.
 func harvest_weapon_slot(t: String) -> int:
 	var best := -1
 	var best_rank: Array = []
@@ -157,7 +157,7 @@ func harvest_weapon_slot(t: String) -> int:
 		var k := int(r.kind)
 		if not ItemTypes.is_weapon(k) or ItemTypes.type_of(k) != t:
 			continue
-		var wlevel := int(ItemTypes.data(k).get("modifier", 0))
+		var wlevel := ItemTypes.get_level_by_kind(k)
 		if wlevel > int(player.level):
 			continue
 		var rank := [1 if int(r.dur) > 0 else 0, wlevel, int(r.number), int(r.dur)]

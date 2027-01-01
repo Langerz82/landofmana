@@ -315,7 +315,7 @@ test('but turns to someone else who hits it meanwhile', (t) => {
 test('another player can neither hit one who is loading, nor cast on them', (t) => {
     const { map, p, join } = loggingIn(t);
     const enemy = join('Enemy');
-    map.groupName = 'map3'; // where players can fight
+    map.pvp = true;
     p.level = enemy.level = 30;
     enemy.setPosition(p.x - 16, p.y);
     const attack = (from, to) => {

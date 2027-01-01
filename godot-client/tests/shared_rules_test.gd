@@ -80,6 +80,7 @@ func _ready() -> void:
 		Types.get_defense_level(int(xp)), Types.get_weapon_level(int(xp)), PlayerData.skill_level(int(xp))])
 	compare("skillProgress", rules.skillProgress, func(xp): return PlayerData.skill_progress(int(xp)))
 	compare("combat", rules.combat, _combat)
+	compare("harvestWeapon", rules.harvestWeapon, _harvest_weapon)
 	compare("moveDelays", rules.moveDelays, _move_delay)
 	compare("reach", rules.reach, _reach)
 	compare("spots", rules.spots, _spot)
@@ -159,6 +160,17 @@ func _combat(p: Dictionary) -> Dictionary:
 	var got := {"crit": c.base_crit(), "critDef": c.base_crit_def(), "damage": c.base_damage(), "damageDef": c.base_damage_def()}
 	player.free()
 	return got
+
+
+func _harvest_weapon(c: Dictionary) -> int:
+	world.player = Player.new()
+	world.player.level = int(c.level)
+	world.data = PlayerData.new()
+	world.data.inventory = c.bag
+	var slot := world.combat.harvest_weapon_slot(c.type)
+	world.player.free()
+	world.player = null
+	return slot
 
 
 func _move_delay(speed) -> int:

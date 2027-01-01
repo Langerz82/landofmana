@@ -100,7 +100,7 @@ Maps exist in three places. Only edit the sources in **tools/maps/data**:
 
 * **tools/maps/data/** -- the Tiled source maps (edit these).
 * **shared/maps/** and **gameserver/maps/** -- generated from those sources by **tools/maps/converter/run.js** (the client and server versions of each map, which is why their files differ). The converter also copies the client maps into **godot-client/assets/maps/**. Don't edit these by hand; re-run the converter.
-* **gameserver/data/maps/<map>/** -- hand-maintained per-map spawn data (entity.json, and entityarea.json for most maps), also changed in-game by admin commands. Not generated.
+* **gameserver/data/maps/<map>/** -- hand-maintained per-map spawn data (entity.json, and entityarea.json for most maps), also changed in-game by admin commands. Not generated. An optional map.json has the map's own settings: `{ "pvp": true }` lets players attack each other there (map3 has it).
 
 The converter uses packages from the top folder: run `npm install` there once. Run it from **tools/maps/converter**, since it writes to the other folders by relative path:
 ```

@@ -34,38 +34,23 @@ Formulas.crit = function (attacker, defender) {
     return chance;
 };
 
-// Damage multiplier from how long the attacker waited since its last attack: a
-// constant for now, kept so dmg()/dmgAOE() keep their shape if a real one is
-// added. Attack rate itself is limited in combathandler.js handleAttack.
-Formulas.getAttackPower = function (attacker) {
-    return 1;
-};
-
 Formulas.dmgAOE = function (attacker) {
-    const attackPower = Formulas.getAttackPower(attacker);
-
-    const attacker_damage = ~~(attacker.combat.baseDamage() / 2);
-    if (G_DEBUG) console.info('attacker baseDamage=' + attacker_damage);
-    const dmg = ~~(attacker_damage * attackPower);
+    const dmg = ~~(attacker.combat.baseDamage() / 2);
+    if (G_DEBUG) console.info('attacker baseDamage=' + dmg);
 
     if (attacker instanceof Player && dmg > 0) attacker.progression.incAttackExp(dmg);
 
-    return ~~dmg;
+    return dmg;
 };
 
 Formulas.dmg = function (attacker, defender) {
-    const attackPower = Formulas.getAttackPower(attacker);
-
     const attacker_damage = attacker.combat.baseDamage(defender);
     const defender_defense = defender.combat.baseDamageDef(attacker);
     if (G_DEBUG) {
         console.info('attacker baseDamage=' + attacker_damage);
         console.info('defender baseDamageDef=' + defender_defense);
     }
-    let dmg = ~~(attacker_damage * attackPower);
-    const defensePower = attackPower;
-    const def = ~~(defender_defense * defensePower);
-    dmg = ~~(dmg - def);
+    let dmg = ~~attacker_damage - ~~defender_defense;
 
     if (attacker instanceof Mob) dmg = ~~Math.pow(dmg, 0.9);
 
@@ -76,10 +61,6 @@ Formulas.dmg = function (attacker, defender) {
     if (defender instanceof Player && dmg > 0) defender.progression.incDefenseExp(dmg);
 
     return ~~dmg;
-};
-
-Formulas.hp = function (entityLevel) {
-    return 100 + entityLevel * 40;
 };
 
 export default Formulas;

@@ -49,7 +49,6 @@ const HANDLERS = new Map([
     [UM.WU_UPDATE_PLAYER_COUNT, 'handleUpdatePlayerCount'],
     [UM.WU_SAVE_PLAYER_DATA, 'handleSavePlayerData'],
     [UM.WU_PLAYER_LOGGED_IN, 'handlePlayerLoggedIn'],
-    [UM.WU_SAVE_PLAYERS_LIST, 'handleSavePlayersList'],
     [UM.WU_PLAYER_LOADED, 'handlePlayerLoaded'],
     [UM.WU_PLAYER_LOST, 'handlePlayerLost'],
     [UM.WU_REJOIN_FAILED, 'handleRejoinFailed'],

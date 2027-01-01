@@ -90,7 +90,7 @@ class World {
         self.exchanged = new Set();
 
         self.mapManager.onMapsReady(function () {
-            console.info('ALL MAPS LOADED BITCHES!');
+            console.info('All maps loaded.');
             self.maps = self.mapManager.maps;
             Utils.forEach(self.maps, function (map, k) {
                 map.updater = new Updater(map);
@@ -139,9 +139,7 @@ class World {
     }
 
     savePlayers(update) {
-        if (this.userServer.isConnected()) {
-            this.userServer.sendPlayersList([...this.players].map((p) => p.name));
-        } else {
+        if (!this.userServer.isConnected()) {
             console.warn(
                 'worldServer save: no user server connection aborting save.'
             );

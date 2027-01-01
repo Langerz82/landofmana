@@ -38,6 +38,7 @@ import {
     areaLevels,
     readGroupAreas,
     readGroupAreasToEdit,
+    readGroupSettings,
     writeGroupAreas
 } from './mapgroup.js';
 
@@ -100,6 +101,9 @@ class GameMap {
         // all its parts and use full-map positions (map/mapgroup.js).
         this.groupName = mapGroupName(this.name);
         this.baseIndex = mapBaseIndex(this.index);
+        // Whether players can attack each other here.
+        this.pvp = readGroupSettings(this.name).pvp === true;
+        if (this.pvp) console.info('Map ' + this.name + ': players can attack each other here.');
         this.offsetX = (Number(thismap.worldX) || 0) * G_TILESIZE;
         this.offsetY = (Number(thismap.worldY) || 0) * G_TILESIZE;
         this.collisions = thismap.collisions;

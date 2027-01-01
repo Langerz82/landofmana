@@ -68,7 +68,7 @@ for (const who of ['taker', 'giver'])
 
 test('and for what a player drops when they die', (t) => {
     const { world, map, giver, taker, loot, owners } = setup(t);
-    world.loot.getPlayerDrop(taker, giver);
+    world.loot.getPlayerDrop(giver);
     loot(taker, [...map.entities.items.values()].at(-1));
     world.saveExchanges();
     assert.deepEqual(owners(), ['Taker']);
