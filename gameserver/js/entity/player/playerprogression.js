@@ -135,12 +135,14 @@ class PlayerProgression {
         return incExp;
     }
 
+    // 15% more for each other member of the party who is near, and alive.
     getExpBonus() {
         const entity = this.entity;
         const self = entity;
         let bonus = 1;
         if (entity.party) {
             entity.party.forEachPlayer(function (player) {
+                if (player === self || player.isDead) return;
                 // On the same map: positions are per map.
                 if (player.map === self.map && self.isInScreen([player.x, player.y])) {
                     bonus += 0.15;

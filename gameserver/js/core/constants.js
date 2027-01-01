@@ -108,3 +108,6 @@ export const MAX_FIXED_ID = 999999;
 // (Types.DIALOGUE_DELAY_DEFAULT = 5000, shared/js/gametypes.js), so at 5000
 // no delay goes over the wire at all.
 export const G_DIALOGUE_DELAY = 5000;
+
+// How often players who aren't fighting regain some health (Player.regenHp()).
+export const REGEN_MS = 10000;

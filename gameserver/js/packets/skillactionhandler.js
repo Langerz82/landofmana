@@ -17,6 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Character from '../entity/character/character.js';
+import Messages from '../net/message.js';
 
 // CW_SKILL: casting a skill.
 class SkillActionHandler {
@@ -93,7 +94,17 @@ class SkillActionHandler {
             return;
 
         // Make sure the skill is ready.
-        if (!skill.isReady()) return;
+        if (!skill.isReady()) {
+            // Their client shows it as ready if they logged back in (world/leftplayers.js).
+            const left = (skill.rechargingUntil || 0) - Date.now();
+            if (left > 0)
+                p.sendPlayer(
+                    new Messages.Notify('CHAT', 'ADMIN_MESSAGE', [
+                        skill.skillData.name + ' is ready in ' + Math.ceil(left / 1000) + 's.'
+                    ])
+                );
+            return;
+        }
 
         // The cast itself tells nearby clients about it (WC_SKILL_CAST) and
         // about the effects it put on each entity (WC_SKILLEFFECTS) -- see

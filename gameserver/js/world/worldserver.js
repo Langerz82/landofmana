@@ -34,6 +34,7 @@ import PlayerCallback from '../callbacks/playercallback.js';
 
 import Auction from './auction.js';
 import Looks from './looks.js';
+import LeftPlayers from './leftplayers.js';
 import Leaderboard from './leaderboard.js';
 
 import TaskHandler from './taskhandler.js';
@@ -45,7 +46,7 @@ import LootManager from './lootmanager.js';
 
 import Utils from '../../shared/server/serverutils.js';
 import { MainConfig } from '../core/context.js';
-import { G_UPDATE_INTERVAL, G_DEBUG } from '../core/constants.js';
+import { G_UPDATE_INTERVAL, G_DEBUG, REGEN_MS } from '../core/constants.js';
 import NotifyData from '../data/notificationdata.js';
 import { STEP_MS } from '../core/gameloop.js';
 import OnlinePlayers from './onlineplayers.js';
@@ -65,6 +66,7 @@ class World {
         self.maps = self.mapManager.maps;
 
         self.players = new OnlinePlayers();
+        self.left = new LeftPlayers();
 
         // Set by app/lifecycle.js: a shutdown has started, so play has stopped;
         // and its last save has been sent.
@@ -197,7 +199,7 @@ class World {
             });
         });
 
-        loop.every(10000, 'regen', function () {
+        loop.every(REGEN_MS, 'regen', function () {
             self.regenTick();
         });
 
@@ -331,7 +333,7 @@ class World {
                     !player.hasFullHealth() &&
                     !player.isInCombat()
                 ) {
-                    player.modHp(Math.floor(player.stats.hpMax / 6));
+                    player.modHp(player.regenHp());
                 }
             });
         });

@@ -31,3 +31,50 @@ test('an idle mob that is hit goes after whoever hit it', (t) => {
     assert.equal(mob.aiState, mobState.AGGRO);
     assert.equal(mob.target, p);
 });
+
+function brawl(t) {
+    const { world, map, join } = makeWorld(t, 2);
+    world.mobCallback = new MobCallback();
+    const mob = map.entities.addMob(1, 184, 168, null);
+    mob.stats.hpMax = mob.stats.hp = 10000;
+    const hit = (player, damage) => {
+        player.engage(mob);
+        mob.aggro.aggroPlayer(player);
+        world.handleDamage(mob, player, -damage, 0);
+    };
+    return { world, map, mob, hit, a: join('Aa'), b: join('Bb') };
+}
+
+test('a mob goes after whoever does the most damage, not who hits most often', (t) => {
+    const { mob, hit, a, b } = brawl(t);
+    for (let i = 0; i < 5; i++) hit(a, 10);
+    assert.equal(mob.target.name, a.name);
+    hit(b, 200);
+    assert.equal(mob.target.name, b.name);
+    assert.ok(b.isAttackedBy(mob) && !a.isAttackedBy(mob));
+    for (let i = 0; i < 5; i++) hit(a, 10);
+    assert.equal(mob.target.name, b.name);
+});
+
+test('a close call does not turn it around', (t) => {
+    const { mob, hit, a, b } = brawl(t);
+    hit(a, 100);
+    hit(b, 105);
+    assert.equal(mob.target.name, a.name);
+    hit(b, 20);
+    assert.equal(mob.target.name, b.name);
+});
+
+for (const [how, leave] of [
+    ['is dead', ({ a }) => { a.isDead = true; }],
+    ['has left the map', ({ map, a }) => map.entities.removePlayer(a, false)]
+])
+    test('it never turns to someone who ' + how, (t) => {
+        const { map, mob, hit, a, b } = brawl(t);
+        hit(a, 500);
+        leave({ map, a });
+        hit(b, 10);
+        assert.equal(mob.target.name, b.name);
+        hit(b, 10);
+        assert.equal(mob.target.name, b.name);
+    });

@@ -79,6 +79,7 @@ class Player extends Character {
         this.mapStatus = 0;
         this.mapIndex = 0;
         this.teleportPending = false;
+        this.enteredHurt = false; // came back without full health (world/leftplayers.js)
         // { map, x, y }: where their first step into the world puts them, when
         // that isn't the start of a map (playerpersistence.js, rejoin()).
         this.returnTo = null;
@@ -403,6 +404,11 @@ class Player extends Character {
         this.isDead = false;
         this.freeze = false;
         this.resetBars();
+    }
+
+    // The health regained every REGEN_MS out of combat.
+    regenHp() {
+        return Math.max(1, Math.floor(this.stats.hpMax / 6));
     }
 
     // Too busy fighting to regain health (world/worldserver.js regenTick()): a

@@ -423,6 +423,9 @@ class MovementHandler {
         p.quests.claimChapters();
         p.quests.sendNpcQuestState(true);
         if (p.rejoined) p.sendRejoinState();
+        // (the login says how much health they have, but not that it isn't all)
+        else if (p.enteredHurt) p.sendPlayer(new Messages.StatInfo(p));
+        p.enteredHurt = false;
 
         this._sendTeleportMap(mapId, 2, portalId);
         Tutorial.welcome(p);

@@ -23,6 +23,10 @@ import { EffectType } from '../effecthandler/effecttype.js';
 import { G_DEBUG } from '../core/constants.js';
 
 const Skills = buildSkills(SkillsJSON, EffectType);
+// (for telling players; the shared part keeps it for the client only)
+Skills.forEach((skill, i) => {
+    skill.name = SkillsJSON[i].name;
+});
 
 if (G_DEBUG) console.info('skills: ' + JSON.stringify(Skills));
 

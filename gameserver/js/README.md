@@ -22,6 +22,8 @@ process never talks to the database.
 
 - `world.players` (`world/onlineplayers.js`) is the one list of who is in the
   world, by account and by name. Each map lists who is on it.
+- `world.left` (`world/leftplayers.js`) remembers, for a minute or so, the health
+  and cooldowns of those who left, so that logging back in doesn't restore them.
 - `entity/player/playerpersistence.js` turns a saved record into a player and
   back. A new saved field goes in both halves, and in the shared protocol
   (`shared/server/protocol/worlduser.js`).

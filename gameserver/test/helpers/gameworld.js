@@ -25,6 +25,7 @@ import GameMap from '../../js/map/map.js';
 import MapEntities from '../../js/map/mapentities.js';
 import World from '../../js/world/worldserver.js';
 import OnlinePlayers from '../../js/world/onlineplayers.js';
+import LeftPlayers from '../../js/world/leftplayers.js';
 import PartyManager from '../../js/world/partymanager.js';
 import GuildManager from '../../js/world/guildmanager.js';
 import LootManager from '../../js/world/lootmanager.js';
@@ -59,7 +60,7 @@ export function makeWorld(t, mapCount = 1) {
     const world = Object.create(World.prototype);
     const conns = new Map();
     Object.assign(world, {
-        players: new OnlinePlayers(), maxPlayers: 100, startMapIndex: 0,
+        players: new OnlinePlayers(), left: new LeftPlayers(), maxPlayers: 100, startMapIndex: 0,
         socket: { getConnection: (id) => conns.get(id) },
         ban: { isUserBanned: () => false },
         taskHandler: new TaskHandler(),

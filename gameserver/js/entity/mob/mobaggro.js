@@ -21,7 +21,11 @@ import { Types } from '../../core/common.js';
 import { mobState, G_DEBUG } from '../../core/constants.js';
 import { effectTotal } from '../character/effectstats.js';
 
-// Who a mob hates and goes after (mob.aggro).
+// How much more hated than its target someone must be for a mob to turn to them, so
+// that it doesn't run back and forth between two who do about the same damage.
+const SWITCH_FACTOR = 1.1;
+
+// Who a mob hates and goes after (mob.aggro): whoever has done it the most damage.
 class MobAggro {
     constructor(entity) {
         this.entity = entity;
@@ -46,13 +50,36 @@ class MobAggro {
         }
     }
 
-    getMostHated() {
+    // The damage a player has done it, plus a little for coming near or hitting at
+    // all. 0 for one it can't go after: dead, an admin, or not on its map any more.
+    hateOf(player) {
         const entity = this.entity;
+        const obj = entity.hatelist.find((o) => o.entity === player);
+        if (!obj || player.isDead || player.isAdmin) return 0;
+        if (entity.map.entities.getEntityById(player.id) !== player) return 0;
+        return obj.hate + (entity.damageCount[player.id] || 0);
+    }
+
+    getMostHated() {
         let best = null;
-        for (const obj of entity.hatelist) {
-            if (!best || obj.hate > best.hate) best = obj;
+        let most = 0;
+        for (const { entity } of this.entity.hatelist) {
+            const hate = this.hateOf(entity);
+            if (hate > most) {
+                best = entity;
+                most = hate;
+            }
         }
-        return best ? best.entity : null;
+        return best;
+    }
+
+    // Goes after the most hated, or stays with its target if that is a close call.
+    pickTarget() {
+        const { target } = this.entity;
+        const best = this.getMostHated();
+        if (!best) return;
+        const stay = target && this.hateOf(best) <= this.hateOf(target) * SWITCH_FACTOR;
+        this.entity.createAttackLink(stay ? target : best);
     }
 
     forgetEveryone() {
@@ -84,18 +111,14 @@ class MobAggro {
         if (tEntity && tEntity.type === Types.EntityTypes.PLAYER) {
             this.increaseHateFor(tEntity, hatePoints);
 
-            if (entity.stats.hp > 0) {
-                const hEntity = this.getMostHated();
-                if (hEntity) entity.createAttackLink(hEntity);
-            }
+            if (entity.stats.hp > 0) this.pickTarget();
         }
     }
 
-    aggroPlayer(player, dmg) {
+    aggroPlayer(player) {
         const entity = this.entity;
         // ADMIN: admins can't be aggroed.
         if (!player || player.isAdmin) return;
-        dmg = dmg || 1;
 
         this.resetAggro(0);
         entity.attackingMode = true;

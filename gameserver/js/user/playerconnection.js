@@ -194,6 +194,7 @@ class PlayerConnection {
         player.packetHandler = new PacketHandler(player);
         player.packetHandler.loadedPlayer = true;
         world.addPlayer(player);
+        world.left.restore(player);
         player.start();
 
         this.sendToUserServer(

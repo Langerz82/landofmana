@@ -193,6 +193,8 @@ class Mob extends Character {
         if (!Object.hasOwn(this.damageCount, target.id))
             this.damageCount[target.id] = 0;
         this.damageCount[target.id] += dmg;
+        // (one that is after nobody is woken by the attack itself: aggroPlayer())
+        if (this.hasTarget() && this.stats.hp > 0) this.aggro.pickTarget();
     }
 
     resetBars() {
@@ -255,9 +257,12 @@ class Mob extends Character {
     // which takes them off that list. Not the dead, or those who left the map
     // or the game.
     getKillers() {
-        const killers = new Set(this.attackers.values());
+        const { entities } = this.map;
+        const killers = new Set();
+        for (const entity of this.attackers.values())
+            if (!entity.isDead && entities.getEntityById(entity.id) === entity) killers.add(entity);
         for (const id of Object.keys(this.damageCount)) {
-            const entity = this.map.entities.getEntityById(Number(id));
+            const entity = entities.getEntityById(Number(id));
             if (
                 entity &&
                 entity.type === Types.EntityTypes.PLAYER &&

@@ -88,3 +88,19 @@ test('a player who left the map gets no credit', (t) => {
     assert.equal(gone.damageOf(gone.alice), 0);
     assert.equal(gone.damageOf(gone.bob), 300);
 });
+
+for (const [how, leave] of [
+    ['died', ({ alice }) => { alice.isDead = true; }],
+    ['left the map', ({ map, alice }) => map.entities.removePlayer(alice, false)]
+])
+    test('nor does one still listed as attacking it, who ' + how, (t) => {
+        const s = setup(t);
+        s.hit(s.alice, s.mob, 400);
+        leave(s);
+        s.mob.addAttacker(s.alice);
+        s.hit(s.bob, s.mob, 600);
+        assert.equal(s.mob.isDead, true);
+        assert.equal(s.damageOf(s.alice), 0);
+        assert.equal(s.alice.stats.exp.base, 0);
+        assert.equal(s.damageOf(s.bob), 600);
+    });

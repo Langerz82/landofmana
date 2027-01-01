@@ -447,6 +447,8 @@ class PacketHandler {
                 this.player.applyDeathWear();
                 this.player.save();
             }
+            // (before they are removed, which counts as dying)
+            this.world.left.keep(this.player);
         } catch (err) {
             console.error(
                 'PacketHandler onClose: save failed for ' +
