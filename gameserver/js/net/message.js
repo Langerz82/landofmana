@@ -208,17 +208,6 @@ Messages.Achievement = class extends Message {
     }
 };
 
-Messages.SkillLoad = class extends Message {
-    constructor(index, exp) {
-        super();
-        this.index = index;
-        this.exp = exp;
-    }
-    serialize() {
-        return [Types.Messages.WC_SKILLLOAD, { skill: this.index, exp: this.exp }];
-    }
-};
-
 // Active timed skill effects on one entity, sent to everyone who can see it
 // whenever one starts or ends (effecthandler/skilleffect.js) and when the
 // entity comes into view (map/mapentities.js): none when it has none left. Only

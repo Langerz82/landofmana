@@ -330,13 +330,15 @@ class MobAI {
         return false;
     }
 
-    Roaming(player) {
+    // Mobs near any of the players wander about. Each has its chance once, however many
+    // players are around it.
+    Roaming(players) {
         const maxDistance = 6;
 
-        const mobs = this.map.entities.getMobsAround(player, 32);
+        const mobs = new Set();
+        for (const player of players)
+            for (const mob of this.map.entities.getMobsAround(player, 32)) mobs.add(mob);
         for (const mob of mobs) {
-            if (!mob) continue;
-
             const rand = Utils.randomInt(10) === 0;
             if (!rand) continue;
 

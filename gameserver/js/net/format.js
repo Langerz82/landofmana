@@ -26,7 +26,7 @@ import { ENTITY_ID_MAX } from '../../shared/server/ids.js';
 // Limits shared with the userserver (shared/server/protocol/worlduser.js).
 const { LIMITS } = protocol;
 
-// Of a refused packet, which can be up to 1 MB.
+// Of a refused packet, which can be up to 32 KB.
 const MAX_LOGGED_CHARS = 1000;
 const {
     itemKindMax,

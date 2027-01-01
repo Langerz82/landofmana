@@ -74,6 +74,3 @@ func on_skill_xp(p: Dictionary) -> void:
 			world.texts.level_info("%s Level %d" % [str(GameData.get_skill(idx).get("name", "Skill")), after])
 			world.texts.level_alarm("%s skill level %d" % [str(GameData.get_skill(idx).get("name", "Skill")), after], ItemTypes.skill_icon(idx))
 
-
-func on_skill_load(p: Dictionary) -> void:
-	data.set_skill_exp(p.skill, p.exp)

@@ -86,8 +86,10 @@ class PlayerCallback {
         p.onDeath(function (attacker) {
             // A PvP kill, by a hit or by an effect such as poison.
             if (attacker instanceof Player && attacker !== this) {
-                attacker.pStats[0] = (attacker.pStats[0] || 0) + 1;
-                this.pStats[1] = (this.pStats[1] || 0) + 1;
+                if (this.world.killCount.counts(attacker, this)) {
+                    attacker.pStats[0] = (attacker.pStats[0] || 0) + 1;
+                    this.pStats[1] = (this.pStats[1] || 0) + 1;
+                }
                 this.map.entities.sendBroadcast(
                     new Messages.Notify('CHAT', 'COMBAT_PLAYERKILLED', [
                         attacker.name,

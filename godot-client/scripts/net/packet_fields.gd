@@ -44,7 +44,6 @@ const FIELDS := {
 	"WC_BLOCK_MODIFY": "id action block",
 	"WC_DAMAGE": "source target orientation change hp hpMax crit isAttack ...effects",
 	"WC_CHANGEPOINTS": "id ...bars",
-	"WC_SKILLLOAD": "skill exp",
 	"WC_SKILL_XP": "count ...skills",
 	"WC_SKILL_CAST": "source skill ...targets",
 	"WC_SKILLEFFECTS": "id ...effects",

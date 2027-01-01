@@ -35,9 +35,10 @@
     "skillType":"target",
     "recharge":30,
     "iconOffset": [0,12],
-    "detail": "Daze [l] - Dazes the target for 1 second per level.",
+    "detail": "Daze [l] - Dazes the target for 1 second per level, or at most 3 seconds if it is a player.",
     "targetType": "enemy",
     "durationPL": 1,
+    "playerDurationMax": 3,
     "effects": [["target", "start", "freeze", 1, 0], ["target", "end", "freeze", 0, 0]]
 },
 {
@@ -146,10 +147,11 @@
     "skillType":"target",
     "recharge": 45,
     "iconOffset": [13,0],
-    "detail": "Thunderclap [l] - Stuns the target and enemies near it. Lasts longer at higher levels.",
+    "detail": "Thunderclap [l] - Stuns the target and enemies near it. Lasts longer at higher levels, up to 3 seconds on a player.",
     "targetType": "enemy_aoe",
     "aoe": 2,
     "durationPL": 0.4,
+    "playerDurationMax": 3,
     "effects": [["target", "start", "freeze", 1, 0], ["target", "end", "freeze", 0, 0]]
 }
 ]

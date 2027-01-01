@@ -217,6 +217,7 @@ class LootManager {
 
         if (source instanceof Player) {
             source.items.receiveGold(count);
+            if (target instanceof Player && target !== source) this.world.saveTogether(source, target);
         }
     }
 

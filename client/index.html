@@ -25,12 +25,14 @@
     <meta name="twitter:image" content="https://www.landofmana.com/play/img/common/og-image.jpg">
     <link rel="canonical" href="https://www.landofmana.com/play/index.html">
     <!-- 127.0.0.1 is for local servers: build.js leaves it out of index.html unless
-         config/config_build_live.json's host is 127.0.0.1. PixiJS needs 'unsafe-eval'. -->
+         config/config_build_live.json's host is 127.0.0.1. PixiJS needs 'unsafe-eval'.
+         No 'unsafe-inline' for scripts: text from a player that got into the page as HTML
+         could run as one. So the page has no script of its own, nor an onclick="". -->
     <meta http-equiv="Content-Security-Policy" content="
       default-src 'self';
       connect-src 'self' https://www.landofmana.com:* wss://www.landofmana.com:*;
       style-src 'self' 'unsafe-inline';
-      script-src 'self' 'unsafe-inline' 'unsafe-eval';
+      script-src 'self' 'unsafe-eval';
       font-src 'self' data:;
       img-src 'self' data:;
     ">
@@ -43,6 +45,7 @@
     <script defer src="js/lib/jszip.min.js"></script>
     <script defer src="js/lib/jszip-utils.js"></script>
     <script defer src="js/precache.js"></script>
+    <script defer src="js/statusbar.js"></script>
     <script defer src="js/lib/pixi.min.js"></script>
     <script defer src="js/lib/crypto-js.min.js"></script>
     <script defer src="js/lib/pixi-tilemap.js"></script>
@@ -50,30 +53,6 @@
     <title>Land of Mana - Free Browser MMORPG in the style of Secret of Mana</title>
 </head>
 <body class="intro">
-<script>
-	if ('addEventListener' in document) {
-		document.addEventListener('DOMContentLoaded', function () {
-
-		window.addEventListener('keyboardDidHide', onKeyboardHide);
-        window.addEventListener('keyboardDidShow', onKeyboardShow);
-
-        if (typeof(StatusBar) !== 'undefined')
-          StatusBar.hide();
-
-		}, false);
-	}
-
-  function onKeyboardHide() {
-      console.log('onKeyboardHide');
-      if (typeof(StatusBar) !== 'undefined')
-        StatusBar.hide();
-  }
-
-  function onKeyboardShow() {
-      console.log('onKeyboardShow');
-  }
-
-</script>
 <noscript>
     <div class="alert">
 	    <article class="error">
@@ -834,6 +813,6 @@
 <script defer src="js/lib/socket.io.js"></script>
 <script defer src="js/lib/virtualjoystick.js"></script>
 <script defer src="js/lib/pxgamepad.js"></script>
-<script type="module" src="js/compress.js?v=c86f36eea2"></script>
+<script type="module" src="js/compress.js?v=9ceeccac16"></script>
 </body>
 </html>

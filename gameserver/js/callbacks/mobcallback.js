@@ -90,7 +90,6 @@ class MobCallback {
 
         entity.onKilled(function (attacker, damage) {
             if (attacker instanceof Player) {
-                attacker.skillHandler.setXPs();
                 this.world.taskHandler.processEvent(
                     attacker,
                     PlayerEvent(Types.EventType.DAMAGE, this, damage)

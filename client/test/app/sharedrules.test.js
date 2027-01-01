@@ -174,6 +174,8 @@ function buildRules() {
     rules.levels = times(150, (i) => (i < 5 ? i : Math.floor(random() ** 4 * 3e8))).map((xp) => [xp,
         [Types.getLevel(xp), Types.getAttackLevel(xp), Types.getDefenseLevel(xp), Types.getWeaponLevel(xp), Types.getSkillLevel(xp)]]);
 
+    rules.skillProgress = [0, 1, 54, 215, 216, 5000, 1e9].map((xp) => [xp, Types.getSkillProgress(xp)]);
+
     rules.combat = times(100, () => {
         const rooms = worn.map((list) => (random() < 0.3 ? null : itemRoom(pick(list))));
         const exp = Object.fromEntries(['attack', 'defense', 'sword', 'bow', 'hammer', 'axe'].map((k) => [k, int(0, 1e7)]));

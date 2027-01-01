@@ -328,6 +328,12 @@ static func skill_level(xp: int) -> int:
 	return SKILL_MAX_LEVEL
 
 
+## Types.getSkillProgress(exp): how far a skill is, "54/216 XP", or "Max level".
+static func skill_progress(xp: int) -> String:
+	var level := skill_level(xp)
+	return "%d/%d XP" % [xp, skill_exp_table()[level]] if level < SKILL_MAX_LEVEL else "Max level"
+
+
 func set_skill_exp(index: int, xp: int) -> void:
 	while skill_exps.size() <= index:
 		skill_exps.append(0)

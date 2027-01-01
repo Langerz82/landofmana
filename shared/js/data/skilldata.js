@@ -29,6 +29,7 @@ export function buildSkills(skills, EffectType) {
             targetType: value.targetType || 0,
             duration: value.duration || 0,
             durationPL: value.durationPL || 0,
+            playerDurationMax: value.playerDurationMax || 0, // cast on a player; 0: no limit
             recharge: value.recharge ? value.recharge * 1000 : 0,
             aoe: value.aoe || 0,
             countTotal: value.countTotal || 0,

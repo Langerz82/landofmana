@@ -29,7 +29,7 @@ import EntityArea from '../../js/area/entityarea.js';
 import Player from '../../js/entity/player/player.js';
 import EntityQuests from '../../js/quests/entityquests.js';
 import QuestData from '../../js/data/questdata.js';
-import Quest from '../../js/quests/quest.js';
+import Quest, { getQuestObject } from '../../js/quests/quest.js';
 import BanManager from '../../js/world/banmanager.js';
 import ItemRoom from '../../js/items/itemroom.js';
 import ItemData from '../../js/data/itemdata.js';
@@ -566,4 +566,41 @@ test('an area attack hits the monsters around once, not with every hit after it'
     assert.deepEqual(attack(-1), ['target']);
     assert.deepEqual(attack(EXPLOSIVE), ['target'], 'nor again before it has recharged');
     assert.deepEqual(p.activeEffects, []);
+});
+
+test('a quest item always has a chance to drop, whatever the player\'s level', (t) => {
+    const { map, join } = makeWorld(t);
+    const p = join('Hero');
+    const npc = Object.assign(Object.create(null), { id: 1, npcQuestId: 1, map });
+    const quests = new EntityQuests(npc);
+    quests.getMobObject = () => getQuestObject([Types.EntityTypes.MOB, 1, 5, 0, 1, 100]);
+    const chances = (level) => {
+        p.level = level;
+        const seen = new Map();
+        for (let i = 0; i < 200; i++) {
+            p.quests.quests.length = 0;
+            assert.ok(quests.createQuestItemKind(p, 0));
+            const { count, chance } = p.quests.quests[0].object2;
+            seen.set(count, chance);
+        }
+        return [1, 2, 3, 4, 5].map((count) => seen.get(count));
+    };
+    assert.deepEqual(chances(1), [10, 20, 30, 40, 50]);
+    assert.deepEqual(chances(50), [1, 1, 2, 2, 3]);
+});
+
+test('a mob wanders off no more often with many players around', (t) => {
+    const { map, join } = makeWorld(t);
+    const mob = map.entities.addMob(1, 184, 168, null);
+    let asked = 0;
+    mob.aiHandler.canRoam = () => void asked++;
+    const roam = (players) => {
+        asked = 0;
+        for (let i = 0; i < 2000; i++) map.entities.mobAI.Roaming(players);
+        return asked;
+    };
+    const players = ['Aa', 'Bb', 'Cc', 'Dd', 'Ee', 'Ff', 'Gg', 'Hh'].map((name) => join(name));
+    const [alone, crowd] = [roam(players.slice(0, 1)), roam(players)];
+    assert.ok(alone > 50 && crowd < alone * 2, alone + ' and ' + crowd);
+    assert.equal(roam([]), 0);
 });

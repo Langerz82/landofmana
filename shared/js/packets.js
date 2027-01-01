@@ -78,7 +78,6 @@ export const PACKETS = {
     // time, a trap... (clients draw attacks).
     WC_DAMAGE: 'source target orientation change hp hpMax crit isAttack ...effects',
     WC_CHANGEPOINTS: 'id ...bars', // of each of Types.Bars: amount, maximum, change
-    WC_SKILLLOAD: 'skill exp',
     WC_SKILL_XP: 'count ...skills', // skill, exp, ...
     WC_SKILL_CAST: 'source skill ...targets',
     WC_SKILLEFFECTS: 'id ...effects', // skill, milliseconds left, ...

@@ -296,3 +296,55 @@ test('a mob lets go of a player who leaves, whatever a mob of its id does on ano
     go(2);
     assert.equal(here.hasTarget(), false);
 });
+
+test('a cast tells the player how far the skill is', (t) => {
+    const { map, alice } = setup(t);
+    const SHIELD = skillId('Shield');
+    const told = () => map.entities.broadcaster.packets.get(alice.id)
+        .filter((m) => m[0] === M.WC_SKILL_XP).map((m) => m.slice(2));
+    send(alice, M.CW_SKILL, SHIELD, 0);
+    assert.deepEqual(told(), [[SHIELD, 1]]);
+    // the one that takes it to level 2
+    const skill = alice.skills[SHIELD];
+    skill.skillXP = Types.skillExp[1] - 1;
+    skill.xp(1);
+    assert.equal(skill.skillLevel, 2);
+    assert.deepEqual(told().at(-1), [SHIELD, Types.skillExp[1]]);
+});
+
+test('killing the same player again counts only after a while', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1760000000000 });
+    const { world, map, alice, bob, hit, killMessages } = setup(t);
+    const kill = () => {
+        bob.respawn();
+        for (let i = 0; i < 500 && !bob.isDead; i++) hit();
+        assert.equal(bob.isDead, true);
+        return [alice.pStats[0], bob.pStats[1]];
+    };
+    for (let i = 0; i < 3; i++) assert.deepEqual(kill(), [1, 1]);
+    assert.equal(killMessages(), 3);
+    t.mock.timers.tick(9 * 60 * 1000);
+    assert.deepEqual(kill(), [1, 1]);
+    t.mock.timers.tick(60 * 1000);
+    assert.deepEqual(kill(), [2, 2]);
+    assert.deepEqual(kill(), [2, 2]);
+    // someone else, and the other way round
+    assert.equal(world.killCount.counts(alice, { name: 'Cat' }), true);
+    assert.equal(world.killCount.counts(bob, alice), true);
+    assert.equal(map.groupName, 'map3');
+});
+
+test('a player is stunned for 3 seconds at most, a monster for as long as the skill says', (t) => {
+    const { map, alice, bob } = setup(t);
+    const mob = map.entities.addMob(1, 168, 184, null);
+    const lasts = (name, level, target) => {
+        alice.skills[skillId(name)].skillLevel = level;
+        alice.effectHandler.cast(skillId(name), target, target.x, target.y);
+        return alice.effectHandler.skillEffects.at(-1).duration;
+    };
+    assert.deepEqual([1, 3, 10].map((level) => lasts('Daze', level, bob)), [1000, 3000, 3000]);
+    assert.equal(lasts('Daze', 10, mob), 10000);
+    assert.deepEqual([5, 10].map((level) => lasts('Thunderclap', level, bob)), [2000, 3000]);
+    assert.equal(lasts('Thunderclap', 10, mob), 4000);
+    assert.equal(lasts('Venom Strike', 10, bob), 10000);
+});

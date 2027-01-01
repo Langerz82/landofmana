@@ -25,13 +25,12 @@ import Types from '../../shared/js/gametypes.js';
 import log from '../log.js';
 
 class Skill {
-    constructor(parent, i, level, position) {
+    constructor(parent, i, exp, position) {
         const id = (this.id = '#skill' + i);
         this.jqBackground = $(id);
         this.jqBody = $(id + ' .skillbody');
         this.jqCooltime = $(id + ' .skillcd');
         this.levels = [];
-        this.level = level;
         this.parent = parent;
 
         this.index = i;
@@ -39,9 +38,6 @@ class Skill {
         const data = (this.data = SkillData.Data[i]);
         this.cooldownDuration = data.recharge ? data.recharge : 2000;
         log.info(i + ' = ' + JSON.stringify(data));
-        this.detail = data.detail
-            .replace('[l]', this.level)
-            .replace('[u]', data.baseLevel + data.perLevel * this.level);
 
         this.position = position;
         this.scale = game.renderer.getUiScaleFactor();
@@ -52,7 +48,7 @@ class Skill {
             self.parent.clearHighlight();
             self.parent.selectedSkill = self;
             self.jqBody.css('border', self.scale + 'px solid #f00');
-            self.parent.jqSkillDetail.html(self.detail);
+            self.showDetail();
             uiState.shortcutData = self;
         };
 
@@ -82,6 +78,27 @@ class Skill {
         });
 
         this.rescale();
+        this.setExp(exp);
+    }
+
+    showDetail() {
+        const { data, level } = this;
+        const detail = data.detail
+            .replace('[l]', level)
+            .replace('[u]', data.baseLevel + data.perLevel * level);
+        this.parent.jqSkillDetail.html(detail + '<br>' + Types.getSkillProgress(this.exp));
+    }
+
+    // Its level and how far it is to the next, as the server last said.
+    setExp(exp) {
+        this.exp = exp;
+        this.setLevel(Types.getSkillLevel(exp));
+        this.jqBody.html('Lv ' + this.level);
+        this.jqBackground.attr(
+            'title',
+            this.data.name + ' Lv: ' + this.level + ' (' + Types.getSkillProgress(exp) + ')'
+        );
+        if (this.parent.selectedSkill === this) this.showDetail();
     }
 
     cooldownStart() {
@@ -177,15 +194,15 @@ class SkillPage extends TabPage {
 
     setSkills(skillExps) {
         for (let i = 0; i < skillExps.length; ++i) {
-            this.skills[i] = {
-                level: Types.getSkillLevel(skillExps[i]),
-                skill: null
-            };
+            this.skills[i] = { exp: skillExps[i], skill: null };
         }
         this.assign();
     }
-    setSkill(index, level) {
-        this.skills[index] = { level: level, skill: null };
+    setSkill(index, exp) {
+        const tSkill = this.skills[index];
+        if (!tSkill) return;
+        tSkill.exp = exp;
+        if (tSkill.skill) tSkill.skill.setExp(exp);
     }
 
     cooldownStart(index) {
@@ -204,7 +221,6 @@ class SkillPage extends TabPage {
                 });
                 tSkill.skill.jqBackground.attr('title', '');
                 tSkill.skill.jqBackground.html('');
-                tSkill.level = 0;
             }
         }
         this.skills.splice(0, this.skills.length);
@@ -224,7 +240,7 @@ class SkillPage extends TabPage {
             const data = SkillData.Data[i];
             if (tSkill) {
                 log.info('#skill1' + i);
-                const skill = new Skill(this, i, tSkill.level, data.iconOffset);
+                const skill = new Skill(this, i, tSkill.exp, data.iconOffset);
                 const ix = i % 4,
                     iy = Math.floor(i / 4);
                 skill.jqBackground.css({
@@ -236,10 +252,6 @@ class SkillPage extends TabPage {
                     display: 'block'
                 });
                 this.skills[i].skill = skill;
-                skill.jqBackground.attr(
-                    'title',
-                    data.name + ' Lv: ' + tSkill.level
-                );
                 skill.jqBody.css({
                     'text-align': 'center',
                     color: '#fff',
@@ -247,8 +259,6 @@ class SkillPage extends TabPage {
                     'font-size': 6 * scale + 'px',
                     'font-weight': 'bold'
                 });
-                skill.jqBody.html('Lv ' + tSkill.level);
-                skill.setLevel(tSkill.level);
             }
         }
     }

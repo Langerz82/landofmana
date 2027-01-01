@@ -138,7 +138,7 @@ userserver ──► Redis  redis_host:redis_port
 | `world_port` | Separate port that gameservers connect to. Players can't use it. | `1341` (default: `port` + 1). Must match `user_port` in each gameserver's config. In the firewall, allow it only from your gameservers' IPs. |
 | `world_protocol` | Protocol for `world_port`. | Same as `protocol` unless you have a reason not to (default: `protocol`). `"https"` reuses `https_cert`/`https_key`. |
 | `world_allowed_ips` | IP addresses allowed to connect on `world_port`. | The IPs of your gameservers, e.g. `["127.0.0.1"]` when they run on the same machine. An empty list allows any address and logs a warning. This adds to the firewall; it doesn't replace it. |
-| `user_password` | Shared secret each gameserver sends to prove it's yours. | A long random string, the **same** on the userserver and every gameserver. Never leave the public default `"thisisatest"`: with it, the userserver doesn't start if `world_allowed_ips` lets other machines connect. You can set the `LOM_USER_PASSWORD` environment variable instead, which overrides this field on both servers. |
+| `user_password` | Shared secret each gameserver sends to prove it's yours. | A long random string (10 to 128 characters), the **same** on the userserver and every gameserver. Never leave the public default `"thisisatest"`: with it, the userserver doesn't start if `world_allowed_ips` lets other machines connect. You can set the `LOM_USER_PASSWORD` environment variable instead, which overrides this field on both servers. |
 
 **Database**
 
@@ -224,19 +224,21 @@ An order nobody pays is deleted after 7 days. Guest accounts have to be saved be
 
 Run one gameserver per world. Each world needs its own `port`, `world_name` and `world_key`. Give each extra world its own copy of the gameserver folder, since a gameserver writes its logs and map spawn data there. The start and stop scripts only handle one gameserver (tmux session `lom-game`), so copy and rename them for each extra world.
 
+A gameserver doesn't start if `address`, `port`, `user_password`, `world_name` or `world_key` is missing or outside the lengths below; its log says which.
+
 **Network**
 
 | Field | What it does | What to use |
 |---|---|---|
 | `ip` | Address the gameserver listens on for players. | `"0.0.0.0"`. |
-| `port` | Port players connect to for this world. | `1342`. Each gameserver on the same machine needs a different port. Open it in the firewall. |
-| `address` | **Public** hostname or IP that players are sent to for this world. | Your server's public hostname or IP, e.g. `"game.example.com"`. `"127.0.0.1"` only works for players on the same machine. With https it must be the name on your certificate. |
+| `port` | Port players connect to for this world. | `1342` (1024 to 65535). Each gameserver on the same machine needs a different port. Open it in the firewall. |
+| `address` | **Public** hostname or IP that players are sent to for this world. | Your server's public hostname or IP, e.g. `"game.example.com"`. `"127.0.0.1"` only works for players on the same machine. With https it must be the name on your certificate. 7 to 99 characters. |
 | `protocol` | `"http"` or `"https"` for players. | Same rule as the userserver's `protocol`. |
 | `https_cert`, `https_key` | TLS certificate and key for `"https"`. | Same as the userserver's. |
 | `user_address` | Where the userserver is. | `"127.0.0.1"` when both run on the same machine, otherwise the userserver's IP or hostname. |
 | `user_port` | The userserver's `world_port`. | `1341`. |
 | `user_protocol` | Protocol for the link to the userserver. | The userserver's `world_protocol` (default: `protocol`). |
-| `user_password` | Must equal the userserver's `user_password`. | The same long random string (or set `LOM_USER_PASSWORD`). |
+| `user_password` | Must equal the userserver's `user_password`. | The same long random string, 10 to 128 characters (or set `LOM_USER_PASSWORD`). |
 | `user_tls_ca` | Not in the file by default. Path to a CA or self-signed certificate to trust for an https link to the userserver. | Only needed with a self-signed certificate. |
 | `user_tls_insecure` | Not in the file by default. `true` skips checking the userserver's certificate. | Leave it out. Not recommended. |
 
@@ -244,10 +246,10 @@ Run one gameserver per world. Each world needs its own `port`, `world_name` and 
 
 | Field | What it does | What to use |
 |---|---|---|
-| `world_name` | Name shown in the world list. | e.g. `"North America"`. |
-| `world_key` | ID the world's auctions, guilds and looks are saved under in Redis. | A unique, short value per world, e.g. `"na1"`. **Don't change it after the world goes live**, or that world's auctions, guilds and looks are left behind under the old key. |
+| `world_name` | Name shown in the world list. | 2 to 16 characters, e.g. `"North America"`. |
+| `world_key` | ID the world's auctions, guilds and looks are saved under in Redis. | A unique value per world, 2 to 16 characters, e.g. `"na1"`. **Don't change it after the world goes live**, or that world's auctions, guilds and looks are left behind under the old key. |
 | `world_id` | Number shown in the startup log. | `1`, `2`, … per world. |
-| `nb_players_per_world` | Most players this world accepts. | `100`. Lower it on a small VPS. |
+| `nb_players_per_world` | Most players this world accepts. | `100` (2 to 1000). Lower it on a small VPS. |
 | `start_map` | Map new players start on (others come back where they left): a map index, a name from `maps/maplist.json`, or a split map like `"map1"` for its start town. | `"map1"`. Falls back to map 0 if the name doesn't exist. |
 | `idle_timeout_minutes` | Disconnects players who do nothing for this long. | `30`. `0` turns it off. |
 | `disconnect_linger_seconds` | How long a player who loses connection stays in the world, where they can still be attacked, before being saved and removed. If they log back in before that, they carry on right where they were. | `10` (the default). `0` removes them straight away. |

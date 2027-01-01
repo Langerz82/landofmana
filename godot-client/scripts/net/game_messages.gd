@@ -47,7 +47,6 @@ static func for_world(world: World) -> Dictionary:
 		# combat and skills
 		M.WC_DAMAGE: c.combat.on_damage,
 		M.WC_CHANGEPOINTS: c.combat.on_change_points,
-		M.WC_SKILLLOAD: c.skills.on_skill_load,
 		M.WC_SKILL_XP: c.skills.on_skill_xp,
 		M.WC_SKILL_CAST: c.skills.on_skill_cast,
 		M.WC_SKILLEFFECTS: c.skills.on_skill_effects,

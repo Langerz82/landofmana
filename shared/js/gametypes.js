@@ -250,7 +250,6 @@ const Types = {
         WC_NOTIFY: 324,
         WC_QUEST: 325,
         WC_SKILLEFFECTS: 326,
-        WC_SKILLLOAD: 327,
         WC_SPAWN: 328,
         WC_SPEECH: 329,
         WC_STATINFO: 330,
@@ -407,6 +406,12 @@ Types.skillMaxLevel = 10;
 
 // Was `i < 10` ... `return 20`, so a skill went 1-9 and then jumped
 // straight to 20 once XP passed skillExp[9]. Now tops out at skillMaxLevel.
+// How far a skill is, "54/216 XP", or "Max level".
+Types.getSkillProgress = (exp) => {
+    const level = Types.getSkillLevel(exp);
+    return level < Types.skillMaxLevel ? exp + '/' + Types.skillExp[level] + ' XP' : 'Max level';
+};
+
 Types.getSkillLevel = (exp, level = 1) => {
     if (typeof exp === 'undefined' || exp == 0) return 1;
     for (let i = level; i < Types.skillMaxLevel; i++) {

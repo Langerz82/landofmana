@@ -54,7 +54,6 @@ const GAME_MESSAGES = new Map([
     // combat and skills (clientcallbackscombat.js, clientcallbacksskills.js)
     [M.WC_DAMAGE, (client, data) => client.callbacks.onCharacterDamage(data)],
     [M.WC_CHANGEPOINTS, (client, data) => client.callbacks.onCharacterChangePoints(data)],
-    [M.WC_SKILLLOAD, (client, data) => client.callbacks.onSkillLoad(data)],
     [M.WC_SKILL_XP, (client, data) => client.callbacks.onSkillXP(data)],
     [M.WC_SKILL_CAST, (client, data) => client.callbacks.onSkillCast(data)],
     [M.WC_SKILLEFFECTS, (client, data) => client.callbacks.onSkillEffects(data)],

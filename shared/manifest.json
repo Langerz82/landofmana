@@ -1,5 +1,5 @@
 {
- "hash": "f94c23b344c7729e0ab97ea467f01cca77e618c1",
+ "hash": "9ebe30b51a42b45be3c71a88fac6a5c903de5d4b",
  "files": {
   "data/achievements.json": "d6876f8850ec759ab637f4bd728a75b05be16ad5",
   "data/appearance.json": "0887f84060cdea54d3e2bf41d2a5a10dbdc27d60",
@@ -18,7 +18,7 @@
   "data/npcs.json": "d66d4a37af000bf1675291d77bd0fee2ddc2ef65",
   "data/products.json": "f356eb9bc3a6a56aedca23ed884cc1f0677860e3",
   "data/quests.json": "bf9b43f6c4eb21cb098a4d3e3f3e956858e21421",
-  "data/skills2.json": "60f196e4f159244dabc35ed77e240f441fd00aad",
+  "data/skills2.json": "d7c7eaea81797c6ce97a4564902b1a25eaa637ac",
   "data/sprites.json": "f748ce584157003a0688074dfb8d5585c399f2ed",
   "data/staticsheet.json": "465d78c6789fe731e22d785fe6d7a0f7903be8ef",
   "data/storyline.json": "809f170b477072e7fd5a8eb823090ab8e432f29c",

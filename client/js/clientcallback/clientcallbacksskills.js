@@ -16,24 +16,18 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Skill load/XP/effects callbacks. Added to ClientCallbacks.prototype by clientcallbacks.js.
+// Skill XP/effects callbacks. Added to ClientCallbacks.prototype by clientcallbacks.js.
 import { game } from '../context.js';
 import Types from '../../shared/js/gametypes.js';
 
 export function installClientCallbacksSkills(proto) {
-    proto.onSkillLoad = function ({ skill: skillIndex, exp: skillExp }) {
-
-        const skillLevel = Types.getSkillLevel(skillExp);
-        game.player.setSkill(skillIndex, skillExp);
-        game.skillDialog.page.setSkill(skillIndex, skillLevel);
-    };
-
     proto.onSkillXP = function ({ skills }) {
         const sh = game.player.skillHandler;
         for (let i = 0; i + 1 < skills.length; i += 2) {
             const [index, exp] = [skills[i], skills[i + 1]];
             const before = sh.skills[index] ? sh.skills[index].getLevel() : Types.getSkillLevel(0);
             game.player.setSkill(index, exp);
+            game.skillDialog.page.setSkill(index, exp);
             const skill = sh.skills[index];
             const after = skill ? skill.getLevel() : 0;
             // A skill levelled up: text over the player and an alert with the

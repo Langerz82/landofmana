@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
-// An item that passes from one player to another is saved with both of them, or a crash
-// of the server would leave it with both (world/worldserver.js saveTogether()).
+// An item or gold that passes from one player to another is saved with both of them, or a
+// crash of the server would leave it with both (world/worldserver.js saveTogether()).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -93,4 +93,42 @@ test('dropping and taking over and over is one save each', (t) => {
     }
     world.saveExchanges();
     assert.equal(saves().length, 2);
+});
+
+// Giver is killed by Taker. The gold each has, and has in what the userserver has.
+function killed(t) {
+    const s = setup(t);
+    const { giver, taker } = s;
+    giver.items.gold[0] = 1000;
+    giver.onDamage(taker, 1000000, 0, 0, true);
+    assert.equal(giver.isDead, true);
+    const has = [giver, taker].map((p) => p.items.gold[0]);
+    assert.ok(has[0] < 1000 && has[1] === 1000 - has[0]);
+    const saved = () => {
+        const last = new Map([['Giver', 1000], ['Taker', 0]]);
+        for (const m of s.saves()) last.set(m[1], m[2][1].gold);
+        return [...last.values()];
+    };
+    return { ...s, has, saved };
+}
+
+test('both are saved when one takes the other\'s gold by killing them', (t) => {
+    const { world, has, saved } = killed(t);
+    world.saveExchanges();
+    assert.deepEqual(saved(), has);
+});
+
+for (const who of ['taker', 'giver'])
+    test('also when the ' + (who === 'taker' ? 'killer' : 'victim') + ' leaves at once', (t) => {
+        const s = killed(t);
+        s[who].connection.drop();
+        assert.deepEqual(s.saved(), s.has);
+    });
+
+test('a monster\'s gold saves nobody', (t) => {
+    const { world, map, taker, saves } = setup(t);
+    world.loot.getGoldDrop(taker, map.entities.addMob(1, 184, 168, null));
+    world.saveExchanges();
+    assert.ok(taker.items.gold[0] > 0);
+    assert.equal(saves().length, 0);
 });

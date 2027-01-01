@@ -73,9 +73,11 @@ func refresh() -> void:
 		s.visible = lvl > 0
 		s.draggable = lvl > 0
 		s.set_item(ItemTypes.skill_icon(i), "Lv %d" % lvl if lvl > 0 else "")
-		s.tooltip_text = "%s Lv: %d" % [sk.get("name", ""), lvl]
+		s.tooltip_text = "%s Lv: %d (%s)" % [sk.get("name", ""), lvl, PlayerData.skill_progress(int(data.skill_exps[i]))] if lvl > 0 else ""
 		s.payload = {"skill": i}
 		s.set_selected(i == _selected)
+	if _selected >= 0 and data.skill_level_of(_selected) > 0:
+		_detail.text = _detail_of(_selected)
 
 
 func _process(_d: float) -> void:
@@ -91,10 +93,13 @@ func _on_pressed(s: ItemSlot) -> void:
 		return
 	_selected = s.index
 	select_time = Time.get_ticks_msec()
-	var sk := GameData.get_skill(s.index)
-	var lvl := data.skill_level_of(s.index)
-	_detail.text = str(sk.get("detail", "")).replace("[l]", str(lvl)).replace("[u]", str(lvl))
 	refresh()
+
+
+func _detail_of(i: int) -> String:
+	var lvl := str(data.skill_level_of(i))
+	return str(GameData.get_skill(i).get("detail", "")).replace("[l]", lvl).replace("[u]", lvl) \
+		+ "\n" + PlayerData.skill_progress(int(data.skill_exps[i]))
 
 
 ## Touch: long press shows the skill's details with Use / Add to shortcut.
@@ -104,7 +109,7 @@ func _on_long_pressed(s: ItemSlot) -> void:
 	var i := s.index
 	var sk := GameData.get_skill(i)
 	var lvl := data.skill_level_of(i)
-	var text := str(sk.get("detail", "")).replace("[l]", str(lvl)).replace("[u]", str(lvl))
+	var text := _detail_of(i)
 	var acts: Array = [
 		["Use", func(): _use(i)],
 		["Add to shortcut", func(): _pick(s)],

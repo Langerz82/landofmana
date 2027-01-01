@@ -36,21 +36,6 @@ class SkillHandler {
             player.skills[i] = skill;
         }
     }
-
-    setXPs() {
-        const skillXPs = [];
-        for (let i = 0; i < this.skills.length; ++i) {
-            const skill = this.skills[i];
-            const xp = parseInt(skill.tempXP, 10);
-            if (xp > 0) {
-                skill.xp(xp);
-                skillXPs.push(i, skill.skillXP);
-                skill.tempXP = 0;
-            }
-        }
-        if (skillXPs.length > 0)
-            this.player.sendPlayer(new Messages.SkillXP(skillXPs));
-    }
 }
 
 class Skill {
@@ -61,7 +46,6 @@ class Skill {
         this.skillIndex = skillIndex;
         this.skillLevel = Types.getSkillLevel(skillXP);
         this.skillXP = parseInt(skillXP, 10);
-        this.tempXP = 0;
 
         if (this.skillData.recharge > 0) {
             this.skillCooldown = new Timer(this.skillData.recharge);
@@ -73,6 +57,7 @@ class Skill {
         return !this.skillCooldown || this.skillCooldown.tryUse();
     }
 
+    // The client shows how far it is, and that it has gone up a level.
     xp(amount) {
         if (amount === 0) return;
 
@@ -85,10 +70,8 @@ class Skill {
                 if (skillEffect.skillId === this.skillIndex)
                     skillEffect.level = skillLevel;
             }
-            this.player.sendPlayer(
-                new Messages.SkillLoad(this.skillIndex, this.skillXP)
-            );
         }
+        this.player.sendPlayer(new Messages.SkillXP([this.skillIndex, this.skillXP]));
     }
 }
 

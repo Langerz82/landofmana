@@ -22,9 +22,14 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { loadConfig } from '../../js/app/config.js';
+import protocol from '../../js/net/protocol.js';
+import UserMessages from '../../js/user/usermessage.js';
 import { loadProductionSettings } from '../../shared/server/productionconfig.js';
 
-const VALID = { port: 1342, user_address: '127.0.0.1', user_port: 1341, world_id: 1, user_password: 'x'.repeat(32) };
+const VALID = {
+    address: '127.0.0.1', port: 1342, user_address: '127.0.0.1', user_port: 1341, user_password: 'x'.repeat(32),
+    world_id: 1, world_name: 'Test', world_key: 'test1'
+};
 let dir, cwd;
 
 beforeEach((t) => {
@@ -48,11 +53,11 @@ const write = (name, value) =>
     fs.writeFileSync(name, typeof value === 'string' ? value : JSON.stringify(value));
 
 test('config_local.json wins over config.json, and is not merged with it', () => {
-    write('config.json', { ...VALID, world_name: 'default' });
+    write('config.json', { ...VALID, ip: '0.0.0.0' });
     write('config_local.json', { ...VALID, port: 2000 });
     const config = loadConfig();
     assert.equal(config.port, 2000);
-    assert.equal(config.world_name, undefined);
+    assert.equal(config.ip, undefined);
 });
 
 test('a file named on the command line is used instead', () => {
@@ -85,6 +90,37 @@ test('a missing or mistyped required setting stops the server', () => {
     assert.throws(() => loadConfig(), /exit 1/);
 });
 
+test('a world the userserver would turn away does not start, and says why', () => {
+    for (const [name, value] of [
+        ['world_name', 'A name of 17 char'], ['world_name', 'x'], ['world_name', undefined], ['world_key', 'x'],
+        ['address', 'my.io'], ['user_password', '9 letters'], ['port', 443]
+    ]) {
+        console.error.mock.resetCalls();
+        write('config.json', { ...VALID, [name]: value });
+        assert.throws(() => loadConfig(), /exit 1/, name);
+        const said = console.error.mock.calls.map((c) => c.arguments[0]).join('\n');
+        assert.match(said, new RegExp('config\\.json": ' + name + ': '));
+        if (name === 'user_password') assert.ok(!said.includes(value));
+    }
+});
+
+test('what it accepts is what the userserver accepts', () => {
+    const { LIMITS } = protocol;
+    const longest = {
+        ...VALID, world_name: 'n'.repeat(LIMITS.worldNameLenMax), world_key: 'k'.repeat(LIMITS.worldKeyLenMax),
+        address: 'a'.repeat(LIMITS.serverAddressLenMax), user_password: 'p'.repeat(LIMITS.userServerPasswordLenMax),
+        port: LIMITS.serverPortMax, nb_players_per_world: LIMITS.worldUsersCountMax
+    };
+    const shortest = {
+        ...VALID, world_name: 'nn', world_key: 'kk', address: '1.1.1.1', user_password: 'p'.repeat(10),
+        port: LIMITS.serverPortMin, nb_players_per_world: LIMITS.worldUsersCountMin
+    };
+    for (const settings of [VALID, longest, shortest]) {
+        write('config.json', settings);
+        assert.equal(protocol.check(new UserMessages.ServerInfo(loadConfig(), 0).serialize()).reason, '');
+    }
+});
+
 test('a mistyped optional setting warns, and its default is used', () => {
     write('config.json', { ...VALID, nb_players_per_world: 'lots', max_latency: -5, disconnect_linger_seconds: null });
     const config = loadConfig();
@@ -100,7 +136,7 @@ test('what the file leaves out gets its default, and what it says is kept', () =
         [20, 0, 'shared', 'https', 0]
     );
     assert.deepEqual([config.idle_timeout_minutes, config.max_latency, config.made_up], [0, 250, [1]]);
-    assert.equal(config.world_name, undefined);
+    assert.equal(config.ip, undefined);
     assert.equal(console.warn.mock.callCount(), 0);
 });
 

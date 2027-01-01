@@ -467,7 +467,8 @@ class EntityQuests {
             mobObject.count = 0;
 
             const itemCount = Utils.randomRangeInt(1, 5);
-            const itemChance = (30 * itemCount) / (player.level + 2);
+            // (a whole number, in percent, and never 0)
+            const itemChance = Math.max(1, Math.round((30 * itemCount) / (player.level + 2)));
             const itemObject = getQuestObject([
                 Types.EntityTypes.ITEMLOOT,
                 itemKind,

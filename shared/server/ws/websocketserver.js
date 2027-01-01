@@ -38,6 +38,10 @@ import ConnectionLimit, { clientAddress, normalizeIp } from './connectionlimit.j
 const SENDERS_MAX = 50;
 const RECEIVED_MAX = 20000;
 
+// SECURITY: bytes a message may have; who sends more is disconnected. A player's longest,
+// the list of everything they no longer see (CW_WHO), is about 7000.
+const MESSAGE_MAX = 32 * 1024;
+
 export default class WebsocketServer extends sServer {
     // Per-instance connection table and id counter.
     _connections = {};
@@ -149,10 +153,9 @@ export default class WebsocketServer extends sServer {
         this._ioServer = new wsConfig.IoServer(this._protoServer, {
             cors: { origin: '*' },
             ...(allowRequest ? { allowRequest } : {}),
-            // socket.io's own per-message size limit (default 1 MB). The
-            // userserver's internal gameserver listener raises it (see its
+            // The userserver's internal gameserver listener raises it (see its
             // app/bootstrap.js) since it carries full player saves.
-            maxHttpBufferSize: config.max_http_buffer_size || 1e6,
+            maxHttpBufferSize: config.max_http_buffer_size || MESSAGE_MAX,
             ...(config.pingInterval ? { pingInterval: config.pingInterval } : {}),
             ...(config.pingTimeout ? { pingTimeout: config.pingTimeout } : {})
         });

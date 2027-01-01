@@ -19,6 +19,7 @@
 // SkillEffect: one cast of a skill, made by SkillEffectHandler.cast()
 // (skilleffecthandler.js).
 import SkillData from '../data/skilldata.js';
+import { Types } from '../core/common.js';
 import { G_DEBUG } from '../core/constants.js';
 import Scheduler from '../core/scheduler.js';
 import Messages from '../net/message.js';
@@ -156,6 +157,11 @@ export class SkillEffect {
     }
 
     apply(target, targetX, targetY) {
+        // A monster can be stunned for a whole fight; a player could do nothing meanwhile.
+        const max = this.data.playerDurationMax * 1000;
+        if (max > 0 && target && target.type === Types.EntityTypes.PLAYER)
+            this.duration = Math.min(this.duration, max);
+
         if (this.duration > 0) {
             this.activeTimer = 0;
             this.startIntervalTicking();

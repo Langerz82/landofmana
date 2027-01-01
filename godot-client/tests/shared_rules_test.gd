@@ -78,6 +78,7 @@ func _ready() -> void:
 	compare("mobs", rules.mobs, _mob)
 	compare("levels", rules.levels, func(xp): return [Types.get_level(int(xp)), Types.get_attack_level(int(xp)),
 		Types.get_defense_level(int(xp)), Types.get_weapon_level(int(xp)), PlayerData.skill_level(int(xp))])
+	compare("skillProgress", rules.skillProgress, func(xp): return PlayerData.skill_progress(int(xp)))
 	compare("combat", rules.combat, _combat)
 	compare("moveDelays", rules.moveDelays, _move_delay)
 	compare("reach", rules.reach, _reach)

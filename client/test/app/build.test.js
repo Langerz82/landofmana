@@ -62,6 +62,15 @@ test('the page runs its own code after every library', () => {
     for (const script of scripts) assert.match(script, /^<script defer /);
 });
 
+test('the page has no inline scripts, which its policy refuses', () => {
+    for (const html of [debugHtml, releasePage(debugHtml)]) {
+        assert.doesNotMatch(html.match(/script-src[^;]*;/)[0], /unsafe-inline/);
+        const shown = html.replace(/<!--[\s\S]*?-->/g, '');
+        for (const [tag] of shown.matchAll(/<script\b[^>]*>/g)) assert.match(tag, / src="/);
+        assert.doesNotMatch(shown, /<[^>]*\son[a-z]+\s*=|javascript:/i);
+    }
+});
+
 test('every <label> is for a field that exists', () => {
     const ids = new Set([...debugHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
     for (const [, id] of debugHtml.matchAll(/<label\b[^>]*\bfor="([^"]+)"/g)) assert.ok(ids.has(id), id);

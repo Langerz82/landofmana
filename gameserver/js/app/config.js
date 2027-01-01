@@ -23,21 +23,28 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { z } from 'zod';
 import { completeConfig, loadServerConfig, textToNumber } from '../../shared/server/config.js';
+import { LIMITS } from '../../shared/server/protocol/worlduser.js';
 
 const HOSTS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../production_hosts');
 
 const number = (schema = z.number()) => z.preprocess(textToNumber, schema);
 const port = number(z.number().int().positive());
 const text = z.string().optional();
+// What the userserver is told about this world (UserMessages.ServerInfo). It turns away a
+// world with one it doesn't accept, so this server doesn't start with one.
+const told = (min, max) => z.string().min(min).max(max);
 
-const REQUIRED = ['port', 'user_address', 'user_port', 'world_id'];
+const REQUIRED = [
+    'port', 'user_address', 'user_port', 'world_id',
+    'address', 'user_password', 'world_name', 'world_key'
+];
 
 const SETTINGS = {
     // where players connect
     protocol: z.string().default('http'),
-    address: text,
+    address: told(LIMITS.serverAddressLenMin, LIMITS.serverAddressLenMax),
     ip: text,
-    port,
+    port: number(z.number().int().min(LIMITS.serverPortMin).max(LIMITS.serverPortMax)),
     https_cert: text,
     https_key: text,
     version: number().optional(),
@@ -45,7 +52,7 @@ const SETTINGS = {
     user_address: z.string(),
     user_port: port,
     user_protocol: text, // as "protocol" if not set
-    user_password: text,
+    user_password: told(LIMITS.userServerPasswordLenMin, LIMITS.userServerPasswordLenMax),
     user_tls_ca: text,
     user_tls_insecure: z.boolean().default(false),
     // open at once from one address; 0: no limit (ws/connectionlimit.js)
@@ -54,9 +61,11 @@ const SETTINGS = {
     trusted_proxies: z.array(z.string()).default([]),
     // this world
     world_id: number(z.number().int()),
-    world_name: text,
-    world_key: text,
-    nb_players_per_world: number(z.number().int().positive()).default(100),
+    world_name: told(LIMITS.worldNameLenMin, LIMITS.worldNameLenMax),
+    world_key: told(LIMITS.worldKeyLenMin, LIMITS.worldKeyLenMax),
+    nb_players_per_world: number(
+        z.number().int().min(LIMITS.worldUsersCountMin).max(LIMITS.worldUsersCountMax)
+    ).default(100),
     start_map: z.union([z.number(), z.string()]).default(0),
     // ms a movement packet may be late or early (packets/movevalidator.js)
     max_latency: number(z.number().min(0)).default(100),
