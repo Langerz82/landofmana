@@ -27,7 +27,6 @@ import SkillData from '../../js/data/skilldata.js';
 import Scheduler from '../../js/core/scheduler.js';
 import EntityArea from '../../js/area/entityarea.js';
 import Player from '../../js/entity/player/player.js';
-import MobCallback from '../../js/callbacks/mobcallback.js';
 import EntityQuests from '../../js/quests/entityquests.js';
 import QuestData from '../../js/data/questdata.js';
 import Quest from '../../js/quests/quest.js';
@@ -155,7 +154,6 @@ test('health comes back some time after a player hit, not while a monster attack
     assert.equal(regained(), false);
     t.mock.timers.tick(10001);
     assert.equal(regained(), true);
-    world.mobCallback = new MobCallback();
     const mob = map.entities.addMob(1, 200, 168, null);
     mob.createAttackLink(b);
     assert.equal(regained(), false);
@@ -173,7 +171,6 @@ test('a player sees the damage of an attacker who has gone elsewhere', (t) => {
 
 test('a kill that drops a quest item gives gold as well', (t) => {
     const { world, map, join } = makeWorld(t);
-    world.mobCallback = new MobCallback();
     const p = join('Hero');
     const mob = map.entities.addMob(1, 200, 168, null);
     mob.questDrops = { 1001: 1000 };
@@ -251,8 +248,7 @@ test('console bans find the account whatever the case it is typed in', (t) => {
 
 // A placed mob first gets a random level: its gear was that level's.
 test('a placed mob drops the gear of the level it was given', (t) => {
-    const { world, map } = makeWorld(t);
-    world.mobCallback = new MobCallback();
+    const { map } = makeWorld(t);
     const gearOf = (mob) => Object.keys(mob.drops).filter((k) => ItemTypes.isEquipment(k));
     const levels = (mob) => gearOf(mob).map((k) => ItemData.Kinds[k].level);
     for (let i = 0; i < 20; i++) {
@@ -554,8 +550,7 @@ test('gear that is legacy now still counts in a fight', (t) => {
 });
 
 test('an area attack hits the monsters around once, not with every hit after it', (t) => {
-    const { world, map, join } = makeWorld(t);
-    world.mobCallback = new MobCallback();
+    const { map, join } = makeWorld(t);
     const p = join('Bob');
     const [target, near] = [184, 200].map((x) => map.entities.addMob(1, x, 168, null));
     const hits = [];

@@ -24,7 +24,6 @@ import { makeWorld } from '../helpers/gameworld.js';
 import { Types } from '../../js/core/common.js';
 import NpcData from '../../js/data/npcdata.js';
 import QuestData from '../../js/data/questdata.js';
-import MobCallback from '../../js/callbacks/mobcallback.js';
 import Quest, { getQuestObject } from '../../js/quests/quest.js';
 
 const M = Types.Messages;
@@ -43,7 +42,6 @@ function killQuest(player, kind, count = 3) {
 
 test('a kill counts for the quests of the party members around', (t) => {
     const { world, map, join } = makeWorld(t);
-    world.mobCallback = new MobCallback();
     map.entities.mobAI = { mobsToRespawn: [] };
     const [killer, near, far, dead, stranger] = ['Killer', 'Near', 'Far', 'Dead', 'Stranger'].map((n) => join(n));
     const party = world.party.addParty(killer, near);

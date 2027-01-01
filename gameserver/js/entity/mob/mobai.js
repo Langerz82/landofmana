@@ -21,8 +21,8 @@ import Formulas from '../../combat/formulas.js';
 import { mobState, G_TILESIZE, G_DEBUG } from '../../core/constants.js';
 
 class MobAI {
-    constructor(ws, map) {
-        this.world = this.server = this.worldServer = ws;
+    constructor(world, map) {
+        this.world = world;
         this.map = map;
         this.mobsToRespawn = [];
     }
@@ -263,7 +263,7 @@ class MobAI {
             }
 
             if (G_DEBUG) console.info('handleHurt');
-            this.server.handleDamage(mob.target, mob, -dmg, mob.criticalHit);
+            this.world.handleDamage(mob.target, mob, -dmg, mob.criticalHit);
             if (!mob.target) {
                 mob.respawner.returnToSpawn();
             }

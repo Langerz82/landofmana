@@ -39,11 +39,10 @@ import MapEntityQueries from './mapentityqueries.js';
 //   mapbroadcaster.js     per-player packet queues   (component)
 //   tileclaims.js         tiles characters head to   (component)
 class MapEntities {
-    constructor(id, server, map) {
+    constructor(id, world, map) {
         this.id = id;
         this.map = map;
-        this.server = server;
-        this.world = server;
+        this.world = world;
 
         this.entities = new Map();
         this.players = new Map();
@@ -89,7 +88,7 @@ class MapEntities {
         this.initPathFinder();
         this.initPathingGrid();
 
-        this.mobAI = new MobAI(this.server, this.map);
+        this.mobAI = new MobAI(this.world, this.map);
     }
 
     initPathFinder() {

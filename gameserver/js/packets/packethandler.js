@@ -17,7 +17,7 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Messages from '../net/message.js';
-import { check as formatCheck } from '../net/format.js';
+import { checkOrClose } from '../net/format.js';
 import PartyHandler from './partyhandler.js';
 import GuildHandler from './guildhandler.js';
 import ShopHandler from './shophandler.js';
@@ -260,7 +260,7 @@ function isPassivePacket(action, message) {
 }
 
 class PacketHandler {
-    constructor(player, connection, worldServer) {
+    constructor(player) {
         this.player = player;
         this.user = player.user;
         this.connection = player.connection;
@@ -305,15 +305,7 @@ class PacketHandler {
 
             if (!self._checkRate()) return;
 
-            if (!formatCheck(message)) {
-                self.connection.close(
-                    'Invalid ' +
-                        Types.getMessageTypeAsString(action) +
-                        ' message format: ' +
-                        message
-                );
-                return;
-            }
+            if (!checkOrClose(self.connection, message)) return;
             message.shift();
 
             if (isBlocked(self.player, action, message)) return;

@@ -16,7 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import { check as formatCheck } from '../net/format.js';
+import { checkOrClose } from '../net/format.js';
 import UserMessages from './usermessage.js';
 import Messages from '../net/message.js';
 import { pack } from '../../shared/js/packets.js';
@@ -67,16 +67,7 @@ class PlayerConnection {
             if (G_DEBUG) console.info('recv=' + JSON.stringify(message));
             const action = parseInt(message[0]);
 
-            if (action)
-                if (!formatCheck(message)) {
-                    self.connection.close(
-                        'Invalid ' +
-                            Types.getMessageTypeAsString(action) +
-                            ' message format: ' +
-                            message
-                    );
-                    return;
-                }
+            if (action && !checkOrClose(self.connection, message)) return;
             message.shift();
 
             try {

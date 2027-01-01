@@ -18,25 +18,6 @@
 
 /* global PxGamepad */
 
-export const Navigate = {
-    NONE: 0,
-    LEFT: 1,
-    RIGHT: 2,
-    UP: 3,
-    DOWN: 4
-};
-
-// Not exported: an import can't be assigned to. gamepadbuttons.js uses
-// getGamePadShortcut()/setGamePadShortcut() below.
-let GamePadShortcut = null;
-
-export function getGamePadShortcut() {
-    return GamePadShortcut;
-}
-export function setGamePadShortcut(v) {
-    GamePadShortcut = v;
-}
-
 // Gamepad cursor speed, as a fraction of (ts >> 3) * scale pixels per tick at full stick
 // deflection.
 const CURSOR_SPEED = 0.6;
@@ -78,6 +59,7 @@ const selectFirstItem = {
 // functions that take the Gamepad:
 // - runGamepadNavigation(self, navigate): moves the selection in whichever window is open
 // - installGamepadButtons(self): the button handlers
+import { Navigate } from './navigate.js';
 import { runGamepadNavigation } from './gamepadnavigation.js';
 import { installGamepadButtonsFace } from './gamepadbuttonsface.js';
 import { installGamepadButtonsAction } from './gamepadbuttonsaction.js';
@@ -232,13 +214,8 @@ export default class Gamepad {
             //{
             const defHighlight = '3px solid rgb(0, 0, 255)';
             if (self.selectedItem) {
-                if (
-                    !GamePadShortcut ||
-                    GamePadShortcut.item !== self.selectedItem
-                ) {
-                    self.selectedItem.css('border', self.selectedItemBorder);
-                    self.selectedItemBorder = null;
-                }
+                self.selectedItem.css('border', self.selectedItemBorder);
+                self.selectedItemBorder = null;
             }
 
             if (val) {

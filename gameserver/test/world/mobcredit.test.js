@@ -19,13 +19,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
-import MobCallback from '../../js/callbacks/mobcallback.js';
 
 const DAMAGE = 2; // index in shared/data/achievements.json
 
 function setup(t) {
     const { world, map, join } = makeWorld(t);
-    world.mobCallback = new MobCallback();
     map.entities.mobAI = { mobsToRespawn: [] };
     const addMob = (x) => {
         const mob = map.entities.addMob(1, x, 184, null);

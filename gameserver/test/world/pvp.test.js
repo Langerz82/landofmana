@@ -21,7 +21,6 @@ import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
 import ItemRoom from '../../js/items/itemroom.js';
 import Scheduler from '../../js/core/scheduler.js';
-import MobCallback from '../../js/callbacks/mobcallback.js';
 import Updater from '../../js/map/updater.js';
 import Types from '../../shared/js/gametypes.js';
 import SkillData from '../../shared/data/skills2.json' with { type: 'json' };
@@ -77,7 +76,6 @@ test('a player who dies of poison counts as killed by whoever poisoned them', (t
 
 test('a death to a monster is not a PvP death', (t) => {
     const { world, map, bob, killMessages } = setup(t);
-    world.mobCallback = new MobCallback();
     map.entities.mobAI = { mobsToRespawn: [] };
     const mob = map.entities.addMob(1, 200, 168, null);
     world.handleDamage(bob, mob, -100000, 0);
@@ -151,8 +149,7 @@ test('a player killed while walking does not get a last hit in', (t) => {
 });
 
 test('Explosive Attack hits what is near the hit, not whatever it was aimed at', (t) => {
-    const { world, map, alice } = setup(t);
-    world.mobCallback = new MobCallback();
+    const { map, alice } = setup(t);
     map.entities.mobAI = { mobsToRespawn: [], checkHitAggro() {} };
     const mob = (x, y) => {
         const m = map.entities.addMob(1, x, y, null);
@@ -209,8 +206,8 @@ test('an enemy skill can not be cast on yourself, others still can', (t) => {
 test('a player can not go back to where a walk started in an instant', (t) => {
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1760000000000 });
     t.mock.method(performance, 'now', () => Date.now()); // the walk's own clock
-    const { world, map, alice } = setup(t);
-    const updater = new Updater(world, map);
+    const { map, alice } = setup(t);
+    const updater = new Updater(map);
     const walk = (ms) => {
         for (let i = 0; i < ms; i += 10) {
             t.mock.timers.tick(10);
@@ -248,12 +245,11 @@ test('a player can not go back to where a walk started in an instant', (t) => {
 test('a stunned monster stands still, then carries on along its path', (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: 1760000000000 });
     t.mock.method(performance, 'now', () => Date.now());
-    const { world, map, alice } = setup(t);
-    world.mobCallback = new MobCallback();
+    const { map, alice } = setup(t);
     map.entities.mobAI = { mobsToRespawn: [] };
     const mob = map.entities.addMob(1, 200, 200, null);
     mob.setPath([[200, 200], [248, 200], [248, 248]]);
-    const updater = new Updater(world, map);
+    const updater = new Updater(map);
     const walk = (ms) => {
         for (let i = 0; i < ms; i += 10) {
             t.mock.timers.tick(10);
@@ -287,7 +283,6 @@ test('disconnecting is no way out of a fight', (t) => {
 
 test('a mob lets go of a player who leaves, whatever a mob of its id does on another map', (t) => {
     const { world, map, join } = makeWorld(t, 3);
-    world.mobCallback = new MobCallback();
     const alice = join('Alice');
     const [there, here] = [map, world.maps[1]].map((m) => m.entities.addMob(1, 184, 168, null));
     assert.equal(there.id, here.id);

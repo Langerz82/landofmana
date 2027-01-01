@@ -31,6 +31,7 @@
 
 import Scheduler from '../core/scheduler.js';
 import { RESTART_EXIT_CODE, canRestart } from '../../shared/server/restart.js';
+import { installProcessHandlers } from '../../shared/server/processhandlers.js';
 
 export const State = Object.freeze({
     RUNNING: 'running',
@@ -51,8 +52,6 @@ const SAVE_REQUEST_FALLBACK_MS = 5 * 1000;
 const UNCONFIRMED_SAVE_WAIT_MS = 500;
 // Lets the disconnect packet flush before process.exit() cuts the socket.
 const EXIT_FLUSH_MS = 200;
-
-const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGQUIT', 'SIGHUP'];
 
 export default class Lifecycle {
     constructor() {
@@ -85,13 +84,7 @@ export default class Lifecycle {
     }
 
     installProcessHandlers() {
-        for (const signal of SIGNALS) {
-            process.on(signal, () => this.closeServer());
-        }
-        process.on('uncaughtException', (e) => {
-            console.error('uncaughtException: ' + ((e && e.stack) || e));
-            this.restart();
-        });
+        installProcessHandlers(this);
     }
 
     // After an error nobody caught, whatever it interrupted may be half done: save

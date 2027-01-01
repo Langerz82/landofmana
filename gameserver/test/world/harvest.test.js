@@ -85,7 +85,7 @@ test('no harvest without an axe', (t) => {
 test('a harvest sent while walking with the keys starts when they stop', (t) => {
     const { map, p } = setup(t, 'axe');
     const ph = p.packetHandler;
-    const updater = new Updater(p.world, map);
+    const updater = new Updater(map);
     const walk = () => {
         p.packetHandler.movementHandler.handleMoveEntity([0, p.id, 1, 4, p.x, p.y]);
         updater.update();

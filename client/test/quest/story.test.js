@@ -28,7 +28,7 @@ const { setGame } = context;
 const { default: ClientCallbacks } = await import('../../js/clientcallback/clientcallbacks.js');
 const { default: Story, StoryMode } = await import('../../js/quest/story.js');
 const { default: Quest } = await import('../../js/quest/quest.js');
-const { installRendererDrawHud } = await import('../../js/renderer/rendererdrawhud.js');
+const { installRendererGuides } = await import('../../js/renderer/rendererguides.js');
 const { installGameEntityQueries } = await import('../../js/game/gameentityqueries.js');
 const { default: Container } = await import('../../js/renderer/container.js');
 const { default: Types } = await import('../../shared/js/gametypes.js');
@@ -89,7 +89,7 @@ test('the sign-off follows the thank-you in the same dialogue', () => {
 function draw(story, npcs, { noQuests = {}, area = null } = {}) {
     const drawn = [];
     const proto = {};
-    installRendererDrawHud(proto);
+    installRendererGuides(proto);
     const queries = {};
     installGameEntityQueries(queries);
     const player = { x: 5000, y: 5000, quests: {} };

@@ -80,30 +80,28 @@ function readMapList() {
 }
 
 class MapManager {
-    constructor(server) {
-        const self = this;
-
-        this.server = server;
+    constructor(world) {
+        this.world = world;
         this.maps = {};
         this.mapCount = 0;
         this.id = 0;
         this.mapInstances = {};
         this.loaded = false;
+        this.mapNames = {}; // { index: file name }
+        this.warps = [];
+    }
 
-        /**
-         * Map Loading: every map in maps/maplist.json, by index (all
-         * registered before any map finishes loading, so isMapsReady()
-         * waits for them all).
-         */
+    // Every map in maps/maplist.json, by index (all registered before any map
+    // finishes loading, so isMapsReady() waits for them all).
+    loadMaps() {
         const list = readMapList();
         const names = Object.keys(list.maps).length > 0 ? list.maps : flattenMapList(DEFAULT_MAPS);
-        this.mapNames = names;   // { index: file name }
+        this.mapNames = names;
         this.warps = list.warps;
         // every split map's parts and where they sit, before any map loads: a part needs its
         // neighbours to share out an area's count with them (map/mapgroup.js localizeArea())
         setPartRects(names, list.areas, G_TILESIZE);
-        for (const id in names) self.addListedMap(Number(id), names[id]);
-
+        for (const id in names) this.addListedMap(Number(id), names[id]);
     }
 
     // A map from maps/maplist.json: its own entities, the entities from its JSON and from
@@ -113,7 +111,7 @@ class MapManager {
     // positions.
     addListedMap(id, name) {
         const self = this;
-        this.maps[id] = new GameMap(this.server, id, name, './maps/' + name + '.json', '');
+        this.maps[id] = new GameMap(this.world, id, name, './maps/' + name + '.json', '');
         // Maps are set up (entities, areas) only once every map has loaded:
         // closing off ground nobody can reach needs every map's doors, to know
         // where teleports land (setUpLoadedMaps()).
@@ -147,7 +145,7 @@ class MapManager {
         const map = self.maps[id];
         map.entities = new MapEntities(
             self.id,
-            self.server,
+            self.world,
             map
         );
         map.entities.mapready();
@@ -177,7 +175,7 @@ class MapManager {
     // split map as a whole ("map1"), which means its warp point -- the section holding the map's start
     // checkpoint, i.e. its start town (see tools/maps/generator/split.py). -1 if nothing matches.
     resolveMapIndex(spec) {
-        const names = this.mapNames || {};
+        const names = this.mapNames;
         if (spec === undefined || spec === null || spec === '') return -1;
         const want = String(spec).trim();
         if (/^[0-9]+$/.test(want)) {
@@ -202,7 +200,7 @@ class MapManager {
         });
         if (i >= 0) return i;
         const prefix = want + '/';
-        const warp = (this.warps || []).find(function (n) {
+        const warp = this.warps.find(function (n) {
             return n.startsWith(prefix);
         });
         if (warp) {

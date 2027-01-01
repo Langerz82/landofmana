@@ -88,7 +88,7 @@ class World {
             console.info('ALL MAPS LOADED BITCHES!');
             self.maps = self.mapManager.maps;
             Utils.forEach(self.maps, function (map, k) {
-                map.updater = new Updater(self, map);
+                map.updater = new Updater(map);
             });
             self.initStartMap();
         });
@@ -105,7 +105,12 @@ class World {
             // Each notice is first due one interval after start-up.
             notify.lastTime = Date.now();
         });
+    }
 
+    // Reads the maps and fills them. Not done by the constructor, so that the tests can
+    // have a world with maps of their own (test/helpers/gameworld.js).
+    loadMaps() {
+        this.mapManager.loadMaps();
     }
 
     // Every minute: the periodic world notices (data/notifications.json) that

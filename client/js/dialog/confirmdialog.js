@@ -16,18 +16,13 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Dialog from './dialog.js';
-import { game } from '../context.js';
+import ModalDialog from './modaldialog.js';
 
 // There is one of these (game.confirmDialog): a second one would answer to the
 // same two buttons.
-export default class ConfirmDialog extends Dialog {
+export default class ConfirmDialog extends ModalDialog {
     constructor() {
-        super(game, '#dialogModalConfirm');
-        this.setScale();
-
-        this.jqModalParent = $('#dialogModal');
-        this.jqModal = $('#dialogModalConfirm');
+        super('#dialogModalConfirm');
 
         this.jqModalConfirmMessage = $('#dialogModalConfirmMessage');
         this.jqModalConfirmButton1 = $('#dialogModalConfirmButton1');
@@ -53,27 +48,6 @@ export default class ConfirmDialog extends Dialog {
         this.hide();
 
         if (callback) callback(yes);
-    }
-
-    setScale() {
-        this.scale = game.renderer.getUiScaleFactor();
-    }
-
-    rescale() {
-        this.setScale();
-    }
-
-    show() {
-        this.rescale();
-        this.jqModalParent.css('display', 'block');
-        this.jqModal.css('display', 'block');
-        super.show();
-    }
-
-    hide() {
-        this.jqModalParent.css('display', 'none');
-        this.jqModal.css('display', 'none');
-        super.hide();
     }
 
     confirm(message, callback) {

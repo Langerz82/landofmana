@@ -57,7 +57,7 @@ class MapBroadcaster {
         if (queue.length >= MAX_QUEUED_PACKETS) {
             if (queue.overflowed) return;
             queue.overflowed = true;
-            const conn = this.me.server.socket.getConnection(id);
+            const conn = this.me.world.socket.getConnection(id);
             console.warn('MapBroadcaster: player ' + id + ' is not taking packets -- disconnecting.');
             // Not from inside whatever is sending this.
             if (conn) setImmediate(() => conn.disconnect());
@@ -91,7 +91,7 @@ class MapBroadcaster {
             const len = packet.length;
             if (len > 0) {
                 const player = self.me.getEntityById(id);
-                let conn = self.me.server.socket.getConnection(id);
+                let conn = self.me.world.socket.getConnection(id);
                 if (
                     player &&
                     player.map &&

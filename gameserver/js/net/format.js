@@ -407,3 +407,10 @@ class FormatChecker {
 const checker = new FormatChecker();
 
 export const check = checker.check.bind(checker);
+
+// Whether a client's message is as it should be. One that isn't closes their connection.
+export function checkOrClose(connection, message) {
+    if (check(message)) return true;
+    connection.close('Invalid ' + Types.getMessageTypeAsString(parseInt(message[0])) + ' message format: ' + message);
+    return false;
+}

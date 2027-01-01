@@ -16,9 +16,9 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// Moving the selection with the pad: each branch below is one window that can be open. Called by
+// Moving the selection with the pad: a function for each window that can be open. Called by
 // gamepad.js's funcNavigation().
-import { Navigate } from './gamepad.js';
+import { Navigate, stepOf } from './navigate.js';
 import { game } from '../context.js';
 import uiState from '../uistate.js';
 import Utils from '../utils.js';
@@ -35,261 +35,156 @@ function shopWindow(self) {
     };
 }
 
-// jqBankWindow/jqInventoryWindow/jqLeaderWindow/jqLooksPreview/jqMenuWindow/
-// jqSettingsWindow/jqSkillWindow/jqStatWindow/jqStorePageNavPrev/jqStorePageNavNext/
-// jqCraftPageNavPrev/jqCraftPageNavNext/jqChangeLookPrev/jqChangeLookNext are all cached once on `self` (the Gamepad instance) by
-// Gamepad's constructor (gamepad.js) - runGamepadNavigation runs on every navigation tick, so
-// unlike the install*(self) mixins, it can't do its own one-time caching itself.
+function navigateShop(self, navigate) {
+    const shop = shopWindow(self);
+    const selectTab = (index) => {
+        self.joystickX = Utils.clamp(0, shop.tabs.length - 1, index);
+        const tab = shop.tabs[self.joystickX];
+        // SELL or LOOKS: it opens another window.
+        if (tab === self.storeDialogSide[3]) self.joystickX = 0;
+        const jqTab = $(tab);
+        self.setSelectedItem(jqTab);
+        jqTab.trigger('click');
+    };
+    const selectRow = () => self.setSelectedItem($(shop.buyButton.format(self.joystickY - 1)));
+
+    if (navigate === Navigate.UP) {
+        self.joystickY = Utils.clamp(0, 5, self.joystickY - 1);
+        if (self.joystickY === 0) selectTab(self.joystickX);
+        else selectRow();
+    }
+    if (navigate === Navigate.DOWN) {
+        self.joystickY = Utils.clamp(0, 5, self.joystickY + 1);
+        selectRow();
+    }
+    if (navigate === Navigate.LEFT) {
+        if (self.joystickY === 0) selectTab(self.joystickX - 1);
+        else shop.jqPrev.trigger('click');
+    }
+    if (navigate === Navigate.RIGHT) {
+        if (self.joystickY === 0) selectTab(self.joystickX + 1);
+        else shop.jqNext.trigger('click');
+    }
+}
+
+function navigateLooksPreview(self, navigate) {
+    if (game.appearanceDialog.unlockLookMode) return;
+    if (navigate === Navigate.LEFT) self.jqChangeLookPrev.trigger('click');
+    if (navigate === Navigate.RIGHT) self.jqChangeLookNext.trigger('click');
+}
+
+// One step in a grid of `columns` x `rows`, round to the other side at an edge.
+function stepInGrid(self, navigate, columns, rows) {
+    const [x, y] = stepOf(navigate);
+    self.joystickX = (self.joystickX + x + columns) % columns;
+    self.joystickY = (self.joystickY + y + rows) % rows;
+}
+
+function selectInView(self, selector) {
+    const jqItem = $(selector);
+    jqItem.get(0).scrollIntoView();
+    self.setSelectedItem(jqItem);
+}
+
+function navigateBank(self, navigate) {
+    if (navigate === Navigate.NONE) return;
+    stepInGrid(self, navigate, 6, 16);
+    selectInView(self, self.playerBank.format(self.joystickY * 6 + self.joystickX));
+}
+
+// 1 equipment row + 6 inventory rows (5 across x 6 down = 30).
+function navigateInventory(self, navigate) {
+    if (navigate === Navigate.NONE) return;
+    stepInGrid(self, navigate, 5, 7);
+    selectInView(
+        self,
+        self.joystickY === 0
+            ? self.playerEquipment[self.joystickX]
+            : self.playerInventory.format((self.joystickY - 1) * 5 + self.joystickX)
+    );
+}
+
+function navigateSkills(self, navigate) {
+    if (navigate === Navigate.NONE && uiState.shortcutData) return;
+    stepInGrid(self, navigate, 4, 2);
+    const jqSkill = $(self.playerDialogSkill.format(self.joystickY * 4 + self.joystickX));
+    self.setSelectedItem(jqSkill);
+    jqSkill.trigger('click');
+}
+
+// The MENU window's buttons showing, in its 3-column grid: left / right step
+// one button, up / down one row.
+function navigateMenu(self, navigate) {
+    const buttons = self.menuButtons.filter((s) => $(s).is(':visible'));
+    const len = buttons.length;
+    if (len === 0 || navigate === Navigate.NONE) return;
+    const COLUMNS = 3;
+    const [x, y] = stepOf(navigate);
+    const cur = self.selectedItem
+        ? buttons.findIndex((s) => self.selectedItem.is(s))
+        : -1;
+    if (cur >= 0) self.joystickY = cur;
+    self.joystickY = (self.joystickY + x + y * COLUMNS + len) % len;
+    self.setSelectedItem($(buttons[self.joystickY]));
+}
+
+// The MENU and chat buttons, and the shortcut bar beside or below them: row 0 is the MENU
+// button, and the chat button comes before the bar's first slot.
+function navigateMainButtons(self, navigate) {
+    if (navigate === Navigate.NONE) return;
+
+    const style = uiState.shortcutStyle;
+    const horizontal = style.indexOf('horizontal') === 0;
+    const vertical = style.indexOf('vertical') === 0;
+    const reverse = style === 'horizontal-desc' || style === 'vertical-desc' ? -1 : 1;
+    const [x, y] = stepOf(navigate);
+    // Along the bar; or across it, where there are only two rows, so either way is the other one.
+    if (horizontal) {
+        self.joystickX = (self.joystickX + x * reverse + 8) % 8;
+        self.joystickY = (self.joystickY + Math.abs(y)) % 2;
+    } else if (vertical) {
+        self.joystickX = (self.joystickX + Math.abs(x)) % 2;
+        self.joystickY = (self.joystickY + y * reverse + 8) % 8;
+    }
+
+    let button;
+    if (self.joystickY === 0) button = self.mainButtons[0];
+    else if (self.joystickX === 0) button = self.mainButtons[1];
+    else button = self.playerShortcut[(horizontal ? self.joystickX : self.joystickY) - 1];
+    self.setSelectedItem($(button));
+}
+
+// Up and down a list of buttons, stopping at its ends.
+function navigateList(self, navigate, buttons) {
+    const y = stepOf(navigate)[1];
+    if (y === 0) return;
+    self.joystickY = Utils.clamp(0, buttons.length - 1, self.joystickY + y);
+    self.setSelectedItem($(buttons[self.joystickY]));
+}
+
+function navigateLeaderboard(self, navigate) {
+    if (navigate === Navigate.LEFT) self.setSelectedItem($(self.leaderboardselect[0]));
+    if (navigate === Navigate.RIGHT) self.setSelectedItem($(self.leaderboardselect[1]));
+}
+
+// `self` is the Gamepad. This runs on every navigation tick, so the windows it looks at were
+// found once, by Gamepad's constructor.
 export function runGamepadNavigation(self, navigate) {
+    const showing = (jqWindow) => jqWindow.is(':visible');
     if (
         game.storeDialog.visible ||
         game.auctionDialog.visible ||
-        (game.appearanceDialog.visible && !self.jqLooksPreview.is(':visible')) ||
+        (game.appearanceDialog.visible && !showing(self.jqLooksPreview)) ||
         game.craftDialog.visible
-    ) {
-        const shop = shopWindow(self);
-        const selectTab = (index) => {
-            self.joystickX = Utils.clamp(0, shop.tabs.length - 1, index);
-            const tab = shop.tabs[self.joystickX];
-            // SELL or LOOKS: it opens another window.
-            if (tab === self.storeDialogSide[3]) self.joystickX = 0;
-            const jqTab = $(tab);
-            self.setSelectedItem(jqTab);
-            jqTab.trigger('click');
-        };
-        const selectRow = () => self.setSelectedItem($(shop.buyButton.format(self.joystickY - 1)));
-
-        if (navigate === Navigate.UP) {
-            self.joystickY = Utils.clamp(0, 5, self.joystickY - 1);
-            if (self.joystickY === 0) selectTab(self.joystickX);
-            else selectRow();
-        }
-        if (navigate === Navigate.DOWN) {
-            self.joystickY = Utils.clamp(0, 5, self.joystickY + 1);
-            selectRow();
-        }
-        if (navigate === Navigate.LEFT) {
-            if (self.joystickY === 0) selectTab(self.joystickX - 1);
-            else shop.jqPrev.trigger('click');
-        }
-        if (navigate === Navigate.RIGHT) {
-            if (self.joystickY === 0) selectTab(self.joystickX + 1);
-            else shop.jqNext.trigger('click');
-        }
-    } else if (self.jqLooksPreview.is(':visible')) {
-        if (!game.appearanceDialog.unlockLookMode) {
-            if (navigate === Navigate.LEFT) {
-                self.jqChangeLookPrev.trigger('click');
-            }
-            if (navigate === Navigate.RIGHT) {
-                self.jqChangeLookNext.trigger('click');
-            }
-        }
-        return;
-    } else if (self.jqBankWindow.is(':visible')) {
-        let modx = 0,
-            mody = 0;
-        if (navigate === Navigate.UP) {
-            mody = -1;
-        }
-        if (navigate === Navigate.DOWN) {
-            mody = 1;
-        }
-        if (navigate === Navigate.LEFT) {
-            modx = -1;
-        }
-        if (navigate === Navigate.RIGHT) {
-            modx = 1;
-        }
-
-        if (navigate !== 0) {
-            self.joystickX = (self.joystickX + 6 + modx) % 6;
-            self.joystickY = (self.joystickY + 16 + mody) % 16;
-            const index = self.joystickY * 6 + self.joystickX;
-            const jqi = self.playerBank.format(index);
-            const jqElement = $(jqi);
-            jqElement.get(0).scrollIntoView();
-            self.setSelectedItem(jqElement);
-        }
-    } else if (self.jqMenuWindow.is(':visible')) {
-        // The MENU window's buttons showing, in its 3-column grid: left /
-        // right step one button, up / down one row.
-        const buttons = self.menuButtons.filter((s) => $(s).is(':visible'));
-        const len = buttons.length;
-        if (len === 0) return;
-        const COLUMNS = 3;
-        let mody = 0;
-        if (navigate === Navigate.LEFT) mody = -1;
-        if (navigate === Navigate.RIGHT) mody = 1;
-        if (navigate === Navigate.UP) mody = -COLUMNS;
-        if (navigate === Navigate.DOWN) mody = COLUMNS;
-
-        if (navigate !== 0) {
-            const cur = self.selectedItem
-                ? buttons.findIndex((s) => self.selectedItem.is(s))
-                : -1;
-            if (cur >= 0) self.joystickY = cur;
-            self.joystickY = (self.joystickY + mody + len) % len;
-            const index = buttons[self.joystickY];
-            self.setSelectedItem($(index));
-        }
-    } else if (self.mainButtonsActive) {
-        if (navigate === 0) return;
-
-        const buttons = {};
-        let modx = 0,
-            mody = 0;
-
-        buttons['0-0'] = self.mainButtons[0];
-        buttons['1-0'] = self.mainButtons[1];
-
-        if (uiState.shortcutStyle.indexOf('horizontal') === 0) {
-            buttons['1-1'] = self.playerShortcut[0];
-            buttons['1-2'] = self.playerShortcut[1];
-            buttons['1-3'] = self.playerShortcut[2];
-            buttons['1-4'] = self.playerShortcut[3];
-            buttons['1-5'] = self.playerShortcut[4];
-            buttons['1-6'] = self.playerShortcut[5];
-            buttons['1-7'] = self.playerShortcut[6];
-
-            if (uiState.shortcutStyle === 'horizontal-asc') {
-                if (navigate === Navigate.LEFT) modx = -1;
-                if (navigate === Navigate.RIGHT) modx = 1;
-            } else if (uiState.shortcutStyle === 'horizontal-desc') {
-                if (navigate === Navigate.LEFT) modx = 1;
-                if (navigate === Navigate.RIGHT) modx = -1;
-            }
-
-            if (navigate === Navigate.UP || navigate === Navigate.DOWN) {
-                mody = 1;
-            }
-            self.joystickX = (self.joystickX + modx + 8) % 8;
-            self.joystickY = (self.joystickY + mody + 2) % 2;
-        }
-        if (uiState.shortcutStyle.indexOf('vertical') === 0) {
-            buttons['1-1'] = self.playerShortcut[0];
-            buttons['2-1'] = self.playerShortcut[1];
-            buttons['3-1'] = self.playerShortcut[2];
-            buttons['4-1'] = self.playerShortcut[3];
-            buttons['5-1'] = self.playerShortcut[4];
-            buttons['6-1'] = self.playerShortcut[5];
-            buttons['7-1'] = self.playerShortcut[6];
-
-            if (uiState.shortcutStyle === 'vertical-asc') {
-                if (navigate === Navigate.UP) mody = -1;
-                if (navigate === Navigate.DOWN) mody = 1;
-            } else if (uiState.shortcutStyle === 'vertical-desc') {
-                if (navigate === Navigate.UP) mody = 1;
-                if (navigate === Navigate.DOWN) mody = -1;
-            }
-            if (navigate === Navigate.LEFT || navigate === Navigate.RIGHT) {
-                modx = 1;
-            }
-            self.joystickX = (self.joystickX + modx + 2) % 2;
-            self.joystickY = (self.joystickY + mody + 8) % 8;
-        }
-
-        if (self.joystickY === 0) {
-            self.setSelectedItem($(buttons['0-0']));
-        } else if (self.joystickX === 0) {
-            self.setSelectedItem($(buttons['1-0']));
-        } else {
-            self.setSelectedItem(
-                $(buttons[self.joystickY + '-' + self.joystickX])
-            );
-        }
-        return;
-    } else if (self.jqInventoryWindow.is(':visible')) {
-        let equipment = false;
-        let modx = 0,
-            mody = 0;
-        if (navigate === Navigate.UP) {
-            mody = -1;
-        }
-        if (navigate === Navigate.DOWN) {
-            mody = 1;
-        }
-        if (navigate === Navigate.LEFT) {
-            modx = -1;
-        }
-        if (navigate === Navigate.RIGHT) {
-            modx = 1;
-        }
-
-        if (navigate !== 0) {
-            self.joystickX = (self.joystickX + 5 + modx) % 5;
-            // 1 equipment row + 6 inventory rows (5 across x 6 down = 30).
-            self.joystickY = (self.joystickY + 7 + mody) % 7;
-            if (self.joystickY === 0) {
-                equipment = true;
-            }
-
-            let index = self.playerInventory.format(
-                (self.joystickY - 1) * 5 + self.joystickX
-            );
-            if (equipment) {
-                index = self.playerEquipment[self.joystickX];
-            }
-            const jqIndex = $(index);
-            jqIndex.get(0).scrollIntoView();
-            self.setSelectedItem(jqIndex);
-        }
-        return;
-    } else if (self.jqSkillWindow.is(':visible')) {
-        let modx = 0;
-        let mody = 0;
-        if (navigate === Navigate.UP) {
-            mody = -1;
-        }
-        if (navigate === Navigate.DOWN) {
-            mody = 1;
-        }
-        if (navigate === Navigate.LEFT) {
-            modx = -1;
-        }
-        if (navigate === Navigate.RIGHT) {
-            modx = 1;
-        }
-        if (navigate !== 0 || !uiState.shortcutData) {
-            self.joystickX = (self.joystickX + (4 + modx)) % 4;
-            self.joystickY = (self.joystickY + (2 + mody)) % 2;
-            const index = self.playerDialogSkill.format(
-                self.joystickY * 4 + self.joystickX
-            );
-            const jqIndex = $(index);
-            self.setSelectedItem(jqIndex);
-            jqIndex.trigger('click');
-        }
-    } else if (self.jqStatWindow.is(':visible')) {
-        if (navigate === Navigate.UP) {
-            self.joystickY = Utils.clamp(0, self.playerDialogStat.length - 1, self.joystickY - 1);
-            const index = self.playerDialogStat[self.joystickY];
-            self.setSelectedItem($(index));
-        }
-        if (navigate === Navigate.DOWN) {
-            self.joystickY = Utils.clamp(0, self.playerDialogStat.length - 1, self.joystickY + 1);
-            const index = self.playerDialogStat[self.joystickY];
-            self.setSelectedItem($(index));
-        }
-    } else if (self.jqSettingsWindow.is(':visible')) {
-        if (navigate === Navigate.UP) {
-            self.joystickY = Utils.clamp(0, self.playerSettings.length - 1, self.joystickY - 1);
-            const index = self.playerSettings[self.joystickY];
-            self.setSelectedItem($(index));
-        }
-        if (navigate === Navigate.DOWN) {
-            self.joystickY = Utils.clamp(0, self.playerSettings.length - 1, self.joystickY + 1);
-            const index = self.playerSettings[self.joystickY];
-            self.setSelectedItem($(index));
-        }
-    } else if (self.jqLeaderWindow.is(':visible')) {
-        if (navigate === Navigate.LEFT) {
-            const index = self.leaderboardselect[0];
-            self.setSelectedItem($(index));
-        }
-        if (navigate === Navigate.RIGHT) {
-            const index = self.leaderboardselect[1];
-            self.setSelectedItem($(index));
-        }
-    }
+    )
+        navigateShop(self, navigate);
+    else if (showing(self.jqLooksPreview)) navigateLooksPreview(self, navigate);
+    else if (showing(self.jqBankWindow)) navigateBank(self, navigate);
+    else if (showing(self.jqMenuWindow)) navigateMenu(self, navigate);
+    else if (self.mainButtonsActive) navigateMainButtons(self, navigate);
+    else if (showing(self.jqInventoryWindow)) navigateInventory(self, navigate);
+    else if (showing(self.jqSkillWindow)) navigateSkills(self, navigate);
+    else if (showing(self.jqStatWindow)) navigateList(self, navigate, self.playerDialogStat);
+    else if (showing(self.jqSettingsWindow)) navigateList(self, navigate, self.playerSettings);
+    else if (showing(self.jqLeaderWindow)) navigateLeaderboard(self, navigate);
 }

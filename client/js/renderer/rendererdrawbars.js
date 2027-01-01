@@ -27,81 +27,42 @@ export function installRendererDrawBars(proto) {
         if (!(entity.stats && entity.stats.hp)) return;
 
         const mod = entity.stats.hp / entity.stats.hpMax;
-        if (mod === 1) {
-            this.removeHealthBar(entity.id);
-            return;
-        }
-
-        const ts = G_TILESIZE;
-        const id = 'healthbar_ol_' + entity.id;
-        let sprite = this.pxSprite[id];
-        const s = this.gameScale;
-        const eo = this.getEntityOffset();
-        const x = (entity.x + eo[0]) * s;
-        const y = (entity.y + eo[1] - ts - (ts >> 1)) * s;
-
-        const id2 = 'healthbar_il_' + entity.id;
-        let sprite2 = this.pxSprite[id2];
-
-        if (!sprite) {
-            sprite = this.createBarOutline(x, y);
-            this.pxSprite[id] = sprite;
-            sprite2 = this.createBarInner(x, y, mod, 0xff0000);
-            this.pxSprite[id2] = sprite2;
-        }
-
-        sprite2.zIndex = sprite.zIndex =
-            entity.y * (this.camera.gridW * ts) + entity.x;
-        sprite2.mod = mod;
-
-        sprite2.x = sprite.x = x;
-        sprite2.y = sprite.y = y;
-
-        const gs = this.gameScale;
-
-        sprite2.x = x - ts * (gs / 2);
-        sprite2.y = y;
-        sprite2.width = ts * gs * mod;
+        if (mod === 1) this.removeHealthBar(entity.id);
+        else this.showBar('healthbar', entity, mod, 0xff0000);
     };
 
     proto.showHarvestBar = function (entity) {
-        const ts = G_TILESIZE;
         const harvestTime = entity.harvestDuration;
         if (!harvestTime) return;
 
         const duration = Date.now() - entity.startHarvestTime;
         const mod = Math.min(duration, harvestTime) / harvestTime;
-        if (mod === 1) return;
+        if (mod < 1) this.showBar('harvestbar', entity, mod, 0x00ff00);
+    };
 
-        const id = 'harvestbar_ol_' + entity.id;
-        let sprite = this.pxSprite[id];
+    // A bar above an entity, `mod` (0 to 1) of it filled.
+    proto.showBar = function (name, entity, mod, color) {
+        const ts = G_TILESIZE;
         const s = this.gameScale;
         const eo = this.getEntityOffset();
         const x = (entity.x + eo[0]) * s;
         const y = (entity.y + eo[1] - ts - (ts >> 1)) * s;
 
-        const id2 = 'harvestbar_il_' + entity.id;
-        let sprite2 = this.pxSprite[id2];
-
-        if (!sprite) {
-            sprite = this.createBarOutline(x, y);
-            this.pxSprite[id] = sprite;
-            sprite2 = this.createBarInner(x, y, mod, 0x00ff00);
-            this.pxSprite[id2] = sprite2;
+        const outlineId = name + '_ol_' + entity.id;
+        const innerId = name + '_il_' + entity.id;
+        if (!this.pxSprite[outlineId]) {
+            this.pxSprite[outlineId] = this.createBarOutline(x, y);
+            this.pxSprite[innerId] = this.createBarInner(x, y, color);
         }
+        const outline = this.pxSprite[outlineId];
+        const inner = this.pxSprite[innerId];
 
-        sprite2.zIndex = sprite.zIndex =
-            entity.y * (this.camera.gridW * ts) + entity.x;
-        sprite2.mod = mod;
-
-        sprite2.x = sprite.x = x;
-        sprite2.y = sprite.y = y;
-
-        const gs = this.gameScale;
-
-        sprite2.x = x - ts * (gs / 2);
-        sprite2.y = y;
-        sprite2.width = ts * gs * mod;
+        inner.zIndex = outline.zIndex = entity.y * (this.camera.gridW * ts) + entity.x;
+        outline.x = x;
+        outline.y = y;
+        inner.x = x - ts * (s / 2);
+        inner.y = y;
+        inner.width = ts * s * mod;
     };
 
     proto.createBarOutline = function (x, y) {
@@ -115,7 +76,7 @@ export function installRendererDrawBars(proto) {
         return sprite;
     };
 
-    proto.createBarInner = function (x, y, mod, color) {
+    proto.createBarInner = function (x, y, color) {
         const gfx = new PIXI.Graphics();
         this.drawBarInner(gfx, x, y, color);
         const tx = this.renderer.generateTexture(gfx);

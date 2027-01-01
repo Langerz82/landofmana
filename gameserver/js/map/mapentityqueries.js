@@ -20,7 +20,6 @@
 // entity, and keeping new entities spaced apart. Mixed into MapEntities
 // (map/mapentities.js).
 
-import Utils from '../../shared/server/serverutils.js';
 import Character from '../entity/character/character.js';
 import Mob from '../entity/mob/mob.js';
 import { G_TILESIZE, G_DEBUG } from '../core/constants.js';
@@ -49,67 +48,14 @@ export default class MapEntityQueries {
             entity2.x <= maxX
         );
     }
-    countEntityAround(group, e1, range, conditional) {
+    // Those of `group` (an array or a Map), except `entity` itself, within `range`
+    // tiles of it.
+    getEntityAround(group, entity, range) {
         range *= G_TILESIZE;
-        conditional =
-            conditional ||
-            function (e1, e2) {
-                return e1 !== e2;
-            };
-        const compare = function (e1, e2) {
-            return (
-                Math.abs(e2.x - e1.x) <= range &&
-                Math.abs(e2.y - e1.y) <= range &&
-                conditional(e1, e2)
-            );
-        };
-        let count = 0;
-        if (Array.isArray(group)) {
-            for (const e2 of group) {
-                if (compare(e1, e2)) count++;
-            }
-        } else if (group instanceof Map) {
-            for (const e2 of group.values()) {
-                if (compare(e1, e2)) count++;
-            }
-        } else {
-            Utils.forEach(group, function (e2) {
-                if (compare(e1, e2)) count++;
-            });
-        }
-        return count;
-    }
-    getEntityAround(group, e1, range, conditional) {
-        range *= G_TILESIZE;
-        const entities = [];
-        conditional =
-            conditional ||
-            function (e1, e2) {
-                return e1 !== e2;
-            };
-        const compare = function (e1, e2) {
-            return (
-                Math.abs(e2.x - e1.x) <= range &&
-                Math.abs(e2.y - e1.y) <= range &&
-                conditional(e1, e2)
-            );
-        };
-        if (Array.isArray(group)) {
-            for (const e2 of group) {
-                if (compare(e1, e2)) entities.push(e2);
-            }
-        } else {
-            if (group instanceof Map) {
-                for (const e2 of group.values()) {
-                    if (compare(e1, e2)) entities.push(e2);
-                }
-            } else {
-                Utils.forEach(group, function (e2) {
-                    if (compare(e1, e2)) entities.push(e2);
-                });
-            }
-        }
-        return entities;
+        const near = [];
+        for (const e of group.values())
+            if (e !== entity && Math.abs(e.x - entity.x) <= range && Math.abs(e.y - entity.y) <= range) near.push(e);
+        return near;
     }
     getEntitiesAround(entity, range) {
         const x = ~~(entity.x / G_TILESIZE);
@@ -134,7 +80,7 @@ export default class MapEntityQueries {
         return this.getEntityAround(this.players, entity, range);
     }
     getAroundCount(entities, entity, range) {
-        return this.countEntityAround(entities, entity, range);
+        return this.getEntityAround(entities, entity, range).length;
     }
     spaceEntityRandomApart(dist, callback_func, entities, entity, threshold) {
         entities = entities || this.entities;

@@ -16,12 +16,19 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// The 'a' button (accept/confirm). Called once, from Gamepad's constructor.
-import { getGamePadShortcut, setGamePadShortcut } from './gamepad.js';
+// The 'a' button (accept/confirm).
 import { game } from '../context.js';
 import uiState from '../uistate.js';
 import log from '../log.js';
 
+// From the shortcut bar back to the start of the window.
+function leaveShortcutBar(self) {
+    self.mainButtonsActive = false;
+    self.joystickX = 0;
+    self.joystickY = 0;
+}
+
+// Called once, from Gamepad's constructor.
 export function installGamepadButtonsAction(self) {
     // Found once rather than on every press. The windows used below are set in Gamepad's
     // constructor.
@@ -97,22 +104,11 @@ export function installGamepadButtonsAction(self) {
                     $(self.playerShortcut[self.shortcutAssign]).trigger(
                         'click'
                     );
-                    self.mainButtonsActive = false;
-                    self.joystickX = 0;
-                    self.joystickY = 0;
+                    leaveShortcutBar(self);
                 } else if (self.selectedItem) {
                     self.selectedItem.trigger('click');
                     if (uiState.shortcutData == null) {
-                        self.mainButtonsActive = false;
-                        if (getGamePadShortcut()) {
-                            self.joystickX = getGamePadShortcut().x;
-                            self.joystickY = getGamePadShortcut().y;
-                            self.setSelectedItem(getGamePadShortcut().item);
-                            setGamePadShortcut(null);
-                        } else {
-                            self.joystickX = 0;
-                            self.joystickY = 0;
-                        }
+                        leaveShortcutBar(self);
                     }
                 }
                 return;
@@ -128,16 +124,7 @@ export function installGamepadButtonsAction(self) {
                     self.selectedItem.trigger('click');
                 }
                 if (uiState.dragItem == null) {
-                    self.mainButtonsActive = false;
-                    if (getGamePadShortcut()) {
-                        self.joystickX = getGamePadShortcut().x;
-                        self.joystickY = getGamePadShortcut().y;
-                        self.setSelectedItem(getGamePadShortcut().item);
-                        setGamePadShortcut(null);
-                    } else {
-                        self.joystickX = 0;
-                        self.joystickY = 0;
-                    }
+                    leaveShortcutBar(self);
                 }
                 return;
             } else if (self.jqMenuWindow.is(':visible')) {
@@ -150,15 +137,6 @@ export function installGamepadButtonsAction(self) {
                 log.info('self.mainButtonsActive');
                 if (self.selectedItem) {
                     self.selectedItem.trigger('click');
-
-                    /*if (self.selectedItem.attr('id') === 'charactermenu')
-              {
-                self.setSelectedItem($("#inventorybutton"));
-              }*/
-                    /*if (self.selectedItem[0].id === 'shortcutbutton')
-              {
-                self.shortcutActive = true;
-              }*/
                     self.dialogOpen(self.jqCharacterMenu);
                 }
                 self.mainButtonsActive = false;

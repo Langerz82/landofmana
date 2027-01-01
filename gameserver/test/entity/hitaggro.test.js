@@ -18,12 +18,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
-import MobCallback from '../../js/callbacks/mobcallback.js';
 import { mobState } from '../../js/core/constants.js';
 
 test('an idle mob that is hit goes after whoever hit it', (t) => {
-    const { world, map, join } = makeWorld(t);
-    world.mobCallback = new MobCallback();
+    const { map, join } = makeWorld(t);
     const p = join('Hero');
     const mob = map.entities.addMob(1, 184, 168, null);
     mob.addAttacker(p);
@@ -34,7 +32,6 @@ test('an idle mob that is hit goes after whoever hit it', (t) => {
 
 function brawl(t) {
     const { world, map, join } = makeWorld(t, 2);
-    world.mobCallback = new MobCallback();
     const mob = map.entities.addMob(1, 184, 168, null);
     mob.stats.hpMax = mob.stats.hp = 10000;
     const hit = (player, damage) => {

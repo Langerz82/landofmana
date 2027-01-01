@@ -37,7 +37,9 @@ globalThis.$ = Object.assign((selector) => {
 
 await import('../../js/home.js');
 const { setGame } = await import('../../js/context.js');
-const { default: Gamepad, Navigate } = await import('../../js/gamepad/gamepad.js');
+const { default: Gamepad } = await import('../../js/gamepad/gamepad.js');
+const { Navigate } = await import('../../js/gamepad/navigate.js');
+const { default: uiState } = await import('../../js/uistate.js');
 const { runGamepadNavigation } = await import('../../js/gamepad/gamepadnavigation.js');
 
 // A gamepad in a game with one window open: `dialog` of the game's, showing `elements`.
@@ -122,4 +124,32 @@ test('the on-screen joystick walks without a gamepad, and stops when let go or t
     pad.interval();
     assert.deepEqual(moves.slice(4), [[1, true], [1, false]]);
     clearInterval(pad.navInterval);
+});
+
+test('the shortcut bar is gone through the way it is laid out', () => {
+    const bar = (style) => {
+        uiState.shortcutStyle = style;
+        const { pad, press } = open(null, []);
+        pad.mainButtonsActive = true;
+        return press;
+    };
+    let press = bar('horizontal-asc');
+    assert.equal(press(DOWN), '#chatbutton');
+    assert.equal(press(RIGHT), '#attack-shortcut');
+    assert.equal(press(RIGHT, RIGHT), '#scbackground1');
+    assert.equal(press(UP), '#charactermenu');
+    press = bar('horizontal-desc');
+    assert.equal(press(DOWN, LEFT, LEFT), '#scbackground0');
+    press = bar('vertical-desc');
+    assert.equal(press(UP), '#chatbutton');
+    assert.equal(press(RIGHT, UP), '#scbackground0');
+    assert.equal(press(DOWN, DOWN), '#charactermenu');
+});
+
+test('the inventory has the equipment above it, and goes round at its edges', () => {
+    const { press } = open(null, ['#allinventorywindow']);
+    assert.equal(press(RIGHT), '#equipBackground1');
+    assert.equal(press(DOWN), '#inventoryitembackground1');
+    assert.equal(press(LEFT, LEFT), '#inventoryitembackground4');
+    assert.equal(press(UP, UP), '#inventoryitembackground29');
 });

@@ -23,7 +23,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeWorld } from '../helpers/gameworld.js';
 import { Types } from '../../js/core/common.js';
-import NpcMoveCallback from '../../js/callbacks/npcmovecallback.js';
 import NpcMove from '../../js/entity/npcmove.js';
 import QuestData from '../../js/data/questdata.js';
 import { Data as Story } from '../../js/data/storydata.js';
@@ -47,7 +46,6 @@ function setUp(t, parts) {
     const p = join('Hero', parts);
     Object.assign(map, { id: 103, index: 103, baseIndex: 100, name: 'map1/map1_3_0' });
     world.maps = { 103: map };
-    world.npcMoveCallback = new NpcMoveCallback();
     p.setMap(map);
     const npc = (id) => new NpcMove(id, placed['100:' + id].kind, 168, 184, map);
     const packets = () => map.entities.broadcaster.packets.get(p.id);

@@ -65,6 +65,14 @@ class ShopHandler {
         return null;
     }
 
+    // The listing a player at the auctioneer picked to buy or take back, or null.
+    _chosenListing(index, type) {
+        if (!isNearServiceNpc(this.player, 'Auction')) return null;
+        if (index < 0 || index >= this.auction.auctions.length) return null;
+        if (type < 0 || type > 3) return null;
+        return this._shownListing(index, type);
+    }
+
     _sendListingChanged(auction, type) {
         const p = this.player;
         const data = auction.item ? ItemTypes.KindData[auction.item.itemKind] : null;
@@ -196,20 +204,11 @@ class ShopHandler {
     }
 
     handleAuctionBuy(message) {
-        if (!isNearServiceNpc(this.player, 'Auction')) return;
         const p = this.player;
-
+        const auctions = this.auction;
         const auctionIndex = parseInt(message[0]),
             type = parseInt(message[1]);
-        if (
-            auctionIndex < 0 ||
-            auctionIndex >= this.auction.auctions.length
-        )
-            return;
-        if (type < 0 || type > 3) return;
-
-        const auctions = this.auction;
-        const auction = this._shownListing(auctionIndex, type);
+        const auction = this._chosenListing(auctionIndex, type);
         if (!auction) return;
         if (auction.playerName === p.name) return;
 
@@ -236,25 +235,14 @@ class ShopHandler {
     }
 
     handleAuctionDelete(message) {
-        if (!isNearServiceNpc(this.player, 'Auction')) return;
         const p = this.player;
-
+        const auctions = this.auction;
         const auctionIndex = parseInt(message[0]),
             type = parseInt(message[1]);
-        if (
-            auctionIndex < 0 ||
-            auctionIndex >= this.auction.auctions.length
-        )
-            return;
-        if (type < 0 || type > 3) return;
-
-        const auctions = this.auction;
-        const auction = this._shownListing(auctionIndex, type);
+        const auction = this._chosenListing(auctionIndex, type);
         if (!auction) return;
 
-        if (auction.playerName !== p.name) {
-            return;
-        }
+        if (auction.playerName !== p.name) return;
 
         const { item } = auction;
         const itemKind = item.itemKind;

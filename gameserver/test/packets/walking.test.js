@@ -33,9 +33,9 @@ const X = 24, Y = 200;
 function setup(t) {
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1760000000000 });
     t.mock.method(performance, 'now', () => Date.now()); // the walk's own clock
-    const { world, map, join } = makeWorld(t);
+    const { map, join } = makeWorld(t);
     const p = join('Hero');
-    map.updater = new Updater(world, map);
+    map.updater = new Updater(map);
     let sinceUpdate = 0;
     const wait = (ms) => {
         for (let i = 0; i < ms; i++) {

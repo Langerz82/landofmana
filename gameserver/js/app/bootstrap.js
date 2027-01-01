@@ -156,6 +156,7 @@ export function startGameServer(config, lifecycle) {
     const userServer = new UserServerLink(lifecycle, server, world);
     world.userServer = userServer;
     lifecycle.attach(server, world, userServer);
+    world.loadMaps();
 
     // The one game loop: one-shot timers first, then the world's jobs.
     const loop = new GameLoop();

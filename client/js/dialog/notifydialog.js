@@ -16,16 +16,11 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-import Dialog from './dialog.js';
-import { game } from '../context.js';
+import ModalDialog from './modaldialog.js';
 
-export default class NotifyDialog extends Dialog {
+export default class NotifyDialog extends ModalDialog {
     constructor() {
-        super(game, '#dialogModalNotify');
-        this.setScale();
-
-        this.jqModalParent = $('#dialogModal');
-        this.jqModal = $('#dialogModalNotify');
+        super('#dialogModalNotify');
 
         this.jqModalNotifyMessage = $('#dialogModalNotifyMessage');
         this.jqModalNotifyButton1 = $('#dialogModalNotifyButton1');
@@ -41,27 +36,6 @@ export default class NotifyDialog extends Dialog {
 
             if (callback) callback();
         });
-    }
-
-    setScale() {
-        this.scale = game.renderer.getUiScaleFactor();
-    }
-
-    rescale() {
-        this.setScale();
-    }
-
-    show() {
-        this.rescale();
-        this.jqModalParent.css('display', 'block');
-        this.jqModal.css('display', 'block');
-        super.show();
-    }
-
-    hide() {
-        this.jqModalParent.css('display', 'none');
-        this.jqModal.css('display', 'none');
-        super.hide();
     }
 
     notify(message, callback) {

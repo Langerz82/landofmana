@@ -15,7 +15,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
-// A small world for tests: a real World object (without its map loading), one
+// A small world for tests: a real World (without the game's own maps), one
 // empty 40x40 map with real entities, and real players on fake connections.
 
 import '../../js/data/data.js';
@@ -24,15 +24,6 @@ import { hashes, recentEntries, setMainConfig } from '../../js/core/context.js';
 import GameMap from '../../js/map/map.js';
 import MapEntities from '../../js/map/mapentities.js';
 import World from '../../js/world/worldserver.js';
-import OnlinePlayers from '../../js/world/onlineplayers.js';
-import LeftPlayers from '../../js/world/leftplayers.js';
-import PartyManager from '../../js/world/partymanager.js';
-import GuildManager from '../../js/world/guildmanager.js';
-import LootManager from '../../js/world/lootmanager.js';
-import TaskHandler from '../../js/world/taskhandler.js';
-import Auction from '../../js/world/auction.js';
-import Looks from '../../js/world/looks.js';
-import PlayerCallback from '../../js/callbacks/playercallback.js';
 import UserServerLink from '../../js/user/userserverlink.js';
 import PlayerConnection from '../../js/user/playerconnection.js';
 
@@ -57,20 +48,10 @@ export function makeWorld(t, mapCount = 1) {
         hashes.clear();
         recentEntries.clear();
     });
-    const world = Object.create(World.prototype);
     const conns = new Map();
-    Object.assign(world, {
-        players: new OnlinePlayers(), left: new LeftPlayers(), maxPlayers: 100, startMapIndex: 0,
-        socket: { getConnection: (id) => conns.get(id) },
-        ban: { isUserBanned: () => false },
-        taskHandler: new TaskHandler(),
-        playerCallback: new PlayerCallback()
-    });
-    world.party = new PartyManager(world);
-    world.guilds = new GuildManager(world);
-    world.loot = new LootManager(world);
-    world.auction = new Auction(world);
-    world.looks = new Looks();
+    // (with maps of its own: loadMaps() isn't called)
+    const world = new World('world', 100, { getConnection: (id) => conns.get(id) });
+    world.startMapIndex = 0;
     world.maps = [];
     for (let i = 0; i < mapCount; i++) world.maps.push(makeMap(world, i));
     const userServer = new UserServerLink({}, {}, world);

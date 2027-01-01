@@ -316,6 +316,22 @@ class GuildManager {
         return false;
     }
 
+    // The player's guild. Without one they are told so, and it is null.
+    ownGuild(player) {
+        if (!this.ready(player)) return null;
+        const guild = this.getGuildOf(player.name);
+        if (!guild) this.notify(player, 'GUILD_NOT_IN');
+        return guild || null;
+    }
+
+    // The same, for what only the leader may do.
+    ledGuild(player) {
+        const guild = this.ownGuild(player);
+        if (!guild || guild.isLeader(player.name)) return guild;
+        this.notify(player, 'GUILD_NOT_LEADER');
+        return null;
+    }
+
     create(player, rawName) {
         if (!this.ready(player)) return;
         if (this.getGuildOf(player.name)) {
@@ -352,16 +368,8 @@ class GuildManager {
     }
 
     invite(player, targetName) {
-        if (!this.ready(player)) return;
-        const guild = this.getGuildOf(player.name);
-        if (!guild) {
-            this.notify(player, 'GUILD_NOT_IN');
-            return;
-        }
-        if (!guild.isLeader(player.name)) {
-            this.notify(player, 'GUILD_NOT_LEADER');
-            return;
-        }
+        const guild = this.ledGuild(player);
+        if (!guild) return;
         const target = targetName ? this.onlinePlayer(String(targetName).trim()) : null;
         if (!target) {
             this.notify(player, 'NO_PLAYER_EXIST', [targetName || '']);
@@ -425,12 +433,8 @@ class GuildManager {
     }
 
     leave(player) {
-        if (!this.ready(player)) return;
-        const guild = this.getGuildOf(player.name);
-        if (!guild) {
-            this.notify(player, 'GUILD_NOT_IN');
-            return;
-        }
+        const guild = this.ownGuild(player);
+        if (!guild) return;
         this.removeMember(guild, player.name);
         this.notify(player, 'GUILD_YOU_LEFT', [guild.name]);
         this.sendTo(player, new Messages.Guild(0, '', []));
@@ -440,16 +444,8 @@ class GuildManager {
     }
 
     kick(player, targetName) {
-        if (!this.ready(player)) return;
-        const guild = this.getGuildOf(player.name);
-        if (!guild) {
-            this.notify(player, 'GUILD_NOT_IN');
-            return;
-        }
-        if (!guild.isLeader(player.name)) {
-            this.notify(player, 'GUILD_NOT_LEADER');
-            return;
-        }
+        const guild = this.ledGuild(player);
+        if (!guild) return;
         const i = targetName ? guild.indexOf(String(targetName).trim()) : -1;
         if (i < 0) {
             this.notify(player, 'GUILD_NOT_MEMBER', [targetName || '']);
@@ -470,16 +466,8 @@ class GuildManager {
     }
 
     setLeader(player, targetName) {
-        if (!this.ready(player)) return;
-        const guild = this.getGuildOf(player.name);
-        if (!guild) {
-            this.notify(player, 'GUILD_NOT_IN');
-            return;
-        }
-        if (!guild.isLeader(player.name)) {
-            this.notify(player, 'GUILD_NOT_LEADER');
-            return;
-        }
+        const guild = this.ledGuild(player);
+        if (!guild) return;
         const i = targetName ? guild.indexOf(String(targetName).trim()) : -1;
         if (i < 0) {
             this.notify(player, 'GUILD_NOT_MEMBER', [targetName || '']);
@@ -496,12 +484,8 @@ class GuildManager {
     }
 
     chat(player, text) {
-        if (!this.ready(player)) return;
-        const guild = this.getGuildOf(player.name);
-        if (!guild) {
-            this.notify(player, 'GUILD_NOT_IN');
-            return;
-        }
+        const guild = this.ownGuild(player);
+        if (!guild) return;
         const msg = new Messages.GuildChat(player.name, text);
         this.forOnlineMembers(guild, (p) => this.sendTo(p, msg));
     }

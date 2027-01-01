@@ -25,10 +25,8 @@ import Player from '../entity/player/player.js';
 // Moves everyone on a map. When a step starts, and which way, is the same code as in
 // the web client: shared/js/updatermovement.js. Here is what one pixel of it does.
 class Updater extends UpdaterMovement {
-    constructor(ws, map) {
+    constructor(map) {
         super();
-        this.ws = ws;
-        this.server = ws;
         this.map = map;
         this.time = Date.now();
         this.whoDist = 8 * G_TILESIZE;

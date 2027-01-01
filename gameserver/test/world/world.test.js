@@ -58,7 +58,7 @@ test('entity ids start again below the player ids, skipping those in use', () =>
 test('a player who never takes their packets is disconnected', async (t) => {
     quiet(t);
     let disconnects = 0;
-    const b = new MapBroadcaster({ server: { socket: { getConnection: () => ({ disconnect: () => disconnects++ }) } } });
+    const b = new MapBroadcaster({ world: { socket: { getConnection: () => ({ disconnect: () => disconnects++ }) } } });
     b.registerPlayer(1);
     for (let i = 0; i < 10050; i++) b.sendBroadcast({ serialize: () => [1, []] });
     await new Promise((r) => setImmediate(r));

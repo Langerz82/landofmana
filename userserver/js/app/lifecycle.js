@@ -25,6 +25,7 @@
 
 import { worldHandlers } from '../core/context.js';
 import { RESTART_EXIT_CODE, canRestart } from '../../shared/server/restart.js';
+import { installProcessHandlers } from '../../shared/server/processhandlers.js';
 
 // Give up waiting for the gameservers' saves after this long.
 const SAVE_TIMEOUT_MS = 60 * 1000;
@@ -40,9 +41,6 @@ const EXIT_FLUSH_MS = 500;
 // restart(): the writes under way get at least this long, and at most.
 const RESTART_MIN_MS = 1000;
 const RESTART_MAX_MS = 10 * 1000;
-
-// SIGHUP: the terminal closed (tmux kill-session, the Windows console window).
-const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGQUIT', 'SIGHUP'];
 
 // Only gameservers that passed the password check have a world to save;
 // a half-connected one would never answer and hold shutdown to the timeout.
@@ -62,13 +60,7 @@ export default class Lifecycle {
     }
 
     installProcessHandlers() {
-        for (const signal of SIGNALS) {
-            process.on(signal, () => this.closeServer());
-        }
-        process.on('uncaughtException', (e) => {
-            console.error('uncaughtException: ' + ((e && e.stack) || e));
-            this.restart();
-        });
+        installProcessHandlers(this);
         // The database code (database/redis/) is async: an error thrown inside
         // it rejects a promise nobody waits on. Log it like an uncaught
         // exception instead of letting Node stop the server.
