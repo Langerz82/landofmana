@@ -347,21 +347,26 @@ class MobAI {
                 // A mob an admin placed (/spawn) has no area and doesn't roam.
                 if (!area) continue;
 
-                const dist = Utils.randomInt(maxDistance) * G_TILESIZE;
+                const dist = Utils.randomInt(maxDistance); // tiles
                 const nearby = this.map.entities.getEntitiesAround(
                     mob,
                     maxDistance + 1
                 );
                 let pos = null;
                 for (let tries = 0; tries < 10 && !pos; tries++) {
-                    const cand = area._getRandomPositionForEntity(mob, dist, 20);
-                    if (cand && this._isRoamSpotFree(mob, cand, nearby))
-                        pos = cand;
+                    const cand = area._getRandomPositionForEntity(
+                        mob,
+                        dist * G_TILESIZE,
+                        20
+                    );
+                    // nowhere to stand around here: more tries won't help
+                    if (!cand) break;
+                    if (this._isRoamSpotFree(mob, cand, nearby)) pos = cand;
                 }
                 if (!pos) continue;
 
                 if (!(pos.x === mob.x && pos.y === mob.y)) {
-                    mob.aiHandler.goRoam(pos);
+                    mob.aiHandler.goRoam(pos, dist);
                 }
             }
         }

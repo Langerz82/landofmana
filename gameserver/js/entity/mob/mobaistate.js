@@ -17,7 +17,10 @@
 // or <https://www.gnu.org/licenses/>.
 
 import Timer from '../../../shared/js/timer.js';
-import { mobState } from '../../core/constants.js';
+import { mobState, G_TILESIZE } from '../../core/constants.js';
+
+// A roam whose path is more than this many times its distance is called off.
+const MAX_ROAM_DETOUR = 2;
 
 // A mob's AI state and move cooldown (mob.aiHandler), as mobai.js, the loop that
 // runs all of a map's mobs, uses them. The state itself is the field
@@ -39,7 +42,8 @@ class MobAIState {
         this.entity.aiState = state;
     }
 
-    goRoam(pos) {
+    // dist: how far away (tiles) the spot was picked, see MobAI.Roaming().
+    goRoam(pos, dist) {
         const entity = this.entity;
         entity.roamArea = entity.area || null;
         try {
@@ -47,6 +51,15 @@ class MobAIState {
         } finally {
             entity.roamArea = null;
         }
+
+        // Too long a way around. Before the new state and home below are set: the
+        // stop clears the path, so the mob stays idle and keeps its old home.
+        if (
+            entity.path &&
+            entity.map.entities.pathfinder.getPathDistance(entity.path) >
+                MAX_ROAM_DETOUR * (dist * G_TILESIZE)
+        )
+            entity.forceStop();
 
         if (entity.path) {
             this.setAiState(mobState.ROAMING);

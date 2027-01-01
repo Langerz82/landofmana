@@ -259,8 +259,8 @@ class MapEntities {
 
     // (Chests are nodes, Node.CHEST_KIND, and come and go as ore and trees do.)
 
-    findPath(character, x, y, ignoreList) {
-        return this.pathfindingService.findPath(character, x, y, ignoreList);
+    findPath(character, x, y, ignoreList, maxGrids) {
+        return this.pathfindingService.findPath(character, x, y, ignoreList, maxGrids);
     }
 
     // ---- Claimed tiles ----
