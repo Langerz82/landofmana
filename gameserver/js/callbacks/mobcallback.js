@@ -35,19 +35,22 @@ class MobCallback {
 
             if (this.target) ignored.push(this.target);
 
-            // a roam (mobaistate.js goRoam) only looks in the first, smallest grid,
-            // and may only walk inside the mob's area
-            const roaming = !!this.roamArea;
+            // a roam (mobaistate.js goRoam) only looks in the first, smallest grid
+            const { roam } = this;
             const path = this.map.entities.findPath(
                 this,
                 x,
                 y,
                 ignored,
-                roaming ? 1 : 2
+                roam ? 1 : 2
             );
 
-            if (path && roaming && !this.roamArea.containsPath(path))
-                return null;
+            if (path && roam) {
+                // and may only walk inside the mob's area, not too far around
+                if (roam.area && !roam.area.containsPath(path)) return null;
+                const length = this.map.entities.pathfinder.getPathDistance(path);
+                if (length > roam.maxLength) return null;
+            }
 
             if (G_DEBUG && path && path.length === 1)
                 console.error(this.id + ' ' + JSON.stringify(path));

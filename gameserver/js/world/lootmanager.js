@@ -184,10 +184,21 @@ class LootManager {
             count = ~~count;
         }
 
-        if (source instanceof Player) {
-            source.items.receiveGold(count);
-            if (target instanceof Player && target !== source) this.world.saveTogether(source, target);
-        }
+        if (source instanceof Player) this._giveGold(source, target, count);
+    }
+
+    // Poison can kill after its caster has left: `source` is then no longer saved,
+    // and they may be back as someone newer. Gold for a player who isn't here waits
+    // with the userserver, as for an auction sale.
+    _giveGold(source, target, count) {
+        const { world } = this;
+        const winner = world.getPlayerByName(source.name);
+        if (winner) winner.items.receiveGold(count);
+        else if (count > 0) world.userServer.sendPlayerGold(source.name, count);
+
+        if (!(target instanceof Player) || target === source) return;
+        if (winner) world.saveTogether(winner, target);
+        else world.saveTogether(target);
     }
 
     getDroppedItem(source, target) {

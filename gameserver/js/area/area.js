@@ -105,7 +105,9 @@ class Area {
             break;
         }
         if (count >= threshold) {
-            console.error('_getRandomPosition exceeded:' + pos.x + ',' + pos.y);
+            // (a mob with no spot to roam to just stays where it is)
+            const log = xandy === this ? 'error' : 'debug';
+            console[log]('_getRandomPosition exceeded:' + pos.x + ',' + pos.y);
             return null;
         }
         return pos;

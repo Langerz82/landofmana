@@ -75,3 +75,26 @@ for (const [how, leave] of [
         hit(b, 10);
         assert.equal(mob.target.name, b.name);
     });
+
+// Poison does its damage later, without an attack.
+const poison = (world, mob, player) => world.handleDamage(mob, player, -10, 0);
+
+test('an idle mob that is hurt by poison goes after whoever poisoned it', (t) => {
+    const { world, mob, a } = brawl(t);
+    poison(world, mob, a);
+    assert.equal(mob.aiState, mobState.AGGRO);
+    assert.equal(mob.target, a);
+});
+
+for (const [how, leave] of [
+    ['is dead', ({ a }) => { a.isDead = true; }],
+    ['has left the map', ({ map, a }) => map.entities.removePlayer(a, false)],
+    ['is an admin', ({ a }) => { a.isAdmin = true; }]
+])
+    test('poison wakes nobody up when its caster ' + how, (t) => {
+        const { world, map, mob, a } = brawl(t);
+        leave({ map, a });
+        poison(world, mob, a);
+        assert.equal(mob.aiState, mobState.IDLE);
+        assert.ok(!mob.hasTarget());
+    });

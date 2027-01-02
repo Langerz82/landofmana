@@ -42,12 +42,12 @@ test('a roam goes ahead when its path is no more than twice the distance', (t) =
     assert.deepEqual([mob.spawnX, mob.spawnY], [at(12), at(10)]);
 });
 
-test('a roam with a longer way around is stopped, and the mob keeps its home', (t) => {
+test('a roam with a longer way around never starts, and the mob keeps its home', (t) => {
     const mob = setup(t, 8);
-    const stop = t.mock.method(mob, 'forceStop');
+    const told = t.mock.method(mob.map.entities, 'sendNeighbours', () => {});
     // 2 tiles away, 6 to walk
     mob.aiHandler.goRoam({ x: at(12), y: at(10) }, 2);
-    assert.equal(stop.mock.callCount(), 1);
+    assert.equal(told.mock.callCount(), 0);
     assert.ok(!mob.isMovingPath());
     assert.equal(mob.aiState, mobState.IDLE);
     assert.deepEqual([mob.x, mob.y], [at(10), at(10)]);

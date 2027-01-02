@@ -74,6 +74,19 @@ test('no harvest on other tiles or out of reach', (t) => {
     assert.equal(chop(184, 168), false);
 });
 
+for (const [tool, skill] of [['axe', 'logging'], ['hammer', 'mining']])
+    test(`a node that needs the ${tool} gives ${skill} XP`, (t) => {
+        const { map, p } = setup(t, tool);
+        const node = map.entities.addNode(10, 184, 168);
+        Object.assign(node, { weaponType: tool, level: 1 });
+        const before = { ...p.stats.exp };
+        p.harvest.onHarvestEntity(node);
+        // (not a minute: it would be back already)
+        Scheduler.tick(Date.now() + 10000);
+        assert.ok(node.isDead);
+        assert.deepEqual(p.stats.exp, { ...before, [skill]: before[skill] + 10 });
+    });
+
 test('no harvest without an axe', (t) => {
     const { map, p, chop } = setup(t, 'sword');
     assert.equal(chop(184, 168), false);

@@ -74,10 +74,6 @@ class Looks {
         return false;
     }
 
-    modPrice(index, modPrice) {
-        this.prices[index] += modPrice;
-    }
-
     // Sends the WC_APPEARANCE packet in response to the client's
     // CW_APPEARANCELIST request (packethandler.js's handleAppearanceList) --
     // see Messages.AppearanceList's own comment (message.js) for the wire

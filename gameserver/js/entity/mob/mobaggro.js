@@ -116,6 +116,14 @@ class MobAggro {
         }
     }
 
+    // Hurt by someone while it is after nobody: goes after them, if they are still
+    // there to go after (poison works on after its caster has died or left).
+    wakeBy(player) {
+        if (player.type !== Types.EntityTypes.PLAYER || player.isDead) return;
+        if (this.entity.map.entities.getEntityById(player.id) !== player) return;
+        this.aggroPlayer(player);
+    }
+
     aggroPlayer(player) {
         const entity = this.entity;
         // ADMIN: admins can't be aggroed. Nor can a player who is still loading the map.

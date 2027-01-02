@@ -148,6 +148,7 @@ class PlayerHarvest {
                 );
 
                 if (type === 'hammer') p.stats.exp.mining += 10;
+                else if (type === 'axe') p.stats.exp.logging += 10;
 
                 // Re-roll the drop table right before it's consumed -- matters
                 // most for chests, whose setDrops() is randomized by level.

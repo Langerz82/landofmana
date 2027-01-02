@@ -198,8 +198,12 @@ class Mob extends Character {
         if (!Object.hasOwn(this.damageCount, target.id))
             this.damageCount[target.id] = 0;
         this.damageCount[target.id] += dmg;
-        // (one that is after nobody is woken by the attack itself: aggroPlayer())
-        if (this.hasTarget() && this.stats.hp > 0) this.aggro.pickTarget();
+        if (this.stats.hp <= 0) return;
+        if (this.hasTarget()) this.aggro.pickTarget();
+        // SECURITY: an attack has already turned it on them (combathandler.js
+        // dealDamage()), but poison hadn't: one could be poisoned to death from
+        // a distance without ever fighting back.
+        else this.aggro.wakeBy(target);
     }
 
     resetBars() {

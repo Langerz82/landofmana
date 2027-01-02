@@ -73,7 +73,7 @@ class GuildHandler {
             return;
         }
         if (p.chatBanEndTime && Date.now() < p.chatBanEndTime) {
-            this.ph.sendPlayer(new Messages.Notify('CHAT', 'CHATMUTED'));
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'CHAT_MUTED'));
             return;
         }
         const msg = Utils.cleanText(text).substr(0, 256);

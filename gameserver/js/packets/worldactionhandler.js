@@ -55,7 +55,7 @@ class WorldActionHandler {
             this.player.chatBanEndTime &&
             Date.now() < this.player.chatBanEndTime
         ) {
-            this.ph.sendPlayer(new Messages.Notify('CHAT', 'CHATMUTED'));
+            this.ph.sendPlayer(new Messages.Notify('CHAT', 'CHAT_MUTED'));
             return;
         }
 

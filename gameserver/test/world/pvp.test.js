@@ -48,7 +48,7 @@ function setup(t) {
     map.entities.sendBroadcast = (m) => messages.push(JSON.stringify(pack(m.serialize())));
     const killMessages = () => messages.filter((m) => m.includes('COMBAT_PLAYERKILLED')).length;
     const hit = () => alice.packetHandler.combatHandler.handleHitEntity(alice, [0, bob.id, RIGHT, -1]);
-    return { world, map, sent, alice, bob, hit, killMessages };
+    return { world, map, sent, join, alice, bob, hit, killMessages };
 }
 
 test('killing a player by hitting them counts once for both, and is saved', (t) => {
@@ -72,6 +72,35 @@ test('a player who dies of poison counts as killed by whoever poisoned them', (t
     assert.equal(bob.isDead, true);
     assert.deepEqual([alice.pStats, bob.pStats], [[1, 0], [0, 1]]);
     assert.equal(killMessages(), 1);
+});
+
+// Poisoned by Alice, who has left the game before it kills; Bob's gold is hers.
+function killAfterLeaving(t, back) {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1760000000000 });
+    const { world, sent, join, alice, bob } = setup(t);
+    bob.items.gold[0] = 1000;
+    alice.connection.drop();
+    assert.ok(!world.getPlayerByName('Alice'));
+    t.mock.timers.tick(1001); // (an account can't enter again within a second)
+    const newer = back && join('Alice');
+    sent.length = 0;
+    world.handleDamage(bob, alice, -100000, 0);
+    assert.equal(bob.isDead, true);
+    const lost = 1000 - bob.items.gold[0];
+    assert.ok(lost > 0);
+    const waiting = sent.filter((m) => m[0] === Types.UserMessages.WU_ADD_PLAYER_GOLD);
+    return { lost, waiting, newer };
+}
+
+test('gold won by someone who has left waits for them with the userserver', (t) => {
+    const { lost, waiting } = killAfterLeaving(t, false);
+    assert.deepEqual(waiting.map((m) => m.slice(1)), [['Alice', lost]]);
+});
+
+test('gold won by someone who has left and come back is theirs at once', (t) => {
+    const { lost, waiting, newer } = killAfterLeaving(t, true);
+    assert.equal(newer.items.gold[0], lost);
+    assert.equal(waiting.length, 0);
 });
 
 test('a death to a monster is not a PvP death', (t) => {

@@ -45,21 +45,18 @@ class MobAIState {
     // dist: how far away (tiles) the spot was picked, see MobAI.Roaming().
     goRoam(pos, dist) {
         const entity = this.entity;
-        entity.roamArea = entity.area || null;
+        // For the path that go() asks for (mobcallback.js onRequestPath): one that
+        // leaves the area or is too long a way around is refused there, before
+        // any player is told of it, and the mob stays idle with its old home.
+        entity.roam = {
+            area: entity.area || null,
+            maxLength: MAX_ROAM_DETOUR * dist * G_TILESIZE
+        };
         try {
             entity.go(pos.x, pos.y);
         } finally {
-            entity.roamArea = null;
+            entity.roam = null;
         }
-
-        // Too long a way around. Before the new state and home below are set: the
-        // stop clears the path, so the mob stays idle and keeps its old home.
-        if (
-            entity.path &&
-            entity.map.entities.pathfinder.getPathDistance(entity.path) >
-                MAX_ROAM_DETOUR * (dist * G_TILESIZE)
-        )
-            entity.forceStop();
 
         if (entity.path) {
             this.setAiState(mobState.ROAMING);

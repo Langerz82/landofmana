@@ -560,14 +560,6 @@ class Player extends Character {
         for (const bar of Types.Bars) this.modBar(bar, this.stats[bar + 'Max'] - this.stats[bar]);
     }
 
-    getSubPath(x, y) {
-        x = x || this.x;
-        y = y || this.y;
-
-        const path = this.map.entities.pathfinder.getSubPath(this.path, x, y);
-        return path;
-    }
-
     dropGold() {
         return this.combat.dropGold();
     }

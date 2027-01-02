@@ -20,14 +20,14 @@
 		"name": "Intro 2",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 1, "level": [0,5]},
+		"object": {"type": 2, "kind": 1, "level": [36,37]},
 		"object2": {"type": 4, "kind": 1, "count": 3, "chance": 20}
 	},
 	"1030000000301": {
 		"name": "Intro 3",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 1, "level": [0,5]},
+		"object": {"type": 2, "kind": 1, "level": [36,36]},
 		"object2": {"type": 4, "kind": 41, "count": 5, "chance": 20},
 		"reward": [{"itemKind": 240}]
 	},
@@ -35,7 +35,7 @@
 		"name": "Intro 4",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 2, "level": [3,5]},
+		"object": {"type": 2, "kind": 2, "level": [37,39]},
 		"object2": {"type": 4, "kind": 43, "count": 1, "chance": 5},
 		"reward": [{"itemKind": 241}]
 	},
@@ -50,7 +50,7 @@
 		"name": "Intro 6",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 2, "level": [5,6]},
+		"object": {"type": 2, "kind": 2, "level": [37,37]},
 		"object2": {"type": 4, "kind": 31, "count": 5, "chance": 15},
 		"reward": [{"itemKind": 122}]
 	},
@@ -71,7 +71,7 @@
 		"name": "Intro 9",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 3, "level": [7,11]},
+		"object": {"type": 2, "kind": 3, "level": [39,39]},
 		"object2": {"type": 4, "kind": 93, "count": 5, "chance": 15}
 	},
 	"1030000001001": {
@@ -315,14 +315,14 @@
 		"name": "Maelis: get HandBag",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 5, "level": [13, 15]},
+		"object": {"type": 2, "kind": 5, "level": [40,42]},
 		"object2": {"type": 4, "kind": 82, "count": 5, "chance": 15}
 	},
 	"1030000001401": {
 		"name": "Naelen: get ThrowingDagger",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 5, "level": [14, 15]},
+		"object": {"type": 2, "kind": 5, "level": [41,42]},
 		"object2": {"type": 4, "kind": 28, "count": 5, "chance": 15}
 	},
 	"1030000001501": {
@@ -347,14 +347,14 @@
 		"name": "Raelin: get PinkFireball",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 6, "level": [18, 18]},
+		"object": {"type": 2, "kind": 6, "level": [42,42]},
 		"object2": {"type": 4, "kind": 22, "count": 5, "chance": 15}
 	},
 	"1030000001901": {
 		"name": "Sylas: get Pendant",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 7, "level": [19, 21]},
+		"object": {"type": 2, "kind": 7, "level": [43,45]},
 		"object2": {"type": 4, "kind": 62, "count": 5, "chance": 15}
 	},
 	"1030000002001": {
@@ -379,21 +379,21 @@
 		"name": "Wylan: get CoinPouch",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 8, "level": [23, 24]},
+		"object": {"type": 2, "kind": 8, "level": [44,45]},
 		"object2": {"type": 4, "kind": 35, "count": 5, "chance": 15}
 	},
 	"1030000002401": {
 		"name": "Xaelor: get FaceMask",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 8, "level": [24, 24]},
+		"object": {"type": 2, "kind": 8, "level": [45,45]},
 		"object2": {"type": 4, "kind": 80, "count": 5, "chance": 15}
 	},
 	"1030000002501": {
 		"name": "Yaelith: get NecklaceThree",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 9, "level": [25, 27]},
+		"object": {"type": 2, "kind": 9, "level": [45,47]},
 		"object2": {"type": 4, "kind": 84, "count": 5, "chance": 15}
 	},
 	"1030000002601": {
@@ -418,7 +418,7 @@
 		"name": "Cyran: get NecklaceOne",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 10, "level": [29, 30]},
+		"object": {"type": 2, "kind": 10, "level": [47,48]},
 		"object2": {"type": 4, "kind": 30, "count": 5, "chance": 15}
 	},
 	"1030000003001": {
@@ -431,21 +431,21 @@
 		"name": "Elowen: get Scrolls",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 11, "level": [31, 33]},
+		"object": {"type": 2, "kind": 11, "level": [48,50]},
 		"object2": {"type": 4, "kind": 0, "count": 5, "chance": 15}
 	},
 	"1030000003201": {
 		"name": "Fenris: get Bell",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 11, "level": [32, 33]},
+		"object": {"type": 2, "kind": 11, "level": [48,49]},
 		"object2": {"type": 4, "kind": 4, "count": 5, "chance": 15}
 	},
 	"1030000003301": {
 		"name": "Gaelan: get Fireball",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 11, "level": [33, 33]},
+		"object": {"type": 2, "kind": 11, "level": [48,48]},
 		"object2": {"type": 4, "kind": 10, "count": 5, "chance": 15}
 	},
 	"1030000003401": {
@@ -505,7 +505,7 @@
 		"name": "Baelan: get WoodHorn",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 3, "level": [42, 42]},
+		"object": {"type": 2, "kind": 3, "level": [52,52]},
 		"object2": {"type": 4, "kind": 91, "count": 5, "chance": 15}
 	},
 	"1030000004301": {
@@ -530,7 +530,7 @@
 		"name": "Faelan: get Gadget",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 5, "level": [46, 48]},
+		"object": {"type": 2, "kind": 5, "level": [54,56]},
 		"object2": {"type": 4, "kind": 26, "count": 5, "chance": 15}
 	},
 	"1030000004701": {
@@ -543,7 +543,7 @@
 		"name": "Haven: get Bat",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 5, "level": [48, 48]},
+		"object": {"type": 2, "kind": 5, "level": [55,55]},
 		"object2": {"type": 4, "kind": 46, "count": 5, "chance": 15}
 	},
 	"1030000004901": {
@@ -562,14 +562,14 @@
 		"name": "Kaelan: get ScrollsThree",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 6, "level": [51, 51]},
+		"object": {"type": 2, "kind": 6, "level": [56,56]},
 		"object2": {"type": 4, "kind": 48, "count": 5, "chance": 15}
 	},
 	"1030000005201": {
 		"name": "Lirael: get Bones",
 		"type": 2,
 		"level": 0,
-		"object": {"type": 2, "kind": 7, "level": [52, 54]},
+		"object": {"type": 2, "kind": 7, "level": [56,58]},
 		"object2": {"type": 4, "kind": 37, "count": 5, "chance": 15}
 	},
 	"1030000005301": {
@@ -588,7 +588,7 @@
 		"name": "Ovryn: kill Ogre",
 		"type": 1,
 		"level": 0,
-		"object": {"type": 2, "kind": 8, "count": 10, "level": [55, 57]}
+		"object": {"type": 2, "kind": 8, "count": 10, "level": [57, 59]}
 	},
 	"1030000005601": {
 		"name": "Peregrine: get Clever",

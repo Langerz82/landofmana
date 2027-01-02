@@ -79,56 +79,6 @@ class Pathfinder extends SharedPathfinder {
         return total;
     }
 
-    getPathUntil(path, dist) {
-        if (dist < 0) return null;
-
-        const totalDist = this.getPathDistance(path);
-        const subDist = totalDist - dist;
-        let node2;
-        const newPath = [];
-        let subTotal = 0;
-        for (const node1 of path) {
-            if (node2) {
-                const dx = Math.abs(node1[0] - node2[0]);
-                const dy = Math.abs(node1[1] - node2[1]);
-                subTotal += dx + dy;
-
-                if (subTotal === subDist) {
-                    newPath.push(node1.slice());
-                    break;
-                } else if (subTotal > subDist) {
-                    const node3 = node1.slice();
-                    const tdiff = subTotal - subDist;
-                    if (dx > 0) {
-                        node3[0] -= tdiff;
-                    }
-                    if (dy > 0) {
-                        node3[1] -= tdiff;
-                    }
-                    newPath.push(node3);
-                    break;
-                }
-            }
-            node2 = node1;
-            newPath.push(node1);
-        }
-        return newPath;
-    }
-
-    getSubPath(path, x, y) {
-        if (!this.isInPath(path, [x, y])) return null;
-
-        const lastnode = path[path.length - 1];
-        if (x === lastnode[0] && y === lastnode[1]) {
-            return path.map(function (arr) {
-                return arr.slice();
-            });
-        }
-
-        const dist = this.getPathDistance(path, x, y);
-        return this.getPathUntil(path, dist);
-    }
-
     isInPath(path, node) {
         let n2 = null;
         for (const n1 of path) {
