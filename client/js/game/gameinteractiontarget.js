@@ -300,17 +300,11 @@ export function installGameInteractionTarget(proto) {
             return;
         }
 
-        if (entity instanceof Player && entity !== this.player) {
-            this.makePlayerAttack(entity);
-        } else if (
+        if (
             entity instanceof Mob ||
-            (entity instanceof Player &&
-                entity !== this.player &&
-                this.player.pvpTarget === entity)
+            (entity instanceof Player && entity !== this.player)
         ) {
-            log.info('makePlayerAttack!');
             this.makePlayerAttack(entity);
-            return;
         } else if (entity instanceof Node) {
             // Chests are Node.CHEST_KIND nodes, so this one branch already
             // covers both ore/tree nodes and chests.

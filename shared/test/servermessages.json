@@ -2,6 +2,7 @@
  {"name":"levels up, then takes a hit","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[305,2,620,620,0],[308,1,2,2,-300,320,620,0,1]],"expect":{"bob":[320,620],"died":0,"texts":["300"],"chat":[],"completed":0}},
  {"name":"is killed","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[308,1,2,2,-300,0,300,1,1]],"expect":{"bob":[0,300],"died":1,"texts":["300"],"chat":[],"completed":0}},
  {"name":"an attack misses","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[308,1,2,2,0,300,300,0,1]],"expect":{"bob":[300,300],"died":0,"texts":["miss"],"chat":[],"completed":0}},
+ {"name":"dies of the poison of someone who has left","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[308,3,2,0,-300,0,300,0,0]],"expect":{"bob":[0,300],"died":1,"texts":["300"],"chat":[],"completed":0}},
  {"name":"poison takes nothing","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[308,1,2,2,0,300,300,0,0]],"expect":{"bob":[300,300],"died":0,"texts":[],"chat":[],"completed":0}},
  {"name":"respawns","bob":{"hp":0,"hpMax":300,"dead":true},"messages":[[305,2,300,300,300]],"expect":{"bob":[300,300],"died":0,"texts":["300"],"chat":[],"completed":0}},
  {"name":"chats","bob":{"hp":300,"hpMax":300,"dead":false},"messages":[[306,2,"world","hello all","Bob"]],"expect":{"bob":[300,300],"died":0,"texts":[],"chat":["Bob: hello all"],"completed":0}},

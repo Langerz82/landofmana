@@ -133,13 +133,10 @@ export default class InventoryHandler {
     }
 
     dropItem(type, itemSlot) {
-        const pos = game.getMouseGridPosition();
         const item = this.dialog.getItem(type, itemSlot);
         if (!item) return;
 
         const count = item.itemNumber;
-        game.player.droppedX = pos.x;
-        game.player.droppedY = pos.y;
         if (this.isStackitem(item)) {
             const dropItem = uiState.dragItem;
             game.app.moveDialog.ask((n) => this.sendDropItem(dropItem, n), { count });

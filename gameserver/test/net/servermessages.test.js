@@ -51,6 +51,11 @@ const SITUATIONS = {
     }],
     'is killed': [POINTS, ({ viewer, bob }) => bob.onDamage(viewer, 1000, 1, 0, true)],
     'an attack misses': [POINTS, ({ viewer, bob }) => bob.onDamage(viewer, 0, 0, 0, true)],
+    'dies of the poison of someone who has left': [
+        POINTS,
+        ({ bob, gone }) => bob.onDamage(gone, 1000, 0, 0, false),
+        (scene) => scene.leave('Cara')
+    ],
     'poison takes nothing': [POINTS, ({ viewer, bob }) => bob.onDamage(viewer, 0, 0, 0, false)],
     'respawns': [POINTS, ({ bob }) => bob.respawn(), ({ viewer, bob }) => bob.onDamage(viewer, 1000, 0, 0, true)],
     'chats': [[M.WC_CHAT], ({ say }) => say('hello all')],
@@ -70,15 +75,21 @@ function play(t, [types, happen, before]) {
         bob.chatCooldown.tryUse = () => true;
         bob.connection.receive([M.CW_CHAT, text]);
     };
-    const scene = { viewer, bob, say };
+    const scene = { viewer, bob, say, gone: null };
+    scene.leave = (name) => {
+        scene.gone = join(name);
+        scene.gone.connection.drop();
+        assert.ok(!map.entities.getEntityById(scene.gone.id));
+    };
     if (before) before(scene);
     const { hp, hpMax } = bob.stats;
     const was = { hp, hpMax, dead: bob.isDead };
     const queue = map.entities.broadcaster.packets.get(viewer.id);
     queue.length = 0;
     happen(scene);
-    // The ids are different every time: 1 is the viewer, 2 is Bob.
-    const id = (v) => (v === viewer.id ? 1 : v === bob.id ? 2 : v);
+    // The ids are different every time: 1 is the viewer, 2 is Bob, 3 is who has left.
+    const ids = new Map([[viewer.id, 1], [bob.id, 2], [scene.gone?.id, 3]]);
+    const id = (v) => ids.get(v) ?? v;
     return {
         bob: was,
         messages: queue.filter((m) => types.includes(m[0])).map((m) => m.map(id))

@@ -24,7 +24,9 @@ extends WorldModule
 func on_damage(p: Dictionary) -> void:
 	var s = entities.get(p.source)
 	var t = entities.get(p.target)
-	if s == null or t == null:
+	# The attacker may be unknown here: a poison goes on after the player who cast it
+	# has died, left or walked out of sight. It counts all the same.
+	if t == null:
 		return
 	var hp_mod: int = p.change
 	var is_attack: bool = p.isAttack == 1   # by weapon (not a DoT tick / trap)

@@ -307,7 +307,6 @@ class CombatHandler {
 
         this.world.handleDamage(tEntity, sEntity, -dmg, crit);
         // PvP kills are counted when the player dies (callbacks/playercallback.js).
-        if (sEntity instanceof Player) sEntity.weaponDamage += dmg;
     }
 }
 

@@ -33,12 +33,15 @@ export function installClientCallbacksCombat(proto) {
             tEntity = game.getEntityById(hit.target),
             isAttack = hit.isAttack === 1; // a weapon attack (not a DoT tick / trap)
 
-        if (!sEntity || !tEntity) return;
+        // The attacker may be unknown here: a poison goes on after the player who cast it
+        // has died, left or walked out of sight. It counts all the same.
+        if (!tEntity) return;
 
         // Another player's bow attack: draw its arrow (ours was drawn when we
         // attacked, gameinteractioncombat.js).
         if (
             isAttack &&
+            sEntity &&
             sEntity !== game.player &&
             sEntity.shootsArrows &&
             sEntity.shootsArrows() &&
@@ -56,7 +59,7 @@ export function installClientCallbacksCombat(proto) {
 
         // Another character attacked: it turns to its target and swings / draws, also for a miss,
         // but not for damage over time.
-        if (isAttack && sEntity !== game.player && sEntity.hit) {
+        if (isAttack && sEntity && sEntity !== game.player && sEntity.hit) {
             // The server's orientation is the attacker's own facing; if it
             // doesn't face the target (stale, or an older client), turn it to.
             if (sEntity.setOrientation) sEntity.setOrientation(orientation);
@@ -65,7 +68,7 @@ export function installClientCallbacksCombat(proto) {
             sEntity.hit(sEntity.orientation);
         }
 
-        if (game.player === sEntity) // sanity
+        if (sEntity && sEntity === game.player) // sanity
         {
             sEntity.attackTime = game.currentTime;
         }

@@ -58,10 +58,6 @@ export function installMainInput() {
         e.preventDefault();
     });
 
-    jqGame.on('touchmove', function (e) {});
-
-    jqGame.on('touchend', function (e) {});
-
     jqGame.on('click', function (e) {
         game.click();
         e.preventDefault();
@@ -126,6 +122,15 @@ export function installMainInput() {
             release: undefined
         };
 
+        key.letGo = function () {
+            if (key.isDown && key.release) {
+                key.release();
+            }
+            key.isDown = false;
+            key.isUp = true;
+            if (key.onUp) key.onUp();
+        };
+
         //The `downHandler`
         key.downHandler = function (event) {
             if (!fnCondition()) {
@@ -167,12 +172,7 @@ export function installMainInput() {
 
             for (let k of key.value) {
                 if (event.which === k) {
-                    if (key.isDown && key.release) {
-                        key.release();
-                    }
-                    key.isDown = false;
-                    key.isUp = true;
-                    if (key.onUp) key.onUp();
+                    key.letGo();
                     if (mine) {
                         event.preventDefault();
                         event.stopPropagation();
@@ -247,13 +247,6 @@ export function installMainInput() {
 
     const moveKeys = [fnKeyRight, fnKeyLeft, fnKeyUp, fnKeyDown];
 
-    app.releaseKeys = function () {
-        for (let k of moveKeys) {
-            k.isDown = false;
-            k.isUp = true;
-        }
-    };
-
     // Once a teleport has finished: a movement key held through it (or pressed while it was loading -- the
     // player can't move then, see player.move()) moves the player now, without having to be pressed again.
     // The most recently pressed one wins. Returns whether any movement key is held.
@@ -277,6 +270,12 @@ export function installMainInput() {
         if (p && p.arrivalDoorGuard && !app.anyMoveKeyDown()) p.arrivalDoorGuard.untilRelease = false;
     };
     for (let k of moveKeys) k.onUp = onMoveKeyUp;
+
+    // Another window or tab has the keyboard now (Alt+Tab): the browser won't say when the
+    // keys held are let go, and the player would walk on by itself.
+    window.addEventListener('blur', () => {
+        for (let k of moveKeys) k.letGo();
+    });
 
     const fnKeyAction = function (e) {
         const key = e.which;

@@ -120,8 +120,16 @@ func release_keys() -> void:
 	for action in _keys_down.keys():
 		if _keys_down[action]:
 			_keys_down[action] = false
+	world.doors.arrival_until_release = false
 	if player:
 		player.key_input(player.orientation, false)
+
+
+## Another window has the keyboard now (Alt+Tab): Godot doesn't say when the keys
+## held are let go, and the player would walk on by itself.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _keys_down.values().has(true):
+		release_keys()
 
 
 ## On-screen joystick direction (0 = released).

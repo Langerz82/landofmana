@@ -186,10 +186,10 @@ export default class SocialHandler {
     displayParty() {
         if (this.partymembers.length <= 1) {
             this.jqPartyNames.html('No party.');
+            this.jqPartyLeave.hide();
             return;
-        } else {
-            this.jqPartyLeave.show();
         }
+        this.jqPartyLeave.show();
 
         this.jqPartyNames.empty().append(this.memberTable(this.partymembers));
     }

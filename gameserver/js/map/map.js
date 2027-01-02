@@ -461,15 +461,6 @@ class GameMap {
         }
     }
 
-    isValidPosition(x, y) {
-        return (
-            typeof x === 'number' &&
-            typeof y === 'number' &&
-            !this.isOutOfBounds(x, y) &&
-            !this.isColliding(x, y)
-        );
-    }
-
     getRandomPosition() {
         const self = this;
         const pos = {};

@@ -55,7 +55,6 @@ class PlayerCombat extends SharedPlayerCombat {
                     entity.items.equipment.addExperience(it, armorDamage);
             }
         });
-        entity.armorDamage = 0;
 
         // Degrade weapon if over threshold.
         const weaponDamage = Math.min(5, Math.ceil(damage / 2000));
@@ -63,7 +62,6 @@ class PlayerCombat extends SharedPlayerCombat {
             if (entity.items.equipment.degradeItem(weaponSlot, 1))
                 entity.items.equipment.addExperience(weaponSlot, weaponDamage);
         }
-        entity.weaponDamage = 0;
     }
 
     dropGold() {

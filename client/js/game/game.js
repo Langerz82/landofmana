@@ -153,13 +153,6 @@ export default class Game {
         this.hoveringCollidingTile = false;
         this.hoveringEntity = null;
 
-        // Global chats
-        this.chats = 0;
-        this.maxChats = 3;
-        this.globalChatColor = '#A6FFF9';
-
-        // Item Info
-
         // combat
         this.infoManager = new InfoManager(this);
         this.questhandler = new QuestHandler(this);

@@ -133,7 +133,6 @@ SkillActive.prototype.fire = function () {
 SkillActive.prototype.confirm = function () {
     this.pendingUntil = 0;
     this.cooldownTime = Date.now();
-    game.player.skillHandler.pushActiveSkill(this);
 
     const id = this.skillId;
     const shortcuts = (game.shortcuts && game.shortcuts.shortcuts) || [];
@@ -170,7 +169,6 @@ export default class SkillHandler {
         this.game = game;
         this.skills = [];
         this.jqContainer = $('#skillcontainer');
-        this.activeSkills = [];
 
         const jqSkillsCloseButton = $('#skillsCloseButton');
         jqSkillsCloseButton.click(function () {
@@ -204,9 +202,5 @@ export default class SkillHandler {
         if (skill) {
             skill.setLevel(Types.getSkillLevel(exp));
         }
-    }
-
-    pushActiveSkill(activeSkill) {
-        this.activeSkills.push(activeSkill);
     }
 }
