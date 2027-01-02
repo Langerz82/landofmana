@@ -82,9 +82,6 @@ export default class EquipmentHandler {
                 item.name = ItemTypes.KindData[item.itemKind].name;
             }
             if (item) {
-                // Note: jqShowItem()'s `size` param is left at its default (1)
-                // here intentionally - passing game.renderer.guiScale
-                // makes equipped-item icons render far too large.
                 Items.jqShowItem(jqEquipment, item, jqEquipment);
             } else {
                 this.clearItem(i);

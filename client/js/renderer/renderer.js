@@ -209,7 +209,6 @@ export default class Renderer {
 
         this.pxSprite = {};
 
-        this.colTotal = 0;
 
         this.pushAnnouncement('Welcome to Land Of Mana!', 5000);
         checkAnnouncement(this);
@@ -273,50 +272,6 @@ export default class Renderer {
     pushAnnouncement(text, duration) {
         this.announcements.push([text, duration]);
     }
-
-    /*drawCollision: function () {
-      var self = this,
-          mc = this.game.currentMap,
-          g = this.game;
-
-      var color = 0xFF0000;
-      if(g.started) {
-        var index = 0;
-        g.camera.forEachVisibleValidPosition(function(x, y) {
-          if (mc.collisionGrid[y][x]) {
-            self.drawCollisionTile(index++, x, y, color);
-          }
-        });
-
-        for(var i=index; i < this.colTotal; ++i)
-        {
-          Container.COLLISION.removeChild(this.pxSprite["tc_"+i]);
-          this.pxSprite["tc_"+i] = null;
-        }
-        this.colTotal = index;
-      }
-    },*/
-
-    /*drawCollisionTile: function (index, x, y, color) {
-      var ts = this.tilesize;
-
-      x = (x * ts);
-      y = (y * ts);
-
-      var sprite = this.pxSprite["tc_"+index];
-      if (!sprite)
-      {
-        var gfx = new PIXI.Graphics();
-        var l = (this.tilesize >> 1);
-        this.drawSquare(gfx, x, y, color, l, 1);
-        var texture = this.renderer.generateTexture(gfx);
-        var sprite = new PIXI.Sprite(texture);
-        Container.COLLISION.addChild(sprite);
-        this.pxSprite["tc_"+index] = sprite;
-      }
-      sprite.x = x;
-      sprite.y = y;
-    },*/
 
     renderStaticCanvases() {
         const c = this.camera;
@@ -389,26 +344,10 @@ export default class Renderer {
         this.tileGrid = null;
     }
 
-    /*clearFullTiles: function () {
-      Container.BACKGROUND.children[0].clear();
-      if (this.tiles.BACKGROUND) {
-        this.tiles.BACKGROUND.clear();
-      }
-      Container.FOREGROUND.children[0].clear();
-      if (this.tiles.FOREGROUND) {
-        this.tiles.FOREGROUND.clear();
-      }
-    },*/
-
     clearEntities() {
-        const self = this;
         this.skillFx.clear();
-        self.camera.forEachInScreen(function (entity, id) {
-            if (entity) {
-                if (entity === game.player) return;
-                self.removeEntity(entity);
-            }
-        });
+        // (not only those on screen: the others have a sprite too)
+        for (const entity of game.entities.values()) if (entity !== game.player) this.removeEntity(entity);
     }
 
     renderFrame() {
@@ -459,15 +398,7 @@ export default class Renderer {
         this.drawDebugInfo();
         this.drawCursor();
 
-        /*this.culler.cull(Container.STAGE, {
-        "x":0,
-        "y":0,
-        "width": window.innerWidth,
-        "height": window.innerHeight
-      });*/
-
         this.renderer.render(Container.STAGE);
-
 
         this.forceRedraw = false;
     }

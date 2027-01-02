@@ -60,7 +60,7 @@ export function installGameInteractionInput(proto) {
         }
 
         let entity = this.getEntityAt(pos.x, pos.y);
-        if (!entity && this.isMobile) {
+        if (!entity && !this.isDesktop) {
             const entities = game.camera.getEntitiesAround(pos.x, pos.y, 16, [
                 p
             ]);

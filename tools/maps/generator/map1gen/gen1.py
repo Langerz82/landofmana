@@ -18,7 +18,7 @@ import json, pickle, time, argparse, heapq
 import numpy as np
 from collections import defaultdict, Counter
 from scipy import ndimage
-from octo import tile as otile, clean, octshape, FAM, block, rectify, shore, match_joints, smooth_joints, smooth_terrain, tile_alpha, fill_under_edges
+from octo import tile as otile, clean, octshape, FAM, block, rectify, shore, match_joints, smooth_terrain, tile_alpha, fill_under_edges
 from PIL import Image
 from noise import fbm
 from paths import data, cache
@@ -1253,7 +1253,6 @@ log('enterable houses', len(houses_doors))
 # ---------------------------------------------------------------- blocking
 M2 = np.load(cache('map2.npz')); B2 = M2['blocking'] != 0
 colliding = set(np.load(cache('colliding.npy')).tolist())
-from collections import Counter
 cnt = Counter(); tot = Counter()
 for nm in ['Cliffs', 'Cliffs 2', 'village boundaries', 'forest boundaries']:
     a = M2[nm]; nz = a > 0

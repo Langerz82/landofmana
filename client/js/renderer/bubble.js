@@ -55,6 +55,7 @@ export default class BubbleManager {
         if (content === undefined || content === '') return;
 
         const id = entity.id;
+        this.destroyBubble(id); // (the renderer has made its picture, with the words in it)
         time = time || Date.now();
         this.bubbles[id] = new Bubble(id, entity, content, time);
     }

@@ -84,7 +84,6 @@ export default class Gamepad {
         self.jqSettingsWindow = $('#settings');
         self.jqLeaderWindow = $('#leaderboard');
         self.jqDropWindow = $('#dropDialog');
-        self.jqInputWindow = $('#inputDialog');
         self.jqConfirmWindow = $('#dialogModalConfirm');
         self.jqNotifyWindow = $('#dialogModalNotify');
         self.jqDiedWindow = $('#diedwindow');
@@ -211,19 +210,11 @@ export default class Gamepad {
         };
 
         self.setSelectedItem = function (val) {
-            //{
-            const defHighlight = '3px solid rgb(0, 0, 255)';
-            if (self.selectedItem) {
-                self.selectedItem.css('border', self.selectedItemBorder);
-                self.selectedItemBorder = null;
-            }
-
-            if (val) {
-                self.selectedItemBorder = val.css('border');
-                val.css({ border: defHighlight });
-                self.selectedItem = val;
-            }
-            //}
+            if (self.selectedItem) self.selectedItem.css('border', self.selectedItemBorder);
+            self.selectedItem = val || null;
+            if (!val) return;
+            self.selectedItemBorder = val.css('border');
+            val.css({ border: '3px solid rgb(0, 0, 255)' });
         };
 
         self.pxgamepad = new PxGamepad();
@@ -376,7 +367,6 @@ export default class Gamepad {
             this.jqSettingsWindow.is(':visible') ||
             this.jqLeaderWindow.is(':visible') ||
             this.jqDropWindow.is(':visible') ||
-            this.jqInputWindow.is(':visible') ||
             this.jqConfirmWindow.is(':visible') ||
             this.jqNotifyWindow.is(':visible') ||
             this.jqAuctionSellWindow.is(':visible') ||

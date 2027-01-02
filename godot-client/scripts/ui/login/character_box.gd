@@ -186,6 +186,8 @@ func world_index() -> int:
 
 
 func play() -> void:
+	if play_btn.disabled:
+		return   # (a double click on the list lands here too)
 	var sel := list.get_selected_items()
 	if sel.is_empty():
 		screen.status.text = "Select a character first."

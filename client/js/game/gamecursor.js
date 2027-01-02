@@ -164,7 +164,7 @@ export function installGameCursor(proto) {
 
             if (hoveringValidEntity) {
                 // Not on mobile (this whole block is already gated on
-                // `!this.renderer.mobile && !this.renderer.tablet` above),
+                // `this.isDesktop` above),
                 // hovering a valid entity, and no target set yet: preview it
                 // in the hover-info GUI window (name/level/HP, via
                 // settarget_callback -- see app/hud/targetframe.js), but

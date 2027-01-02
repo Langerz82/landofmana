@@ -227,7 +227,7 @@ class MapData:
         return bool(nm and nm.endswith('_int'))
 
     def caption_entity(self, e):
-        t, eid, name = e.get('type'), e.get('id', 0), e.get('name')
+        t, name = e.get('type'), e.get('name')
         if t == 'mob':
             if e.get('boss'): return 'dungeon_boss' if self.interior(e['x'], e['y']) else 'boss'
             return 'dungeon_mob' if self.interior(e['x'], e['y']) else 'mob_fixed'

@@ -50,10 +50,7 @@ $.each(itemParse, function (itemKey, itemValue) {
 
 buildItemKinds(itemParse, CraftData);
 
-Items.itemLoad = {};
-
-Items.jqShowItem = function (jq, item, jqn, size) {
-    size = size || 1;
+Items.jqShowItem = function (jq, item, jqn) {
     const kind = item.itemKind;
     const itemCount = item.itemNumber;
     let itemData = ItemTypes.KindData[kind];
@@ -68,7 +65,6 @@ Items.jqShowItem = function (jq, item, jqn, size) {
     const scale = 2;
     if (itemData.staticsheet && itemData.staticsheet > 0) {
         const data = Staticsheet[itemData.staticsheet];
-        if (size > 1) data.scale = size;
 
         const ow = itemData.offset[0] * data.spritewidth * data.scale;
         const oh = itemData.offset[1] * data.spriteheight * data.scale;
@@ -101,21 +97,6 @@ Items.jqShowItem = function (jq, item, jqn, size) {
 
         const margin = (56 - scale * 16) >> 1;
 
-        const resize = function (img) {
-            jq.css({
-                'background-size':
-                    ~~(img.width * size) + 'px ' + ~~(img.height * size) + 'px',
-                'background-position':
-                    '-' +
-                    itemData.offset[0] * scale * 16 * size +
-                    'px -' +
-                    itemData.offset[1] * scale * 16 * size +
-                    'px'
-            });
-            jq.width(scale * 16 * size);
-            jq.height(scale * 16 * size);
-        };
-
         const filename = 'img/' + scale + '/' + spriteName;
 
         jq.css({
@@ -132,34 +113,8 @@ Items.jqShowItem = function (jq, item, jqn, size) {
             'line-height': 51 - (margin << 1) + 'px'
         });
 
-        jq.width(scale * 16 * size);
-        jq.height(scale * 16 * size);
-
-        if (size > 1) {
-            let img = null;
-            if (Items.itemLoad[filename]) {
-                img = Items.itemLoad[filename];
-
-                const fnResize = function (image) {
-                    if (image.complete) {
-                        resize(image);
-                        return true;
-                    }
-                    return false;
-                };
-
-                const res = fnResize(img);
-                // However long the image takes to load.
-                if (!res) img.onload = () => resize(img);
-            } else {
-                img = new Image();
-                img.src = filename;
-                img.onload = function () {
-                    resize(img);
-                };
-                Items.itemLoad[filename] = img;
-            }
-        }
+        jq.width(scale * 16);
+        jq.height(scale * 16);
     }
 
     jq.attr('title', Item.getInfoMsgEx(item));

@@ -16,6 +16,7 @@
 // along with this program. See the LICENSE file in the project root,
 // or <https://www.gnu.org/licenses/>.
 
+import Detect from './detect.js';
 import log from './log.js';
 
 const config = {};
@@ -55,12 +56,11 @@ try {
     setLogLevel(false);
 }
 
-// Where mobile players get a new client after a version mismatch: "updatepage", else
-// "updatepage-android" (the key the config files have, and the one the Godot client reads on
-// Android), else '' for none.
+// Where mobile players get a new client after a version mismatch: "updatepage-android" on Android,
+// else "updatepage", else '' for none (as in the Godot client, config.gd).
 config.updatePage = function () {
     const b = config.build || {};
-    return b.updatepage || b['updatepage-android'] || '';
+    return (Detect.isAndroid() && b['updatepage-android']) || b.updatepage || '';
 };
 
 config.waitForConfig = function (callback) {

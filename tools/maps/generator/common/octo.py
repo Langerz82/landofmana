@@ -128,7 +128,6 @@ def match_joints(out, F, img, where=None, groups=('T', 'B', 'L', 'R')):
     def px(g):
         if g not in cache: cache[g] = np.asarray(img(int(g)), dtype=float)
         return cache[g]
-        return float(np.abs(px(a)[-1] - px(b)[0]).mean())
     for g in groups:
         var = [int(v) for v in F[g]]
         if len(var) < 2: continue

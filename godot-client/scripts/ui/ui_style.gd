@@ -444,7 +444,8 @@ static func _scale_tree(n: Node) -> void:
 
 ## Controls with a size set in code keep that size as their "base" (meta) and
 ## get base * scale, so scaling never compounds.
-static func _scale_control_fonts(c: Control) -> void:
+## (c has no type: called deferred, it may be freed already, which a typed argument refuses)
+static func _scale_control_fonts(c) -> void:
 	if not is_instance_valid(c):
 		return
 	_use_hud_fonts(c)

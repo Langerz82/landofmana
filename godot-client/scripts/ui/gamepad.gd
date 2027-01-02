@@ -388,6 +388,7 @@ func _process(delta: float) -> void:
 	dropdown.handle(ed)
 	if bar_mode:
 		_check_bar()
+	keep_focus()
 	if _ui_context():
 		stop_move()
 		_navigate(dir)
@@ -604,6 +605,34 @@ func nav_step(dir: int) -> bool:
 
 ## Focus something sensible: the menu bar in bar mode, else the top window's
 ## first button / slot (gamepad.js dialogOpen / selectFirstItem).
+## A window that makes its buttons again (a shop after buying, the stats after adding a point)
+## takes the focus away with the old ones, as a popup does: back to the same place in it.
+var _kept_window: GameWindow = null
+var _kept_focus: Control = null
+var _kept_index := 0
+
+
+func keep_focus() -> void:
+	if not used or bar_mode or _modal_open() or hud.is_chat_open():
+		return
+	var w := top_window()
+	var f := focused()
+	if f != null:
+		if w != null and f != _kept_focus and w.is_ancestor_of(f):
+			_kept_window = w
+			_kept_focus = f
+			_kept_index = _focusables(w).find(f)
+	elif w != null and w == _kept_window:
+		var all := _focusables(w)
+		if not all.is_empty():
+			all[clampi(_kept_index, 0, all.size() - 1)].grab_focus()
+
+
+func _focusables(w: GameWindow) -> Array:
+	return w.find_children("*", "Control", true, false).filter(func(c: Control) -> bool:
+		return c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree())
+
+
 func _focus_default() -> void:
 	if not game_ready() or hud.modals.is_open():
 		return

@@ -137,7 +137,9 @@ func set_music_volume(v: float) -> void:
 	if _fading_out:
 		return
 	if _loop_tween and _loop_tween.is_running():
-		return   # mid-crossfade: the next loop picks the new level up
+		# One loop is fading into the next, which would end at the old volume and keep it.
+		_kill_tweens()
+		_music_old.stop()
 	if _music.playing:
 		_music.volume_db = music_db()
 

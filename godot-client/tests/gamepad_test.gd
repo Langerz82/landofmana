@@ -139,6 +139,25 @@ func run() -> void:
 	await press(JOY_BUTTON_START)
 	check("and sends", not hud.is_chat_open())
 
+	world.audio.toggle_music(world.map_index)   # the music key
+	hud.open_window("soundsettings")
+	check("the sound settings show what the music key did", hud.window("soundsettings")._music.button_pressed == world.audio.music_on)
+	world.audio.toggle_music(world.map_index)
+	hud.close_all_windows()
+
+	world.player.stats["free"] = 5
+	hud.open_window("stats")
+	await wait(100)
+	pad.used = true
+	var plus := func() -> Array: return hud.window("stats")._stats_box.find_children("*", "Button", true, false)
+	plus.call()[2].grab_focus()
+	pad.keep_focus()
+	world.data.stats_changed.emit()   # the window makes its buttons again
+	await wait(50)
+	pad.keep_focus()
+	check("what was selected is still, after the window was made again", plus.call()[2].has_focus(), focus_name())
+	hud.close_all_windows()
+
 	pad.cursor.set_nav_mouse(true)
 	check("Y moves the cursor instead", pad.cursor.nav_mouse)
 	pad.cursor.set_nav_mouse(false)

@@ -17,7 +17,7 @@ import numpy as np
 from scipy import ndimage
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'common'))
-from octo import FAM, smooth_joints, smooth_terrain, tile_alpha, fill_under_edges, SMOOTH_SKIP
+from octo import FAM, smooth_terrain, tile_alpha, fill_under_edges, SMOOTH_SKIP
 from paths import data
 
 ap = argparse.ArgumentParser(description='Smooth terrain edges in a Tiled map')

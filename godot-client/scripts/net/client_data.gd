@@ -205,6 +205,11 @@ static func map_file(map_name: String) -> String:
 	return (map_name + ".json") if "/" in map_name else (map_name + "/" + map_name + ".json")
 
 
+static func _is_shared_path(path: String) -> bool:
+	return (path.begins_with("data/") or path.begins_with("maps/")) and path.simplify_path() == path \
+		and path.to_lower().ends_with(".json")
+
+
 static func _is_startup_file(path: String) -> bool:
 	return path.begins_with("data/") or path == "maps/maplist.json"
 
@@ -276,6 +281,11 @@ func _settle(path: String, ok: bool, text: String) -> void:
 
 func _apply_push(server_hash: String, files: Dictionary, zip_b64: String) -> void:
 	_pushing = true
+	# SECURITY: they are written to ROOT + path, which has to stay inside it.
+	for p in files.keys():
+		if not _is_shared_path(str(p)):
+			push_warning("ClientData: not a shared file: %s" % p)
+			files.erase(p)
 	var before := _startup_fingerprint()
 	if server_hash == builtin_hash():
 		# the server is on this build's own files: drop any downloaded copy

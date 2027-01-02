@@ -53,7 +53,7 @@ export function installRendererScaling(proto) {
 
         if (game.isMobile) {
             zoom *= 0.75;
-        } else if (this.tablet) {
+        } else if (game.isTablet) {
             zoom *= 1;
         } else {
             if ((w < 500 && h < 1000) || (w < 1000 && h < 500)) zoom *= 0.75;
@@ -72,7 +72,7 @@ export function installRendererScaling(proto) {
 
         if (game.isMobile) {
             zoom *= 1.2;
-        } else if (this.tablet) {
+        } else if (game.isTablet) {
             zoom *= 0.9;
         } else {
             if ((w < 500 && h < 1000) || (w < 1000 && h < 500)) zoom *= 1.2;

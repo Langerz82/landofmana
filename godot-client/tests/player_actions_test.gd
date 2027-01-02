@@ -16,7 +16,8 @@
 # or <https://www.gnu.org/licenses/>.
 
 extends Node
-## The movement keys, with the real movement code and clock, and asking how many to drop.
+## The movement keys and the on-screen joystick, with the real movement code and clock,
+## asking how many to drop, and the music's volume.
 ## Needs no server.
 ## Run: godot --headless res://tests/player_actions_test.tscn
 
@@ -92,10 +93,58 @@ func _ready() -> void:
 	await wait(400)
 	check("letting go of all stops it", on_tile() and not p.is_moving())
 
+	await joystick()
 	setup()
 	how_many()
+	await music_volume()
 	clean_up()
 	get_tree().quit(0 if ok else 1)
+
+
+## Nothing says that a finger is up once the player is in another app, or the joystick has gone.
+func joystick() -> void:
+	setup()
+	var stick := TouchJoystick.new()
+	stick.direction_changed.connect(world.player_input.joystick_direction)
+	add_child(stick)
+	var push := func() -> void:
+		var e := InputEventScreenTouch.new()
+		e.pressed = true
+		e.position = Vector2(stick.size.x, stick.size.y / 2)
+		stick._gui_input(e)
+	for lost in [stick.propagate_notification.bind(NOTIFICATION_APPLICATION_FOCUS_OUT),
+			stick.propagate_notification.bind(NOTIFICATION_APPLICATION_PAUSED), stick.hide]:
+		stick.show()
+		await wait(200)
+		var x := p.x
+		push.call()
+		await wait(300)
+		check("the joystick walks", p.x > x)
+		lost.call()
+		await wait(250)
+		check("  and is let go of with %s" % lost.get_method(), on_tile() and not p.is_moving())
+	stick.free()
+
+
+## Set while one loop of the music fades into the next, it isn't kept for the one after.
+func music_volume() -> void:
+	var audio: Node = load("res://scripts/world/audio_manager.gd").new()
+	add_child(audio)
+	var was: float = audio.music_volume
+	var wav := AudioStreamWAV.new()
+	wav.data.resize(44100 * 2)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = 44100
+	audio.music_on = true
+	audio._start_track(wav)
+	audio._start_next_loop()
+	await wait(100)
+	audio.set_music_volume(0.5)
+	check("the music is set to the volume picked", is_equal_approx(audio._music.volume_db, audio.music_db()))
+	await wait(300)
+	check("  and stays at it", is_equal_approx(audio._music.volume_db, audio.music_db()) and not audio._music_old.playing)
+	audio.set_music_volume(was)
+	audio.free()
 
 
 func how_many() -> void:

@@ -22,19 +22,30 @@ Detect.userAgentContains = function (string) {
     return navigator.userAgent.indexOf(string) !== -1;
 };
 
-Detect.isTablet = function (screenWidth) {
+// The shortest side of the screen, in CSS px, from which a phone is a tablet (as in the Godot
+// client, ui_style.gd).
+const TABLET_MIN_SIDE = 600;
+
+Detect.isAndroid = function () {
+    return Detect.userAgentContains('Android');
+};
+
+// A phone or a tablet. An iPad's Safari says that it's a Mac, but no Mac has a touch screen.
+Detect.isHandheld = function () {
     return (
-        screenWidth > 720 &&
-        (Detect.userAgentContains('Android') ||
-            Detect.userAgentContains('Mobile') ||
-            Detect.userAgentContains('iPad'))
+        Detect.isAndroid() ||
+        ['Mobile', 'iPhone', 'iPad'].some(Detect.userAgentContains) ||
+        (Detect.userAgentContains('Macintosh') && navigator.maxTouchPoints > 1)
     );
 };
 
+Detect.isTablet = function () {
+    return Detect.isHandheld() && Math.min(screen.width, screen.height) >= TABLET_MIN_SIDE;
+};
+
+// (phones only)
 Detect.isMobile = function () {
-    return (
-        Detect.userAgentContains('Mobile') || Detect.userAgentContains('iPhone')
-    );
+    return Detect.isHandheld() && !Detect.isTablet();
 };
 
 Detect.isWindows = function () {

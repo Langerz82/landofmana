@@ -62,10 +62,7 @@ func _gui_input(e: InputEvent) -> void:
 	if down:
 		_touch = 0
 	if up:
-		_touch = -1
-		_knob = Vector2.ZERO
-		_set_dir(0)
-		queue_redraw()
+		_let_go()
 		return
 	if _touch < 0:
 		return
@@ -78,6 +75,21 @@ func _gui_input(e: InputEvent) -> void:
 		_set_dir(Types.Orientation.RIGHT if off.x > 0 else Types.Orientation.LEFT)
 	else:
 		_set_dir(Types.Orientation.DOWN if off.y > 0 else Types.Orientation.UP)
+
+
+func _let_go() -> void:
+	_touch = -1
+	_knob = Vector2.ZERO
+	_set_dir(0)
+	queue_redraw()
+
+
+## The player is in another app, or the joystick was turned off: nothing says that the finger
+## is up, and the player would walk on by itself.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED \
+			or (what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree()):
+		_let_go()
 
 
 func _set_dir(o: int) -> void:

@@ -179,9 +179,11 @@ export function installRendererDrawEntities(proto) {
             }
 
             if (res) {
-                self.drawEntityName(entity);
-                if (entity !== game.player) self.showHealthBar(entity);
-
+                // (removeEntityStuff() below would only take them off again)
+                if (!entity.isDying && !entity.isDead) {
+                    self.drawEntityName(entity);
+                    if (entity !== game.player) self.showHealthBar(entity);
+                }
 
                 if (entity instanceof Item) {
                     self.drawItem(entity);
@@ -204,6 +206,8 @@ export function installRendererDrawEntities(proto) {
                     const entity = game.entities.get(Number(id));
                     if (entity) {
                         this.entityVisible(entity, false);
+                        this.removeEntityName(entity.id);
+                        this.removeHealthBar(entity.id);
                     }
                 }
             }
@@ -246,9 +250,12 @@ export function installRendererDrawEntities(proto) {
     };
 
     proto.removeEntity = function (entity) {
-        Container.ENTITIES.removeChild(entity.pjsSprites[0]);
-        if (entity instanceof Player)
-            Container.ENTITIES.removeChild(entity.pjsSprites[1]);
+        // PIXI keeps a sprite's texture (a copy of its own, createSprite()) until it is
+        // destroyed: without that, every monster that came and went stayed in memory.
+        entity.pjsSprites = entity.pjsSprites.map((sprite) => {
+            if (sprite) sprite.destroy({ texture: true }); // (off the stage too; not the image)
+            return null;
+        });
         this.removeEntityName(entity.id);
         this.removeSprite(Container.ENTITIES, 'et_' + entity.id);
         this.removeSprite(Container.ENTITIES, 'etp_' + entity.id);

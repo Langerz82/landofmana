@@ -392,18 +392,6 @@ function processServer(json, tsx, dest){
 	writeAreaFile(serverMap);
 	var jsonMap = JSON.stringify(serverMap); // Save the processed map object as JSON
 
-	var subTotal = jsonMap.width * jsonMap.height;
-	for (var i=0; i < subTotal; ++i)
-	{
-	  if (!jsonMap.data[i])
-	  {
-		  jsonMap.data[i] = 0;
-		  jsonMap.collision[i] = 1;
-	  }
-	  if (jsonMap.data[i] == 0 && jsonMap.collision[i] == 0)
-		  jsonMap.collision[i] = 1;
-	}
-
 	//console.info(dest);
 	fs.writeFile(dest, jsonMap, function(err, file) {
 		if(err){

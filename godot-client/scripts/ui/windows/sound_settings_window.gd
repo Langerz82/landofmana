@@ -29,12 +29,21 @@ func _init() -> void:
 	title = "SOUND SETTINGS"
 
 
+var _music: CheckButton
+
+
+## (the music key switches it too)
+func refresh() -> void:
+	_music.set_pressed_no_signal(world.audio.music_on)
+	_music.text = "On" if world.audio.music_on else "Off"
+
+
 func build() -> void:
 	_begin_rows()
 	_toggle("Sound", "audio", "sfx", true, func(v): world.audio.sfx_on = v)
 	_volume("Sound volume", world.audio.sfx_volume, func(v): world.audio.set_sfx_volume(v))
 	content.add_child(HSeparator.new())
-	_toggle("Music", "audio", "music", true, func(v):
+	_music = _toggle("Music", "audio", "music", true, func(v):
 		if world.audio.music_on != v:
 			world.audio.toggle_music(world.map_index))
 	_volume("Music volume", world.audio.music_volume, func(v): world.audio.set_music_volume(v))

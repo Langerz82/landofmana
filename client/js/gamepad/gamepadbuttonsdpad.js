@@ -57,9 +57,6 @@ export function installGamepadButtonsDpad(self) {
     };
 
     self.pxgamepad.buttonOn('leftTop', function () {
-        if (self.jqInventoryWindow.is(':visible')) {
-            return;
-        }
         if (self.jqBankWindow.is(':visible')) {
             return;
         }
@@ -83,9 +80,6 @@ export function installGamepadButtonsDpad(self) {
     });
 
     self.pxgamepad.buttonOn('rightTop', function () {
-        if (self.jqInventoryWindow.is(':visible')) {
-            return;
-        }
         if (self.jqBankWindow.is(':visible')) {
             return;
         }
@@ -114,43 +108,22 @@ export function installGamepadButtonsDpad(self) {
     self.joystickSide = 0;
     self.joystickIndex = 0;
 
-    self.pxgamepad.buttonOn('dpadUp', function () {
-        self.dpadY = -1;
-        self.dpadX = 0;
-    });
-
-    self.pxgamepad.buttonOn('dpadDown', function () {
-        self.dpadY = 1;
-        self.dpadX = 0;
-    });
-
-    self.pxgamepad.buttonOn('dpadLeft', function () {
-        self.dpadX = -1;
-        self.dpadY = 0;
-    });
-
-    self.pxgamepad.buttonOn('dpadRight', function () {
-        self.dpadX = 1;
-        self.dpadY = 0;
-    });
-
-    self.pxgamepad.buttonOff('dpadUp', function () {
-        self.dpadX = 0;
-        self.dpadY = 0;
-    });
-
-    self.pxgamepad.buttonOff('dpadDown', function () {
-        self.dpadX = 0;
-        self.dpadY = 0;
-    });
-
-    self.pxgamepad.buttonOff('dpadLeft', function () {
-        self.dpadX = 0;
-        self.dpadY = 0;
-    });
-
-    self.pxgamepad.buttonOff('dpadRight', function () {
-        self.dpadX = 0;
-        self.dpadY = 0;
-    });
+    // The way of the button pressed last of those held.
+    let held = [];
+    const setDpad = () => ([self.dpadX, self.dpadY] = held.length > 0 ? held[held.length - 1] : [0, 0]);
+    for (const [name, way] of [
+        ['dpadUp', [0, -1]],
+        ['dpadDown', [0, 1]],
+        ['dpadLeft', [-1, 0]],
+        ['dpadRight', [1, 0]]
+    ]) {
+        self.pxgamepad.buttonOn(name, function () {
+            held.push(way);
+            setDpad();
+        });
+        self.pxgamepad.buttonOff(name, function () {
+            held = held.filter((other) => other !== way);
+            setDpad();
+        });
+    }
 }

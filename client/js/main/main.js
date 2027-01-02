@@ -62,25 +62,16 @@ const initApp = function (server) {
             jqChatInput.removeAttr('placeholder');
         }
 
-        const jqBarButton = $('.barbutton');
         const jqAboutButton = $('#aboutbutton');
         const jqAboutClose = $('#aboutclose');
         const jqAboutWindow = $('#about_window');
-        const jqPopulation = $('#population');
         const jqAttackShortcut = $('#attack-shortcut');
 
-        jqBarButton.click(function () {
-            $(this).toggleClass('active');
-        });
         jqAboutButton.click(function () {
             jqAboutWindow.toggle();
         });
         jqAboutClose.click(function () {
             jqAboutWindow.hide();
-        });
-
-        jqPopulation.click(function () {
-            app.togglePopulationInfo();
         });
 
         jqAttackShortcut.click(function () {
@@ -168,23 +159,7 @@ const initGame = function () {
         jqDiedWindow.focus();
     });
 
-    const jqNameInput = $('#nameinput');
-    const jqPwInput = $('#pwinput');
-    const jqPwInput2 = $('#pwinput2');
-    const jqEmailInput = $('#emailinput');
-    const jqChatbox = $('#chatbox');
-
-    jqNameInput.attr('value', '');
-    jqPwInput.attr('value', '');
-    jqPwInput2.attr('value', '');
-    jqEmailInput.attr('value', '');
-    jqChatbox.attr('value', '');
-
     $(document).ready(function () {
-        const jqGui = $('#gui');
-        jqGui.on('click', function (event) {
-            //event.preventDefault();
-        });
         game.inventoryDialog.loadInventoryEvents();
     });
     // Enter and the gamepad buttons click it too (maininput.js, gamepad/).
@@ -199,18 +174,9 @@ const initGame = function () {
 
     installMainInput();
 
-    if (game.tablet) {
-        const jqBody = $('body');
-        jqBody.addClass('tablet');
-    }
-
     // Not inside a DOMContentLoaded listener: the data files load before this runs
     // (top-level await), so that event has usually fired already.
     if (screen.lockOrientation) screen.lockOrientation('landscape');
-
-    if (typeof console === 'undefined') {
-        window.console = {};
-    }
 };
 
 initApp();

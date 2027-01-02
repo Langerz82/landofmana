@@ -45,13 +45,16 @@ var VirtualJoystick	= function(opts)
 	this._$onTouchMove	= __bind(this._onTouchMove	, this);
 	this._container.addEventListener( 'touchstart'	, this._$onTouchStart	, false );
 	this._container.addEventListener( 'touchend'	, this._$onTouchEnd	, false );
+	// (a call coming in, a swipe from the edge: no touchend then)
+	this._container.addEventListener( 'touchcancel'	, this._$onTouchEnd	, false );
 	this._container.addEventListener( 'touchmove'	, this._$onTouchMove	, false );
 	if( this._mouseSupport ){
 		this._$onMouseDown	= __bind(this._onMouseDown	, this);
 		this._$onMouseUp	= __bind(this._onMouseUp	, this);
 		this._$onMouseMove	= __bind(this._onMouseMove	, this);
 		this._container.addEventListener( 'mousedown'	, this._$onMouseDown	, false );
-		this._container.addEventListener( 'mouseup'	, this._$onMouseUp	, false );
+		// (anywhere: it may be let go over a window of the game's)
+		window.addEventListener( 'mouseup'	, this._$onMouseUp	, false );
 		this._container.addEventListener( 'mousemove'	, this._$onMouseMove	, false );
 	}
 }
@@ -63,9 +66,10 @@ VirtualJoystick.prototype.destroy	= function()
 
 	this._container.removeEventListener( 'touchstart'	, this._$onTouchStart	, false );
 	this._container.removeEventListener( 'touchend'		, this._$onTouchEnd	, false );
+	this._container.removeEventListener( 'touchcancel'	, this._$onTouchEnd	, false );
 	this._container.removeEventListener( 'touchmove'	, this._$onTouchMove	, false );
 	if( this._mouseSupport ){
-		this._container.removeEventListener( 'mouseup'		, this._$onMouseUp	, false );
+		window.removeEventListener( 'mouseup'		, this._$onMouseUp	, false );
 		this._container.removeEventListener( 'mousedown'	, this._$onMouseDown	, false );
 		this._container.removeEventListener( 'mousemove'	, this._$onMouseMove	, false );
 	}
@@ -462,7 +466,7 @@ VirtualJoystick.prototype._check3D = function()
 {
 	var prop = this._getTransformProperty();
 	// IE8<= doesn't have `getComputedStyle`
-	if (!prop || !window.getComputedStyle) return module.exports = false;
+	if (!prop || !window.getComputedStyle) return false;
 
 	var map = {
 		webkitTransform: '-webkit-transform',

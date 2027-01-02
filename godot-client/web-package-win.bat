@@ -26,7 +26,11 @@ if "%~1"=="--no-export" goto package
 if defined GODOT (
     set LOM_PACKAGING=1
     "%GODOT%" --headless --path . --export-release Web %OUT%\index.html
-    if not errorlevel 1 set EXPORTED=1
+    if errorlevel 1 (
+        echo The export failed -- not packaging the last one.
+        exit /b 1
+    )
+    set EXPORTED=1
 )
 :package
 if not exist %OUT%\index.html (

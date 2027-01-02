@@ -197,7 +197,7 @@ export default class Shortcut {
         if (this.type === 1) {
             const count = game.inventory.getItemTotalCount(this.shortcutId);
             const item = { itemKind: this.shortcutId, itemNumber: count };
-            Items.jqShowItem(this.jqBody, item, this.jqBody, 1);
+            Items.jqShowItem(this.jqBody, item, this.jqBody);
             this.jqBody.css('transform', 'scale(' + 56 / 48 + ')');
             // Weapons: dim the slot when that weapon is neither in the
             // inventory nor already equipped (nothing to equip).

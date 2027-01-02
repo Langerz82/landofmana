@@ -250,7 +250,7 @@ export default class Game {
         this.isCanary = Detect.isCanaryOnWindows();
         this.isEdge = Detect.isEdgeOnWindows();
         this.isSafari = Detect.isSafari();
-        this.isTablet = Detect.isTablet(window.innerWidth);
+        this.isTablet = Detect.isTablet();
         this.isMobile = Detect.isMobile();
         this.isDesktop = !(this.isMobile || this.isTablet);
 

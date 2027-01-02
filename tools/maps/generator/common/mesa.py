@@ -18,7 +18,6 @@ FM = T[6:9, 3:7]
 
 def front_sequence(rng, m, max_dip=3):
     """m pieces of 4 columns: flats with 0-2 dips (k down-steps, flat, k up-steps)."""
-    seq = ['F'] * m
     budget = m - 2                          # keep a flat piece at each end
     out = []
     dips = int(rng.integers(1, 3))

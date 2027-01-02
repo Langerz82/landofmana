@@ -74,7 +74,7 @@
             }),
             'gamepaddisconnected': jQuery.proxy(function(e) {
                 var gamepad = e.originalEvent.gamepad;
-                if (this.connectedGamepad === gamepad) {
+                if (this.connectedGamepad && this.connectedGamepad.index === gamepad.index) {
                     this.connectedGamepad = null;
                 }
             })
@@ -155,9 +155,6 @@
 
         // default to connected gamepad
         var gp = this.connectedGamepad;
-        if (gp) {
-            return gp;
-        }
 
         // fetch all available gamepads
         var gamepads;
@@ -165,6 +162,11 @@
             gamepads = navigator.getGamepads();
         } else if (navigator.webkitGetGamepads) {
             gamepads = navigator.webkitGetGamepads();
+        }
+
+        // as it is now: some browsers' event gives a copy that never changes
+        if (gp) {
+            return (gamepads && gamepads[gp.index]) || gp;
         }
 
         // look for a standard mapped gamepad

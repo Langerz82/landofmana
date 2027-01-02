@@ -660,13 +660,8 @@ func show_login() -> void:
 			user_edit.text = register.user_edit.text.strip_edges()
 		show_sign_in()
 		return
-	if register.box.visible and register.user_edit.text.strip_edges() != "":
-		user_edit.text = register.user_edit.text.strip_edges()
 	if account.forgot_box.visible and account.forgot_user.text.strip_edges() != "":
 		user_edit.text = account.forgot_user.text.strip_edges()
-	register.pass_edit.text = ""
-	register.pass2_edit.text = ""
-	register.box.visible = false
 	account.forgot_box.visible = false
 	login_box.visible = true
 	status.text = ""

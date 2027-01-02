@@ -81,6 +81,7 @@ export default class CharacterScreen extends Screen {
         this.onKeys({
             enter: () => {
                 this.leaveInputs();
+                if (this.isBusy()) return;
                 if (this.jqCreateForm.is(':visible')) this.create();
                 else if (this.jqPlay.is(':visible')) this.play();
             }
