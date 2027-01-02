@@ -18,7 +18,8 @@
 
 // Node kinds (shared/data/nodes.json): one kind per kind of node -- Coal,
 // Campfire, Chest (99)... Each has a display name, the sprite the clients
-// draw it with, and optionally its drop table ({itemKind: chance}). A node's
+// draw it with, and optionally its drop table ({itemKind: chance}) and the tool
+// it takes to harvest it (weaponType: "hammer" for ore; none: no tool). A node's
 // level is separate: it sets harvest time and loot scaling, not its kind.
 import NodesJSON from '../../shared/data/nodes.json' with { type: 'json' };
 

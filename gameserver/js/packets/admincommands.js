@@ -94,8 +94,8 @@ import { SPAWN_USAGE, ADDAREA_USAGE, DELAREA_USAGE, ADDQUEST_USAGE } from './adm
 //                              and equipment drop rates x3 (MobRespawn.createBoss)
 //   spawndelay=300             (mob and node) seconds until it comes back after dying
 //                              or being used up; wins over boss='s longer respawn
-//   weapon=hammer              (node only) the tool it takes to harvest it: any (the
-//                              default, none is needed), axe or hammer
+//   weapon=hammer              (node only) the tool it takes to harvest it: axe, hammer
+//                              or any (the default: a hammer for ore, none for the rest)
 // e.g.
 //   /spawn mob 5 level=10 o=l
 //   /spawn mob 8 level=20 boss=3 name="Ogre Chief"

@@ -86,7 +86,7 @@ export default class MapEntityFactory {
             entity.level = data.level || 1;
             if (data.name) entity.name = data.name;
             if (data.spriteName) entity.spriteOverride = data.spriteName;
-            if (data.weaponType) entity.weaponType = data.weaponType;
+            if (data.weaponType) entity.setWeaponType(data.weaponType);
             entity.setDrops();
         }
         return entity;

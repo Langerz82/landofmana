@@ -64,7 +64,8 @@ import { CONNECTION_ID_MIN } from '../../shared/server/ids.js';
 //   aggro        mobs: 1 = attacks players on sight, whatever its kind's
 //                isAggressive in mobs.json says
 //   weaponType   nodes: the tool it takes to harvest it, axe or hammer; default
-//                any: none is needed
+//                any: its kind's own (nodes.json) -- a hammer for ore, none for
+//                the rest
 //
 // An NPC's quests aren't listed here: they're the quests whose ids name its
 // map's base index and entity id (questid.js), added with the admin /addquest
@@ -110,7 +111,7 @@ const ORIENTATION_IDS = {
     right: Types.Orientations.RIGHT
 };
 
-// What a node can ask for: the harvest tools (ItemTypes.isHarvestWeapon()), or none.
+// What a node can ask for: the harvest tools (ItemTypes.isHarvestWeapon()), or its kind's own.
 export const NODE_WEAPON_TYPES = ['any', 'axe', 'hammer'];
 
 const MAX_NAME_LENGTH = 32;
@@ -469,7 +470,7 @@ class MapEntityStore {
                 case 'node':
                     entity = entities.addNode(rec.kind, rec.x, rec.y);
                     entity.level = rec.level || 1;
-                    if (rec.weaponType) entity.weaponType = rec.weaponType;
+                    if (rec.weaponType) entity.setWeaponType(rec.weaponType);
                     // setDrops() ran in the constructor before the level
                     // was known; redo it now the level is set.
                     entity.setDrops();

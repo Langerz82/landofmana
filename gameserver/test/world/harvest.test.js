@@ -21,7 +21,8 @@ import assert from 'node:assert/strict';
 import { makeWorld } from '../helpers/gameworld.js';
 import Scheduler from '../../js/core/scheduler.js';
 import Updater from '../../js/map/updater.js';
-import { ItemTypes } from '../../js/core/common.js';
+import { ItemTypes, Types } from '../../js/core/common.js';
+import NodeData from '../../js/data/nodedata.js';
 import ItemRoom from '../../js/items/itemroom.js';
 
 const GRASS = 15, TRUNK = 294, WOOD = 320;
@@ -86,6 +87,33 @@ for (const [tool, skill] of [['axe', 'logging'], ['hammer', 'mining']])
         assert.ok(node.isDead);
         assert.deepEqual(p.stats.exp, { ...before, [skill]: before[skill] + 10 });
     });
+
+test('ore needs a hammer, also where the map says "any"', (t) => {
+    const { map, p } = setup(t, 'sword');
+    const place = (kind, weaponType) =>
+        map.entities.createEntity({ type: Types.EntityTypes.NODE, kind, x: 184, y: 168, level: 1, weaponType });
+    for (const { kind, name } of Object.values(NodeData.Kinds)) {
+        const tool = /Coal|Iron|Ore/.test(name) ? 'hammer' : 'any';
+        for (const said of [undefined, 'any']) assert.equal(place(kind, said).weaponType, tool, name);
+    }
+    assert.equal(place(10, 'axe').weaponType, 'axe');
+
+    const ore = place(11, 'any');
+    const packets = () => map.entities.broadcaster.packets.get(p.id) || [];
+    p.harvest.onHarvestEntity(ore);
+    assert.ok(!p.isHarvesting);
+    assert.deepEqual(packets().filter((m) => m[2] === 'HARVEST_WRONG_TYPE').map((m) => m[3]), ['hammer']);
+    // and their client is told to stop
+    assert.ok(packets().some((m) => m[0] === Types.Messages.WC_HARVEST && m[2] === 2));
+    Scheduler.tick(Date.now() + 10000);
+    assert.ok(!ore.isDead);
+
+    p.items.getWeapon = p.items.equipment.getWeapon = () => new ItemRoom([kindOf('hammer'), 1, 900, 900, 0]);
+    p.harvest.onHarvestEntity(ore);
+    assert.ok(p.isHarvesting);
+    Scheduler.tick(Date.now() + 10000);
+    assert.ok(ore.isDead);
+});
 
 test('no harvest without an axe', (t) => {
     const { map, p, chop } = setup(t, 'sword');

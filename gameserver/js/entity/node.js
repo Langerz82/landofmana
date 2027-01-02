@@ -50,7 +50,15 @@ class Node extends Entity {
         } else {
             this.spawnDelay = 60000;
         }
-        this.weaponType = 'any';
+        this.setWeaponType('any');
+    }
+
+    // The tool it takes to harvest it: 'axe' or 'hammer'. 'any' (or nothing)
+    // is its kind's own (nodes.json), so ore needs a hammer even where a map's
+    // data says "any"; 'any' stays only for kinds that need no tool.
+    setWeaponType(type) {
+        const own = NodeData.Kinds[this.kind]?.weaponType;
+        this.weaponType = type && type !== 'any' ? type : own || 'any';
     }
 
     getState() {

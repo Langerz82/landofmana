@@ -87,7 +87,7 @@ test('/spawn node weapon= is kept, also after a restart', async (t) => {
     admin.handleSpawn('node 10 weapon=Hammer');
     admin.handleSpawn('node 10');
     assert.match(said[0], /weapon hammer/);
-    assert.deepEqual(weapons(), ['hammer', 'any']);
+    assert.deepEqual(weapons(), ['hammer', 'hammer']); // ore: a hammer by default
     said.length = 0;
     admin.handleSpawn('node 10 weapon=spoon');
     admin.handleSpawn('mob 1 weapon=axe');
@@ -97,5 +97,5 @@ test('/spawn node weapon= is kept, also after a restart', async (t) => {
 
     map.entities.entities.clear();
     new MapEntityStore(map).load();
-    assert.deepEqual(weapons(), ['hammer', 'any']);
+    assert.deepEqual(weapons(), ['hammer', 'hammer']);
 });

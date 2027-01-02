@@ -123,6 +123,9 @@ class PlayerHarvest {
             p.sendPlayer(
                 new Messages.Notify('CHAT', 'HARVEST_WRONG_TYPE', type)
             );
+            // Their client has already started it (and may have swapped weapons
+            // for it): this stops it, as for a tile (onHarvest() below).
+            this._abortHarvest(x, y);
             return;
         }
 

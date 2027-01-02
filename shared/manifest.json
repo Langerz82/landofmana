@@ -1,5 +1,5 @@
 {
- "hash": "7a49847e51cb30271c81d894e8741ad9194bf797",
+ "hash": "4ee5509acc38f613263173f7463729077418811c",
  "files": {
   "data/achievements.json": "d6876f8850ec759ab637f4bd728a75b05be16ad5",
   "data/appearance.json": "0887f84060cdea54d3e2bf41d2a5a10dbdc27d60",
@@ -12,7 +12,7 @@
   "data/missing_sprites.json": "77153b4a6fcb9059c4963ead17b41324c9a323c1",
   "data/mobs.json": "7482bc7649aa0efb7b9778fdad5cef1d8485260d",
   "data/mobs_speech.json": "70a945b365c11fc44be24717ab891cd6cecc4b2f",
-  "data/nodes.json": "7e2f850bb47eac102348da1d0219d06118f5577f",
+  "data/nodes.json": "e51facee71c47012ba3514298b0dcef1ddaf1684",
   "data/notifications.json": "2696e4062f52db417a60378caa04162f63d6e429",
   "data/npcmoves.json": "117b75b085561bf3462cfb0efee300010223f162",
   "data/npcs.json": "d66d4a37af000bf1675291d77bd0fee2ddc2ef65",

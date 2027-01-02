@@ -198,7 +198,7 @@ export default class SpawnCommands {
                 (rec.orientation ? ' facing ' + rec.orientation : '') +
                 (rec.boss ? ' boss x' + rec.boss : '') +
                 (rec.spawnDelay ? ' respawn ' + rec.spawnDelay + 's' : '') +
-                (rec.weaponType ? ' weapon ' + rec.weaponType : '') +
+                (type === 'node' && e.weaponType !== 'any' ? ' weapon ' + e.weaponType : '') +
                 ' (entity id ' +
                 e.id +
                 ') at ' +
