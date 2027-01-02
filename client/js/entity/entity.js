@@ -193,7 +193,7 @@ export default class Entity extends SharedEntity {
                 );
             }
         } else {
-            this.log_error('Not ready for animation');
+            log.error('Not ready for animation');
         }
     }
 

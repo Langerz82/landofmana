@@ -277,8 +277,8 @@ func pickup_block(b) -> void:
 
 func place_block(b) -> void:
 	var pos := player.next_tile()
-	var x := int(round(pos.x / float(TS)) * TS)
-	var y := int(round(pos.y / float(TS)) * TS)
+	var x := int((floori(pos.x / float(TS)) + 0.5) * TS)
+	var y := int((floori(pos.y / float(TS)) + 0.5) * TS)
 	if current_map.is_colliding(x, y):
 		return
 	b.set_pos(x, y)

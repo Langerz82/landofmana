@@ -52,6 +52,7 @@ export function installInventoryDialogCooldown(proto) {
                     'background-color': 'transparent'
                 });
             }
+            self.cooldowns = [];
         };
         resetCooltimeItems();
 
@@ -59,6 +60,7 @@ export function installInventoryDialogCooldown(proto) {
             self.cooldowns = fnCooldownItems();
             if (self.cooldownTime === 0) {
                 resetCooltimeItems();
+                self.showItems(0, self.maxInventoryNumber); // (greyed out again while selling etc.)
                 clearInterval(self.coolTimeCallback);
                 self.coolTimeCallback = null;
                 return;

@@ -24,6 +24,7 @@ var is_local := false
 var key_move := false
 var stop_key_move = false      # false/true or a queued orientation (int)
 var move_orientation := 0
+var held_orientation := 0      # the key held: unlike move_orientation, no stop forgets it
 var sent_move = null
 var last_move_throttle := 0
 var move_start_at := 0          # Time.get_ticks_msec() before which the local player may not start moving
@@ -224,7 +225,6 @@ func hit(o: int = 0) -> bool:
 		idle(orientation)
 		if move_orientation != 0:
 			key_input(move_orientation, true)
-			move_orientation = 0
 			return
 		force_stop())
 	return true
@@ -254,6 +254,12 @@ func schedule_move_retry(o: int, delay: int, still_wanted: Callable, recheck_thr
 		if still_wanted.is_valid() and not still_wanted.call():
 			return
 		key_input(o, true, not recheck_throttle))
+
+
+## move_throttle() has just turned down a press of `o`. Holding a key doesn't press it again, so ask again
+## once that is over, if it is still held.
+func _retry_held_move(o: int) -> void:
+	schedule_move_retry(o, Constants.G_ROUNDTRIP, func(): return held_orientation == o, true)
 
 
 func cancel_move_retry() -> void:
@@ -287,6 +293,7 @@ func move_to(px: int, py: int) -> void:
 	if is_stunned:
 		return
 	reset_movement_state()
+	held_orientation = 0
 	if reject_move():
 		return
 	move_orientation = 0
@@ -297,6 +304,7 @@ func move_to(px: int, py: int) -> void:
 
 ## Keyboard movement (playerlocalmovement.js move(orientation, state)).
 func key_input(o: int, state: bool, skip_throttle: bool = false) -> void:
+	held_orientation = o if state else 0
 	if is_dying or is_dead:
 		return
 	# Frozen during a teleport (GameMovement.freeze_for_teleport()): presses are ignored, and a release only clears
@@ -306,6 +314,7 @@ func key_input(o: int, state: bool, skip_throttle: bool = false) -> void:
 			key_move = false
 			stop_key_move = false
 			move_orientation = 0
+			cancel_move_retry()
 		return
 	# Stunned: only remember which direction is held
 	# (GameMovement.on_stun_change()).
@@ -316,10 +325,20 @@ func key_input(o: int, state: bool, skip_throttle: bool = false) -> void:
 		cancel_move_retry()
 		return
 	if state and o != Types.Orientation.NONE:
-		if not skip_throttle and movement.in_progress and not is_moving_path() and orientation != o:
-			if fsm == "ATTACK" or move_throttle(Constants.G_ROUNDTRIP):
+		var mid_step := not skip_throttle and movement.in_progress and not is_moving_path()
+		if mid_step and orientation != o:
+			if fsm == "ATTACK":
+				return
+			if move_throttle(Constants.G_ROUNDTRIP):
+				_retry_held_move(o)
 				return
 			stop_key_move = o
+			return
+		# Told to stop or turn at the end of this step, but it goes the right way after all: just walk on. The
+		# server hasn't heard of it.
+		if mid_step and (stop_key_move is int or stop_key_move):
+			stop_key_move = false
+			move_orientation = o
 			return
 		move_orientation = o
 		set_orientation(o)
@@ -327,7 +346,7 @@ func key_input(o: int, state: bool, skip_throttle: bool = false) -> void:
 			idle(o)
 			cancel_attack_delay()
 			if not skip_throttle and reject_move():
-				schedule_move_retry(o, Constants.G_ROUNDTRIP, func(): return move_orientation == o, true)
+				_retry_held_move(o)
 				return
 			start_key_movement(o)
 	elif not state:
@@ -385,6 +404,8 @@ func harvest_on(kind_name: String) -> void:
 		if kind_name == "any":
 			hide_weapon = true
 	do_harvest.call()
+	if _harvest_timer:
+		_harvest_timer.cancel()
 	_harvest_timer = Game.after(1000, _harvest_tick.bind(do_harvest))
 	start_harvest_time = Time.get_ticks_msec()
 

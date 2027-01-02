@@ -43,11 +43,8 @@ export function installClientCallbacksUpdates(proto) {
         const block = game.getEntityById(blockId);
         if (!entity || !block) return;
 
-        if (action === 0) {
-            block.pickup(entity);
-        } else if (action === 1) {
-            block.place(entity);
-            entity.holdingBlock = null;
-        }
+        // (not block.pickup()/place(), which tell the server that we did it)
+        if (action === 0) entity.holdingBlock = block;
+        else if (action === 1) entity.holdingBlock = null;
     };
 }

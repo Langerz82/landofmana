@@ -70,3 +70,17 @@ test('the window still opens, and the skill cools down, after it has gone up a l
     game.skillDialog.show();
     page.cooldownStart(DAZE);
 });
+
+test('a skill on two shortcuts leaves no timer running after its cooldown', (t) => {
+    const { page } = setup();
+    const running = new Set();
+    let last = 0;
+    t.mock.method(globalThis, 'setInterval', () => (running.add(++last), last));
+    t.mock.method(globalThis, 'clearInterval', (id) => void running.delete(id));
+    page.cooldownStart(DAZE); // (each slot starts it)
+    page.cooldownStart(DAZE);
+    const { skill } = page.skills[DAZE];
+    skill.cooltime = 0;
+    skill.cooldown();
+    assert.equal(running.size, 0);
+});

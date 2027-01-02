@@ -156,7 +156,8 @@ scripts/ui/widgets/      GameWindow, ItemSlot (drag & drop), modals, shortcut ba
 scripts/ui/windows/      inventory, bank, store, craft, auction, looks, stats, skills, quests, ...
 assets/                  copies of client/img, audio, fonts, maps/*.json, data and shared/data
 tests/                   integration tests (need running servers, except connection_test, server_messages_test,
-                         shared_rules_test, delay_test, alarm_test and compile_all)
+                         shared_rules_test, delay_test, alarm_test, player_actions_test
+                         and compile_all)
 ```
 
 To handle a new game server message: its type in `scripts/core/types.gd`, what is in it in

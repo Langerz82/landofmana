@@ -80,7 +80,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				player.key_input(MOVE_ACTIONS[action], true)
 			elif not down and _keys_down.get(action, false):
 				_keys_down[action] = false
-				player.key_input(MOVE_ACTIONS[action], false)
+				_let_go(action)
 				if not _keys_down.values().has(true):
 					world.doors.arrival_until_release = false
 			get_viewport().set_input_as_handled()
@@ -107,13 +107,34 @@ func _unhandled_input(event: InputEvent) -> void:
 ## keys pressed while a map was loading, when key input is ignored.
 func held_direction() -> int:
 	_keys_down.clear()
-	var held := ""
 	for a in MOVE_ACTIONS:
 		if InputMap.has_action(a) and Input.is_action_pressed(a):
 			_keys_down[a] = true
-			if held == "" or int(_key_down_at.get(a, 0)) > int(_key_down_at.get(held, 0)):
-				held = a
-	return MOVE_ACTIONS[held] if held != "" else Types.Orientation.NONE
+	return MOVE_ACTIONS.get(_last_held(), Types.Orientation.NONE)
+
+
+## The movement action pressed last of those held, or "".
+func _last_held() -> String:
+	var held := ""
+	for a in MOVE_ACTIONS:
+		if _keys_down.get(a, false) and (held == "" or _went_down(a) > _went_down(held)):
+			held = a
+	return held
+
+
+func _went_down(action: String) -> int:
+	return _key_down_at.get(action, 0)
+
+
+## Stops the player, unless another movement key is held: rolling from one to the next, both are down for a
+## moment, and the player walks the way of the one pressed last.
+func _let_go(action: String) -> void:
+	var other := _last_held()
+	if other != "" and _went_down(other) > _went_down(action):
+		return   # going its way already
+	player.key_input(MOVE_ACTIONS[action], false)
+	if other != "":
+		player.key_input(MOVE_ACTIONS[other], true)
 
 
 func release_keys() -> void:

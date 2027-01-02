@@ -296,10 +296,6 @@ Utils.removeFromArray = function (arr, element) {
     if (index >= 0) arr.splice(index, 1);
 };
 
-Utils.roundTo = function (val, nearest) {
-    return Math.round(val / nearest) * nearest;
-};
-
 Utils.setEquipmentBonus = function (kind) {
     if (
         ItemTypes.isWeapon(kind) ||

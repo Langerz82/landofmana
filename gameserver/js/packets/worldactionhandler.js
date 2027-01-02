@@ -238,8 +238,7 @@ class WorldActionHandler {
         {
             if (p.holdingBlock !== block) return;
 
-            x = Utils.roundTo(x, G_TILESIZE);
-            y = Utils.roundTo(y, G_TILESIZE);
+            ({ x, y } = Utils.fixGridPosition(G_TILESIZE, x, y));
 
             if (
                 Math.abs(x - p.x) > G_TILESIZE * 2 ||

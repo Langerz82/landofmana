@@ -197,65 +197,45 @@ export function installMainInput() {
         return key;
     };
 
-    const fnKeyLeft = keyboard([
-        Types.Keys.LEFT,
-        Types.Keys.A,
-        Types.Keys.KEYPAD_4
-    ]);
-    fnKeyLeft.press = function () {
-        game.player.move(Types.Orientations.LEFT, true);
+    const { LEFT, RIGHT, UP, DOWN } = Types.Orientations;
+    const moveKey = function (orientation, value) {
+        const key = keyboard(value);
+        key.orientation = orientation;
+        key.press = () => game.player.move(orientation, true);
+        key.release = () => letGoOf(key);
+        return key;
     };
-    fnKeyLeft.release = function () {
-        game.player.move(Types.Orientations.LEFT, false);
+    const moveKeys = [
+        moveKey(RIGHT, [Types.Keys.RIGHT, Types.Keys.D, Types.Keys.KEYPAD_6]),
+        moveKey(LEFT, [Types.Keys.LEFT, Types.Keys.A, Types.Keys.KEYPAD_4]),
+        moveKey(UP, [Types.Keys.UP, Types.Keys.W, Types.Keys.KEYPAD_8]),
+        moveKey(DOWN, [Types.Keys.DOWN, Types.Keys.S, Types.Keys.KEYPAD_2])
+    ];
+
+    // The movement key pressed last of those held, leaving out `except`; or null.
+    const lastHeldKey = function (except) {
+        let last = null;
+        for (let k of moveKeys) {
+            if (k !== except && k.isDown && (!last || k.downAt > last.downAt)) last = k;
+        }
+        return last;
     };
 
-    const fnKeyRight = keyboard([
-        Types.Keys.RIGHT,
-        Types.Keys.D,
-        Types.Keys.KEYPAD_6
-    ]);
-    fnKeyRight.press = function () {
-        game.player.move(Types.Orientations.RIGHT, true);
+    // Stops the player, unless another movement key is held: rolling from one to the next,
+    // both are down for a moment, and the player walks the way of the one pressed last.
+    const letGoOf = function (key) {
+        const other = lastHeldKey(key);
+        if (other && other.downAt > key.downAt) return; // going its way already
+        game.player.move(key.orientation, false);
+        if (other && fnCondition()) other.press();
     };
-    fnKeyRight.release = function () {
-        game.player.move(Types.Orientations.RIGHT, false);
-    };
-
-    const fnKeyUp = keyboard([
-        Types.Keys.UP,
-        Types.Keys.W,
-        Types.Keys.KEYPAD_8
-    ]);
-    fnKeyUp.press = function () {
-        game.player.move(Types.Orientations.UP, true);
-    };
-    fnKeyUp.release = function () {
-        game.player.move(Types.Orientations.UP, false);
-    };
-
-    const fnKeyDown = keyboard([
-        Types.Keys.DOWN,
-        Types.Keys.S,
-        Types.Keys.KEYPAD_2
-    ]);
-    fnKeyDown.press = function () {
-        game.player.move(Types.Orientations.DOWN, true);
-    };
-    fnKeyDown.release = function () {
-        game.player.move(Types.Orientations.DOWN, false);
-    };
-
-    const moveKeys = [fnKeyRight, fnKeyLeft, fnKeyUp, fnKeyDown];
 
     // Once a teleport has finished: a movement key held through it (or pressed while it was loading -- the
     // player can't move then, see player.move()) moves the player now, without having to be pressed again.
     // The most recently pressed one wins. Returns whether any movement key is held.
     app.resumeHeldKeys = function () {
-        let last = null;
-        for (let k of moveKeys) {
-            if (k.isDown && (!last || k.downAt > last.downAt)) last = k;
-        }
-        if (last && last.press) last.press();
+        const last = lastHeldKey();
+        if (last) last.press();
         return !!last;
     };
 
@@ -274,7 +254,14 @@ export function installMainInput() {
     // Another window or tab has the keyboard now (Alt+Tab): the browser won't say when the
     // keys held are let go, and the player would walk on by itself.
     window.addEventListener('blur', () => {
-        for (let k of moveKeys) k.letGo();
+        const last = lastHeldKey();
+        if (!last) return;
+        for (let k of moveKeys) {
+            if (k === last) continue;
+            k.isDown = false;
+            k.isUp = true;
+        }
+        last.letGo();
     });
 
     const fnKeyAction = function (e) {

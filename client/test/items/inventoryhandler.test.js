@@ -73,3 +73,23 @@ test('splitting or dropping part of a stack asks the server, and leaves the coun
     assert.deepEqual(sent, [[1, 0, 1, 4, 0, 5], [2, 0, 1, 3], [2, 0, 1, 10]]);
     assert.equal(stack.itemNumber, 10);
 });
+
+test('a slot that got something else while asking how many is left alone', () => {
+    const sent = [];
+    setGame({ client: { sendItemSlot: (data) => sent.push(data) } });
+    const stack = item(1, KIND, 10);
+    const handler = inventory(stack);
+    const split = { action: 1, type: 0, slot: 1, type2: 0, slot2: 5, item: stack };
+    // (/autopotion drank the last one, and something was picked up)
+    handler.setInventory([item(1, OTHER, 7)]);
+    handler.sendDropItem({ type: 0, slot: 1, item: stack }, 5);
+    handler.sendSplitItem(split, 5);
+    handler.setInventory([item(1, -1, 0)]);
+    handler.sendDropItem({ type: 0, slot: 1, item: stack }, 5);
+    assert.deepEqual(sent, []);
+    // Fewer of the same: as many as there are.
+    handler.setInventory([item(1, KIND, 4)]);
+    handler.sendDropItem({ type: 0, slot: 1, item: stack }, 6);
+    handler.sendSplitItem(split, 6);
+    assert.deepEqual(sent, [[2, 0, 1, 4], [1, 0, 1, 4, 0, 5]]);
+});

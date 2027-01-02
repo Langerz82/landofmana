@@ -103,6 +103,7 @@ class Skill {
 
     cooldownStart() {
         this.cooltime = Date.now();
+        clearInterval(this.cooltimeHandle); // (each shortcut slot with the skill starts it)
         this.cooldown();
         this.cooltimeHandle = setInterval(this.cooldown.bind(this), 1000);
     }

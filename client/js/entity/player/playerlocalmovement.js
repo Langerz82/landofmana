@@ -123,7 +123,6 @@ export function installLocalPlayerOverrides(player) {
 
             if (self.moveOrientation) {
                 self.move(self.moveOrientation, true);
-                self.moveOrientation = 0;
                 return;
             }
             self.forceStop();
@@ -158,7 +157,7 @@ export function installLocalPlayerOverrides(player) {
     // re-enters move() itself once the wait is up, rather than re-deriving its
     // setOrientation/idle/startKeyMovement sequence here.
     // `isStillWanted`, if given, is rechecked right before acting in case the
-    // player's input changed during the wait (e.g. released the key, or
+    // player's input changed during the wait (e.g. clicked to walk elsewhere, or
     // turned again). `recheckThrottle` controls move()'s skipThrottleCheck
     // (inverted): only the immediate-press throttle retry wants move() to
     // recheck rejectMove()/moveThrottle() again; the post-alignment resume
@@ -177,6 +176,17 @@ export function installLocalPlayerOverrides(player) {
             if (isStillWanted && !isStillWanted()) return;
             self.move(orientation, true, !recheckThrottle);
         }, delay);
+    };
+
+    // moveThrottle() has just turned down a press of `orientation`. Holding a key
+    // doesn't press it again, so ask again once that is over, if it is still held.
+    player.retryHeldMove = function (orientation) {
+        this.scheduleMoveRetry(
+            orientation,
+            G_ROUNDTRIP,
+            () => this.heldOrientation === orientation,
+            true
+        );
     };
 
     player.rejectMove = function () {
@@ -201,6 +211,7 @@ export function installLocalPlayerOverrides(player) {
     player.moveTo_ = function (x, y, callback) {
         if (this.isStunned) return;
         this.resetMovementState();
+        this.heldOrientation = 0;
 
         if (this.rejectMove()) {
             return;
@@ -224,6 +235,9 @@ export function installLocalPlayerOverrides(player) {
     // drop the resume and freeze the player facing the new direction. An ordinary
     // key press always leaves this false and gets the normal checks.
     player.move = function (orientation, state, skipThrottleCheck) {
+        // The key held: unlike moveOrientation, no stop forgets it (retryHeldMove()).
+        this.heldOrientation = state ? orientation : 0;
+
         if (this.isDying || this.isDead) return;
         // Frozen during a teleport (gamemovement.js's freezeForTeleport()): presses are ignored, and a
         // release only clears the local key state, so nothing is walking when the player arrives.
@@ -255,21 +269,27 @@ export function installLocalPlayerOverrides(player) {
             // Tests this.orientation, not keyMove/moveOrientation: when keys are rolled, the old
             // one is often released a frame before the new press, which has already cleared those
             // two.
-            if (
-                !skipThrottleCheck &&
-                this.movement.inProgress &&
-                !this.isMovingPath() &&
-                this.orientation !== orientation
-            ) {
+            const isMidStep =
+                !skipThrottleCheck && this.movement.inProgress && !this.isMovingPath();
+            if (isMidStep && this.orientation !== orientation) {
                 // Check these now, as an ordinary press does, and let the resume skip them
                 // (skipThrottleCheck): a second throttle window at that point would leave the
                 // player facing the new way but frozen. Not rejectMove() itself: its keyMove branch
                 // force-stops the step in progress.
-                if (this.fsm === 'ATTACK' || this.moveThrottle(G_ROUNDTRIP)) {
+                if (this.fsm === 'ATTACK') return;
+                if (this.moveThrottle(G_ROUNDTRIP)) {
+                    this.retryHeldMove(orientation);
                     return;
                 }
 
                 this.stopKeyMove = orientation;
+                return;
+            }
+            // Told to stop or turn at the end of this step, but it goes the right way after
+            // all: just walk on. The server hasn't heard of it.
+            if (isMidStep && this.stopKeyMove) {
+                this.stopKeyMove = false;
+                this.moveOrientation = orientation;
                 return;
             }
 
@@ -284,18 +304,8 @@ export function installLocalPlayerOverrides(player) {
                 this.idle(orientation);
                 clearTimeout(this.attackInterval);
                 if (!skipThrottleCheck && this.rejectMove()) {
-                    // Only moveThrottle can have rejected it here. Holding a key doesn't press it
-                    // again, so try again once the throttle is over, if this is still the direction
-                    // asked for (moveOrientation changes on release or a newer press).
-                    const self = this;
-                    this.scheduleMoveRetry(
-                        orientation,
-                        G_ROUNDTRIP,
-                        function () {
-                            return self.moveOrientation === orientation;
-                        },
-                        true
-                    );
+                    // (only moveThrottle can have rejected it here)
+                    this.retryHeldMove(orientation);
                     return;
                 }
 

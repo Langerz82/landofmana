@@ -101,6 +101,7 @@ func freeze_for_teleport() -> void:
 	if p == null:
 		return
 	p.freeze = true
+	p.cancel_move_retry()
 	p.move_orientation = 0
 	if p.is_moving_path() or p.movement.in_progress or p.key_move:
 		p.force_stop()

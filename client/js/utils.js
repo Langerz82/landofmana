@@ -91,10 +91,6 @@ Number.prototype.mod = function (n) {
     return ((this % n) + n) % n;
 };
 
-Number.prototype.roundTo = function (num) {
-    return Math.round(this / num) * num;
-};
-
 Number.prototype.between = function (a, b) {
     const min = Math.min(a, b),
         max = Math.max(a, b);

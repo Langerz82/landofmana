@@ -138,7 +138,7 @@ export default class InventoryHandler {
 
         const count = item.itemNumber;
         if (this.isStackitem(item)) {
-            const dropItem = uiState.dragItem;
+            const dropItem = { type, slot: itemSlot, item };
             game.app.moveDialog.ask((n) => this.sendDropItem(dropItem, n), { count });
         } else if (type === 2) {
             this.dialog.askWorn(itemSlot, item, 'ITEM_DROP_WORN', [], () =>
@@ -230,12 +230,21 @@ export default class InventoryHandler {
     // Splitting and dropping only ask the server, which sends the slots as they
     // are then (WC_ITEMSLOT): the counts shown stay right if it refuses.
     sendSplitItem({ action, type, slot, type2, slot2, item }, count) {
+        count = Math.min(count, this.countLeft(type, slot, item));
         if (count <= 0) return;
-        game.client.sendItemSlot([action || 1, type, slot, Math.min(count, item.itemNumber), type2, slot2]);
+        game.client.sendItemSlot([action || 1, type, slot, count, type2, slot2]);
     }
 
     sendDropItem({ type, slot, item }, count) {
+        count = Math.min(count, this.countLeft(type, slot, item));
         if (count <= 0) return;
-        game.client.sendItemSlot([2, type, slot, Math.min(count, item.itemNumber)]);
+        game.client.sendItemSlot([2, type, slot, count]);
+    }
+
+    // How many of `item` its slot still has. While the player was asked how many, they may have
+    // been used up (/autopotion) and something else put there: 0 then.
+    countLeft(type, slot, item) {
+        const now = type === 0 ? this.rooms[slot] : this.dialog.getItem(type, slot);
+        return now && now.itemKind === item.itemKind ? now.itemNumber : 0;
     }
 }

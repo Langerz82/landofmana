@@ -20,6 +20,7 @@ import EntityMoving from './entitymoving.js';
 import { BlockData } from '../data/entitykinddata.js';
 import { game } from '../context.js';
 import { G_TILESIZE } from '../constants.js';
+import Utils from '../utils.js';
 
 export default class Block extends EntityMoving {
     constructor(id, type, mapIndex, kind, name, x, y) {
@@ -38,13 +39,10 @@ export default class Block extends EntityMoving {
     }
 
     place(entity) {
-        const ts = G_TILESIZE;
-        const pos = entity.nextTile();
-        pos[0] = pos[0].roundTo(ts);
-        pos[1] = pos[1].roundTo(ts);
-        if (game.currentMap.isColliding(pos[0], pos[1])) return;
+        const { x, y } = Utils.fixGridPosition(G_TILESIZE, ...entity.nextTile());
+        if (game.currentMap.isColliding(x, y)) return;
 
-        this.setPosition(pos[0], pos[1]);
+        this.setPosition(x, y);
         entity.holdingBlock = null;
         game.client.sendBlock(1, this.id, this.x, this.y);
     }

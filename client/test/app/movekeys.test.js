@@ -62,3 +62,31 @@ test('the keys held are let go when another window gets the keyboard', () => {
     send('keyup', Types.Keys.D);
     assert.deepEqual(moves.slice(2), [[RIGHT, true], [RIGHT, false]]);
 });
+
+test('of two movement keys held, letting go of one leaves the other', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+    const press = (which) => {
+        t.mock.timers.tick(10);
+        send('keydown', which);
+    };
+    const said = (fn) => {
+        const from = moves.length;
+        fn();
+        return moves.slice(from);
+    };
+    // Rolled from one to the next: it walks on the new way.
+    press(Types.Keys.LEFT);
+    press(Types.Keys.D);
+    assert.deepEqual(said(() => send('keyup', Types.Keys.LEFT)), []);
+    assert.deepEqual(said(() => send('keyup', Types.Keys.D)), [[RIGHT, false]]);
+
+    // A tap of another key: back to the one still held.
+    press(Types.Keys.LEFT);
+    press(Types.Keys.D);
+    assert.deepEqual(said(() => send('keyup', Types.Keys.D)), [[RIGHT, false], [LEFT, true]]);
+
+    // Alt+Tab with both held only stops.
+    press(Types.Keys.D);
+    assert.deepEqual(said(() => send('blur')), [[RIGHT, false]]);
+    assert.equal(app.anyMoveKeyDown(), false);
+});

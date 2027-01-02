@@ -153,8 +153,9 @@ func move_item(src_type: int, src_slot: int, dst_type: int, dst_slot: int) -> vo
 	var can_split := dst_type != PlayerData.Store.EQUIPMENT and \
 		((is_stack(r) and r2 == null and dst_slot >= 0) or (is_stack(r, true) and r2 != null and is_stack(r2, true)))
 	if can_split and hud():
+		var kind := int(r.kind)
 		hud().ask_count("Move how many?", int(r.number), int(r.number), func(count: int):
-			_send_move(src_type, src_slot, mini(count, int(r.number)), dst_type, dst_slot))
+			_send_move(src_type, src_slot, mini(count, _count_left(src_type, src_slot, kind)), dst_type, dst_slot))
 		return
 	_send_move(src_type, src_slot, int(r.number), dst_type, dst_slot)
 
@@ -178,9 +179,11 @@ func drop_item(store_type: int, slot: int) -> void:
 					client().send_item_slot([2, store_type, slot, 1]))
 		return
 	if is_stack(r) and hud():
+		var kind := int(r.kind)
 		hud().ask_count("Drop how many?", int(r.number), int(r.number), func(count: int):
+			count = mini(count, _count_left(store_type, slot, kind))
 			if count > 0:
-				client().send_item_slot([2, store_type, slot, mini(count, int(r.number))]))
+				client().send_item_slot([2, store_type, slot, count]))
 	else:
 		client().send_item_slot([2, store_type, slot, 1])
 
@@ -312,6 +315,13 @@ func buy(store_type: int, kind: int) -> void:
 	hud().confirm("Buy %s for %s gold?" % [ItemTypes.name_of(kind), ItemTypes.short_number(price)], func(ok: bool):
 		if ok:
 			client().send([Types.Messages.CW_STOREBUY, store_type, kind, 1]))
+
+
+## How many of `kind` the slot still has. While the player was asked how many, they may have been used up
+## (/autopotion) and something else put there: 0 then.
+func _count_left(store_type: int, slot: int, kind: int) -> int:
+	var now = data.get_room(store_type, slot)
+	return int(now.number) if now != null and int(now.kind) == kind else 0
 
 
 ## Whether the slot still has the item the player was asked about: what they wear

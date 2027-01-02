@@ -286,7 +286,6 @@ export function installGameInteractionTarget(proto) {
             const block = entity;
             if (block === p.holdingBlock) {
                 block.place(p);
-                p.holdingBlock = null;
             } else {
                 block.pickup(p);
             }

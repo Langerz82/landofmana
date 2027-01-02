@@ -20,7 +20,7 @@ GODOT=${GODOT:-godot}
 LOGS=${LOGS:-/tmp/lom-godot-tests}
 LIMIT=280 # seconds for one test (systems_test gives up by itself after 240)
 
-OFFLINE="compile_all shared_rules_test server_messages_test connection_test delay_test alarm_test"
+OFFLINE="compile_all shared_rules_test server_messages_test connection_test delay_test alarm_test player_actions_test"
 # Not run: these only write down what they see, or need a monster to die in time.
 SKIP="observer_test mobsync_test flash_capture_test"
 
